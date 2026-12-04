@@ -1205,14 +1205,16 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_graph")
-    def okf_graph(wiki: str = "main") -> str:
-        """Gibt die Wissensgraph-Daten eines Wikis zurueck.
+    def okf_graph(wiki: str = "main", query: str = "") -> str:
+        """Gibt die Wissensgraph-Daten eines Wikis (oder einen MAGMA-Subgraph) zurueck.
 
         Zeigt Knoten (Seiten) und Kanten (Verknuepfungen) als strukturierte
-        Uebersicht.
+        Uebersicht. Wenn ``query`` angegeben wird, liefert es zusaetzlich die
+        intent-gesteuerte MAGMA-Traversierung und linearisierten Kontext.
 
         Args:
             wiki: Slug des Wikis (Default: 'main').
+            query: Optionale Suchanfrage fuer MAGMA-Subgraph-Traversierung.
 
         Returns:
             Graph-Daten als Markdown-Liste.
@@ -1221,6 +1223,17 @@ okf_version: "0.2"
         err = _ensure_wiki_exists(wiki)
         if err:
             return err
+        if query and query.strip():
+            from services.magma_retrieval import adaptive_graph_retrieve, synthesize_magma_context
+            magma = adaptive_graph_retrieve(query.strip(), slug, limit=10, hops=2)
+            lines = [f"# MAGMA-Subgraph fuer '{query.strip()}' (Wiki: {wiki})\n"]
+            lines.append(f"- **Intent:** `{magma['intent']}`")
+            lines.append(f"- **Policy-Gewichte:** {magma['weights']}")
+            if magma.get("temporal_window"):
+                lines.append(f"- **Zeitfenster:** {magma['temporal_window'][0]} .. {magma['temporal_window'][1]}")
+            lines.append("\n## Linearisierter Kontext\n")
+            lines.append(synthesize_magma_context(query.strip(), magma))
+            return "\n".join(lines)
         graph = build_graph_data(slug)
         nodes = graph.get("nodes", [])
         edges = graph.get("edges", [])

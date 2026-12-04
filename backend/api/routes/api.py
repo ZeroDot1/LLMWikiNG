@@ -237,6 +237,39 @@ def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
     return build_multi_graph("__all__" if wiki == "all" else wiki)
 
 
+@router.get("/wikis/{wiki}/graph/magma")
+async def api_graph_magma(
+    wiki: str,
+    q: str = "",
+    hops: int = 2,
+    limit: int = 10,
+    user: dict = Depends(get_api_user),
+):
+    """Liefert den MAGMA-Query-gesteuerten Subgraph inkl. Intent, Pfaden und Linearisierung."""
+    is_all = wiki in ("all", "__all__")
+    if not is_all:
+        _wiki_or_404(wiki)
+    if not q.strip():
+        return {"intent": "SEMANTIC", "weights": {}, "subgraph_node_ids": [], "results": [], "neighbors": [], "synthesized_context": ""}
+    from services.magma_retrieval import adaptive_hybrid_retrieve, synthesize_magma_context
+
+    scope = "all" if is_all else wiki
+    retrieval = await adaptive_hybrid_retrieve(q.strip(), scope, limit=max(1, min(limit, 50)), hops=max(1, min(hops, 3)))
+    node_ids: list[str] = []
+    for item in retrieval.get("results", []):
+        slug = item.get("slug")
+        if not slug:
+            continue
+        nid = f"{item.get('wiki', wiki)}::{slug}" if is_all else slug
+        if nid not in node_ids:
+            node_ids.append(nid)
+    return {
+        **retrieval,
+        "subgraph_node_ids": node_ids,
+        "synthesized_context": synthesize_magma_context(q.strip(), retrieval),
+    }
+
+
 @router.get("/wikis/{wiki}/graph/paginated")
 def api_graph_paginated(
     wiki: str,

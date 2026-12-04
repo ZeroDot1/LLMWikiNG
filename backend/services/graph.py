@@ -163,6 +163,23 @@ def _build_graph_uncached(wiki: str) -> dict:
                                 edge["dashes"] = True
                                 edge["title"] = "Widerspruch / Tension"
                             edges.append(edge)
+
+                # Latente Entity-Verknuepfungen (MAGMA Slow-Path-Aequivalent):
+                # Erwaehnt eine Seite den exakten Titel einer anderen Seite im Fließtext?
+                body_lower = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL).lower()
+                for target_slug, target_title in wiki_slugs.items():
+                    if target_slug == slug or target_slug in seen:
+                        continue
+                    t_clean = (target_title or "").strip().lower()
+                    if len(t_clean) >= 5 and re.search(rf"\b{re.escape(t_clean)}\b", body_lower):
+                        seen.add(target_slug)
+                        edges.append({
+                            "from": slug,
+                            "to": target_slug,
+                            "relation": "entity",
+                            "latent": True,
+                            "title": f"Erwaehnt Konzept: {target_title}",
+                        })
             except Exception:
                 pass
 

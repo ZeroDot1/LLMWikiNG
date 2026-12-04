@@ -64,7 +64,22 @@
     <button data-relation="entity" class="graph-tag-btn graph-rel-btn">Entity</button>
     <button data-relation="semantic" class="graph-tag-btn graph-rel-btn">Semantic</button>
     <button data-relation="temporal" class="graph-tag-btn graph-rel-btn">Temporal</button>
+    <span class="ml-auto flex flex-wrap items-center gap-2 text-[11px] font-mono text-text-muted">
+        <span><span style="color:#f56c6c">●</span> Causal</span>
+        <span><span style="color:#475569">●</span> Entity</span>
+        <span><span style="color:#60a5fa">●</span> Semantic</span>
+        <span><span style="color:#10b981">●</span> Temporal</span>
+    </span>
 </div>
+
+{# ── MAGMA Query-Guided Subgraph-Leiste ───────────────────────────────────── #}
+<div class="flex flex-wrap items-center gap-2 mb-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+    <span class="text-xs font-mono font-semibold text-primary">MAGMA Query:</span>
+    <input id="graph-magma-query" type="search" placeholder="Frage / Thema (z.B. Warum ..., Wann ...) fuer Subgraph-Traversierung..." class="flex-1 min-w-[200px] rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-sm text-text focus:border-border-focus">
+    <button id="graph-magma-run" type="button" class="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary-hover">Subgraph</button>
+    <button id="graph-magma-clear" type="button" class="hidden rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-xs text-text-secondary hover:border-primary">Reset</button>
+</div>
+<div id="graph-magma-result" class="hidden mb-3 rounded-lg border border-primary/30 bg-primary-subtle/20 px-3 py-2 text-xs font-mono text-text-secondary whitespace-pre-wrap"></div>
 
 {# ── Graph-Canvas + Stats-Overlay ─────────────────────────────────────────── #}
 <div id="graph-container" class="graph-container" data-wiki="{{ wiki }}" data-hint="{{ _('graph.double_click_hint') }}">

@@ -230,6 +230,51 @@ function initRelationBar() {
   });
 }
 
+function initMagmaQueryBar(wiki) {
+  const input = document.getElementById("graph-magma-query");
+  const runBtn = document.getElementById("graph-magma-run");
+  const clearBtn = document.getElementById("graph-magma-clear");
+  const outEl = document.getElementById("graph-magma-result");
+  if (!input || !runBtn || !outEl) return;
+
+  async function runMagmaQuery() {
+    const q = input.value.trim();
+    if (!q) return;
+    const apiWiki = wiki === "__all__" ? "all" : (wiki || "main");
+    try {
+      const url = `${BASE_PATH}/api/v1/wikis/${encodeURIComponent(apiWiki)}/graph/magma?q=${encodeURIComponent(q)}&hops=2&limit=15`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      const ids = data.subgraph_node_ids || [];
+      engine?.setSubgraphFocus(ids.length > 0 ? ids : null);
+      if (ids.length > 0 && engine?._nodeMap.has(ids[0])) {
+        engine._select(ids[0]);
+        openDetailPanel(ids[0]);
+      }
+      outEl.textContent = data.synthesized_context || `Intent: ${data.intent} (0 Treffer)`;
+      outEl.classList.remove("hidden");
+      clearBtn?.classList.remove("hidden");
+    } catch (err) {
+      outEl.textContent = `MAGMA-Abfrage fehlgeschlagen: ${err.message}`;
+      outEl.classList.remove("hidden");
+    }
+  }
+
+  runBtn.addEventListener("click", runMagmaQuery);
+  input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); runMagmaQuery(); }
+    if (e.key === "Escape") { clearBtn?.click(); }
+  });
+  clearBtn?.addEventListener("click", () => {
+    input.value = "";
+    engine?.setSubgraphFocus(null);
+    outEl.classList.add("hidden");
+    outEl.textContent = "";
+    clearBtn.classList.add("hidden");
+  });
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Node-Suche
 // ─────────────────────────────────────────────────────────────────────────────
@@ -523,6 +568,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // UI-Module initialisieren
   initWikiSwitcher();
   initRelationBar();
+  initMagmaQueryBar(wiki);
   initSearch();
   initZoomButtons();
   initFullscreen();

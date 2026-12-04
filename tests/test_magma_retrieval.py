@@ -213,3 +213,34 @@ def test_wiki_all_aggregates_and_does_not_create_dummy_dir(client, auth_cookie, 
     # Dummy wikis/all folder should be ignored if present
     (tmp_project / "wikis" / "all").mkdir(parents=True, exist_ok=True)
     assert all(w["slug"] != "all" for w in config.list_wikis())
+
+
+def test_latent_entity_links_and_api_graph_magma(client, sample_api_keys, auth_cookie, magma_wiki):
+    # wartungsplan mentions "Notstrom Aktivierung" in prose -> latent entity link
+    (magma_wiki / "wartungsplan.md").write_text(
+        "---\ntype: Reference\ntitle: Wartungsplan\ntags: [infrastruktur]\ntimestamp: 2026-01-15T08:00:00Z\n---\n"
+        "# Wartungsplan\n\nRegelmaessige Pruefung fuer Notstrom Aktivierung.\n",
+        encoding="utf-8",
+    )
+    get_cache().clear()
+    mg = build_multi_graph("main")
+    assert any(
+        e.get("from") == "wartungsplan" and e.get("to") == "notstrom-aktivierung" and e.get("latent") is True
+        for e in mg["views"]["entity"]
+    )
+
+    headers = {"X-API-Key": sample_api_keys[1]["raw_key"]}
+    resp = client.get(
+        "/LLMWikiNG/api/v1/wikis/main/graph/magma",
+        params={"q": "Warum Transformatorfehler"},
+        headers=headers,
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["intent"] == "WHY"
+    assert "ursache-stromausfall" in data["subgraph_node_ids"]
+    assert "synthesized_context" in data and "Intent: WHY" in data["synthesized_context"]
+
+    resp_ui = client.get("/LLMWikiNG/graph", params={"wiki": "main"}, cookies=auth_cookie)
+    assert resp_ui.status_code == 200
+    assert 'id="graph-magma-query"' in resp_ui.text

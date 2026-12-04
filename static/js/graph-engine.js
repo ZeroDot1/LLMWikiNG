@@ -70,11 +70,13 @@ export class GraphEngine {
     const total  = data.nodes.length;
 
     this.nodes = data.nodes.map((n, i) => ({
-      id:      n.id,
-      label:   n.label,
-      group:   n.group  || "page",
-      url:     n.url    || "",
-      title:   n.title  || n.label,
+      id:        n.id,
+      label:     n.label,
+      group:     n.group     || "page",
+      type:      n.type      || "concept",
+      timestamp: n.timestamp || "",
+      url:       n.url       || "",
+      title:     n.title     || n.label,
       // Spirale als Startlayout – verhindert initiale Überlagerungen
       x: Math.cos((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
       y: Math.sin((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
@@ -115,6 +117,15 @@ export class GraphEngine {
     this.fit();
   }
 
+  /** Hebt einen MAGMA-Subgraph hervor (null = alle Knoten voll sichtbar). */
+  setSubgraphFocus(nodeIds) {
+    const active = nodeIds ? new Set(nodeIds) : null;
+    for (const n of this.nodes) {
+      n.opacity = (!active || active.has(n.id)) ? 1 : 0.18;
+    }
+    this._dirty = true;
+  }
+
   /**
    * Hängt weitere Knoten/Kanten aus einer paginierten API-Antwort an.
    * Bereits vorhandene Knoten werden nicht dupliziert.
@@ -128,11 +139,13 @@ export class GraphEngine {
       if (existing.has(n.id)) continue;
       const i   = this.nodes.length;
       const node = {
-        id:    n.id,
-        label: n.label,
-        group: n.group  || "page",
-        url:   n.url    || "",
-        title: n.title  || n.label,
+        id:        n.id,
+        label:     n.label,
+        group:     n.group     || "page",
+        type:      n.type      || "concept",
+        timestamp: n.timestamp || "",
+        url:       n.url       || "",
+        title:     n.title     || n.label,
         x: Math.cos((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
         y: Math.sin((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
         vx: 0, vy: 0,

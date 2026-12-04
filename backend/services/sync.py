@@ -500,7 +500,7 @@ async def do_matrix_sync_async(
                 if md_file.stem in SYSTEM_STEMS:
                     continue
                 current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
-                _matrix_index_md_file(matrix_indexer, wiki, md_file)
+                await asyncio.to_thread(_matrix_index_md_file, matrix_indexer, wiki, md_file)
             registry = await asyncio.to_thread(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
             for doc_id, _md_path in registry:
                 if doc_id not in current_ids:
@@ -520,7 +520,7 @@ async def do_matrix_sync_async(
                 if root.exists():
                     target_file = root / rel_name
                     if target_file.is_file():
-                        _matrix_index_md_file(matrix_indexer, wiki, target_file)
+                        await asyncio.to_thread(_matrix_index_md_file, matrix_indexer, wiki, target_file)
 
             if removed and root.exists():
                 registry = await asyncio.to_thread(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
@@ -700,50 +700,138 @@ def get_wiki_lock(wiki: str) -> asyncio.Lock:
 _active_syncs: set[str] = set()
 _pending_syncs: set[str] = set()
 _pending_force: set[str] = set()
-_sync_state_lock = asyncio.Lock()
+_sync_state_locks: dict[asyncio.AbstractEventLoop, asyncio.Lock] = {}
+_sync_state_locks_guard = threading.Lock()
+
+# Shared runtime loop + MatrixIndexer registered by FastAPI lifespan so
+# worker-thread callers (MCP, sync routes) coalesce onto the main loop
+# instead of spawning unbounded threads and competing MatrixIndexers.
+_runtime_loop: asyncio.AbstractEventLoop | None = None
+_runtime_matrix_indexer = None
+_runtime_guard = threading.Lock()
+
+# Fallback per-wiki coalescing when no runtime loop is active (CLI / tests).
+_bg_thread_active: set[str] = set()
+_bg_thread_pending: set[str] = set()
+_bg_thread_force: set[str] = set()
+_bg_thread_guard = threading.Lock()
+
+
+def register_background_sync_runtime(
+    loop: asyncio.AbstractEventLoop | None,
+    matrix_indexer=None,
+) -> None:
+    """Registriert den Haupt-Event-Loop und den gemeinsamen MatrixIndexer."""
+    global _runtime_loop, _runtime_matrix_indexer
+    with _runtime_guard:
+        _runtime_loop = loop
+        _runtime_matrix_indexer = matrix_indexer
+
+
+def _get_sync_state_lock() -> asyncio.Lock:
+    loop = asyncio.get_running_loop()
+    with _sync_state_locks_guard:
+        lock = _sync_state_locks.get(loop)
+        if lock is None:
+            lock = asyncio.Lock()
+            _sync_state_locks[loop] = lock
+        return lock
+
 
 async def _run_bg_sync_loop(wiki: str) -> None:
     """Interne Schleife, die den Hintergrund-Sync für ein Wiki ausführt und ggf. wiederholt."""
+    state_lock = _get_sync_state_lock()
+    # Short debounce so bursts of writes coalesce into a single sync pass.
+    await asyncio.sleep(0.25)
     while True:
-        async with _sync_state_lock:
+        async with state_lock:
             force = wiki in _pending_force
             _pending_force.discard(wiki)
         try:
-            await do_sync_async(wiki, force=force)
+            with _runtime_guard:
+                shared_indexer = _runtime_matrix_indexer
+            if shared_indexer is not None and getattr(shared_indexer, "_running", False):
+                needed = True if force else await is_sync_needed_async(wiki)
+                if needed:
+                    await do_matrix_sync_async(wiki, force=force, matrix_indexer=shared_indexer)
+            else:
+                await do_sync_async(wiki, force=force)
         except Exception as exc:
             from services.errorlog import append_error
             append_error("sync", f"Background-Sync für Wiki '{wiki}' fehlgeschlagen", exc=exc)
-        
-        async with _sync_state_lock:
+
+        async with state_lock:
             if wiki in _pending_syncs:
                 _pending_syncs.discard(wiki)
+                await asyncio.sleep(0.15)
             else:
                 _active_syncs.discard(wiki)
                 break
 
+
+def _run_bg_sync_thread(wiki: str) -> None:
+    """Fallback-Workerthread mit Coalescing, falls kein Haupt-Event-Loop registriert ist."""
+    import time as _time
+    _time.sleep(0.2)
+    while True:
+        with _bg_thread_guard:
+            force = wiki in _bg_thread_force
+            _bg_thread_force.discard(wiki)
+        try:
+            do_sync(wiki, force=force)
+        except Exception as exc:
+            from services.errorlog import append_error
+            append_error("sync", f"Background-Sync für Wiki '{wiki}' fehlgeschlagen", exc=exc)
+        with _bg_thread_guard:
+            if wiki in _bg_thread_pending:
+                _bg_thread_pending.discard(wiki)
+            else:
+                _bg_thread_active.discard(wiki)
+                break
+
+
 def request_sync_background(wiki: str = "main", force: bool = False) -> None:
-    """Fordert einen Wiki-Sync im Hintergrund an (nicht-blockierend)."""
+    """Fordert einen Wiki-Sync im Hintergrund an (nicht-blockierend, coalesced)."""
     from services.cache import invalidate_wiki_cache
 
     invalidate_wiki_cache(wiki)
     try:
-        loop = asyncio.get_running_loop()
+        running_loop = asyncio.get_running_loop()
     except RuntimeError:
-        loop = None
+        running_loop = None
 
-    if loop and loop.is_running():
-        loop.create_task(_trigger_bg_sync(wiki, force=force))
-    else:
-        import threading
-        t = threading.Thread(
-            target=do_sync, args=(wiki,), kwargs={"force": force},
-            daemon=True, name=f"sync-{wiki}"
-        )
-        t.start()
+    if running_loop and running_loop.is_running():
+        running_loop.create_task(_trigger_bg_sync(wiki, force=force))
+        return
+
+    with _runtime_guard:
+        main_loop = _runtime_loop
+
+    if main_loop is not None and main_loop.is_running():
+        asyncio.run_coroutine_threadsafe(_trigger_bg_sync(wiki, force=force), main_loop)
+        return
+
+    with _bg_thread_guard:
+        if wiki in _bg_thread_active:
+            _bg_thread_pending.add(wiki)
+            if force:
+                _bg_thread_force.add(wiki)
+            return
+        _bg_thread_active.add(wiki)
+        if force:
+            _bg_thread_force.add(wiki)
+
+    t = threading.Thread(
+        target=_run_bg_sync_thread, args=(wiki,),
+        daemon=True, name=f"sync-{wiki}"
+    )
+    t.start()
+
 
 async def _trigger_bg_sync(wiki: str, force: bool = False) -> None:
     """Hilfsfunktion, um die Hintergrundschleife atomar zu starten."""
-    async with _sync_state_lock:
+    state_lock = _get_sync_state_lock()
+    async with state_lock:
         if wiki in _active_syncs:
             if force:
                 _pending_force.add(wiki)
@@ -752,5 +840,5 @@ async def _trigger_bg_sync(wiki: str, force: bool = False) -> None:
         _active_syncs.add(wiki)
         if force:
             _pending_force.add(wiki)
-    
+
     await _run_bg_sync_loop(wiki)

@@ -87,14 +87,23 @@ class WikiChangeHandler(FileSystemEventHandler):
     def on_any_event(self, event):
         if event.is_directory:
             return
-        if not str(event.src_path).endswith(".md"):
+        src_path = Path(str(event.src_path))
+        if src_path.suffix.lower() != ".md":
             return
+        if src_path.stem in SYSTEM_STEMS:
+            return
+        try:
+            rel = src_path.relative_to(wiki_path(self.wiki))
+            if any(part.startswith(".") for part in rel.parts):
+                return
+        except Exception:
+            pass
         try:
             if self._pending and not self._pending.done():
                 self._pending.cancel()
             self._pending = asyncio.run_coroutine_threadsafe(
                 self._debounced_sync(
-                    changed_path=Path(event.src_path),
+                    changed_path=src_path,
                     event_type=event.event_type,
                 ),
                 self.loop,
@@ -118,7 +127,7 @@ class WikiChangeHandler(FileSystemEventHandler):
         await asyncio.sleep(2.0)
         log.info("Watcher: change in wiki '%s' -> sync", self.wiki)
         if event_type in ("created", "modified"):
-            _index_changed_file(self.wiki, changed_path, self.matrix_indexer)
+            await asyncio.to_thread(_index_changed_file, self.wiki, changed_path, self.matrix_indexer)
         max_retries = 3
         for attempt in range(1, max_retries + 1):
             try:

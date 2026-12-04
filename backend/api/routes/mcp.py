@@ -937,19 +937,15 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_ingest_text")
-    def okf_ingest_text(
+    async def okf_ingest_text(
         text: str,
         wiki: str = "main",
         title: str = "",
     ) -> str:
         """Ingest von reinem Text in ein Wiki.
 
-        Speichert den Text als Markdown-Datei und fuehrt den Ingest-Prozess aus.
-
-        WICHTIG: FastMCP ruft Tools synchron auf. Daher ist diese Funktion
-        ein regulaeres ``def``. Die blockierenden Subprozesse (Ingest, Sync)
-        werden ueber ``subprocess.run`` direkt ausgefuehrt, da der MCP-Server
-        die Tools ohnehin synchron aufruft.
+        Speichert den Text als Markdown-Datei und fuehrt den Ingest-Prozess aus
+        (non-blocking via asyncio.create_subprocess_exec).
 
         Args:
             text: Der einzulesende Text (wird als Markdown behandelt).
@@ -972,27 +968,36 @@ okf_version: "0.2"
             text = f"# {title}\n\n{text}"
 
         temp_dir = RAW_DIR / ".mcp-upload"
-        temp_dir.mkdir(parents=True, exist_ok=True)
         temp_file = temp_dir / f"{safe_title}.md"
-        temp_file.write_text(text, encoding="utf-8")
 
-        cfg = load_app_config()
+        def _stage_and_tags():
+            temp_dir.mkdir(parents=True, exist_ok=True)
+            temp_file.write_text(text, encoding="utf-8")
+            return suggest_tags_from_content(text, wiki)
+
+        suggested_tags = await asyncio.to_thread(_stage_and_tags)
         env = os.environ.copy()
         env["WIKI_DIR"] = str(root)
         env["RAW_DIR"] = str(RAW_DIR)
         env["PROJECT_ROOT"] = str(PROJECT_ROOT)
-
-        suggested_tags = suggest_tags_from_content(text, wiki)
         if suggested_tags:
             env["SUGGESTED_TAGS"] = ",".join(suggested_tags)
 
         try:
-            result = subprocess.run(
-                ["./wiki.sh", "ingest", str(temp_file)],
-                capture_output=True, text=True, timeout=120,
+            proc = await asyncio.create_subprocess_exec(
+                "./wiki.sh", "ingest", str(temp_file),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
                 cwd=str(PROJECT_ROOT), env=env,
             )
-            if result.returncode == 0:
+            try:
+                _stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+                return "Fehler beim Ingest: Timeout nach 120 Sekunden."
+
+            if proc.returncode == 0:
                 try:
                     request_sync_background(slug)
                 except Exception:
@@ -1004,7 +1009,7 @@ okf_version: "0.2"
                     f"Titel: {title}"
                 )
             else:
-                return f"Fehler beim Ingest: {result.stderr.strip()}"
+                return f"Fehler beim Ingest: {stderr.decode('utf-8', errors='replace').strip()}"
         except Exception as e:
             return f"Fehler beim Ingest: {e}"
         finally:
@@ -1015,7 +1020,7 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_ingest_file")
-    def okf_ingest_file(filepath: str, wiki: str = "main", title: str = "") -> str:
+    async def okf_ingest_file(filepath: str, wiki: str = "main", title: str = "") -> str:
         """Ingest a local Markdown, text, PDF, or EPUB file into a wiki."""
         slug = slugify_wiki(wiki)
         root = wiki_path(slug, create=False)
@@ -1028,24 +1033,39 @@ okf_version: "0.2"
             return "Nicht unterstütztes Format. Erlaubt sind Markdown, TXT, PDF und EPUB."
 
         upload_dir = RAW_DIR / ".mcp-upload"
-        upload_dir.mkdir(parents=True, exist_ok=True)
         safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", source.name)
         temp_path = upload_dir / safe_name
-        shutil.copy2(source, temp_path)
+
+        def _copy_stage():
+            upload_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, temp_path)
+
+        await asyncio.to_thread(_copy_stage)
         env = os.environ.copy()
         env.update({"WIKI_DIR": str(root), "RAW_DIR": str(RAW_DIR), "PROJECT_ROOT": str(PROJECT_ROOT)})
         try:
             cmd = ["./wiki.sh", "ingest", str(temp_path)]
             if title:
                 cmd += ["--title", re.sub(r"[\x00-\x1f\x7f]", "", title)[:200]]
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(PROJECT_ROOT), env=env)
-            if result.returncode != 0:
-                return f"Fehler beim Datei-Ingest: {result.stderr.strip() or result.stdout.strip()}"
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=str(PROJECT_ROOT), env=env,
+            )
+            try:
+                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+                return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
+
+            if proc.returncode != 0:
+                err_txt = stderr.decode("utf-8", errors="replace").strip() or stdout.decode("utf-8", errors="replace").strip()
+                return f"Fehler beim Datei-Ingest: {err_txt}"
             request_sync_background(slug)
             return (f"Datei erfolgreich ingestiert: {source.name}\nWiki: {wiki}\n"
                     f"OKF: v0.2; automatische Tags und Synchronisierung gestartet.")
-        except subprocess.TimeoutExpired:
-            return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
         except Exception as exc:
             return f"Fehler beim Datei-Ingest: {exc}"
         finally:

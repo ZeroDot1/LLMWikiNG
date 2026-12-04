@@ -79,3 +79,28 @@ def test_s7_system_stems_exclusion():
     assert "index" in SYSTEM_STEMS
     assert "log" in SYSTEM_STEMS
     assert "ingestlater" in SYSTEM_STEMS
+
+
+def test_request_sync_background_coalesces_bursts(monkeypatch, tmp_project):
+    """Rapid bursts of request_sync_background must coalesce instead of spawning N threads."""
+    import time
+    from services import sync
+
+    calls = []
+    done_event = __import__("threading").Event()
+
+    def fake_do_sync(wiki="main", force=False):
+        calls.append((wiki, force))
+        time.sleep(0.05)
+        done_event.set()
+        return {"skipped": False}
+
+    sync.register_background_sync_runtime(None, None)
+    monkeypatch.setattr(sync, "do_sync", fake_do_sync)
+
+    for _ in range(25):
+        sync.request_sync_background("main")
+
+    assert done_event.wait(timeout=3.0)
+    time.sleep(0.35)
+    assert 1 <= len(calls) <= 2

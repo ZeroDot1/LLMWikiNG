@@ -97,6 +97,9 @@ async def lifespan(app: FastAPI):
             )
             app.state.watchers = watchers
             print(f"[lifespan] File-Watcher für {len(watchers)} Wiki(s) gestartet.", flush=True)
+
+        from services.sync import register_background_sync_runtime
+        register_background_sync_runtime(asyncio.get_running_loop(), matrix_indexer)
     except Exception as e:
         print(f"[lifespan] WARN: Initialisierung übersprungen: {e}", flush=True)
 
@@ -126,6 +129,11 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
+        try:
+            from services.sync import register_background_sync_runtime
+            register_background_sync_runtime(None, None)
+        except Exception:
+            pass
         matrix_indexer = getattr(app.state, "matrix_indexer", None)
         if matrix_indexer is not None:
             try:

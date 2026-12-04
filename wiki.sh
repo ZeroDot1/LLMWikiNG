@@ -406,12 +406,18 @@ suffix = path.suffix.lower()
 if suffix == ".pdf":
     try:
         result = subprocess.run(
-            ["pdftotext", "-layout", str(path), "-"],
+            ["pdftotext", str(path), "-"],
             check=True, capture_output=True, text=True,
         )
         text = result.stdout
-    except (FileNotFoundError, subprocess.CalledProcessError) as exc:
-        raise SystemExit(f"PDF extraction failed: {exc}")
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        try:
+            from pypdf import PdfReader
+            text = "\n\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+        except Exception as exc:
+            raise SystemExit(f"PDF extraction failed: {exc}. Install pypdf or Poppler.")
+    if not text.strip():
+        raise SystemExit("PDF contains no extractable text; OCR is required before ingestion.")
 elif suffix == ".epub":
     try:
         from ebooklib import epub, ITEM_DOCUMENT

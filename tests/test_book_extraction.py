@@ -5,6 +5,42 @@ import subprocess
 import sys
 import os
 from pathlib import Path
+import pytest
+
+
+def _write_text_pdf(path):
+    content = b"BT /F1 12 Tf 72 720 Td (Complete synthetic document text.) Tj ET"
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>",
+               b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+               b"<< /Length " + str(len(content)).encode() + b" >>\nstream\n" + content + b"\nendstream"]
+    data = b"%PDF-1.4\n"
+    offsets = []
+    for number, item in enumerate(objects, 1):
+        offsets.append(len(data))
+        data += str(number).encode() + b" 0 obj\n" + item + b"\nendobj\n"
+    xref = len(data)
+    data += b"xref\n0 6\n0000000000 65535 f \n"
+    data += b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets)
+    data += f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    path.write_bytes(data)
+
+
+@pytest.mark.parametrize("missing_poppler", [False, True])
+def test_pdf_extraction_with_and_without_system_converter(tmp_path, missing_poppler):
+    source = tmp_path / "synthetic.pdf"
+    _write_text_pdf(source)
+    script = (Path(__file__).resolve().parents[1] / "wiki.sh").read_text()
+    extraction = re.search(r'SOURCE_TEXT=\$\(python3 - "\$SOURCE_FILE" <<\'PY\'\n(.*?)\nPY', script, re.S)
+    prefix = ""
+    if missing_poppler:
+        prefix = ("import subprocess\n"
+                  "def unavailable(*args, **kwargs): raise FileNotFoundError('pdftotext')\n"
+                  "subprocess.run = unavailable\n")
+    result = subprocess.run([sys.executable, "-", str(source)], input=prefix + extraction.group(1),
+                            capture_output=True, text=True, check=True)
+    assert "Complete synthetic document text." in result.stdout
 
 
 def test_epub_extraction_respects_spine_and_readable_paragraphs(tmp_path):

@@ -859,6 +859,9 @@ okf_version: "0.2"
             Ergebnis des Ingest-Prozesses.
         """
         slug = slugify_wiki(wiki)
+        error = _ensure_wiki_exists(slug)
+        if error:
+            return error
         from services.wiki import get_pending_files
         pending = get_pending_files()
         if not pending:
@@ -1425,7 +1428,9 @@ okf_version: "0.2"
             if err:
                 return err
             try:
-                do_sync(slug, force=True)
+                result = do_sync(slug, force=True)
+                if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
+                    return "Fehler bei der Synchronisation: " + "; ".join(result.get("messages", []))
                 return f"Wiki '{wiki}' erfolgreich synchronisiert."
             except Exception as e:
                 return f"Fehler bei der Synchronisation: {e}"
@@ -1436,7 +1441,9 @@ okf_version: "0.2"
 
             def _sync_one(w):
                 try:
-                    do_sync(w["slug"], force=True)
+                    result = do_sync(w["slug"], force=True)
+                    if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
+                        return w["slug"], "fehler: " + "; ".join(result.get("messages", []))
                     return w["slug"], "ok"
                 except Exception as e:
                     return w["slug"], f"fehler: {e}"

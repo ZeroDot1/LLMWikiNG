@@ -24,7 +24,8 @@
         var n = (data.results || []).length;
         var ms = data.search_time_ms || 0;
         var shards = data.shards_queried || 0;
-        searchTimeEl.textContent = n + " Ergebnisse in " + ms + "ms (" + shards + " Shards)";
+        var intent = data.magma_intent ? (" · MAGMA: " + data.magma_intent) : "";
+        searchTimeEl.textContent = n + " Ergebnisse in " + ms + "ms (" + shards + " Shards)" + intent;
       }
       return data;
     } catch (e) {

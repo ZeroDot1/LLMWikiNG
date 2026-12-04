@@ -26,6 +26,13 @@ let _currentRelation = "";   // aktive MAGMA-Relation ("" = alle)
 
 function resetGraph() {
   engine?.reset();
+  engine?.setSubgraphFocus(null);
+  const magmaInput = document.getElementById("graph-magma-query");
+  const magmaOut = document.getElementById("graph-magma-result");
+  const magmaClear = document.getElementById("graph-magma-clear");
+  if (magmaInput) magmaInput.value = "";
+  if (magmaOut) { magmaOut.textContent = ""; magmaOut.classList.add("hidden"); }
+  if (magmaClear) magmaClear.classList.add("hidden");
   clearSearch();
   closeDetailPanel();
 }

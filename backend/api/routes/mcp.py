@@ -971,7 +971,7 @@ okf_version: "0.2"
         if not text.startswith("#"):
             text = f"# {title}\n\n{text}"
 
-        temp_dir = RAW_DIR
+        temp_dir = RAW_DIR / ".mcp-upload"
         temp_dir.mkdir(parents=True, exist_ok=True)
         temp_file = temp_dir / f"{safe_title}.md"
         temp_file.write_text(text, encoding="utf-8")
@@ -1007,6 +1007,11 @@ okf_version: "0.2"
                 return f"Fehler beim Ingest: {result.stderr.strip()}"
         except Exception as e:
             return f"Fehler beim Ingest: {e}"
+        finally:
+            try:
+                temp_file.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     @mcp_server.tool()
     @_require_tool("okf_ingest_file")

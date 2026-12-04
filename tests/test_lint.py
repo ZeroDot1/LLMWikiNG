@@ -90,3 +90,18 @@ class TestRunLint:
         assert result["missing"] == []
         assert result["missing_raw"] == []
         assert result["issue_count"] == 0
+
+    def test_finds_per_wiki_raw_archive(self, tmp_project):
+        """Archivierte Rohquellen unter raw/<wiki>/<datei> werden von lint erkannt."""
+        wiki_root = tmp_project / "wikis" / "main"
+        raw_wiki_dir = tmp_project / "raw" / "main"
+        raw_wiki_dir.mkdir(parents=True, exist_ok=True)
+        (raw_wiki_dir / "2026-12-04-note.md").write_text("# Note", encoding="utf-8")
+        (wiki_root / "note.md").write_text(
+            "---\ntype: Reference\ntitle: Note\ntags:\n- test\n---\n# Note\n\n> **Quelle:** `2026-12-04-note.md`\n",
+            encoding="utf-8",
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert result["missing_raw"] == []
+        assert result["issue_count"] == 0

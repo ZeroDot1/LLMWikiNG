@@ -192,7 +192,12 @@ def _require_tool(tool_name: str):
 
 
 try:
-    from mcp.server.fastmcp import FastMCP
+    try:
+        from mcp.server.mcpserver import MCPServer as FastMCP
+        _MCP_SDK_V2 = True
+    except ImportError:
+        from mcp.server.fastmcp import FastMCP
+        _MCP_SDK_V2 = False
     
     kwargs = {}
     try:
@@ -203,6 +208,7 @@ try:
     except ImportError:
         pass
 
+    _mcp_transport_options = dict(kwargs, stateless_http=True, streamable_http_path="/")
     mcp_server = FastMCP(
         "LLMWikiNG-OKF",
         instructions=(
@@ -211,9 +217,7 @@ try:
             "mit YAML-Frontmatter. Alle Dokumente sind menschenlesbar und "
             "maschineninterpretierbar."
         ),
-        stateless_http=True,
-        streamable_http_path="/",
-        **kwargs
+        **({} if _MCP_SDK_V2 else _mcp_transport_options)
     )
     _MCP_AVAILABLE = True
 except ImportError:
@@ -2837,14 +2841,15 @@ if _MCP_AVAILABLE and mcp_server is not None:
 def get_mcp_sse_app():
     """Gibt die Starlette SSE-App des MCP-Servers zurueck (oder None)."""
     if _MCP_AVAILABLE and mcp_server is not None:
-        return mcp_server.sse_app()
+        return mcp_server.sse_app(**kwargs) if _MCP_SDK_V2 else mcp_server.sse_app()
     return None
 
 
 def get_mcp_http_app():
     """Gibt die Streamable HTTP App (für Streamable HTTP MCP Clients) des MCP-Servers zurück."""
     if _MCP_AVAILABLE and mcp_server is not None:
-        return mcp_server.streamable_http_app()
+        return (mcp_server.streamable_http_app(**_mcp_transport_options)
+                if _MCP_SDK_V2 else mcp_server.streamable_http_app())
     return None
 
 
@@ -2859,4 +2864,4 @@ def get_mcp_combined_app():
     if not _MCP_AVAILABLE or mcp_server is None:
         return None
 
-    return mcp_server.sse_app()
+    return get_mcp_sse_app()

@@ -220,6 +220,7 @@ def _traverse_multi_graph(
             "path": f"wikis/{w_slug}/{clean_slug}.md",
             "type": node.get("type", "concept"),
             "timestamp": node.get("timestamp", ""),
+            "event_time": node.get("event_time", ""),
             "url": node.get("url", ""),
             "snippet": f"MAGMA-Relation: {', '.join(paths[:2])}" if paths else "",
             "graph_score": round(gscore, 4),
@@ -253,6 +254,8 @@ def _finalize_fusion(
             node = node_map.get(nid, {})
             if not item.get("timestamp") and node.get("timestamp"):
                 item["timestamp"] = node["timestamp"]
+            if not item.get("event_time") and node.get("event_time"):
+                item["event_time"] = node["event_time"]
             enriched.append(item)
         if enriched:
             prepared_lists.append(enriched)
@@ -265,7 +268,7 @@ def _finalize_fusion(
         item.pop("fusion_key", None)
 
     if intent == "WHEN":
-        fused.sort(key=lambda item: (str(item.get("timestamp") or "9999"), -item.get("rrf_score", 0.0)))
+        fused.sort(key=lambda item: (str(item.get("event_time") or "9999"), -item.get("rrf_score", 0.0)))
 
     return fused
 
@@ -281,7 +284,7 @@ def _apply_temporal_boost(
     in_window: list[dict] = []
     out_window: list[dict] = []
     for item in results:
-        ts = str(item.get("timestamp") or "")
+        ts = str(item.get("event_time") or "")
         if ts and start_iso <= ts <= end_iso:
             item["temporal_match"] = True
             in_window.append(item)

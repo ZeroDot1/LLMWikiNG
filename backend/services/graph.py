@@ -109,6 +109,7 @@ def _build_graph_uncached(wiki: str) -> dict:
         group = "page"
         page_type = page.get("type", "concept")
         timestamp = ""
+        event_time = ""
         tags: list[str] = []
 
         filepath = root / f"{slug}.md"
@@ -127,6 +128,8 @@ def _build_graph_uncached(wiki: str) -> dict:
                             timestamp = line.split(":", 1)[1].strip().strip("'\"")
                         elif line.startswith("updated:") and not timestamp:
                             timestamp = line.split(":", 1)[1].strip().strip("'\"")
+                        elif line.startswith(("event_time:", "occurred_at:")) and not event_time:
+                            event_time = line.split(":", 1)[1].strip().strip("'\"")
 
                 seen = set()
                 for m in re.finditer(r"\[.*?\]\((/.*?\.md|\./.*?\.md|.*?\.md|[^#:\s\)]+)\)", content):
@@ -192,6 +195,7 @@ def _build_graph_uncached(wiki: str) -> dict:
             "group": group,
             "type": page_type,
             "timestamp": timestamp,
+            "event_time": event_time,
             "url": f"{BASE_PATH}/wiki/{wiki}/{slug}",
         })
 
@@ -274,7 +278,7 @@ def build_multi_graph(wiki: str = "main") -> dict:
     """Erstellt eine MAGMA-kompatible Multi-Graph-Sicht (4 orthogonale Relationen).
 
     Partitioniert Kanten in die vier orthogonalen Teilgraphen:
-    - ``temporal``: Chronologische Kanten zwischen zeitlich geordneten Seiten
+    - ``temporal``: Chronologische Kanten zwischen explizit datierten Ereignissen
     - ``causal``: Kausale / Widerspruchs-Kanten
     - ``entity``: Explizite Wiki-Verknuepfungen (Entity/Concept-Links)
     - ``semantic``: Tag-basierte semantische Aehnlichkeitskanten
@@ -295,15 +299,15 @@ def build_multi_graph(wiki: str = "main") -> dict:
         views.setdefault(rel, []).append(edge)
 
     timestamped = sorted(
-        (n for n in nodes if n.get("timestamp")),
-        key=lambda n: str(n["timestamp"]),
+        (n for n in nodes if n.get("event_time")),
+        key=lambda n: str(n["event_time"]),
     )
     for prev_node, next_node in zip(timestamped, timestamped[1:]):
         views["temporal"].append({
             "from": prev_node["id"],
             "to": next_node["id"],
             "relation": "temporal",
-            "title": f"{prev_node['timestamp']} → {next_node['timestamp']}",
+            "title": f"{prev_node['event_time']} → {next_node['event_time']}",
         })
 
     return {

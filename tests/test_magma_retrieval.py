@@ -33,6 +33,7 @@ def magma_wiki(tmp_project: Path):
         "title: Ursache Stromausfall\n"
         "tags: [infrastruktur, energie]\n"
         "timestamp: 2026-01-10T10:00:00Z\n"
+        "event_time: 2026-01-10T10:00:00Z\n"
         "---\n"
         "# Ursache Stromausfall\n\n"
         "Ein Transformatorfehler fuehrte zum Ausfall. "
@@ -45,6 +46,7 @@ def magma_wiki(tmp_project: Path):
         "title: Notstrom Aktivierung\n"
         "tags: [notfall]\n"
         "timestamp: 2026-01-12T12:00:00Z\n"
+        "event_time: 2026-01-12T12:00:00Z\n"
         "---\n"
         "# Notstrom Aktivierung\n\n"
         "Ablauf fuer die Aktivierung des Generators. "
@@ -57,6 +59,7 @@ def magma_wiki(tmp_project: Path):
         "title: Wartungsplan\n"
         "tags: [infrastruktur]\n"
         "timestamp: 2026-01-15T08:00:00Z\n"
+        "event_time: 2026-01-15T08:00:00Z\n"
         "---\n"
         "# Wartungsplan\n\n"
         "Regelmaessige Pruefung der Anlagen.\n",
@@ -105,6 +108,21 @@ def test_build_multi_graph_partitions_four_views(magma_wiki):
     assert node_types["notstrom-aktivierung"] == "playbook"
 
 
+def test_page_update_timestamps_do_not_create_event_relations(magma_wiki):
+    (magma_wiki / "ursache-stromausfall.md").write_text(
+        "---\ntype: Concept\ntitle: Ursache\ntimestamp: 2026-01-10T10:00:00Z\n---\n# Ursache\n",
+        encoding="utf-8",
+    )
+    (magma_wiki / "notstrom-aktivierung.md").write_text(
+        "---\ntype: Concept\ntitle: Aktivierung\nupdated: 2026-01-12T10:00:00Z\n---\n# Aktivierung\n",
+        encoding="utf-8",
+    )
+    get_cache().clear()
+
+    graph = build_multi_graph("main")
+    assert graph["views"]["temporal"] == []
+
+
 def test_adaptive_graph_retrieve_finds_causal_neighbors(magma_wiki):
     res = adaptive_graph_retrieve("Warum Transformatorfehler", wiki="main", limit=5)
     assert res["intent"] == "WHY"
@@ -116,7 +134,7 @@ def test_adaptive_graph_retrieve_finds_causal_neighbors(magma_wiki):
 def test_adaptive_graph_retrieve_when_orders_chronologically(magma_wiki):
     res = adaptive_graph_retrieve("Wann Generator Transformatorfehler", wiki="main", limit=5)
     assert res["intent"] == "WHEN"
-    timestamps = [r.get("timestamp", "") for r in res["results"] if r.get("timestamp")]
+    timestamps = [r.get("event_time", "") for r in res["results"] if r.get("event_time")]
     assert timestamps == sorted(timestamps)
 
 

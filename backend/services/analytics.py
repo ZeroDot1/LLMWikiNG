@@ -13,7 +13,7 @@ import re
 from core.config import WIKI_DIR, wiki_path
 from services.cache import get_cache
 from services.tags import extract_tags
-from services.wiki import get_all_wiki_pages, extract_links_from_content, SYSTEM_PAGES
+from services.wiki import get_all_wiki_pages, extract_links_from_content
 
 
 def get_wiki_analytics(wiki: str = "main") -> dict:

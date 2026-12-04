@@ -13,12 +13,13 @@ from __future__ import annotations
 import asyncio
 import logging
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from core.config import BASE_PATH, WIKIS_ROOT, load_app_config
+from core.config import WIKIS_ROOT, load_app_config
 
 from services.matrix_indexer import MatrixIndexer
 from services.matrix_searcher import MatrixSearcher
@@ -325,14 +326,13 @@ async def matrix_stats(
     # Zähle alle indizierten Dokumente aus der Registry
     indexed_doc_count = 0
     try:
-        import sqlite3
         reg_path = searcher.data_root / "registry.db"
         if reg_path.exists():
-            with sqlite3.connect(str(reg_path)) as conn:
+            with closing(sqlite3.connect(str(reg_path), timeout=5)) as conn:
                 cur = conn.execute("SELECT COUNT(*) FROM doc_registry")
                 indexed_doc_count = cur.fetchone()[0]
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Registry-Count fehlgeschlagen: %s", exc)
 
     indexer_stats["indexed"] = indexed_doc_count
 

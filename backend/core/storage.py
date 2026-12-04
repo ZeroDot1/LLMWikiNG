@@ -35,7 +35,7 @@ def _locked_write(path: Path):
         lock_path = path.with_suffix(".lock")
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            lock_file = open(lock_path, "w")
+            lock_file = open(lock_path, "w", encoding="utf-8")
             try:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             except OSError:
@@ -223,7 +223,7 @@ def create_mcp_key(user_id: str, name: str, allowed_tools: list[str] | None = No
         "name": name,
         "allowed_tools": allowed_tools or [],  # Leer = alle Tools erlaubt
         "active": True,
-        "created_at": datetime.now().isoformat(timespec="seconds"),
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "last_used": None,
     }
     data = _load_mcp_data()

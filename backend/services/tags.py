@@ -6,8 +6,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import unicodedata
 from collections import Counter
-from pathlib import Path
 
 import yaml
 from core.config import DATA_DIR, wiki_path
@@ -22,8 +22,6 @@ def normalize_tag(tag: str) -> str:
     """Normalisiert einen Tag: lowercase, Leerzeichen/Unterstriche → Bindestriche,
     entfernt alle Zeichen außer alphanumerisch, Bindestriche und Unicode-Buchstaben.
     """
-    import unicodedata
-
     tag = tag.strip().lower()
     if tag.startswith("#"):
         tag = tag[1:]

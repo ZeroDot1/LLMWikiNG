@@ -14,7 +14,7 @@ import os
 import re
 import sys
 import yaml
-from datetime import datetime, date
+from datetime import date
 from pathlib import Path
 
 # Projektstamm ermitteln (relativ zum Skript oder aus Umgebungsvariable)

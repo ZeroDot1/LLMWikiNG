@@ -105,7 +105,7 @@ def run_lint(wiki: str = "main") -> dict:
             continue
 
     for ref_slug, info in missing_map.items():
-        sources_list = sorted(list(info["sources"]))
+        sources_list = sorted(info["sources"])
         missing_pages.append({
             "slug": ref_slug,
             "title": info["title"],

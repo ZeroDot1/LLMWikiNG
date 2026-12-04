@@ -16,8 +16,6 @@ from pathlib import Path
 
 from core.config import wiki_path, DATA_DIR
 from core.config import slugify_wiki
-from services.wiki import get_all_wiki_pages
-from services.cache import get_cache
 
 log = logging.getLogger("llmwiking.sync")
 

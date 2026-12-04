@@ -13,7 +13,6 @@ lokal generierten API-Key (muss auf dem Remote-Server registriert sein).
 
 import asyncio
 import json
-import os
 import sys
 from pathlib import Path
 

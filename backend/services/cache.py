@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 
 class WikiCache:
@@ -37,7 +37,7 @@ class WikiCache:
         except OSError:
             return None
 
-    def get(self, key: str, directory: Path | None) -> Optional[Any]:
+    def get(self, key: str, directory: Path | None) -> Any | None:
         """Return an unexpired value belonging to the requested directory."""
         with self._lock:
             entry = self._store.get(key)

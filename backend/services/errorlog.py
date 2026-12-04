@@ -150,10 +150,11 @@ def install_global_hooks(loop: asyncio.AbstractEventLoop | None = None) -> None:
         except Exception:
             pass
 
-    try:
-        loop = loop or asyncio.get_event_loop()
-    except RuntimeError:
-        loop = None
+    if loop is None:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
     if loop is not None:
         try:
             loop.set_exception_handler(_loop_exc_handler)

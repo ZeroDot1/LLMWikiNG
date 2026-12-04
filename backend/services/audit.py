@@ -12,8 +12,8 @@ from __future__ import annotations
 import sqlite3
 import ipaddress
 import os
+from contextlib import closing
 from datetime import datetime
-from pathlib import Path
 from starlette.requests import Request
 from core.config import DATA_DIR, load_app_config
 
@@ -174,7 +174,7 @@ def init_db():
     if _db_initialized:
         return
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(AUDIT_DB) as conn:
+    with closing(sqlite3.connect(AUDIT_DB)) as conn, conn:
         conn.execute("PRAGMA journal_mode=WAL;")
         cursor = conn.cursor()
         cursor.execute("""
@@ -382,7 +382,7 @@ def get_category_stats() -> dict[str, int]:
     """Gibt die Anzahl der Logs pro Kategorie zurück."""
     try:
         init_db()
-        with sqlite3.connect(AUDIT_DB) as conn:
+        with closing(sqlite3.connect(AUDIT_DB)) as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT category, COUNT(*) FROM audit_logs GROUP BY category")
             rows = cursor.fetchall()
@@ -396,7 +396,7 @@ def get_total_count() -> int:
     """Gibt die Gesamtanzahl aller Audit-Logs zurück."""
     try:
         init_db()
-        with sqlite3.connect(AUDIT_DB) as conn:
+        with closing(sqlite3.connect(AUDIT_DB)) as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT COUNT(*) FROM audit_logs")
             total = cursor.fetchone()[0]

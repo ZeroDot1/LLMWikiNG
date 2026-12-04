@@ -10,10 +10,8 @@ from __future__ import annotations
 
 import asyncio
 import re
-from pathlib import Path
 
 from core.config import (
-    WIKI_DIR,
     RAW_DIR,
     EXPORT_DIR,
     BASE_PATH,

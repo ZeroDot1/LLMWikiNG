@@ -493,8 +493,9 @@ class TestMcpToolsOkfListPending:
 class TestMcpToolsOkfIngestText:
     """Tests fuer das okf_ingest_text Tool."""
 
-    def test_ingests_text(self, mcp_wiki: Path):
-        """Sollte Text ingesti koennen (via Mock)."""
+    @pytest.mark.asyncio
+    async def test_ingests_text(self, mcp_wiki: Path):
+        """Sollte Text ingestieren koennen (via Mock)."""
         import subprocess
         from api.routes.mcp import okf_ingest_text
 
@@ -510,14 +511,13 @@ class TestMcpToolsOkfIngestText:
                 return FakeResult()
             return original_run(cmd, **kwargs)
 
-        import api.routes.mcp as mcp_mod
         import services.sync as sync_mod
         original_do_sync = sync_mod.do_sync
         sync_mod.do_sync = lambda *a, **kw: None
 
         try:
             subprocess.run = mock_run
-            result = okf_ingest_text("Dies ist ein Test", wiki="main", title="Test-Page")
+            result = await okf_ingest_text("Dies ist ein Test", wiki="main", title="Test-Page")
             assert "erfolgreich ingesti" in result or "Fehler" in result
         finally:
             subprocess.run = original_run
@@ -837,10 +837,11 @@ class TestMcpToolsOkfDeleteApiKey:
 class TestMcpToolsOkfCheckUpdate:
     """Tests fuer das okf_check_update Tool."""
 
-    def test_shows_update_status(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_shows_update_status(self, mcp_wiki: Path):
         """Sollte Update-Status anzeigen."""
         from api.routes.mcp import okf_check_update
-        result = okf_check_update()
+        result = await okf_check_update()
         assert "Update-Status" in result
         assert "Lokale Version" in result
 
@@ -848,10 +849,11 @@ class TestMcpToolsOkfCheckUpdate:
 class TestMcpToolsOkfRunUpdate:
     """Tests fuer das okf_run_update Tool."""
 
-    def test_returns_error_without_script(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_returns_error_without_script(self, mcp_wiki: Path):
         """Sollte Fehler geben wenn update.sh fehlt."""
         from api.routes.mcp import okf_run_update
-        result = okf_run_update()
+        result = await okf_run_update()
         assert "nicht gefunden" in result
 
 

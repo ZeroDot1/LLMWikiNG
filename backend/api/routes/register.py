@@ -8,8 +8,7 @@ Generiert automatisch einen Default-API-Key für den neu registrierten Benutzer.
 """
 
 from fastapi import APIRouter, Request, HTTPException
-from fastapi.responses import RedirectResponse
-from core.config import BASE_PATH, load_app_config, save_app_config, APP_VERSION
+from core.config import BASE_PATH, load_app_config, save_app_config
 from core.storage import list_users, create_user, create_key
 from web import render, redirect
 

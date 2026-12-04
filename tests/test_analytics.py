@@ -92,7 +92,8 @@ class TestMcpAndMagmaStats:
         body = resp_wiki_stats.json()
         assert "magma" in body and "mcp" in body and "usage" in body
 
-        resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"}, cookies=auth_cookie)
+        client.cookies.update(auth_cookie)
+        resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"})
         assert resp_ui.status_code == 200
         assert "MCP-Nutzung" in resp_ui.text or "status.mcp_heading" in resp_ui.text
         assert "MAGMA Multi-Graph Statistiken" in resp_ui.text or "status.magma_heading" in resp_ui.text

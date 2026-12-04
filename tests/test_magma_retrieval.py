@@ -164,21 +164,21 @@ def test_api_graph_multi_and_search_magma(client, sample_api_keys, magma_wiki):
 
 
 def test_webui_search_and_graph_render_magma(client, auth_cookie, magma_wiki):
+    client.cookies.update(auth_cookie)
     resp_search = client.get(
         "/LLMWikiNG/search",
         params={"q": "Warum Transformatorfehler", "wiki": "main"},
-        cookies=auth_cookie,
     )
     assert resp_search.status_code == 200
     assert "MAGMA: WHY" in resp_search.text
     assert "MAGMA Multi-Graph Kontext" in resp_search.text
 
-    resp_graph = client.get("/LLMWikiNG/graph", params={"wiki": "main"}, cookies=auth_cookie)
+    resp_graph = client.get("/LLMWikiNG/graph", params={"wiki": "main"})
     assert resp_graph.status_code == 200
     assert 'data-relation="causal"' in resp_graph.text
     assert 'data-relation="temporal"' in resp_graph.text
 
-    resp_page = client.get("/LLMWikiNG/wiki/main/ursache-stromausfall", cookies=auth_cookie)
+    resp_page = client.get("/LLMWikiNG/wiki/main/ursache-stromausfall")
     assert resp_page.status_code == 200
     assert "MAGMA Multi-Graph Relationen" in resp_page.text
 
@@ -199,14 +199,15 @@ def test_temporal_window_relations_and_synthesis(magma_wiki):
 
 
 def test_wiki_all_aggregates_and_does_not_create_dummy_dir(client, auth_cookie, magma_wiki, tmp_project: Path):
-    resp_all = client.get("/LLMWikiNG/wiki/all/", cookies=auth_cookie)
+    client.cookies.update(auth_cookie)
+    resp_all = client.get("/LLMWikiNG/wiki/all/")
     assert resp_all.status_code == 200
     assert "MAGMA Multi-Graph-Sichten" in resp_all.text or "all_wikis.views_heading" in resp_all.text
     assert "Ursache Stromausfall" in resp_all.text
     assert "Notstrom Aktivierung" in resp_all.text
     assert not (tmp_project / "wikis" / "all").exists()
 
-    resp_all_page = client.get("/LLMWikiNG/wiki/all/ursache-stromausfall", cookies=auth_cookie)
+    resp_all_page = client.get("/LLMWikiNG/wiki/all/ursache-stromausfall")
     assert resp_all_page.status_code == 200
     assert "MAGMA Multi-Graph Relationen" in resp_all_page.text
 
@@ -241,7 +242,8 @@ def test_latent_entity_links_and_api_graph_magma(client, sample_api_keys, auth_c
     assert "ursache-stromausfall" in data["subgraph_node_ids"]
     assert "synthesized_context" in data and "Intent: WHY" in data["synthesized_context"]
 
-    resp_ui = client.get("/LLMWikiNG/graph", params={"wiki": "main"}, cookies=auth_cookie)
+    client.cookies.update(auth_cookie)
+    resp_ui = client.get("/LLMWikiNG/graph", params={"wiki": "main"})
     assert resp_ui.status_code == 200
     assert 'id="graph-magma-query"' in resp_ui.text
 
@@ -250,6 +252,6 @@ def test_latent_entity_links_and_api_graph_magma(client, sample_api_keys, auth_c
         "---\ntype: Concept\ntitle: Index Linker\n---\n# Index Linker\n\nZurueck zum [Index](./index.md).\n",
         encoding="utf-8",
     )
-    resp_idx_link = client.get("/LLMWikiNG/wiki/main/index-linker", cookies=auth_cookie)
+    resp_idx_link = client.get("/LLMWikiNG/wiki/main/index-linker")
     assert resp_idx_link.status_code == 200
     assert "Orphaned Links" not in resp_idx_link.text

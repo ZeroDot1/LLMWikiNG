@@ -76,7 +76,6 @@ import subprocess
 import yaml
 
 from core.config import (
-    BASE_PATH,
     RAW_DIR,
     EXPORT_DIR,
     PROJECT_ROOT,
@@ -89,7 +88,6 @@ from core.config import (
     delete_wiki,
     load_app_config,
     APP_VERSION,
-    ENABLE_MCP_SERVER,
 )
 from services.wiki import (
     get_all_wiki_pages,
@@ -97,14 +95,13 @@ from services.wiki import (
     extract_links_from_content,
     get_wiki_stats,
     slugify_german,
-    run_sync_async,
     suggest_tags_from_content,
 )
 from services.search import local_search, matrix_search
-from services.sync import do_sync, do_sync_async, append_okf_log, request_sync_background
+from services.sync import do_sync, append_okf_log, request_sync_background
 from services.lint import run_lint
 from services.graph import build_graph_data
-from services.tags import build_tag_index, list_all_tags, get_tag_cloud, get_pages_by_tag, get_all_tags_aggregated
+from services.tags import list_all_tags
 from services.okf import OKF_VERSION, validate_concept
 from services.quality import find_similar_pages, record_usage, stamp_source_fingerprints
 

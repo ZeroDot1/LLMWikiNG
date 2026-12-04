@@ -13,7 +13,7 @@
    script consumers (e.g. prompt_editor.html).
    ========================================================================== */
 
-const rxStrings = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
+const rxStrings = /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g;
 const rxNumbers = /\b\d+(\.\d+)?\b/g;
 
 const languages = {
@@ -92,7 +92,26 @@ const languages = {
         { type: 'string', regex: rxStrings },
         { type: 'keyword', regex: /\b(SELECT|FROM|WHERE|INSERT|INTO|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|ADD|INDEX|JOIN|INNER|LEFT|RIGHT|FULL|ON|GROUP|BY|ORDER|HAVING|LIMIT|UNION|ALL|AND|OR|NOT|IN|LIKE|BETWEEN|IS|NULL|TRUE|FALSE)\b/gi },
         { type: 'number', regex: rxNumbers }
-    ]
+    ],
+    yaml: [
+        { type: 'comment', regex: /#.*/g },
+        { type: 'string', regex: rxStrings },
+        { type: 'property', regex: /^[ \t-]*[a-zA-Z0-9_.-]+(?=\s*:)/gm },
+        { type: 'keyword', regex: /\b(true|false|null|yes|no)\b/gi },
+        { type: 'number', regex: rxNumbers }
+    ],
+    yml: 'yaml',
+    dockerfile: [
+        { type: 'comment', regex: /#.*/g },
+        { type: 'string', regex: rxStrings },
+        { type: 'keyword', regex: /^\s*(FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\b/gmi }
+    ],
+    markdown: [
+        { type: 'keyword', regex: /^#{1,6}\s+.*$/gm },
+        { type: 'string', regex: /`[^`]+`/g },
+        { type: 'decorator', regex: /\[[^\]]+\]\([^)]+\)/g }
+    ],
+    md: 'markdown'
 };
 
 const GENERIC_RULES = [
@@ -180,12 +199,45 @@ export function highlightCode(code, lang) {
  * inside). This is the fallback path for editor previews and dynamically
  * injected content.
  */
+function _attachCopyButton(pre) {
+    if (!pre || pre.dataset.hlCopyAttached) return;
+    pre.dataset.hlCopyAttached = '1';
+    const wrapper = pre.closest('.codehilite') || pre;
+    if (getComputedStyle(wrapper).position === 'static') {
+        wrapper.style.position = 'relative';
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Copy';
+    btn.className = 'hl-copy-btn';
+    btn.style.cssText = 'position:absolute;top:6px;right:8px;font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.65);color:#e2e8f0;cursor:pointer;z-index:5;opacity:0.8;';
+    btn.addEventListener('click', async () => {
+        const text = pre.textContent || '';
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+            }
+            btn.textContent = 'Copied!';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        } catch (e) {
+            btn.textContent = 'Error';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+        }
+    });
+    wrapper.appendChild(btn);
+}
+
 export function highlightAllPending(root = document) {
     const blocks = root.querySelectorAll('pre > code, pre code, pre:not(:has(code))');
     blocks.forEach(codeEl => {
         const pre = codeEl.closest('pre');
-        // Skip blocks already processed by the server (codehilite) or by us
-        if (codeEl.classList.contains('hl-processed') || (pre && (pre.classList.contains('codehilite') || pre.classList.contains('hl-processed')))) {
+        if (pre) _attachCopyButton(pre);
+        // Preserve server-side Pygments (.codehilite) or already-processed blocks
+        if (
+            codeEl.classList.contains('hl-processed') ||
+            codeEl.closest('.codehilite') ||
+            (pre && (pre.classList.contains('codehilite') || pre.classList.contains('hl-processed')))
+        ) {
             return;
         }
         

@@ -56,9 +56,12 @@
 {% endif %}
 
 {% if query %}
-    <h2 class="text-lg mb-3 text-text-secondary">
-        {{ _('search.results_for') }} „<strong class="text-primary">{{ query }}</strong>“
-        {% if results %}<span class="text-sm font-normal text-text-muted ml-2">({{ results|length }} {{ _('search.hits') }})</span>{% endif %}
+    <h2 class="text-lg mb-3 text-text-secondary flex flex-wrap items-center gap-2">
+        <span>{{ _('search.results_for') }} „<strong class="text-primary">{{ query }}</strong>“</span>
+        {% if results %}<span class="text-sm font-normal text-text-muted">({{ results|length }} {{ _('search.hits') }})</span>{% endif %}
+        {% if magma_intent %}
+        <span class="text-xs font-mono bg-primary-subtle text-primary border border-primary/20 rounded-full px-2.5 py-0.5" title="MAGMA Query Intent">MAGMA: {{ magma_intent }}</span>
+        {% endif %}
     </h2>
 {% endif %}
 
@@ -106,6 +109,38 @@
         </li>
     {% endfor %}
     </ul>
+
+    {% if magma_neighbors %}
+    <div class="mt-6 rounded-xl border border-border bg-bg-sunken p-4 shadow-sm" id="magma-context-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h3 class="text-sm font-semibold text-text flex items-center gap-2">
+                <span>MAGMA Multi-Graph Kontext</span>
+                {% if magma_intent %}<span class="text-xs font-mono bg-primary-subtle text-primary rounded-full px-2 py-0.5">{{ magma_intent }}</span>{% endif %}
+            </h3>
+            {% if magma_weights %}
+            <div class="text-xs font-mono text-text-muted flex flex-wrap gap-2">
+                {% for rel, w in magma_weights.items() %}
+                <span>{{ rel }}: {{ "%.0f"|format(w * 100) }}%</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        <ul class="space-y-2">
+            {% for nb in magma_neighbors %}
+            <li class="rounded-lg border border-border bg-surface px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div class="flex items-center gap-2">
+                    <a href="{{ nb.url or (base_path + '/wiki/' + (nb.wiki or wiki) + '/' + nb.slug) }}" class="font-medium text-primary no-underline hover:underline">{{ nb.title }}</a>
+                    {% if nb.wiki %}<span class="text-xs font-mono text-text-muted bg-bg-sunken border border-border rounded-full px-2 py-0.5">{{ nb.wiki }}</span>{% endif %}
+                </div>
+                <div class="flex items-center gap-2 text-xs font-mono text-text-muted">
+                    {% if nb.relation_paths %}<span>{{ nb.relation_paths[0] }}</span>{% endif %}
+                    <span class="bg-primary-subtle text-primary rounded-full px-2 py-0.5">{{ nb.graph_score }}</span>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
     
     <script type="module" src="{{ base_path }}/static/js/search.js"></script>
 {% elif query %}

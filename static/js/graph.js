@@ -14,10 +14,11 @@
 import { GraphEngine } from "./graph-engine.js";
 
 const BASE_PATH = window.BASE_PATH || "";
-let engine      = null;
-let _allNodes   = [];   // vollständige Node-Liste für Suche/Filter
-let _allEdges   = [];   // vollständige Edge-Liste
-let _currentTag = "";   // aktiver Tag-Filter ("" = alle)
+let engine           = null;
+let _allNodes        = [];   // vollständige Node-Liste für Suche/Filter
+let _allEdges        = [];   // vollständige Edge-Liste
+let _currentTag      = "";   // aktiver Tag-Filter ("" = alle)
+let _currentRelation = "";   // aktive MAGMA-Relation ("" = alle)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Öffentliche API (aufgerufen aus graph.html)
@@ -133,29 +134,70 @@ function buildTagBar(nodes) {
   }
 
   bar.classList.add("is-visible");
-  bar.querySelectorAll(".graph-tag-btn").forEach(btn => {
+  bar.querySelectorAll(".graph-tag-btn:not(.graph-rel-btn)").forEach(btn => {
     btn.addEventListener("click", () => applyTagFilter(btn.dataset.tag));
   });
 }
 
-function applyTagFilter(tag) {
-  _currentTag = tag;
-  document.querySelectorAll(".graph-tag-btn").forEach(b => {
-    b.classList.toggle("is-active", b.dataset.tag === tag);
-  });
+function _temporalEdgesForNodes(nodes) {
+  const sorted = nodes
+    .filter(n => n.timestamp)
+    .slice()
+    .sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp)));
+  const edges = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    edges.push({
+      from: sorted[i].id,
+      to: sorted[i + 1].id,
+      relation: "temporal",
+      color: "#10b981",
+      title: `${sorted[i].timestamp} → ${sorted[i + 1].timestamp}`,
+    });
+  }
+  return edges;
+}
 
-  const filteredNodes = tag
-    ? _allNodes.filter(n => n.group === `tag-${tag}` || n.group === "page")
+function renderFilteredGraph() {
+  const filteredNodes = _currentTag
+    ? _allNodes.filter(n => n.group === `tag-${_currentTag}` || n.group === "page")
     : _allNodes;
   const visibleIds = new Set(filteredNodes.map(n => n.id));
-  const filteredEdges = tag
-    ? _allEdges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to))
-    : _allEdges;
+  const baseEdges = _currentRelation === "temporal"
+    ? _temporalEdgesForNodes(filteredNodes)
+    : _allEdges.filter(e => !_currentRelation || (e.relation || "entity") === _currentRelation);
+  const filteredEdges = baseEdges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to));
 
-  engine?.setData({ nodes: filteredNodes, edges: filteredEdges, total_nodes: filteredNodes.length, total_pages: 1, page: 0, page_size: filteredNodes.length });
+  engine?.setData({
+    nodes: filteredNodes,
+    edges: filteredEdges,
+    total_nodes: filteredNodes.length,
+    total_pages: 1,
+    page: 0,
+    page_size: filteredNodes.length,
+  });
   updateStatsOverlay(filteredNodes.length, filteredEdges.length, null);
   closeDetailPanel();
   clearSearch();
+}
+
+function applyTagFilter(tag) {
+  _currentTag = tag;
+  document.querySelectorAll(".graph-tag-btn:not(.graph-rel-btn)").forEach(b => {
+    b.classList.toggle("is-active", b.dataset.tag === tag);
+  });
+  renderFilteredGraph();
+}
+
+function initRelationBar() {
+  document.querySelectorAll(".graph-rel-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      _currentRelation = btn.dataset.relation || "";
+      document.querySelectorAll(".graph-rel-btn").forEach(b => {
+        b.classList.toggle("is-active", (b.dataset.relation || "") === _currentRelation);
+      });
+      renderFilteredGraph();
+    });
+  });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -221,7 +263,11 @@ function openDetailPanel(nodeId) {
   const linkEl    = document.getElementById("graph-detail-link");
 
   if (titleEl) titleEl.textContent = node.label || node.id;
-  if (groupEl) groupEl.textContent = node.group || "page";
+  if (groupEl) {
+    const parts = [node.type || node.group || "page"];
+    if (node.timestamp) parts.push(node.timestamp);
+    groupEl.textContent = parts.join(" · ");
+  }
   if (connEl)  connEl.textContent  = engine.adjacency.get(nodeId)?.size ?? 0;
   if (linkEl)  linkEl.href         = node.url || "#";
 
@@ -431,6 +477,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // UI-Module initialisieren
   initWikiSwitcher();
+  initRelationBar();
   initSearch();
   initZoomButtons();
   initFullscreen();

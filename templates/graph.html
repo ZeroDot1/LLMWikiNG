@@ -56,6 +56,16 @@
     </button>
 </div>
 
+{# ── MAGMA Multi-Graph-Sichten ────────────────────────────────────────────── #}
+<div id="graph-relation-bar" class="graph-tag-bar is-visible" aria-label="MAGMA Relation Views">
+    <span class="graph-tag-label">MAGMA:</span>
+    <button data-relation="" class="graph-tag-btn graph-rel-btn is-active">{{ _('graph.filter_all') }}</button>
+    <button data-relation="causal" class="graph-tag-btn graph-rel-btn">Causal</button>
+    <button data-relation="entity" class="graph-tag-btn graph-rel-btn">Entity</button>
+    <button data-relation="semantic" class="graph-tag-btn graph-rel-btn">Semantic</button>
+    <button data-relation="temporal" class="graph-tag-btn graph-rel-btn">Temporal</button>
+</div>
+
 {# ── Graph-Canvas + Stats-Overlay ─────────────────────────────────────────── #}
 <div id="graph-container" class="graph-container" data-wiki="{{ wiki }}" data-hint="{{ _('graph.double_click_hint') }}">
 

@@ -156,3 +156,19 @@ def test_api_graph_multi_and_search_magma(client, sample_api_keys, magma_wiki):
     data_search = resp_search.json()
     assert "magma" in data_search
     assert data_search["magma"]["intent"] == "WHY"
+
+
+def test_webui_search_and_graph_render_magma(client, auth_cookie, magma_wiki):
+    resp_search = client.get(
+        "/LLMWikiNG/search",
+        params={"q": "Warum Transformatorfehler", "wiki": "main"},
+        cookies=auth_cookie,
+    )
+    assert resp_search.status_code == 200
+    assert "MAGMA: WHY" in resp_search.text
+    assert "MAGMA Multi-Graph Kontext" in resp_search.text
+
+    resp_graph = client.get("/LLMWikiNG/graph", params={"wiki": "main"}, cookies=auth_cookie)
+    assert resp_graph.status_code == 200
+    assert 'data-relation="causal"' in resp_graph.text
+    assert 'data-relation="temporal"' in resp_graph.text

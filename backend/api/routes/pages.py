@@ -1157,8 +1157,19 @@ async def search(request: Request):
                 error = search_result["error"]
 
 
+        magma_fallback: dict | None = None
         if not error:
-            for r in search_result.get("results", []):
+            raw_hits = search_result.get("results", [])
+            if not raw_hits:
+                try:
+                    from services.magma_retrieval import adaptive_graph_retrieve
+                    magma_fallback = await asyncio.to_thread(
+                        adaptive_graph_retrieve, query, wiki, 30, 2
+                    )
+                    raw_hits = magma_fallback.get("results", [])
+                except Exception:
+                    raw_hits = []
+            for r in raw_hits:
                 # Tag-Filter anwenden (Kandidaten-Set aus Pre-Filter oder per Lookup)
                 if candidate_slugs is not None:
                     if r["slug"] not in candidate_slugs:
@@ -1169,8 +1180,8 @@ async def search(request: Request):
                     norm_r_tags = [_norm_tag(t) for t in r_tags]
                     if not all(ft in norm_r_tags for ft in active_tag_filters):
                         continue
-                r["title_html"] = _highlight_text(r["title"], query)
-                r["snippet_html"] = _highlight_text(r["snippet"], query)
+                r["title_html"] = _highlight_text(r.get("title", r.get("slug", "")), query)
+                r["snippet_html"] = _highlight_text(r.get("snippet", ""), query)
                 results.append(r)
 
         if not results and page_count > 0 and sync_needed_flag:
@@ -1217,6 +1228,26 @@ async def search(request: Request):
     available_tags = _list_tags(wiki) if wiki != "all" else []
     _tag_filter = tag_filter or ""
 
+    magma_intent = None
+    magma_neighbors: list[dict] = []
+    magma_weights: dict[str, float] = {}
+    if query and results:
+        if magma_fallback is not None:
+            magma_intent = magma_fallback.get("intent")
+            magma_neighbors = magma_fallback.get("neighbors", [])
+            magma_weights = magma_fallback.get("weights", {})
+        else:
+            try:
+                from services.magma_retrieval import adaptive_graph_retrieve
+                magma_data = await asyncio.to_thread(
+                    adaptive_graph_retrieve, query, wiki, 10, 2, results
+                )
+                magma_intent = magma_data.get("intent")
+                magma_neighbors = magma_data.get("neighbors", [])
+                magma_weights = magma_data.get("weights", {})
+            except Exception:
+                pass
+
     return render(
         request, "search.html",
         active_page="search", wiki=wiki, wikis=list_wikis(),
@@ -1227,6 +1258,9 @@ async def search(request: Request):
         available_tags=available_tags, tag_filter=_tag_filter,
         include_raw=include_raw,
         search_time_ms=search_time_ms, shards_queried=shards_queried,
+        magma_intent=magma_intent,
+        magma_neighbors=magma_neighbors,
+        magma_weights=magma_weights,
     )
 
 

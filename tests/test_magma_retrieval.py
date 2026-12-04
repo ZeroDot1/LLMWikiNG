@@ -244,3 +244,12 @@ def test_latent_entity_links_and_api_graph_magma(client, sample_api_keys, auth_c
     resp_ui = client.get("/LLMWikiNG/graph", params={"wiki": "main"}, cookies=auth_cookie)
     assert resp_ui.status_code == 200
     assert 'id="graph-magma-query"' in resp_ui.text
+
+    # Linking to system page index.md must not be flagged as an orphaned link
+    (magma_wiki / "index-linker.md").write_text(
+        "---\ntype: Concept\ntitle: Index Linker\n---\n# Index Linker\n\nZurueck zum [Index](./index.md).\n",
+        encoding="utf-8",
+    )
+    resp_idx_link = client.get("/LLMWikiNG/wiki/main/index-linker", cookies=auth_cookie)
+    assert resp_idx_link.status_code == 200
+    assert "Orphaned Links" not in resp_idx_link.text

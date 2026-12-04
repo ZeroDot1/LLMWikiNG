@@ -432,6 +432,10 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     record_usage(wiki_name, page_name, "web")
 
     all_page_slugs = {p["slug"] for p in get_all_wiki_pages(wiki_name)}
+    wiki_root = wiki_path(wiki_name, create=False)
+    for sys_slug in ("index", "log", "ingestlater"):
+        if (wiki_root / f"{sys_slug}.md").exists():
+            all_page_slugs.add(sys_slug)
     wikilinks_slugs = set(extract_links_from_content(data["content"]))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
 

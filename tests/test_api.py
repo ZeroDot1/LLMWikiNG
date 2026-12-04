@@ -637,6 +637,23 @@ class TestGraphApi:
         )
         assert resp.status_code == 200
 
+    def test_graph_tda(self, api_env):
+        tmp_path, admin_key, _, client = api_env
+        slug = _create_test_wiki(client, tmp_path, "graph-tda")
+        (tmp_path / "wikis" / slug / "note.md").write_text(
+            "---\ntype: Concept\ntitle: Note\n---\n# Note\n", encoding="utf-8"
+        )
+        resp = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{slug}/graph/tda",
+            headers={"X-API-Key": admin_key},
+        )
+
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["betti_0"] == 1
+        assert data["betti_1_graph"] == 0
+        assert data["betti_1_clique"] == 0
+
 
 # H. STATS & LINT API
 

@@ -18,6 +18,13 @@ from services.tags import extract_tags
 from services.wiki import get_all_wiki_pages
 from services.cache import get_cache
 
+_MAX_CLIQUE_TRIANGLES = 2_000
+_MAX_CLIQUE_TETRAHEDRA = 2_000
+
+
+class _CliqueComplexTooLarge(Exception):
+    """The exact clique complex exceeds the bounded homology workload."""
+
 
 def build_graph_data(wiki: str = "main") -> dict:
     """Liefert Knoten und Kanten des Wikis für vis.js.
@@ -353,18 +360,21 @@ def _clique_homology_counts(
     adj: dict[int, set[int]],
 ) -> tuple[int, int, int, int, list[tuple[int, int, int]], list[tuple[int, int, int, int]]]:
     """Berechnet Dreiecke, Tetraeder sowie Betti-1/Betti-2 im Cliquen-Komplex über GF(2)."""
-    triangles = [
-        (a, b, c)
-        for a, b in undir_edges
-        for c in (adj[a] & adj[b])
-        if c > b
-    ]
-    tetrahedra = [
-        (a, b, c, d)
-        for a, b, c in triangles
-        for d in (adj[a] & adj[b] & adj[c])
-        if d > c
-    ]
+    triangles: list[tuple[int, int, int]] = []
+    for a, b in undir_edges:
+        for c in adj[a] & adj[b]:
+            if c > b:
+                triangles.append((a, b, c))
+                if len(triangles) > _MAX_CLIQUE_TRIANGLES:
+                    raise _CliqueComplexTooLarge
+
+    tetrahedra: list[tuple[int, int, int, int]] = []
+    for a, b, c in triangles:
+        for d in adj[a] & adj[b] & adj[c]:
+            if d > c:
+                tetrahedra.append((a, b, c, d))
+                if len(tetrahedra) > _MAX_CLIQUE_TETRAHEDRA:
+                    raise _CliqueComplexTooLarge
     r1 = _gf2_rank([(1 << a) | (1 << b) for a, b in undir_edges])
     edge_idx = {e: i for i, e in enumerate(undir_edges)}
     r2 = _gf2_rank([
@@ -471,19 +481,24 @@ def analyze_graph_tda(wiki: str = "main", graph: dict | None = None) -> dict:
     betti_1_graph = max(0, e_count - v_count + components)
 
     exact_homology = v_count <= 250 and e_count <= 3000
-    triangles = 0
-    tetrahedra = 0
+    triangles: int | None = None
+    tetrahedra: int | None = None
     betti_1_clique: int | None = None
     betti_2_clique: int | None = None
     hollow_sphere_nodes: list[str] = []
 
     if exact_homology and v_count > 0:
-        triangles, tetrahedra, betti_1_clique, betti_2_clique, _, _ = _clique_homology_counts(
-            v_count, undir_edges, adj
-        )
-        if betti_2_clique > 0:
-            hollow_idxs = _find_minimal_hollow_sphere(set(range(v_count)), undir_edges, adj)
-            hollow_sphere_nodes = [node_ids[i] for i in hollow_idxs]
+        try:
+            triangles, tetrahedra, betti_1_clique, betti_2_clique, _, _ = _clique_homology_counts(
+                v_count, undir_edges, adj
+            )
+            if betti_2_clique > 0:
+                hollow_idxs = _find_minimal_hollow_sphere(set(range(v_count)), undir_edges, adj)
+                hollow_sphere_nodes = [node_ids[i] for i in hollow_idxs]
+        except _CliqueComplexTooLarge:
+            exact_homology = False
+    elif exact_homology:
+        triangles = tetrahedra = betti_1_clique = betti_2_clique = 0
 
     return {
         "nodes": v_count,

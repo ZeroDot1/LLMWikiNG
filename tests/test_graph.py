@@ -88,6 +88,11 @@ class TestGraphTDAAndWikiLinks:
         assert tda["nodes"] == 0
         assert tda["betti_0"] == 0
         assert tda["betti_1_graph"] == 0
+        assert tda["betti_1_clique"] == 0
+        assert tda["betti_2_clique"] == 0
+        assert tda["triangles"] == 0
+        assert tda["tetrahedra"] == 0
+        assert tda["exact_homology"] is True
         assert tda["density"] == 0.0
 
     def test_disconnected_and_ring_betti_numbers(self):
@@ -144,6 +149,26 @@ class TestGraphTDAAndWikiLinks:
         )
         assert tda_filled["betti_2_clique"] == 0
         assert tda_filled["hollow_sphere_nodes"] == []
+
+    def test_dense_graph_skips_unbounded_clique_homology(self):
+        from services.graph import analyze_graph_tda
+
+        # 18-clique has over 2,000 tetrahedra, but remains below the old node/edge limits.
+        vertices = [f"n{i}" for i in range(18)]
+        edges = [
+            {"from": vertices[i], "to": vertices[j]}
+            for i in range(len(vertices))
+            for j in range(i + 1, len(vertices))
+        ]
+        tda = analyze_graph_tda(graph={"nodes": [{"id": v} for v in vertices], "edges": edges})
+
+        assert tda["betti_0"] == 1
+        assert tda["betti_1_graph"] == len(edges) - len(vertices) + 1
+        assert tda["exact_homology"] is False
+        assert tda["betti_1_clique"] is None
+        assert tda["betti_2_clique"] is None
+        assert tda["triangles"] is None
+        assert tda["tetrahedra"] is None
 
     def test_wikilink_edges_extracted(self, tmp_project):
         from core.config import wiki_path

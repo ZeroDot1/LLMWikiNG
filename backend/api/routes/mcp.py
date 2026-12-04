@@ -1069,21 +1069,20 @@ okf_version: "0.2"
                 f"(Wiki: {r.get('wiki', wiki)})\n"
                 f"   {r.get('snippet', '')[:150]}...\n"
             )
-        if wiki != "all":
-            try:
-                from services.magma_retrieval import adaptive_graph_retrieve
-                magma = adaptive_graph_retrieve(query.strip(), wiki, limit=10, anchor_results=results)
-                neighbors = magma.get("neighbors", [])
-                if neighbors:
-                    lines.append(f"\n## MAGMA-Kontext (Intent: {magma['intent']})\n")
-                    for nb in neighbors[:5]:
-                        paths = ", ".join(nb.get("relation_paths", [])[:2])
-                        lines.append(
-                            f"- [{nb['title']}](./{nb['slug']}.md) "
-                            f"(Score: {nb.get('graph_score', 0)}, Pfad: `{paths}`)"
-                        )
-            except Exception:
-                pass
+        try:
+            from services.magma_retrieval import adaptive_graph_retrieve
+            magma = adaptive_graph_retrieve(query.strip(), wiki, limit=10, hops=2, anchor_results=results)
+            neighbors = magma.get("neighbors", [])
+            if neighbors:
+                lines.append(f"\n## MAGMA-Kontext (Intent: {magma['intent']})\n")
+                for nb in neighbors[:5]:
+                    paths = ", ".join(nb.get("relation_paths", [])[:2])
+                    lines.append(
+                        f"- [{nb['title']}](./{nb['slug']}.md) "
+                        f"(Score: {nb.get('graph_score', 0)}, Pfad: `{paths}`)"
+                    )
+        except Exception:
+            pass
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -1102,6 +1101,18 @@ okf_version: "0.2"
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
         result = await matrix_search(query.strip(), wiki=wikis, num_results=limit)
+        try:
+            from services.magma_retrieval import adaptive_graph_retrieve
+            hits = result.get("results", [])
+            if hits:
+                magma = await asyncio.to_thread(
+                    adaptive_graph_retrieve, query.strip(), wikis, limit, 2, hits
+                )
+                result = dict(result)
+                result["magma_intent"] = magma.get("intent")
+                result["magma_neighbors"] = magma.get("neighbors", [])
+        except Exception:
+            pass
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()
@@ -1113,6 +1124,7 @@ okf_version: "0.2"
         content: str = "",
         tags: str = "",
         md_path: str = "",
+        wiki: str = "",
     ) -> str:
 
 
@@ -1125,10 +1137,12 @@ okf_version: "0.2"
             content: Markdown-Inhalt.
             tags: Komma-getrennte Tags.
             md_path: Relativer Markdown-Pfad im Wiki (optional).
+            wiki: Alias fuer wiki_id.
 
         Returns:
             Bestaetigung oder Fehlermeldung.
         """
+        target_wiki = wiki.strip() if wiki and wiki_id == "main" else wiki_id
         if not doc_id or not content:
             return "doc_id und content sind erforderlich."
         try:
@@ -1138,7 +1152,7 @@ okf_version: "0.2"
             await indexer.start()
             try:
                 indexer.index_document(
-                    wiki_id=wiki_id,
+                    wiki_id=target_wiki,
                     doc_id=doc_id,
                     title=title,
                     content=content,
@@ -1151,7 +1165,7 @@ okf_version: "0.2"
             return (
 
 
-                f"Dokument '{doc_id}' in Wiki '{wiki_id}' erfolgreich "
+                f"Dokument '{doc_id}' in Wiki '{target_wiki}' erfolgreich "
                 f"in den Matrix-Index eingereiht."
             )
         except Exception as e:

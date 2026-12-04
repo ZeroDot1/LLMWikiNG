@@ -37,7 +37,7 @@ from core.storage import (
 from services.wiki import get_all_wiki_pages, get_wiki_stats, read_wiki_file, get_pending_files, slugify_german, run_ingest_async, run_sync_async
 from services.search import local_search, matrix_search
 
-from services.graph import build_graph_data, build_graph_data_paginated
+from services.graph import build_graph_data, build_graph_data_paginated, build_multi_graph
 from services.lint import run_lint
 from services.tags import list_all_tags, get_pages_by_tag, get_all_tags_aggregated
 from services.editor import ensure_okf_frontmatter
@@ -229,6 +229,14 @@ def api_graph(wiki: str, user: dict = Depends(get_api_user)):
     return build_graph_data(wiki)
 
 
+@router.get("/wikis/{wiki}/graph/multi")
+def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
+    """Liefert die 4 orthogonalen MAGMA-Graph-Sichten (temporal, causal, entity, semantic)."""
+    if wiki != "all":
+        _wiki_or_404(wiki)
+    return build_multi_graph("__all__" if wiki == "all" else wiki)
+
+
 @router.get("/wikis/{wiki}/graph/paginated")
 def api_graph_paginated(
     wiki: str,
@@ -294,13 +302,23 @@ async def api_tags(wiki: str, tag: str = "", user: dict = Depends(get_api_user))
 
 
 @router.get("/search")
-async def api_search(request: Request, q: str = "", wiki: str = "main", user: dict = Depends(get_api_user)):
+async def api_search(
+    request: Request,
+    q: str = "",
+    wiki: str = "main",
+    magma: bool = False,
+    user: dict = Depends(get_api_user),
+):
     if wiki != "all":
         _wiki_or_404(wiki)
     if not q:
         return {"query": q, "results": [], "local": []}
     result = await matrix_search(q, wiki)
     local = await asyncio.to_thread(local_search, q, wiki)
+    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    if magma:
+        from services.magma_retrieval import adaptive_hybrid_retrieve
+        payload["magma"] = await adaptive_hybrid_retrieve(q, wiki)
     try:
         from services.audit import log_action
 
@@ -313,7 +331,7 @@ async def api_search(request: Request, q: str = "", wiki: str = "main", user: di
         )
     except Exception:
         pass
-    return {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    return payload
 
 
 @router.get("/wikis/{wiki}/search")
@@ -321,6 +339,7 @@ async def api_wiki_search(
     request: Request,
     wiki: str,
     q: str = "",
+    magma: bool = False,
     user: dict = Depends(get_api_user),
 ):
     """Wiki-spezifische Suche (Alias für GET /search?wiki=…)."""
@@ -329,6 +348,10 @@ async def api_wiki_search(
         return {"query": q, "wiki": wiki, "results": [], "local": []}
     result = await matrix_search(q, wiki)
     local = local_search(q, wiki)
+    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    if magma:
+        from services.magma_retrieval import adaptive_hybrid_retrieve
+        payload["magma"] = await adaptive_hybrid_retrieve(q, wiki)
     try:
         from services.audit import log_action
 
@@ -341,7 +364,7 @@ async def api_wiki_search(
         )
     except Exception:
         pass
-    return {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    return payload
 
 
 @router.post("/wikis/{wiki}/sync")

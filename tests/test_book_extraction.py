@@ -3,6 +3,7 @@
 import re
 import subprocess
 import sys
+import os
 from pathlib import Path
 
 
@@ -39,3 +40,17 @@ def test_epub_extraction_respects_spine_and_readable_paragraphs(tmp_path):
     assert "Text with tabs and letters." in result.stdout
     assert "\\n" not in result.stdout
     assert "\n\n" in result.stdout
+
+
+def test_ingest_cleaning_treats_quoted_titles_as_data(tmp_path):
+    script_path = Path(__file__).resolve().parents[1] / "wiki.sh"
+    script = script_path.read_text()
+    cleaning = re.search(r'    CLEANED_TEXT=\$\(python3.*?2>/dev/null\)', script, re.S)
+    assert cleaning is not None
+    title = "Book '''; raise RuntimeError('title interpreted as code'); #"
+    env = dict(os.environ, PROJECT_ROOT=str(script_path.parent), PAGE_TITLE=title,
+               SOURCE_TEXT="# Book\n\nA readable paragraph.")
+    env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env["PATH"]
+    result = subprocess.run(["bash", "-euc", cleaning.group(0) + '\nprintf "%s" "$CLEANED_TEXT"'],
+                            env=env, capture_output=True, text=True, check=True)
+    assert "A readable paragraph." in result.stdout

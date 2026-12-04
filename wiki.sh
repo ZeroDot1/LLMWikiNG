@@ -455,13 +455,14 @@ PY
     # Entfernt Navigation/Menü-Reste und repariert durch Zeilenumbrüche
     # zerrissene Markdown-URLs, damit die Seite menschenlesbar wird.
     local CLEANED_TEXT
-    CLEANED_TEXT=$(python3 -c "
-import sys, json
-sys.path.insert(0, '$PROJECT_ROOT/backend')
+    CLEANED_TEXT=$(python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "backend"))
 from services.wiki import clean_ingest_content
 text = sys.stdin.read()
-print(clean_ingest_content(text, '''$PAGE_TITLE'''))
-" <<< "$SOURCE_TEXT" 2>/dev/null)
+print(clean_ingest_content(text, sys.argv[2]))
+' "${PROJECT_ROOT:-$PWD}" "$PAGE_TITLE" <<< "$SOURCE_TEXT" 2>/dev/null)
 
     if [ -n "$CLEANED_TEXT" ]; then
         SOURCE_TEXT="$CLEANED_TEXT"
@@ -508,10 +509,12 @@ print(clean_ingest_content(text, '''$PAGE_TITLE'''))
     # Hinweis: "Original-Inhalt" nutzt den bereinigten Text (SOURCE_TEXT),
     # nicht die ungefilterte Quelldatei, damit Navigation/Scrape-Artefakte
     # und zerrissene URLs entfernt sind.
+    local YAML_TITLE
+    YAML_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$PAGE_TITLE")
     cat > "$PAGE_FILE" <<-PAGEEOF
 ---
 type: Concept
-title: "$PAGE_TITLE"
+title: $YAML_TITLE
 description: "Ingested source from $RAW_NAME"
 resource: "file://raw/$RAW_NAME"
 $TAGS_LINE

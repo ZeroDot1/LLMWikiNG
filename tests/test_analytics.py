@@ -96,3 +96,31 @@ class TestMcpAndMagmaStats:
         assert resp_ui.status_code == 200
         assert "MCP-Nutzung" in resp_ui.text
         assert "MAGMA Multi-Graph Statistiken" in resp_ui.text
+
+    def test_multiline_yaml_tags_in_analytics_and_graph(self, tmp_project):
+        from services.analytics import get_wiki_analytics
+        from services.graph import build_graph_data
+
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "alpha.md").write_text(
+            "---\ntype: Concept\ntitle: Alpha\ntags:\n- magma\n- graph\n---\n# Alpha\n",
+            encoding="utf-8",
+        )
+        (wiki_root / "beta.md").write_text(
+            "---\ntype: Concept\ntitle: Beta\ntags:\n- magma\n---\n# Beta\n",
+            encoding="utf-8",
+        )
+
+        analytics = get_wiki_analytics("main")
+        top_tags = dict(analytics["top_tags"])
+        assert top_tags.get("magma") == 2
+        assert top_tags.get("graph") == 1
+
+        graph = build_graph_data("main")
+        node_groups = {n["id"]: n["group"] for n in graph["nodes"]}
+        assert node_groups["alpha"] == "tag-magma"
+        assert node_groups["beta"] == "tag-magma"
+        assert any(
+            e.get("relation") == "semantic" and {e["from"], e["to"]} == {"alpha", "beta"}
+            for e in graph["edges"]
+        )

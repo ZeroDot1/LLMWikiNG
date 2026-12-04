@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 
 from core.config import WIKI_DIR, BASE_PATH, wiki_path, list_wikis
+from services.tags import extract_tags
 from services.wiki import get_all_wiki_pages
 from services.cache import get_cache
 
@@ -117,14 +118,12 @@ def _build_graph_uncached(wiki: str) -> dict:
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
                 fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
+                tags = extract_tags(content)
+                if tags:
+                    page_tags[slug] = tags
                 if fm_match:
                     for line in fm_match.group(1).split("\n"):
-                        if line.startswith("tags:"):
-                            t_line = line.split(":", 1)[1].strip()
-                            t_line = t_line.strip("[]").replace('"', '').replace("'", "")
-                            tags = [t.strip() for t in t_line.split(",") if t.strip()]
-                            page_tags[slug] = tags
-                        elif line.startswith("source:"):
+                        if line.startswith("source:"):
                             group = "source"
                         elif line.startswith("timestamp:") and not timestamp:
                             timestamp = line.split(":", 1)[1].strip().strip("'\"")

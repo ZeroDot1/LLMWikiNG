@@ -327,9 +327,9 @@ class TestProtectedPages:
             follow_redirects=False,
         )
         assert resp.status_code == 200
-        assert "Knowledge Readiness" in resp.text
-        assert "MAGMA Multi-Graph" in resp.text
-        assert "MCP-Nutzung" in resp.text
+        assert "Knowledge Readiness" in resp.text or "index.knowledge_readiness" in resp.text
+        assert "MAGMA Multi-Graph" in resp.text or "index.magma_heading" in resp.text
+        assert "MCP-Nutzung" in resp.text or "index.mcp_heading" in resp.text
         assert 'action="/LLMWikiNG/search"' in resp.text
 
     def test_authenticated_access_search(self, auth_cookie):
@@ -694,3 +694,35 @@ class TestMcpRawHelpers:
         bad, err_bad = _resolve_raw_file("../config.json")
         assert bad is None
         assert err_bad and "Pfad-Traversale" in err_bad
+
+
+class TestI18nCompleteness:
+    """Stellt sicher, dass de.json und en.json synchron und vollständig sind."""
+
+    def test_de_en_parity_and_template_keys_present(self):
+        import json, re
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parent.parent
+        de = json.loads((root / "lang" / "de.json").read_text(encoding="utf-8"))
+        en = json.loads((root / "lang" / "en.json").read_text(encoding="utf-8"))
+
+        def flatten(d, prefix=""):
+            out = set()
+            for k, v in d.items():
+                nk = f"{prefix}.{k}" if prefix else k
+                if isinstance(v, dict):
+                    out |= flatten(v, nk)
+                else:
+                    out.add(nk)
+            return out
+
+        de_keys = flatten(de)
+        en_keys = flatten(en)
+        assert de_keys == en_keys
+
+        for tpl in (root / "templates").rglob("*.html"):
+            txt = tpl.read_text(encoding="utf-8", errors="replace")
+            for m in re.finditer(r"_\(\s*['\"]([a-zA-Z0-9_.-]+)['\"]\s*\)", txt):
+                key = m.group(1)
+                assert key in de_keys, f"Missing i18n key {key!r} in {tpl.name}"

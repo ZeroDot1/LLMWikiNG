@@ -83,7 +83,30 @@
     "stat_matrix_size": "Index Size",
     "stat_queue_pending": "Queue Pending",
     "matrix_status_healthy": "Operational",
-    "matrix_status_building": "Indexing in progress..."
+    "matrix_status_building": "Indexing in progress...",
+    "words_label": "words",
+    "pending_label": "pending",
+    "knowledge_readiness": "✅ Knowledge Readiness",
+    "lint_link": "Lint →",
+    "readiness_ready": "✅ Ready",
+    "readiness_check": "⚠️ Check",
+    "readiness_state": "State",
+    "readiness_issues": "Issues",
+    "readiness_reads": "Reads",
+    "magma_heading": "🧠 MAGMA Multi-Graph",
+    "graph_link": "Graph →",
+    "magma_nodes": "Nodes",
+    "magma_relations": "Relations",
+    "magma_entity_causal": "Entity/Causal",
+    "mcp_heading": "🤖 MCP Usage & Agents",
+    "details_link": "Details →",
+    "mcp_calls": "Tool Calls",
+    "mcp_reads": "MCP Reads",
+    "mcp_keys": "MCP Keys",
+    "recent_pages_heading": "🕒 Recently Updated Pages",
+    "show_all": "Show all →",
+    "graph_short": "Graph",
+    "status_short": "Status"
   },
   "page": {
     "success_prefix": "Success:",
@@ -140,7 +163,8 @@
     "title_raw": "Raw Source:",
     "title_exported": "Exported:",
     "syntax_hint_tag": "Tip: tag:name or #name filters by tag",
-    "include_raw_sources": "Check raw sources"
+    "include_raw_sources": "Check raw sources",
+    "placeholder": "Search wikis…"
   },
   "ingest": {
     "page_title": "Ingest / Save for Later",
@@ -296,7 +320,10 @@
     "okf_links_desc": "These links in the format [Text](/path.md) or [Text](./path.md) point to targets that do not exist in the wiki.",
     "okf_links_on": "On page",
     "okf_links_empty": "✅ All absolute/relative markdown links are intact.",
-    "idle_hint": "Click the button above to start the health check."
+    "idle_hint": "Click the button above to start the health check.",
+    "no_tags_heading": "🏷️ Pages without Tags",
+    "short_pages_heading": "📏 Short Pages (< 100 words)",
+    "link_suggestions_heading": "💡 Suggested Cross-Links"
   },
   "config": {
     "page_title": "Email Configuration",
@@ -438,7 +465,8 @@
     "view_button": "View",
     "download_button": "Download",
     "empty_title": "No exported documents in the output_docs/ folder yet.",
-    "empty_hint": "You can export any wiki page by clicking the button at the bottom of the article."
+    "empty_hint": "You can export any wiki page by clicking the button at the bottom of the article.",
+    "bundle_button": "📦 Download All as Bundle"
   },
   "export_view": {
     "page_title_prefix": "Export:",
@@ -1041,11 +1069,17 @@
     "unique_tags": "Unique Tags",
     "tagged_pages": "Tagged Pages",
     "filtered_by": "Filtered by tag:",
-    "clear_filter": "Clear filter"
-    ,"all_tags": "All tags"
-    ,"show_all": "Show all tags"
-    ,"pages_with_tag": "Pages with tag"
-    ,"results": "results"
-    ,"no_pages_with_tag": "No pages found with tag"
+    "clear_filter": "Clear filter",
+    "all_tags": "All tags",
+    "show_all": "Show all tags",
+    "pages_with_tag": "Pages with tag",
+    "results": "results",
+    "no_pages_with_tag": "No pages found with tag"
+  },
+  "nav": {
+    "new_page": "New Page",
+    "graph": "Graph",
+    "status": "Status",
+    "search": "Search"
   }
 }

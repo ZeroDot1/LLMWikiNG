@@ -73,12 +73,12 @@
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
-        <span class="block text-xs text-text-muted mt-1">{{ stats.word_count }} Wörter</span>
+        <span class="block text-xs text-text-muted mt-1">{{ stats.word_count }} {{ _('index.words_label') }}</span>
     </div>
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-success">{{ stats.raw_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
-        {% if stats.pending_count %}<span class="block text-xs text-warning mt-1">{{ stats.pending_count }} ausstehend</span>{% endif %}
+        {% if stats.pending_count %}<span class="block text-xs text-warning mt-1">{{ stats.pending_count }} {{ _('index.pending_label') }}</span>{% endif %}
     </div>
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-accent">{{ stats.export_count }}</span>
@@ -89,59 +89,59 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-semibold text-primary">✅ Knowledge Readiness</h2>
-            <a href="{{ base_path }}/lint?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Lint →</a>
+            <h2 class="text-base font-semibold text-primary">{{ _('index.knowledge_readiness') }}</h2>
+            <a href="{{ base_path }}/lint?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">{{ _('index.lint_link') }}</a>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-sm font-bold {% if readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.ready %}✅ Ready{% else %}⚠️ Check{% endif %}</span>
-                <span class="block text-[11px] text-text-muted mt-0.5">State</span>
+                <span class="block text-sm font-bold {% if readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.ready %}{{ _('index.readiness_ready') }}{% else %}{{ _('index.readiness_check') }}{% endif %}</span>
+                <span class="block text-[11px] text-text-muted mt-0.5">{{ _('index.readiness_state') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ readiness.issues|default(0) }}</span>
-                <span class="block text-[11px] text-text-muted">Issues</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.readiness_issues') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ readiness.usage.total_reads if readiness.usage else 0 }}</span>
-                <span class="block text-[11px] text-text-muted">Reads</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.readiness_reads') }}</span>
             </div>
         </div>
     </div>
 
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-semibold text-primary">🧠 MAGMA Multi-Graph</h2>
-            <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Graph →</a>
+            <h2 class="text-base font-semibold text-primary">{{ _('index.magma_heading') }}</h2>
+            <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">{{ _('index.graph_link') }}</a>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ magma_stats.nodes|default(0) }}</span>
-                <span class="block text-[11px] text-text-muted">Knoten</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.magma_nodes') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ magma_stats.total_edges|default(0) }}</span>
-                <span class="block text-[11px] text-text-muted">Relationen</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.magma_relations') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ (magma_stats.by_relation.entity|default(0)) + (magma_stats.by_relation.causal|default(0)) if magma_stats.by_relation else 0 }}</span>
-                <span class="block text-[11px] text-text-muted">Entity/Causal</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.magma_entity_causal') }}</span>
             </div>
         </div>
     </div>
 
     <div id="mcp-live-card" class="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
-            <h2 class="text-base font-semibold text-primary">🤖 MCP-Nutzung &amp; Agenten</h2>
-            <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Details →</a>
+            <h2 class="text-base font-semibold text-primary">{{ _('index.mcp_heading') }}</h2>
+            <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">{{ _('index.details_link') }}</a>
         </div>
         <div class="grid grid-cols-3 gap-2 text-center">
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span id="dash-mcp-calls" class="block text-lg font-bold text-text">{{ mcp_stats.total_calls|default(0) }}</span>
-                <span class="block text-[11px] text-text-muted">Tool-Calls</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.mcp_calls') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span id="dash-mcp-reads" class="block text-lg font-bold text-text">{{ mcp_stats.mcp_reads|default(0) }}</span>
-                <span class="block text-[11px] text-text-muted">MCP Reads</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.mcp_reads') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span id="dash-mcp-keys" class="block text-lg font-bold text-text">{{ mcp_stats.active_keys|default(0) }} / {{ mcp_stats.total_keys|default(0) }}</span>

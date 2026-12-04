@@ -160,6 +160,13 @@ def tmp_project(tmp_path_factory, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(tags_svc, "TAGS_STORE_FILE", data_dir / "tags.json")
     import services.quality as quality_svc
     monkeypatch.setattr(quality_svc, "_USAGE_FILE", data_dir / "usage.json")
+    import services.email_sender as email_svc
+    monkeypatch.setattr(email_svc, "CONFIG_FILE", tmp_path / "config.json")
+    import api.routes.pages as pages_mod
+    for name, value in (("PROJECT_ROOT", tmp_path), ("RAW_DIR", raw_dir),
+                        ("EXPORT_DIR", export_dir), ("SCRATCH_DIR", scratch_dir),
+                        ("DATA_DIR", data_dir), ("CONFIG_FILE", tmp_path / "config.json")):
+        monkeypatch.setattr(pages_mod, name, value)
 
     # services.graph: WIKI_DIR
     import services.graph as graph_svc
@@ -226,7 +233,14 @@ def tmp_project(tmp_path_factory, monkeypatch: pytest.MonkeyPatch) -> Path:
     from services.cache import get_cache
     get_cache().clear()
 
-    return tmp_path
+    yield tmp_path
+
+    # Finish synchronous background syncs while their data paths remain patched.
+    import threading
+    for thread in threading.enumerate():
+        if thread.name.startswith("sync-") and thread is not threading.current_thread():
+            thread.join(timeout=10)
+            assert not thread.is_alive(), "Background sync outlived its isolated project"
 
 
 @pytest.fixture()

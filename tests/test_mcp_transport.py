@@ -4,11 +4,20 @@ import json
 
 import pytest
 
+from api.routes.mcp import mcp_server
+
+REGISTERED_TOOLS = [tool.name for tool in mcp_server._tool_manager.list_tools()]
+
 
 @pytest.fixture()
-def rpc_client(sample_api_keys):
+def rpc_client(sample_api_keys, monkeypatch):
     from fastapi.testclient import TestClient
     from main import create_app
+    from api.routes.mcp import _MCP_SDK_V2, mcp_server
+
+    # SDK 1.x managers are single-use; each isolated application needs its own.
+    if not _MCP_SDK_V2:
+        monkeypatch.setattr(mcp_server, "_session_manager", None)
 
     _, keys = sample_api_keys
     headers = {
@@ -117,6 +126,19 @@ def test_every_registered_tool_has_a_permission_group():
     assert grouped == {tool.name for tool in mcp_server._tool_manager.list_tools()}
 
 
+@pytest.mark.parametrize("wiki", ["main", ""])
+def test_sync_reports_failed_index_instead_of_success(rpc_client, monkeypatch, wiki):
+    import api.routes.mcp as mcp_mod
+
+    monkeypatch.setattr(mcp_mod, "list_wikis", lambda: [{"slug": "main"}])
+    monkeypatch.setattr(mcp_mod, "do_sync", lambda *a, **k: {
+        "matrix": True, "index": False, "messages": ["index rebuild failed"],
+    })
+    result = rpc(rpc_client, "tools/call", {"name": "okf_system_sync", "arguments": {"wiki": wiki}})
+    assert "index rebuild failed" in str(result)
+    assert "erfolgreich" not in str(result)
+
+
 @pytest.mark.parametrize("role,tool", [("editor", "okf_create_api_key"),
                                      ("viewer", "okf_write_concept"),
                                      ("viewer", "okf_ingest_file")])
@@ -150,3 +172,78 @@ def test_generated_keys_render_valid_copy_buttons(client, auth_cookie):
         server = next(iter(next(iter(snippet.values())).values()))
         assert server["url"] == "{MCP_URL}"
         assert "headers" in server
+
+
+@pytest.mark.asyncio
+async def test_real_sse_sdk_connection(sample_api_keys, monkeypatch):
+    import asyncio
+    import socket
+    import threading
+
+    import uvicorn
+    from mcp import ClientSession
+    from mcp.client.sse import sse_client
+    from main import create_app
+    from api.routes.mcp import _MCP_SDK_V2, mcp_server
+
+    if not _MCP_SDK_V2:
+        monkeypatch.setattr(mcp_server, "_session_manager", None)
+
+    _, keys = sample_api_keys
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    port = listener.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(create_app(), log_level="error", lifespan="on"))
+    thread = threading.Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
+    thread.start()
+    try:
+        async with asyncio.timeout(10):
+            while not server.started:
+                assert thread.is_alive(), "SSE test server exited before startup"
+                await asyncio.sleep(0.01)
+        headers = {"X-API-Key": keys["raw_key"], "X-MCP-Key": "test_mcp_key_2026"}
+        async with asyncio.timeout(15):
+            async with sse_client(f"http://127.0.0.1:{port}/LLMWikiNG/mcp/sse", headers=headers) as streams:
+                async with ClientSession(*streams) as session:
+                    await session.initialize()
+                    tools = await session.list_tools()
+                    assert "okf_ingest_file" in {tool.name for tool in tools.tools}
+                    result = await session.call_tool("okf_list_wikis", {})
+                    assert result.content
+    finally:
+        server.should_exit = True
+        await asyncio.to_thread(thread.join, 5)
+        listener.close()
+        assert not thread.is_alive(), "SSE server failed to shut down"
+
+
+@pytest.mark.parametrize("tool_name", REGISTERED_TOOLS)
+def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, tool_name):
+    """Exercise all tool handlers; external commands are isolated stubs."""
+    import inspect
+    import subprocess
+    from unittest.mock import AsyncMock
+
+    import api.routes.mcp as mcp_mod
+    import services.tailscale as tailscale
+
+    monkeypatch.setattr(mcp_mod, "request_sync_background", lambda *a, **k: None)
+    monkeypatch.setattr(mcp_mod, "do_sync", lambda *a, **k: {"matrix": True, "index": True})
+    monkeypatch.setattr(tailscale, "load_config", lambda: dict(tailscale.DEFAULTS))
+    monkeypatch.setattr(tailscale, "save_config", lambda cfg: None)
+    for operation in ("get_status", "setup_all", "apply_serve_funnel", "fetch_cert", "reset_funnel_serve"):
+        monkeypatch.setattr(tailscale, operation, AsyncMock(return_value={"ok": True, "available": False}))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0], 1, "", "isolated command"))
+
+    values = {"name": "MCP isolated tool", "slug": "isolated-tool-page", "title": "MCP tool",
+              "content": "Unique isolated tool regression content.", "wiki": "main",
+              "username": "isolated-mcp-user", "password": "isolated-test-password",
+              "query": "isolated", "text": "Isolated text ingest content", "filepath": str(tmp_project / "missing.epub"),
+              "filename": "missing-source.txt", "key_id": "missing-key"}
+    arguments = {name: values[name] for name, parameter in inspect.signature(getattr(mcp_mod, tool_name)).parameters.items()
+                 if parameter.default is inspect.Parameter.empty}
+    if tool_name == "okf_matrix_ingest":
+        arguments = {"doc_id": "matrix-test", "content": "Matrix regression content"}
+    result = rpc(rpc_client, "tools/call", {"name": tool_name, "arguments": arguments})
+    assert not result.get("isError", result.get("is_error", False)), (tool_name, result)
+    assert result.get("content"), tool_name

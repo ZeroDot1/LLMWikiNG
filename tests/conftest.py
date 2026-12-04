@@ -154,6 +154,12 @@ def tmp_project(tmp_path_factory, monkeypatch: pytest.MonkeyPatch) -> Path:
     # services.backup: PROJECT_ROOT
     import services.backup as backup_svc
     monkeypatch.setattr(backup_svc, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(backup_svc, "BACKUP_DIR", tmp_path / "backups")
+    import services.tags as tags_svc
+    monkeypatch.setattr(tags_svc, "DATA_DIR", data_dir)
+    monkeypatch.setattr(tags_svc, "TAGS_STORE_FILE", data_dir / "tags.json")
+    import services.quality as quality_svc
+    monkeypatch.setattr(quality_svc, "_USAGE_FILE", data_dir / "usage.json")
 
     # services.graph: WIKI_DIR
     import services.graph as graph_svc

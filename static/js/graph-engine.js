@@ -33,12 +33,12 @@ export class GraphEngine {
     this.hoverNode = null;
     this.selected  = null;
 
-    this.sim = { alpha: 1, alphaDecay: 0.02, alphaMin: 0.005 };
+    this.sim = { alpha: 1, alphaDecay: 0.016, alphaMin: 0.004 };
     this.opts = {
-      gravitationalConstant: -2000,
-      centralGravity:        0.3,
-      springLength:          120,
-      springConstant:        0.04,
+      gravitationalConstant: -14000,
+      centralGravity:        0.06,
+      springLength:          230,
+      springConstant:        0.025,
       // Schwellenwert ab dem Barnes-Hut Quadtree genutzt wird
       barnesHutThreshold:    0.9,
       // Ab dieser Knotenanzahl wird Viewport-Culling aktiviert
@@ -52,6 +52,8 @@ export class GraphEngine {
     this._dpr     = window.devicePixelRatio || 1;
     // Dirty-Flag: Erzwingt mindestens einen weiteren Render nach Interaktion
     this._dirty   = true;
+    this._userMoved = false;
+    this._autoFitted = false;
 
     this._bindEvents();
     this._observeResize();
@@ -66,32 +68,39 @@ export class GraphEngine {
 
   /** Lade Graph-Daten und starte Simulation. */
   setData(data) {
-    const TWO_PI = Math.PI * 2;
+    const GOLDEN_ANGLE = 2.399963229728653;
     const total  = data.nodes.length;
 
-    this.nodes = data.nodes.map((n, i) => ({
-      id:        n.id,
-      label:     n.label,
-      group:     n.group     || "page",
-      type:      n.type      || "concept",
-      timestamp: n.timestamp || "",
-      url:       n.url       || "",
-      title:     n.title     || n.label,
-      // Spirale als Startlayout – verhindert initiale Überlagerungen
-      x: Math.cos((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
-      y: Math.sin((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
-      vx: 0, vy: 0,
-      opacity: 1,
-      _w: 0, _h: 0,
-    }));
+    this.nodes = data.nodes.map((n, i) => {
+      const r = 115 * Math.sqrt(i + 1);
+      const a = i * GOLDEN_ANGLE;
+      return {
+        id:        n.id,
+        label:     n.label,
+        group:     n.group     || "page",
+        type:      n.type      || "concept",
+        timestamp: n.timestamp || "",
+        url:       n.url       || "",
+        title:     n.title     || n.label,
+        // Phyllotaxis-Spirale (Goldener Schnitt) verhindert initiale Überlagerungen
+        x: Math.cos(a) * r,
+        y: Math.sin(a) * r,
+        vx: 0, vy: 0,
+        opacity: 1,
+        _w: Math.max(90, Math.min(240, (n.label || "").length * 7.5 + 24)),
+        _h: 27,
+      };
+    });
 
+    const edgePairSet = new Set((data.edges || []).map(e => `${e.from}\0${e.to}`));
     this.edges = data.edges.map(e => ({
       from:   e.from,
       to:     e.to,
-      color:  e.color  || "#475569",
+      color:  e.color  || "#64748b",
       dashes: !!e.dashes,
       title:  e.title  || "",
-      width:  e.color  ? 2.5 : 1.5,
+      width:  e.color  ? 2.4 : 1.5,
+      _bidir: edgePairSet.has(`${e.to}\0${e.from}`),
     }));
 
     // Schnelles id → node Mapping
@@ -113,6 +122,8 @@ export class GraphEngine {
 
     this.sim.alpha = 1;
     this.selected  = null;
+    this._userMoved = false;
+    this._autoFitted = false;
     this._dirty    = true;
     this.fit();
   }
@@ -252,35 +263,86 @@ export class GraphEngine {
       }
     }
 
-    // Attraktion entlang Kanten (Federkraft)
+    // Attraktion entlang Kanten (Federkraft, grad-gedämpft für dichte Hubs)
+    const effectiveK = Math.min(340, k + Math.sqrt(Math.max(1, n)) * 12);
     for (const e of this.edges) {
       const a = this._nodeMap.get(e.from);
       const b = this._nodeMap.get(e.to);
       if (!a || !b) continue;
       const dx = b.x - a.x, dy = b.y - a.y;
       const d  = Math.hypot(dx, dy) || 0.01;
-      const f  = kSpring * (d - k) * α;
+      const degA = this.adjacency.get(a.id)?.size || 1;
+      const degB = this.adjacency.get(b.id)?.size || 1;
+      const degScale = 1 / Math.pow(Math.max(1, Math.min(degA, degB)), 0.35);
+      const f  = kSpring * degScale * (d - effectiveK) * α;
       const fx = (dx / d) * f, fy = (dy / d) * f;
       a.vx += fx; a.vy += fy;
       b.vx -= fx; b.vy -= fy;
     }
 
-    // Zentralkraft + Euler-Integration + Dämpfung + Opacity Fade-in
+    // Zentralkraft + Geschwindigkeitsbegrenzung + Euler-Integration + Dämpfung
     const cg = this.opts.centralGravity * 0.01 * α;
+    const maxVel = 24;
     for (const nd of nodes) {
       if (nd === this.dragNode) { nd.vx = 0; nd.vy = 0; continue; }
       nd.vx += -nd.x * cg;
       nd.vy += -nd.y * cg;
+      const v = Math.hypot(nd.vx, nd.vy);
+      if (v > maxVel) {
+        nd.vx = (nd.vx / v) * maxVel;
+        nd.vy = (nd.vy / v) * maxVel;
+      }
       nd.x  += nd.vx;
       nd.y  += nd.vy;
-      nd.vx *= 0.85;  // Dämpfung
-      nd.vy *= 0.85;
+      nd.vx *= 0.82;  // Dämpfung
+      nd.vy *= 0.82;
       // Fade-in für neue Knoten
       if (nd.opacity < 1) nd.opacity = Math.min(1, nd.opacity + 0.04);
     }
 
+    // AABB-Kollisionsauflösung: verhindert Überlagerung breiter Text-Boxen
+    if (n <= 450) {
+      this._resolveCollisions(nodes);
+    }
+
     this.sim.alpha *= (1 - this.sim.alphaDecay);
+    if (!this._autoFitted && !this._userMoved && this.sim.alpha < 0.45) {
+      this._autoFitted = true;
+      this.fit();
+    }
     this._dirty = true;
+  }
+
+  /** Drückt überlappende Node-Boxen sanft auseinander (mit Polsterung). */
+  _resolveCollisions(nodes) {
+    const padX = 18;
+    const padY = 14;
+    const n = nodes.length;
+    for (let i = 0; i < n; i++) {
+      const a = nodes[i];
+      const aw = (a._w || 120) / 2 + padX;
+      const ah = (a._h || 27) / 2 + padY;
+      for (let j = i + 1; j < n; j++) {
+        const b = nodes[j];
+        const bw = (b._w || 120) / 2 + padX;
+        const bh = (b._h || 27) / 2 + padY;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const ox = (aw + bw) - Math.abs(dx);
+        const oy = (ah + bh) - Math.abs(dy);
+        if (ox > 0 && oy > 0) {
+          if (ox < oy) {
+            const sx = (dx >= 0 ? 1 : -1) * ox * 0.35;
+            if (a !== this.dragNode) a.x -= sx;
+            if (b !== this.dragNode) b.x += sx;
+          } else {
+            const sy = (dy >= 0 ? 1 : -1) * oy * 0.35;
+            if (a !== this.dragNode) a.y -= sy;
+            if (b !== this.dragNode) b.y += sy;
+          }
+        }
+      }
+    }
   }
 
   /**
@@ -420,23 +482,23 @@ export class GraphEngine {
     ctx.translate(view.x, view.y);
     ctx.scale(view.scale, view.scale);
 
-    // ── Kanten (gebatcht nach Farbe für weniger State-Wechsel) ─────────────
+    // ── Kanten (gebatcht nach Farbe + sanfte Kurven für bessere Lesbarkeit) ──
     if (lodMedium) {
-      // Normale Kanten (keine gestrichelten)
+      const focusId = this.hoverNode?.id || this.selected || null;
       ctx.beginPath();
-      ctx.strokeStyle = "#475569";
+      ctx.strokeStyle = "#64748b";
       ctx.lineWidth   = 1.5;
       ctx.setLineDash([]);
-      ctx.globalAlpha = 0.85;
+      ctx.globalAlpha = focusId ? 0.25 : 0.65;
 
       const specialEdges = [];
+      const highlightedEdges = [];
 
       for (const e of this.edges) {
         const a = this._nodeMap.get(e.from);
         const b = this._nodeMap.get(e.to);
         if (!a || !b) continue;
 
-        // Viewport Culling für Kanten
         if (useCulling) {
           const inView = !(
             (Math.max(a.x, b.x) < vLeft  - pad) ||
@@ -447,21 +509,27 @@ export class GraphEngine {
           if (!inView) continue;
         }
 
-        const dim = this._isDimmed(a.id) && this._isDimmed(b.id);
-        if (dim) continue;  // Gedimmte Kanten in zweitem Pass
+        const isFocused = focusId && (a.id === focusId || b.id === focusId);
+        if (isFocused) {
+          highlightedEdges.push({ e, a, b });
+          continue;
+        }
 
-        if (e.color !== "#475569" || e.dashes) {
+        const dim = this._isDimmed(a.id) && this._isDimmed(b.id);
+        if (dim) continue;
+
+        if ((e.color !== "#64748b" && e.color !== "#475569") || e.dashes) {
           specialEdges.push({ e, a, b, dim });
           continue;
         }
 
-        const { sx, sy, ex, ey } = this._edgeEndpoints(a, b);
+        const { sx, sy, cx, cy, ex, ey } = this._edgeCurve(a, b, e._bidir);
         ctx.moveTo(sx, sy);
-        ctx.lineTo(ex, ey);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
       }
       ctx.stroke();
 
-      // Dimmed-Kanten (eigener Pass mit niedrigem Alpha)
+      // Dimmed-Kanten
       ctx.beginPath();
       ctx.globalAlpha = 0.08;
       for (const e of this.edges) {
@@ -469,38 +537,56 @@ export class GraphEngine {
         const b = this._nodeMap.get(e.to);
         if (!a || !b) continue;
         if (!this._isDimmed(a.id) || !this._isDimmed(b.id)) continue;
-        if (e.color !== "#475569" || e.dashes) continue;
-        const { sx, sy, ex, ey } = this._edgeEndpoints(a, b);
+        if ((e.color !== "#64748b" && e.color !== "#475569") || e.dashes) continue;
+        const { sx, sy, cx, cy, ex, ey } = this._edgeCurve(a, b, e._bidir);
         ctx.moveTo(sx, sy);
-        ctx.lineTo(ex, ey);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
       }
       ctx.stroke();
 
-      // Spezielle Kanten (andere Farbe / gestrichelt) + Pfeile
+      // Spezielle Kanten (z.B. MAGMA Causal/Semantic/Temporal) + Pfeile
       for (const { e, a, b, dim } of specialEdges) {
         ctx.globalAlpha = dim ? 0.1 : 0.85;
         ctx.strokeStyle = e.color;
         ctx.lineWidth   = e.width;
         ctx.setLineDash(e.dashes ? [6, 4] : []);
-        const { sx, sy, ex, ey } = this._edgeEndpoints(a, b);
+        const { sx, sy, cx, cy, ex, ey, endAng } = this._edgeCurve(a, b, e._bidir);
         ctx.beginPath();
         ctx.moveTo(sx, sy);
-        ctx.lineTo(ex, ey);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
         ctx.stroke();
         ctx.setLineDash([]);
-        this._drawArrow(ex, ey, Math.atan2(ey - sy, ex - sx), e.color, dim ? 0.1 : 0.85);
+        this._drawArrow(ex, ey, endAng, e.color, dim ? 0.1 : 0.85);
+      }
+
+      // Hervorgehobene Kanten bei Hover / Auswahl
+      for (const { e, a, b } of highlightedEdges) {
+        const col = (e.color !== "#64748b" && e.color !== "#475569") ? e.color : "#93c5fd";
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = col;
+        ctx.lineWidth   = Math.max(2.2, e.width);
+        ctx.setLineDash(e.dashes ? [6, 4] : []);
+        const { sx, sy, cx, cy, ex, ey, endAng } = this._edgeCurve(a, b, e._bidir);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(cx, cy, ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        this._drawArrow(ex, ey, endAng, col, 0.95);
       }
 
       // Pfeile für normale Kanten (nur wenn lodFull)
       if (lodFull) {
-        ctx.strokeStyle = "#475569";
+        ctx.strokeStyle = "#64748b";
         ctx.lineWidth   = 1.5;
         ctx.setLineDash([]);
+        const normalAlpha = focusId ? 0.25 : 0.7;
         for (const e of this.edges) {
-          if (e.color !== "#475569" || e.dashes) continue;
+          if ((e.color !== "#64748b" && e.color !== "#475569") || e.dashes) continue;
           const a = this._nodeMap.get(e.from);
           const b = this._nodeMap.get(e.to);
           if (!a || !b) continue;
+          if (focusId && (a.id === focusId || b.id === focusId)) continue;
           if (useCulling) {
             const inView = !(
               (Math.max(a.x, b.x) < vLeft  - pad) ||
@@ -512,8 +598,8 @@ export class GraphEngine {
           }
           const dim = this._isDimmed(a.id) && this._isDimmed(b.id);
           if (dim) continue;
-          const { sx, sy, ex, ey } = this._edgeEndpoints(a, b);
-          this._drawArrow(ex, ey, Math.atan2(ey - sy, ex - sx), "#475569", 0.85);
+          const { ex, ey, endAng } = this._edgeCurve(a, b, e._bidir);
+          this._drawArrow(ex, ey, endAng, "#64748b", normalAlpha);
         }
       }
 
@@ -594,6 +680,30 @@ export class GraphEngine {
     ctx.globalAlpha  = 1;
     ctx.shadowBlur   = 0;
     ctx.restore();
+  }
+
+  /** Berechne gekrümmten Kantenverlauf (Bézier-Kontrollpunkt + Endpunkte). */
+  _edgeCurve(a, b, isBidir = false) {
+    const dx  = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    const nx = -dy / dist, ny = dx / dist;
+    const offset = isBidir ? 22 : 10;
+    const cx = (a.x + b.x) / 2 + nx * offset;
+    const cy = (a.y + b.y) / 2 + ny * offset;
+
+    const aw = (a._w || 100) / 2, ah = (a._h || 27) / 2;
+    const bw = (b._w || 100) / 2, bh = (b._h || 27) / 2;
+    const startAng = Math.atan2(cy - a.y, cx - a.x);
+    const endBackAng = Math.atan2(cy - b.y, cx - b.x);
+    const ta = this._rectEdgeT(aw, ah, startAng);
+    const tb = this._rectEdgeT(bw, bh, endBackAng);
+
+    const sx = a.x + Math.cos(startAng) * ta;
+    const sy = a.y + Math.sin(startAng) * ta;
+    const ex = b.x + Math.cos(endBackAng) * tb;
+    const ey = b.y + Math.sin(endBackAng) * tb;
+    const endAng = Math.atan2(ey - cy, ex - cx);
+    return { sx, sy, cx, cy, ex, ey, endAng };
   }
 
   /** Berechne Kanten-Endpunkte an den Node-Rändern. */
@@ -712,6 +822,7 @@ export class GraphEngine {
         this.sim.alpha  = Math.max(this.sim.alpha, 0.08);
         this._dirty     = true;
       } else if (panning) {
+        this._userMoved = true;
         this.view.x += e.clientX - lastX;
         this.view.y += e.clientY - lastY;
         lastX = e.clientX;

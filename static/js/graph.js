@@ -113,6 +113,23 @@ function updateStatsOverlay(nodes, edges, selectedId) {
   }
 }
 
+async function loadTdaStats(wiki) {
+  const row = document.getElementById("graph-stat-tda-row");
+  const el  = document.getElementById("graph-stat-tda");
+  if (!row || !el) return;
+  try {
+    const res = await fetch(`${BASE_PATH}/api/v1/wikis/${encodeURIComponent(wiki)}/graph/tda`);
+    if (!res.ok) return;
+    const tda = await res.json();
+    const b1 = tda.betti_1_clique ?? tda.betti_1_graph ?? 0;
+    const b2 = tda.betti_2_clique ?? 0;
+    el.textContent = `TDA ${tda.density_percent}% · β₀=${tda.betti_0} β₁=${b1} β₂=${b2}`;
+    row.classList.remove("is-hidden");
+  } catch {
+    /* TDA-Anzeige ist optional */
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Tag-Filter-Leiste
 // ─────────────────────────────────────────────────────────────────────────────
@@ -501,6 +518,7 @@ async function loadGraphPaginated(wiki, pageSize = 200) {
     buildTagBar(_allNodes);
     updateRelationCounts();
     updateStatsOverlay(loadedNodes, _allEdges.length, null);
+    if (wiki) void loadTdaStats(wiki);
     updateBadge(loadedNodes, totalNodes, page >= totalPages);
   } catch (err) {
     console.error("[graph.js] Fehler beim Laden der ersten Seite:", err);

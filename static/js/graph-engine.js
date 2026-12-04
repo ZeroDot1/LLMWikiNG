@@ -27,6 +27,8 @@ export class GraphEngine {
     this._nodeMap  = new Map();
     /** @type {Map<string, Set<string>>} id → Set of connected ids */
     this.adjacency = new Map();
+    this._edgeKeys = new Set();
+    this._edgesByDirection = new Map();
 
     this.view = { x: 0, y: 0, scale: 1 };
     this.dragNode  = null;
@@ -68,40 +70,12 @@ export class GraphEngine {
 
   /** Lade Graph-Daten und starte Simulation. */
   setData(data) {
-    const GOLDEN_ANGLE = 2.399963229728653;
-    const total  = data.nodes.length;
-
-    this.nodes = data.nodes.map((n, i) => {
-      const r = 115 * Math.sqrt(i + 1);
-      const a = i * GOLDEN_ANGLE;
-      return {
-        id:        n.id,
-        label:     n.label,
-        group:     n.group     || "page",
-        type:      n.type      || "concept",
-        timestamp: n.timestamp || "",
-        url:       n.url       || "",
-        title:     n.title     || n.label,
-        // Phyllotaxis-Spirale (Goldener Schnitt) verhindert initiale Überlagerungen
-        x: Math.cos(a) * r,
-        y: Math.sin(a) * r,
-        vx: 0, vy: 0,
-        opacity: 1,
-        _w: Math.max(90, Math.min(240, (n.label || "").length * 7.5 + 24)),
-        _h: 27,
-      };
-    });
-
-    const edgePairSet = new Set((data.edges || []).map(e => `${e.from}\0${e.to}`));
-    this.edges = data.edges.map(e => ({
-      from:   e.from,
-      to:     e.to,
-      color:  e.color  || "#64748b",
-      dashes: !!e.dashes,
-      title:  e.title  || "",
-      width:  e.color  ? 2.4 : 1.5,
-      _bidir: edgePairSet.has(`${e.to}\0${e.from}`),
-    }));
+    this.nodes = (data.nodes || []).map((node, i) => this._createNode(node, i));
+    const total = this.nodes.length;
+    this.edges = [];
+    this._edgeKeys.clear();
+    this._edgesByDirection.clear();
+    for (const edge of (data.edges || [])) this._appendEdge(edge);
 
     // Schnelles id → node Mapping
     this._nodeMap.clear();
@@ -111,8 +85,10 @@ export class GraphEngine {
     this.adjacency.clear();
     this.nodes.forEach(n => this.adjacency.set(n.id, new Set()));
     this.edges.forEach(e => {
-      this.adjacency.get(e.from)?.add(e.to);
-      this.adjacency.get(e.to)?.add(e.from);
+      if (!this.adjacency.has(e.from)) this.adjacency.set(e.from, new Set());
+      if (!this.adjacency.has(e.to)) this.adjacency.set(e.to, new Set());
+      this.adjacency.get(e.from).add(e.to);
+      this.adjacency.get(e.to).add(e.from);
     });
 
     // Metadaten für Lazy-Render und Pagination
@@ -126,6 +102,57 @@ export class GraphEngine {
     this._autoFitted = false;
     this._dirty    = true;
     this.fit();
+  }
+
+  _createNode(node, index, opacity = 1) {
+    const label = node.label || node.title || node.id || "";
+    const radius = 115 * Math.sqrt(index + 1);
+    const angle = index * 2.399963229728653;
+    return {
+      id: node.id,
+      label,
+      group: node.group || "page",
+      type: node.type || "concept",
+      timestamp: node.timestamp || "",
+      url: node.url || "",
+      title: node.title || label,
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius,
+      vx: 0,
+      vy: 0,
+      opacity,
+      _w: Math.max(90, Math.min(240, label.length * 7.5 + 24)),
+      _h: 27,
+    };
+  }
+
+  _appendEdge(source) {
+    const relation = source.relation || "entity";
+    const direction = `${source.from}\0${source.to}\0${relation}`;
+    const key = direction;
+    if (this._edgeKeys.has(key)) return null;
+
+    const edge = {
+      from: source.from,
+      to: source.to,
+      relation,
+      color: source.color || "#64748b",
+      dashes: !!source.dashes,
+      title: source.title || "",
+      width: source.width ?? (source.color ? 2.4 : 1.5),
+      _bidir: false,
+    };
+    const reverse = this._edgesByDirection.get(`${source.to}\0${source.from}\0${relation}`) || [];
+    if (reverse.length) {
+      edge._bidir = true;
+      for (const existing of reverse) existing._bidir = true;
+    }
+    this.edges.push(edge);
+    this._edgeKeys.add(key);
+    const directionalEdges = this._edgesByDirection.get(direction) || [];
+    directionalEdges.push(edge);
+    this._edgesByDirection.set(direction, directionalEdges);
+    return edge;
   }
 
   /** Hebt einen MAGMA-Subgraph hervor (null = alle Knoten voll sichtbar). */
@@ -142,44 +169,20 @@ export class GraphEngine {
    * Bereits vorhandene Knoten werden nicht dupliziert.
    */
   appendData(data) {
-    const TWO_PI = Math.PI * 2;
     const existing = this._nodeMap;
-    const total    = this.nodes.length + (data.nodes?.length ?? 0);
 
     for (const n of (data.nodes || [])) {
       if (existing.has(n.id)) continue;
       const i   = this.nodes.length;
-      const node = {
-        id:        n.id,
-        label:     n.label,
-        group:     n.group     || "page",
-        type:      n.type      || "concept",
-        timestamp: n.timestamp || "",
-        url:       n.url       || "",
-        title:     n.title     || n.label,
-        x: Math.cos((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
-        y: Math.sin((i / total) * TWO_PI) * (100 + i * 2) + (Math.random() - 0.5) * 30,
-        vx: 0, vy: 0,
-        opacity: 0,   // einblenden via fade-in
-        _w: 0, _h: 0,
-      };
+      const node = this._createNode(n, i, 0);
       this.nodes.push(node);
       existing.set(n.id, node);
-      this.adjacency.set(n.id, new Set());
+      if (!this.adjacency.has(n.id)) this.adjacency.set(n.id, new Set());
     }
 
     for (const e of (data.edges || [])) {
-      // Keine Duplikate
-      const alreadyExists = this.edges.some(ex => ex.from === e.from && ex.to === e.to);
-      if (!alreadyExists) {
-        this.edges.push({
-          from:   e.from,
-          to:     e.to,
-          color:  e.color  || "#475569",
-          dashes: !!e.dashes,
-          title:  e.title  || "",
-          width:  e.color  ? 2.5 : 1.5,
-        });
+      const edge = this._appendEdge(e);
+      if (edge) {
         this.adjacency.get(e.from)?.add(e.to);
         this.adjacency.get(e.to)?.add(e.from);
       }
@@ -191,6 +194,7 @@ export class GraphEngine {
 
     // Simulation kurz aufwärmen für neue Knoten
     this.sim.alpha = Math.max(this.sim.alpha, 0.35);
+    this._autoFitted = false;
     this._dirty    = true;
   }
 
@@ -817,6 +821,7 @@ export class GraphEngine {
     cv.addEventListener("pointermove", e => {
       const p = this._toWorld(e);
       if (this.dragNode) {
+        this._userMoved = true;
         this.dragNode.x = p.x;
         this.dragNode.y = p.y;
         this.sim.alpha  = Math.max(this.sim.alpha, 0.08);
@@ -877,6 +882,7 @@ export class GraphEngine {
     // ── Wheel / Zoom ────────────────────────────────────────────────────────
     cv.addEventListener("wheel", e => {
       e.preventDefault();
+      this._userMoved = true;
       const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
       const rect   = cv.getBoundingClientRect();
       const mx = e.clientX - rect.left;

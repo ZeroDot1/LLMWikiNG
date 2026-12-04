@@ -73,3 +73,37 @@ def test_all_registered_prompts_render(rpc_client):
         arguments = {item["name"]: "mcp-test" for item in prompt.get("arguments", []) if item.get("required")}
         rendered = rpc(rpc_client, "prompts/get", {"name": prompt["name"], "arguments": arguments})
         assert rendered["messages"], prompt["name"]
+
+
+def test_wiki_rename_over_http(rpc_client, tmp_project):
+    rpc(rpc_client, "tools/call", {"name": "okf_create_wiki", "arguments": {
+        "name": "Transport rename", "slug": "rename-source",
+    }})
+    result = rpc(rpc_client, "tools/call", {"name": "okf_update_wiki", "arguments": {
+        "wiki": "rename-source", "new_slug": "rename-target",
+    }})
+    assert (tmp_project / "wikis/rename-target/index.md").is_file(), result
+    assert not (tmp_project / "wikis/rename-source").exists()
+
+
+@pytest.mark.parametrize("slug", ["../../escaped", "index", "log", "ingestlater"])
+def test_write_rejects_unsafe_and_system_slugs(rpc_client, tmp_project, slug):
+    result = rpc(rpc_client, "tools/call", {"name": "okf_write_concept", "arguments": {
+        "wiki": "main", "slug": slug, "title": "Invalid", "content": "Unsafe write", "force": True,
+    }})
+    assert "Invalid or protected" in str(result)
+    assert not (tmp_project / "escaped.md").exists()
+
+
+def test_mcp_write_generates_tags(rpc_client, tmp_project, monkeypatch):
+    import api.routes.mcp as mcp_mod
+    import frontmatter
+
+    monkeypatch.setattr(mcp_mod, "request_sync_background", lambda *a, **k: None)
+    rpc(rpc_client, "tools/call", {"name": "okf_write_concept", "arguments": {
+        "wiki": "main", "slug": "automatic-tags", "title": "Python programming",
+        "content": "Python programming language supports programming automation and software development.",
+    }})
+    document = frontmatter.load(tmp_project / "wikis/main/automatic-tags.md")
+    assert document["tags"]
+    assert document["updated_by"] == "mcp"

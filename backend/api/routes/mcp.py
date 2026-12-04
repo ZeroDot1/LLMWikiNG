@@ -661,7 +661,11 @@ okf_version: "0.2"
             content_hash=_content_hash,
             author=f"Agent ({agent_name})",
         )
-        okf_content = stamp_source_fingerprints(frontmatter.dumps(post))
+        from services.editor import ensure_okf_frontmatter
+        okf_content = ensure_okf_frontmatter(
+            stamp_source_fingerprints(frontmatter.dumps(post)),
+            title=title, tags=tags, updated_by="mcp",
+        )
         validation_errors = validate_concept(okf_content)
         if validation_errors:
             return "ERROR: invalid OKF v0.2 document: " + "; ".join(validation_errors)

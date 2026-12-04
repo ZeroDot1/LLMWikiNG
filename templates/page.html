@@ -3,6 +3,20 @@
 {% block title %}{{ page_title }}{% endblock %}
 
 {% block content %}
+<div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-border/60 text-xs text-text-muted">
+    <nav class="flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
+        <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors">🌍 {{ _('search.all_wikis') }}</a>
+        <span>/</span>
+        <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors">📚 {{ current_wiki }}</a>
+        <span>/</span>
+        <span class="font-mono text-text">{{ raw_page_name }}</span>
+    </nav>
+    <div class="flex items-center gap-2">
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">🕸️ Graph</a>
+        <a href="{{ base_path }}/edit?filename={{ raw_page_name }}&folder=wiki" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">✏️ {{ _('page.edit_page') }}</a>
+    </div>
+</div>
+
 {% if success_msg %}
 <div class="rounded-lg border border-success/40 bg-success-subtle p-3 mb-4 text-sm"><strong>{{ _('page.success_prefix') }}</strong> {{ success_msg }}</div>
 {% endif %}

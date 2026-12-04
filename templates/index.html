@@ -258,8 +258,8 @@
         {% if recent_pages %}
         <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
             <div class="flex items-center justify-between mb-3 border-b border-border pb-2">
-                <h2 class="text-lg font-semibold">🕒 Zuletzt aktualisierte Seiten</h2>
-                <a href="{{ base_path }}/wiki/all/" class="text-xs font-medium text-primary hover:underline">Alle anzeigen →</a>
+                <h2 class="text-lg font-semibold">{{ _('index.recent_pages_heading') }}</h2>
+                <a href="{{ base_path }}/wiki/all/" class="text-xs font-medium text-primary hover:underline">{{ _('index.show_all') }}</a>
             </div>
             <div class="divide-y divide-border/60">
                 {% for rp in recent_pages %}

@@ -2408,6 +2408,13 @@ okf_version: "0.2"
 
         version_file = PROJECT_ROOT / "VERSION"
         old_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+        old_commit = ""
+        try:
+            rc_c, out_c, _ = await _run_subprocess(["git", "rev-parse", "--short", "HEAD"], timeout=10.0)
+            if rc_c == 0:
+                old_commit = out_c.strip()
+        except Exception:
+            pass
 
         from core.config import DATA_DIR
         from core.config import rotate_update_log
@@ -2426,19 +2433,28 @@ okf_version: "0.2"
             log_file.write_text(clean_output, encoding="utf-8")
 
             new_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+            new_commit = ""
+            try:
+                rc_nc, out_nc, _ = await _run_subprocess(["git", "rev-parse", "--short", "HEAD"], timeout=10.0)
+                if rc_nc == 0:
+                    new_commit = out_nc.strip()
+            except Exception:
+                pass
+
+            changed = (old_version != new_version) or (bool(old_commit and new_commit) and old_commit != new_commit)
 
             from services.audit import log_action
             log_action(
                 action="mcp_update",
-                details=f"MCP: Update von {old_version} nach {new_version}",
+                details=f"MCP: Update von {old_version} ({old_commit or '?'}) nach {new_version} ({new_commit or '?'})",
                 username="mcp-agent"
             )
 
             lines = ["# Update-Ergebnis\n"]
-            lines.append(f"- **Alte Version:** {old_version}")
-            lines.append(f"- **Neue Version:** {new_version}")
+            lines.append(f"- **Alte Version:** {old_version}" + (f" (`{old_commit}`)" if old_commit else ""))
+            lines.append(f"- **Neue Version:** {new_version}" + (f" (`{new_commit}`)" if new_commit else ""))
             lines.append(f"- **Erfolgreich:** {'Ja' if rc == 0 else 'NEIN – Logdatei pruefen: data/update.log'}")
-            lines.append(f"- **Update ausgefuehrt:** {'Ja' if old_version != new_version else 'Keine Aenderung'}")
+            lines.append(f"- **Update ausgefuehrt:** {'Ja' if changed else 'Keine Aenderung'}")
             if clean_output.strip():
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")
             return "\n".join(lines)

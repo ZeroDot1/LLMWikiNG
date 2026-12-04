@@ -259,6 +259,54 @@ def _format_size(size_bytes: int) -> str:
         return f"{size_bytes / (1024 * 1024):.1f} MB"
 
 
+def _resolve_raw_file(filename: str) -> tuple[Path | None, str | None]:
+    """Loest eine Rohquelle sicher unter RAW_DIR (inkl. Per-Wiki-Unterordnern) auf."""
+    if not RAW_DIR.exists():
+        return None, "Rohquellen-Verzeichnis (raw/) nicht vorhanden."
+    raw_root = RAW_DIR.resolve()
+    direct = (RAW_DIR / filename).resolve()
+    if not direct.is_relative_to(raw_root):
+        return None, "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
+    if direct.exists() and direct.is_file():
+        return direct, None
+    # Fallback: Per-Wiki-Archiv unter raw/<wiki>/<filename> durchsuchen
+    if "/" not in filename and "\\" not in filename:
+        for sub in sorted(RAW_DIR.iterdir()):
+            if not sub.is_dir() or sub.name.startswith("."):
+                continue
+            cand = (sub / filename).resolve()
+            if cand.is_relative_to(raw_root) and cand.exists() and cand.is_file():
+                return cand, None
+    return None, f"Rohquelle '{filename}' nicht gefunden."
+
+
+async def _run_subprocess(
+    cmd: list[str],
+    timeout: float = 120.0,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
+) -> tuple[int, str, str]:
+    """Fuehrt einen Subprozess asynchron ohne Blockierung des Event-Loops aus."""
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        cwd=str(cwd or PROJECT_ROOT),
+        env=env,
+    )
+    try:
+        stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        raise
+    return (
+        proc.returncode or 0,
+        stdout_b.decode("utf-8", errors="replace"),
+        stderr_b.decode("utf-8", errors="replace"),
+    )
+
+
 if _MCP_AVAILABLE:
 
     @mcp_server.tool()
@@ -984,20 +1032,11 @@ okf_version: "0.2"
             env["SUGGESTED_TAGS"] = ",".join(suggested_tags)
 
         try:
-            proc = await asyncio.create_subprocess_exec(
-                "./wiki.sh", "ingest", str(temp_file),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=str(PROJECT_ROOT), env=env,
+            rc, _stdout, stderr = await _run_subprocess(
+                ["./wiki.sh", "ingest", str(temp_file)],
+                timeout=120.0, cwd=PROJECT_ROOT, env=env,
             )
-            try:
-                _stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
-            except asyncio.TimeoutError:
-                proc.kill()
-                await proc.wait()
-                return "Fehler beim Ingest: Timeout nach 120 Sekunden."
-
-            if proc.returncode == 0:
+            if rc == 0:
                 try:
                     request_sync_background(slug)
                 except Exception:
@@ -1008,8 +1047,9 @@ okf_version: "0.2"
                     f"Slug: `{safe_title}`\n"
                     f"Titel: {title}"
                 )
-            else:
-                return f"Fehler beim Ingest: {stderr.decode('utf-8', errors='replace').strip()}"
+            return f"Fehler beim Ingest: {stderr.strip()}"
+        except asyncio.TimeoutError:
+            return "Fehler beim Ingest: Timeout nach 120 Sekunden."
         except Exception as e:
             return f"Fehler beim Ingest: {e}"
         finally:
@@ -1047,25 +1087,17 @@ okf_version: "0.2"
             cmd = ["./wiki.sh", "ingest", str(temp_path)]
             if title:
                 cmd += ["--title", re.sub(r"[\x00-\x1f\x7f]", "", title)[:200]]
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=str(PROJECT_ROOT), env=env,
+            rc, stdout, stderr = await _run_subprocess(
+                cmd, timeout=600.0, cwd=PROJECT_ROOT, env=env,
             )
-            try:
-                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
-            except asyncio.TimeoutError:
-                proc.kill()
-                await proc.wait()
-                return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
-
-            if proc.returncode != 0:
-                err_txt = stderr.decode("utf-8", errors="replace").strip() or stdout.decode("utf-8", errors="replace").strip()
+            if rc != 0:
+                err_txt = stderr.strip() or stdout.strip()
                 return f"Fehler beim Datei-Ingest: {err_txt}"
             request_sync_background(slug)
             return (f"Datei erfolgreich ingestiert: {source.name}\nWiki: {wiki}\n"
                     f"OKF: v0.2; automatische Tags und Synchronisierung gestartet.")
+        except asyncio.TimeoutError:
+            return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
         except Exception as exc:
             return f"Fehler beim Datei-Ingest: {exc}"
         finally:
@@ -1423,13 +1455,9 @@ okf_version: "0.2"
         Returns:
             Der Inhalt der Rohquellen-Datei.
         """
-        if not RAW_DIR.exists():
-            return "Rohquellen-Verzeichnis (raw/) nicht vorhanden."
-        filepath = (RAW_DIR / filename).resolve()
-        if not filepath.is_relative_to(RAW_DIR.resolve()):
-            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
-        if not filepath.exists() or not filepath.is_file():
-            return f"Rohquelle '{filename}' nicht gefunden."
+        filepath, err = _resolve_raw_file(filename)
+        if err or filepath is None:
+            return err or f"Rohquelle '{filename}' nicht gefunden."
         try:
             content = filepath.read_text(encoding="utf-8", errors="replace")
             size = filepath.stat().st_size
@@ -1443,22 +1471,35 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_list_raw")
-    def okf_list_raw() -> str:
-        """Listet alle Rohquellen-Dateien im raw/-Verzeichnis auf.
+    def okf_list_raw(wiki: str = "") -> str:
+        """Listet alle Rohquellen-Dateien im raw/-Verzeichnis (inkl. Per-Wiki-Archiven) auf.
+
+        Args:
+            wiki: Optionaler Wiki-Slug als Filter (leer = alle Wikis).
 
         Returns:
             Eine Liste aller verfuegbaren Rohquellen.
         """
         if not RAW_DIR.exists():
             return "Rohquellen-Verzeichnis (raw/) nicht vorhanden."
-        files = sorted(RAW_DIR.iterdir())
-        files = [f for f in files if f.is_file()]
+        filter_slug = slugify_wiki(wiki) if wiki else ""
+        files: list[Path] = []
+        for f in sorted(RAW_DIR.rglob("*")):
+            if not f.is_file() or f.name == ".gitkeep":
+                continue
+            rel = f.relative_to(RAW_DIR)
+            if any(part.startswith(".") for part in rel.parts):
+                continue
+            if filter_slug and (len(rel.parts) < 2 or rel.parts[0] != filter_slug):
+                continue
+            files.append(f)
         if not files:
             return "Keine Rohquellen vorhanden."
         lines = ["# Rohquellen (raw/)\n"]
         for f in files:
+            rel_name = str(f.relative_to(RAW_DIR)).replace("\\", "/")
             size = f.stat().st_size
-            lines.append(f"- `{f.name}` ({_format_size(size)})")
+            lines.append(f"- `{rel_name}` ({_format_size(size)})")
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -1467,18 +1508,14 @@ okf_version: "0.2"
         """Loescht eine Rohquellen-Datei aus dem raw/-Verzeichnis.
 
         Args:
-            filename: Name der Rohquellen-Datei (z.B. 'bugtest.md').
+            filename: Name oder relativer Pfad der Rohquellen-Datei (z.B. 'bugtest.md' oder 'main/2026-12-04-note.md').
 
         Returns:
             Bestaetigung der Loeschung.
         """
-        if not RAW_DIR.exists():
-            return "Rohquellen-Verzeichnis (raw/) nicht vorhanden."
-        filepath = (RAW_DIR / filename).resolve()
-        if not filepath.is_relative_to(RAW_DIR.resolve()):
-            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
-        if not filepath.exists() or not filepath.is_file():
-            return f"Rohquelle '{filename}' nicht gefunden."
+        filepath, err = _resolve_raw_file(filename)
+        if err or filepath is None:
+            return err or f"Rohquelle '{filename}' nicht gefunden."
         try:
             filepath.unlink()
             return f"Rohquelle '{filename}' erfolgreich geloescht."
@@ -2249,10 +2286,10 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_check_update")
-    def okf_check_update() -> str:
+    async def okf_check_update() -> str:
         """Prueft, ob ein Update auf GitHub verfuegbar ist.
 
-        Vergleicht die lokale VERSION-Datei mit origin/main.
+        Vergleicht die lokale VERSION-Datei und HEAD mit origin/main.
 
         Returns:
             Versionsinformationen und Update-Status.
@@ -2262,49 +2299,42 @@ okf_version: "0.2"
 
         local_commit = None
         remote_commit = None
+        remote_version = None
         try:
-            p_local = subprocess.run(
-                ["git", "rev-parse", "HEAD"],
-                capture_output=True, text=True, timeout=10,
-                cwd=str(PROJECT_ROOT),
-            )
-            if p_local.returncode == 0:
-                local_commit = p_local.stdout.strip()
+            rc, out, _ = await _run_subprocess(["git", "rev-parse", "HEAD"], timeout=10.0)
+            if rc == 0:
+                local_commit = out.strip()
         except Exception:
             pass
 
         try:
-            proc_remote = subprocess.run(
-                ["git", "ls-remote", "origin", "main"],
-                capture_output=True, text=True, timeout=15,
-                cwd=str(PROJECT_ROOT),
-            )
-            remote_commit = None
-            remote_version = None
-            if proc_remote.returncode == 0 and proc_remote.stdout.strip():
-                remote_commit = proc_remote.stdout.strip().split()[0]
-                proc_version = subprocess.run(
-                    ["git", "show", f"{remote_commit}:VERSION"],
-                    capture_output=True, text=True, timeout=15,
-                    cwd=str(PROJECT_ROOT),
+            rc, out, _ = await _run_subprocess(["git", "ls-remote", "origin", "main"], timeout=15.0)
+            if rc == 0 and out.strip():
+                remote_commit = out.strip().split()[0]
+                rc_v, out_v, _ = await _run_subprocess(
+                    ["git", "show", f"{remote_commit}:VERSION"], timeout=15.0
                 )
-                if proc_version.returncode == 0:
-                    remote_version = proc_version.stdout.strip()
+                if rc_v == 0:
+                    remote_version = out_v.strip()
         except Exception:
-            remote_version = None
+            pass
 
         lines = ["# Update-Status\n"]
         lines.append(f"- **Lokale Version:** {local_version}")
         if local_commit:
             lines.append(f"- **Lokaler Commit:** {local_commit}")
+        if remote_commit:
+            lines.append(f"- **Remote Commit:** {remote_commit}")
         if remote_version:
             lines.append(f"- **Remote-Version:** {remote_version}")
-            if remote_commit:
-                lines.append(f"- **Remote Commit:** {remote_commit}")
-            if local_version == remote_version and (not remote_commit or local_commit == remote_commit):
+
+        if remote_commit:
+            if local_commit == remote_commit and (not remote_version or local_version == remote_version):
                 lines.append("- **Status:** Auf dem neuesten Stand.")
             else:
                 lines.append("- **Status:** Update verfuegbar!")
+        elif remote_version:
+            lines.append("- **Status:** Auf dem neuesten Stand." if local_version == remote_version else "- **Status:** Update verfuegbar!")
         else:
             lines.append("- **Remote-Version:** Konnte nicht abgerufen werden.")
             lines.append("- **Status:** Unbekannt (Git-Fehler).")
@@ -2370,15 +2400,8 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_run_update")
-    def okf_run_update() -> str:
-        """Fuehrt das System-Update aus (via update.sh).
-
-        ACHTUNG: Dieses Tool fuehrt ein `git reset --hard origin/main`
-        aus und installiert Python-Abhaengigkeiten neu.
-
-        Returns:
-            Ergebnis des Updates mit Versionsinformationen.
-        """
+    async def okf_run_update() -> str:
+        """Fuehrt das System-Update aus (via update.sh)."""
         update_script = PROJECT_ROOT / "update.sh"
         if not update_script.exists():
             return "update.sh nicht gefunden. Manuelles Update erforderlich."
@@ -2396,12 +2419,8 @@ okf_version: "0.2"
             rotate_update_log(log_file, DATA_DIR)
             log_file.write_text("", encoding="utf-8")
 
-            proc = subprocess.run(
-                [str(update_script)],
-                capture_output=True, text=True, timeout=300,
-                cwd=str(PROJECT_ROOT),
-            )
-            raw_output = proc.stdout + proc.stderr
+            rc, stdout, stderr = await _run_subprocess([str(update_script)], timeout=300.0)
+            raw_output = stdout + stderr
             clean_output = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", raw_output)
 
             log_file.write_text(clean_output, encoding="utf-8")
@@ -2418,7 +2437,7 @@ okf_version: "0.2"
             lines = ["# Update-Ergebnis\n"]
             lines.append(f"- **Alte Version:** {old_version}")
             lines.append(f"- **Neue Version:** {new_version}")
-            lines.append(f"- **Erfolgreich:** {'Ja' if proc.returncode == 0 else 'NEIN – Logdatei pruefen: data/update.log'}")
+            lines.append(f"- **Erfolgreich:** {'Ja' if rc == 0 else 'NEIN – Logdatei pruefen: data/update.log'}")
             lines.append(f"- **Update ausgefuehrt:** {'Ja' if old_version != new_version else 'Keine Aenderung'}")
             if clean_output.strip():
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")

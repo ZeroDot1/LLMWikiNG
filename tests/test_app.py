@@ -670,3 +670,27 @@ class TestCacheControlHeaders:
             cc = resp.headers.get("cache-control", "")
             assert "no-cache" in cc
             assert "must-revalidate" in cc
+
+
+class TestMcpRawHelpers:
+    """Tests für _resolve_raw_file (inkl. Per-Wiki-Archiv & Traversal-Schutz)."""
+
+    def test_resolve_raw_file_per_wiki_and_traversal(self, tmp_project):
+        from api.routes.mcp import _resolve_raw_file
+
+        raw_wiki = tmp_project / "raw" / "main"
+        raw_wiki.mkdir(parents=True, exist_ok=True)
+        target = raw_wiki / "2026-12-04-test.md"
+        target.write_text("ok", encoding="utf-8")
+
+        resolved, err = _resolve_raw_file("2026-12-04-test.md")
+        assert err is None
+        assert resolved == target.resolve()
+
+        resolved_rel, err_rel = _resolve_raw_file("main/2026-12-04-test.md")
+        assert err_rel is None
+        assert resolved_rel == target.resolve()
+
+        bad, err_bad = _resolve_raw_file("../config.json")
+        assert bad is None
+        assert err_bad and "Pfad-Traversale" in err_bad

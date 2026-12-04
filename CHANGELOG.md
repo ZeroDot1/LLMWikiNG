@@ -7,6 +7,18 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Aggregated `/wiki/all/` (and `/wiki/all/<slug>`) in Web UI with vanilla JS live filtering, MAGMA multi-graph statistics, and Matrix live health card (`templates/all_wikis.html`, `backend/api/routes/pages.py`).
+- Added light/dark syntax highlighting CSS for Pygments (`.codehilite`) and vanilla fallback (`.hl-*`), plus copy buttons and YAML/Dockerfile/Markdown support (`frontend/src/css/input.css`, `static/js/highlighter.js`).
+- Added MAGMA query-guided subgraph traversal bar & legend on `/graph` (`templates/graph.html`, `static/js/graph.js`, `static/js/graph-engine.js`), latent entity links in `backend/services/graph.py`, `GET /api/v1/wikis/{wiki}/graph/magma`, and optional `query` parameter on MCP `okf_graph`.
+- Added comprehensive MCP usage & MAGMA statistics across `backend/services/analytics.py`, `quality.py`, `status.py`, `api.py` (`/api/v1/mcp/stats`), `mcp.py`, `templates/status.html`, `templates/index.html`, `templates/settings/mcp.html`, and `templates/settings/matrix.html`.
+- Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
+
+### Fixed
+- Prevented `base_context()` from auto-creating dummy `wikis/all/` directories and filtered reserved `all`/`__all__` slugs in `list_wikis()`.
+- Fixed stale `sync_needed` detection after `do_sync()` caused by `.history/` files and `f.name` vs relative path mismatch in `backend/services/sync.py`, and added `wiki=all` support to `/admin/status` and `/admin/sync`.
+- Preserved `type` and `timestamp` node properties in `GraphEngine.setData()` and `appendData()`.
+
 ## [3.3.0] - 2026-12-04
 
 ### Added

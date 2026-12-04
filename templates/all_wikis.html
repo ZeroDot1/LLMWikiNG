@@ -58,6 +58,53 @@
     </div>
 </div>
 
+<div id="all-matrix-live-card" class="hidden rounded-xl border border-border bg-surface p-5 shadow-sm mb-6">
+    <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base font-semibold text-primary">{{ _('index.matrix_health_heading') }}</h2>
+        <span id="all-matrix-status-badge" class="sync-badge sync-badge--pending">{{ _('index.matrix_status_building') }}</span>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+        <div class="matrix-stat">
+            <span id="all-dash-matrix-shards" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">{{ _('index.stat_shards') }}</span>
+        </div>
+        <div class="matrix-stat">
+            <span id="all-dash-matrix-size" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">{{ _('index.stat_matrix_size') }}</span>
+        </div>
+        <div class="matrix-stat">
+            <span id="all-dash-matrix-queue" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">{{ _('index.stat_queue_pending') }}</span>
+        </div>
+    </div>
+</div>
+<script>
+(async function loadAllMatrixLive() {
+    var card = document.getElementById("all-matrix-live-card");
+    if (!card) return;
+    try {
+        var res = await fetch('{{ base_path }}/api/v1/matrix/stats');
+        if (!res.ok) return;
+        var data = await res.json();
+        if (!data.enabled) return;
+        card.classList.remove("hidden");
+        var s = data.searcher || {};
+        var i = data.indexer || {};
+        document.getElementById("all-dash-matrix-shards").textContent = s.shard_count != null ? s.shard_count : "–";
+        document.getElementById("all-dash-matrix-size").textContent = s.total_size_mb != null ? s.total_size_mb + " MB" : "–";
+        document.getElementById("all-dash-matrix-queue").textContent = i.queue_size != null ? i.queue_size : "0";
+        var badge = document.getElementById("all-matrix-status-badge");
+        if (i.queue_size > 0) {
+            badge.className = "sync-badge sync-badge--pending";
+            badge.textContent = '{{ _('index.matrix_status_building') }}';
+        } else {
+            badge.className = "sync-badge sync-badge--ok";
+            badge.textContent = '{{ _('index.matrix_status_healthy') }}';
+        }
+    } catch (e) {}
+})();
+</script>
+
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-6">
     <div class="flex items-center justify-between mb-3 border-b border-border pb-2">
         <h2 class="text-lg font-semibold">{{ _('index.wiki_overview_heading') }}</h2>

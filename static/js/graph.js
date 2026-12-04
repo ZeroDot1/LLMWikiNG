@@ -298,7 +298,18 @@ function openDetailPanel(nodeId) {
     if (node.timestamp) parts.push(node.timestamp);
     groupEl.textContent = parts.join(" · ");
   }
-  if (connEl)  connEl.textContent  = engine.adjacency.get(nodeId)?.size ?? 0;
+  if (connEl) {
+    const totalConn = engine.adjacency.get(nodeId)?.size ?? 0;
+    const relCounts = {};
+    for (const e of _allEdges) {
+      if (e.from === nodeId || e.to === nodeId) {
+        const r = e.relation || "entity";
+        relCounts[r] = (relCounts[r] || 0) + 1;
+      }
+    }
+    const relText = Object.entries(relCounts).map(([k, v]) => `${k}: ${v}`).join(", ");
+    connEl.textContent = relText ? `${totalConn} (${relText})` : String(totalConn);
+  }
   if (linkEl)  linkEl.href         = node.url || "#";
 
   // Stats aktualisieren
@@ -424,7 +435,8 @@ async function loadGraphPaginated(wiki, pageSize = 200) {
     const data = await resp.json();
 
     hideLoader();
-    engine.setData(data);
+    const styledInitial = { ...data, edges: _styleEdgesByRelation(data.edges || []) };
+    engine.setData(styledInitial);
 
     // Interne Vollständige Listen aufbauen
     _allNodes   = [...(data.nodes || [])];
@@ -454,7 +466,8 @@ async function loadGraphPaginated(wiki, pageSize = 200) {
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
 
-        engine.appendData(data);
+        const styledChunk = { ...data, edges: _styleEdgesByRelation(data.edges || []) };
+        engine.appendData(styledChunk);
         _allNodes.push(...(data.nodes || []));
         _allEdges.push(...(data.edges || []));
         loadedNodes += (data.nodes || []).length;

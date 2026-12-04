@@ -111,9 +111,12 @@
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
     <div class="lg:col-span-2 space-y-6">
         <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
-            <div class="flex items-center justify-between mb-3 border-b border-border pb-2">
+            <div class="flex items-center justify-between mb-3 border-b border-border pb-2 gap-2">
                 <h2 class="text-xl font-semibold">{{ _('index.wiki_overview_heading') }}</h2>
-                <a href="{{ base_path }}/wikis/new" class="rounded-lg bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover whitespace-nowrap">+ {{ _('index.new_wiki') }}</a>
+                <div class="flex items-center gap-2">
+                    <a href="{{ base_path }}/wiki/all/" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text hover:border-primary whitespace-nowrap">🌍 {{ _('search.all_wikis') }}</a>
+                    <a href="{{ base_path }}/wikis/new" class="rounded-lg bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover whitespace-nowrap">+ {{ _('index.new_wiki') }}</a>
+                </div>
             </div>
             {% if wiki_stats %}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

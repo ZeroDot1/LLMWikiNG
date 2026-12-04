@@ -76,3 +76,85 @@ class TestBuildGraphPaginated:
         # Page beyond max should clamp to last page
         data = build_graph_data_paginated("main", page=9999, page_size=2)
         assert data["page"] >= 0
+
+
+class TestGraphTDAAndWikiLinks:
+    """Tests für Topologische Datenanalyse (Betti-0/1/2) und [[WikiLinks]]."""
+
+    def test_empty_graph_tda(self):
+        from services.graph import analyze_graph_tda
+
+        tda = analyze_graph_tda(graph={"nodes": [], "edges": []})
+        assert tda["nodes"] == 0
+        assert tda["betti_0"] == 0
+        assert tda["betti_1_graph"] == 0
+        assert tda["density"] == 0.0
+
+    def test_disconnected_and_ring_betti_numbers(self):
+        from services.graph import analyze_graph_tda
+
+        # 4-Zyklus (a-b-c-d-a) + 1 isolierter Knoten (e) -> betti_0=2, betti_1_graph=1, betti_1_clique=1
+        nodes = [{"id": x} for x in ["a", "b", "c", "d", "e"]]
+        edges = [
+            {"from": "a", "to": "b"},
+            {"from": "b", "to": "c"},
+            {"from": "c", "to": "d"},
+            {"from": "d", "to": "a"},
+        ]
+        tda = analyze_graph_tda(graph={"nodes": nodes, "edges": edges})
+        assert tda["betti_0"] == 2
+        assert tda["betti_1_graph"] == 1
+        assert tda["betti_1_clique"] == 1
+        assert tda["betti_2_clique"] == 0
+        assert tda["isolated_nodes"] == ["e"]
+
+    def test_triangle_closes_1_cycle_in_clique_complex(self):
+        from services.graph import analyze_graph_tda
+
+        nodes = [{"id": x} for x in ["a", "b", "c"]]
+        edges = [{"from": "a", "to": "b"}, {"from": "b", "to": "c"}, {"from": "c", "to": "a"}]
+        tda = analyze_graph_tda(graph={"nodes": nodes, "edges": edges})
+        assert tda["betti_0"] == 1
+        assert tda["betti_1_graph"] == 1
+        assert tda["betti_1_clique"] == 0
+        assert tda["triangles"] == 1
+        assert tda["density_percent"] == 100.0
+
+    def test_octahedron_hollow_sphere_betti_2_and_cone_resolution(self):
+        from services.graph import analyze_graph_tda
+
+        # Oktaeder (3 gegenüberliegende Paare: (0,1), (2,3), (4,5)) -> Betti-2 = 1 Hohlkugel
+        verts = ["n0", "n1", "n2", "n3", "n4", "n5"]
+        edges = []
+        for i in range(6):
+            for j in range(i + 1, 6):
+                if (i // 2) != (j // 2):
+                    edges.append({"from": verts[i], "to": verts[j]})
+        tda = analyze_graph_tda(graph={"nodes": [{"id": v} for v in verts], "edges": edges})
+        assert tda["betti_0"] == 1
+        assert tda["betti_1_clique"] == 0
+        assert tda["betti_2_clique"] == 1
+        assert sorted(tda["hollow_sphere_nodes"]) == verts
+
+        # Kegel-Zentrum (Brückenseite) mit allen 6 Randknoten verbinden -> Betti-2 = 0
+        verts_filled = verts + ["bridge"]
+        edges_filled = edges + [{"from": "bridge", "to": v} for v in verts]
+        tda_filled = analyze_graph_tda(
+            graph={"nodes": [{"id": v} for v in verts_filled], "edges": edges_filled}
+        )
+        assert tda_filled["betti_2_clique"] == 0
+        assert tda_filled["hollow_sphere_nodes"] == []
+
+    def test_wikilink_edges_extracted(self, tmp_project):
+        from core.config import wiki_path
+        from services.graph import build_graph_data
+
+        root = wiki_path("main")
+        (root / "alpha.md").write_text("---\ntitle: Alpha\n---\nSiehe [[beta]] und [[gamma|Gamma-Text]].\n", encoding="utf-8")
+        (root / "beta.md").write_text("---\ntitle: Beta\n---\nText.\n", encoding="utf-8")
+        (root / "gamma.md").write_text("---\ntitle: Gamma\n---\nText.\n", encoding="utf-8")
+
+        data = build_graph_data("main")
+        pairs = {(e["from"], e["to"]) for e in data["edges"]}
+        assert ("alpha", "beta") in pairs
+        assert ("alpha", "gamma") in pairs

@@ -98,7 +98,7 @@ from services.wiki import (
 from services.search import local_search, matrix_search
 from services.sync import do_sync, append_okf_log, request_sync_background
 from services.lint import run_lint
-from services.graph import build_graph_data
+from services.graph import analyze_graph_tda, build_graph_data
 from services.tags import list_all_tags
 from services.okf import OKF_VERSION, validate_concept
 from services.quality import find_similar_pages, record_usage, stamp_source_fingerprints
@@ -1299,11 +1299,27 @@ okf_version: "0.2"
             lines.append(synthesize_magma_context(query.strip(), magma))
             return "\n".join(lines)
         graph = build_graph_data(slug)
+        tda = analyze_graph_tda(slug, graph=graph)
         nodes = graph.get("nodes", [])
         edges = graph.get("edges", [])
         lines = [f"# Wissensgraph fuer Wiki '{wiki}'\n"]
         lines.append(f"- **Knoten:** {len(nodes)}")
         lines.append(f"- **Kanten:** {len(edges)}")
+        lines.append(
+            f"- **Datendichte (TDA):** {tda['density_percent']}% (Ø Grad: {tda['avg_degree']})"
+        )
+        lines.append(
+            f"- **Betti-Zahlen:** Betti-0={tda['betti_0']}, Betti-1(Graph)={tda['betti_1_graph']}"
+            + (
+                f", Betti-1(Clique)={tda['betti_1_clique']}, Betti-2={tda['betti_2_clique']}"
+                if tda.get("exact_homology")
+                else ""
+            )
+        )
+        if tda.get("hollow_sphere_nodes"):
+            lines.append(
+                f"- **Hohlkugel-Randknoten (Betti-2 > 0):** {', '.join(tda['hollow_sphere_nodes'])}"
+            )
         if nodes:
             lines.append("\n## Knoten (Seiten)\n")
             for n in nodes:

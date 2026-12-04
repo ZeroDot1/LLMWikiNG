@@ -35,7 +35,7 @@ from core.storage import (
 from services.wiki import get_all_wiki_pages, get_wiki_stats, read_wiki_file, get_pending_files, slugify_german, run_ingest_async, run_sync_async
 from services.search import local_search, matrix_search
 
-from services.graph import build_graph_data, build_graph_data_paginated, build_multi_graph
+from services.graph import analyze_graph_tda, build_graph_data, build_graph_data_paginated, build_multi_graph
 from services.lint import run_lint
 from services.tags import list_all_tags, get_pages_by_tag, get_all_tags_aggregated
 from services.editor import ensure_okf_frontmatter
@@ -235,6 +235,14 @@ def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
     if wiki != "all":
         _wiki_or_404(wiki)
     return build_multi_graph("__all__" if wiki == "all" else wiki)
+
+
+@router.get("/wikis/{wiki}/graph/tda")
+def api_graph_tda(wiki: str, user: dict = Depends(get_api_user)):
+    """Liefert Topologische Datenanalyse (Dichte, Betti-0/1/2, Hohlkugeln) für das Wiki."""
+    if wiki not in ("all", "__all__"):
+        _wiki_or_404(wiki)
+    return analyze_graph_tda("__all__" if wiki in ("all", "__all__") else wiki)
 
 
 @router.get("/wikis/{wiki}/graph/magma")

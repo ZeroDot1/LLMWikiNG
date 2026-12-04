@@ -168,6 +168,18 @@ def _build_graph_uncached(wiki: str) -> dict:
                             }
                             edges.append(edge)
 
+                # Obsidian-WikiLinks [[slug]] / [[slug|Label]] ebenfalls als entity-Kanten erfassen
+                for wm in re.finditer(r"\[\[([^\]|#]+?)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]", content):
+                    raw_target = re.sub(r"\.md$", "", wm.group(1).strip(), flags=re.IGNORECASE)
+                    t_slug = raw_target.lower().replace(" ", "-").replace("_", "-")
+                    if t_slug in wiki_slugs and t_slug != slug and t_slug not in seen:
+                        seen.add(t_slug)
+                        edges.append({
+                            "from": slug,
+                            "to": t_slug,
+                            "relation": declared_relations.get(t_slug, "entity"),
+                        })
+
                 # Latente Entity-Verknuepfungen (MAGMA Slow-Path-Aequivalent):
                 # Erwaehnt eine Seite den exakten Titel einer anderen Seite im Fließtext?
                 # Auf die ersten 25.000 Zeichen begrenzt, damit große Volltext-Wikis schnell bleiben.
@@ -318,4 +330,176 @@ def build_multi_graph(wiki: str = "main") -> dict:
         "nodes": nodes,
         "edges": edges,
         "views": views,
+    }
+
+
+def _gf2_rank(rows: list[int]) -> int:
+    """Berechnet den Matrixrang über GF(2) mittels Bitmasken-Gauß-Elimination."""
+    pivots: dict[int, int] = {}
+    for r in rows:
+        while r:
+            msb = r.bit_length() - 1
+            if msb in pivots:
+                r ^= pivots[msb]
+            else:
+                pivots[msb] = r
+                break
+    return len(pivots)
+
+
+def _clique_homology_counts(
+    n_vertices: int,
+    undir_edges: list[tuple[int, int]],
+    adj: dict[int, set[int]],
+) -> tuple[int, int, int, int, list[tuple[int, int, int]], list[tuple[int, int, int, int]]]:
+    """Berechnet Dreiecke, Tetraeder sowie Betti-1/Betti-2 im Cliquen-Komplex über GF(2)."""
+    triangles = [
+        (a, b, c)
+        for a, b in undir_edges
+        for c in (adj[a] & adj[b])
+        if c > b
+    ]
+    tetrahedra = [
+        (a, b, c, d)
+        for a, b, c in triangles
+        for d in (adj[a] & adj[b] & adj[c])
+        if d > c
+    ]
+    r1 = _gf2_rank([(1 << a) | (1 << b) for a, b in undir_edges])
+    edge_idx = {e: i for i, e in enumerate(undir_edges)}
+    r2 = _gf2_rank([
+        (1 << edge_idx[(a, b)]) | (1 << edge_idx[(a, c)]) | (1 << edge_idx[(b, c)])
+        for a, b, c in triangles
+    ])
+    tri_idx = {t: i for i, t in enumerate(triangles)}
+    r3 = _gf2_rank([
+        (1 << tri_idx[(a, b, c)])
+        | (1 << tri_idx[(a, b, d)])
+        | (1 << tri_idx[(a, c, d)])
+        | (1 << tri_idx[(b, c, d)])
+        for a, b, c, d in tetrahedra
+    ])
+    beta1_clique = max(0, (len(undir_edges) - r1) - r2)
+    beta2_clique = max(0, (len(triangles) - r2) - r3)
+    return len(triangles), len(tetrahedra), beta1_clique, beta2_clique, triangles, tetrahedra
+
+
+def _find_minimal_hollow_sphere(
+    keep_vertices: set[int],
+    undir_edges: list[tuple[int, int]],
+    adj: dict[int, set[int]],
+) -> list[int]:
+    """Grenzt eine minimale Knotenmenge für eine erkannte Betti-2-Hohlkugel ein."""
+    cur = set(keep_vertices)
+
+    def _beta2(subset: set[int]) -> int:
+        ordered = sorted(subset)
+        remap = {v: i for i, v in enumerate(ordered)}
+        sub_edges = sorted((remap[a], remap[b]) for a, b in undir_edges if a in subset and b in subset)
+        sub_adj: dict[int, set[int]] = {i: set() for i in range(len(ordered))}
+        for a, b in sub_edges:
+            sub_adj[a].add(b)
+            sub_adj[b].add(a)
+        _, _, _, b2, _, _ = _clique_homology_counts(len(ordered), sub_edges, sub_adj)
+        return b2
+
+    for v in sorted(keep_vertices, key=lambda x: len(adj[x]), reverse=True):
+        if len(cur) <= 6:
+            break
+        if _beta2(cur - {v}) >= 1:
+            cur.remove(v)
+    return sorted(cur)
+
+
+def analyze_graph_tda(wiki: str = "main", graph: dict | None = None) -> dict:
+    """Topologische Datenanalyse (TDA) eines Wissensgraphen (Dichte & Betti-0/1/2).
+
+    Berechnet für den ungerichteten Wissensgraphen und dessen Cliquen-Komplex
+    die Zusammenhangskomponenten (Betti-0), Schleifen (Betti-1) sowie 2D-Hohlkugeln
+    (Betti-2) über GF(2).
+    """
+    base = graph if graph is not None else (
+        build_graph_data_all() if wiki == "__all__" else build_graph_data(wiki)
+    )
+    nodes = base.get("nodes", [])
+    edges = base.get("edges", [])
+
+    node_ids = sorted({n["id"] for n in nodes if "id" in n} | {
+        ep for e in edges for ep in (e.get("from"), e.get("to")) if ep
+    })
+    v_count = len(node_ids)
+    idx = {nid: i for i, nid in enumerate(node_ids)}
+
+    undir_set: set[tuple[int, int]] = set()
+    for e in edges:
+        src, dst = e.get("from"), e.get("to")
+        if src in idx and dst in idx and src != dst:
+            a, b = sorted((idx[src], idx[dst]))
+            undir_set.add((a, b))
+    undir_edges = sorted(undir_set)
+    e_count = len(undir_edges)
+
+    adj: dict[int, set[int]] = {i: set() for i in range(v_count)}
+    for a, b in undir_edges:
+        adj[a].add(b)
+        adj[b].add(a)
+
+    seen: set[int] = set()
+    components = 0
+    for i in range(v_count):
+        if i in seen:
+            continue
+        components += 1
+        stack = [i]
+        seen.add(i)
+        while stack:
+            cur = stack.pop()
+            for nxt in adj[cur]:
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+
+    isolated_nodes = [node_ids[i] for i in range(v_count) if not adj[i]]
+    low_degree_nodes = [
+        {"id": node_ids[i], "degree": len(adj[i])}
+        for i in sorted(range(v_count), key=lambda x: (len(adj[x]), node_ids[x]))
+        if 0 < len(adj[i]) <= 3
+    ][:10]
+
+    density = (2.0 * e_count / (v_count * (v_count - 1))) if v_count > 1 else 0.0
+    avg_degree = (2.0 * e_count / v_count) if v_count > 0 else 0.0
+    betti_1_graph = max(0, e_count - v_count + components)
+
+    exact_homology = v_count <= 250 and e_count <= 3000
+    triangles = 0
+    tetrahedra = 0
+    betti_1_clique: int | None = None
+    betti_2_clique: int | None = None
+    hollow_sphere_nodes: list[str] = []
+
+    if exact_homology and v_count > 0:
+        triangles, tetrahedra, betti_1_clique, betti_2_clique, _, _ = _clique_homology_counts(
+            v_count, undir_edges, adj
+        )
+        if betti_2_clique > 0:
+            hollow_idxs = _find_minimal_hollow_sphere(set(range(v_count)), undir_edges, adj)
+            hollow_sphere_nodes = [node_ids[i] for i in hollow_idxs]
+
+    return {
+        "nodes": v_count,
+        "edges_directed": len(edges),
+        "edges_undirected": e_count,
+        "density": round(density, 4),
+        "density_percent": round(density * 100.0, 2),
+        "avg_degree": round(avg_degree, 2),
+        "betti_0": components,
+        "betti_1_graph": betti_1_graph,
+        "betti_1_clique": betti_1_clique,
+        "betti_2_clique": betti_2_clique,
+        "triangles": triangles,
+        "tetrahedra": tetrahedra,
+        "exact_homology": exact_homology,
+        "isolated_nodes": isolated_nodes,
+        "low_degree_nodes": low_degree_nodes,
+        "hollow_sphere_nodes": hollow_sphere_nodes,
     }

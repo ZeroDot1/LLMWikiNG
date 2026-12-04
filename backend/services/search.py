@@ -46,7 +46,7 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
 
     results: list[dict] = []
     cleaned_query, search_tags = parse_search_tags(query)
-    query_lower = (cleaned_query or query).lower()
+    query_lower = cleaned_query.lower()
     norm_search_tags = [normalize_tag(t) for t in search_tags if t]
 
     def snippet_of(content: str, q: str) -> str:
@@ -72,10 +72,10 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
 
         wikis_to_search = [w.get("slug") or w.get("name") for w in list_wikis()]
     else:
-        wikis_to_search = [wiki]
+        wikis_to_search = [item.strip() for item in wiki.split(",") if item.strip()]
 
     for w in wikis_to_search:
-        root = wiki_path(w)
+        root = wiki_path(w, create=False)
         if root.exists():
             for f in sorted(root.iterdir()):
                 if f.suffix != ".md" or f.stem in ("index", "log", "ingestlater"):
@@ -101,14 +101,11 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                     score = 0
 
                     # Tag-Match Prüfung
-                    tag_matched = False
                     if norm_search_tags:
-                        for st in norm_search_tags:
-                            if st in norm_page_tags:
-                                score += 20
-                                tag_matched = True
-                        if not tag_matched and not query_lower:
+                        if not all(tag in norm_page_tags for tag in norm_search_tags):
                             continue
+                        if not query_lower:
+                            score = 20
                     elif query_lower in norm_page_tags or normalize_tag(query_lower) in norm_page_tags:
                         score += 15
 
@@ -211,7 +208,7 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -
 
     try:
         searcher = MatrixSearcher()
-        wiki_ids = ["all"] if wiki == "all" else [wiki]
+        wiki_ids = ["all"] if wiki == "all" else [item.strip() for item in wiki.split(",") if item.strip()]
         data = await searcher.search(
             wiki_ids=wiki_ids, query=effective_query, limit=num_results, tags=search_tags
         )

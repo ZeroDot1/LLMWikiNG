@@ -11,6 +11,20 @@ import pytest
 class TestLocalSearch:
     """Tests für local_search()."""
 
+    def test_tag_filters_are_combined_with_and(self, wiki_with_pages):
+        from services.search import local_search
+
+        result = local_search("tag:programmierung tag:system", "main")
+        assert [item["slug"] for item in result["results"]] == ["rust"]
+        assert local_search("tag:system nonexistentterm", "main")["results"] == []
+
+    def test_search_does_not_create_unknown_wiki(self, tmp_project):
+        from services.search import local_search
+
+        assert local_search("query", "unknown,also-unknown")["results"] == []
+        assert not (tmp_project / "wikis/unknown").exists()
+        assert not (tmp_project / "wikis/also-unknown").exists()
+
     def test_finds_page_by_content(self, wiki_with_pages):
         from services.search import local_search
         result = local_search("interpreted", "main")

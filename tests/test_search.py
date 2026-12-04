@@ -84,3 +84,27 @@ class TestLocalSearch:
         assert len(result["results"]) >= 2
         for r in result["results"]:
             assert r["score"] >= 10  # Title bonus is 10
+
+    def test_matrix_search_quotes_fts5_reserved_operators(self, tmp_project):
+        """Reservierte FTS5-Operatoren (NOT, AND, OR, NEAR) dürfen keine Syntaxfehler auslösen."""
+        import asyncio
+        from services.matrix_indexer import MatrixIndexer
+        from services.matrix_searcher import MatrixSearcher
+
+        async def _run():
+            idx = MatrixIndexer(data_root=tmp_project / "data" / "matrix")
+            await idx.start()
+            try:
+                idx.index_document("main", "fts-test", "FTS Test", "This is NOT an OR AND NEAR test.")
+                await idx._write_queue.join()
+            finally:
+                await idx.stop()
+
+            searcher = MatrixSearcher(data_root=tmp_project / "data" / "matrix")
+            for q in ("NOT", "AND", "OR", "NEAR", "SGB OR"):
+                res = await searcher.search(["main"], q, limit=10)
+                assert isinstance(res["results"], list)
+            res_not = await searcher.search(["main"], "NOT", limit=10)
+            assert len(res_not["results"]) == 1
+
+        asyncio.run(_run())

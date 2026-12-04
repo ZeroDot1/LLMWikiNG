@@ -162,11 +162,11 @@ class MatrixSearcher:
         limit: int = _PER_SHARD_LIMIT,
     ) -> list[dict] | None:
         async with self._sem:
-            # FTS5 Sonderzeichen bereinigen & Suchwörter flexibel verknüpfen
+            # FTS5 Sonderzeichen & reservierte Operatoren (AND/OR/NOT/NEAR) sicher quoten
             words = re.findall(r"\w+", query)
             if not words:
                 return None
-            fts_query = " OR ".join(words)
+            fts_query = " OR ".join(f'"{w}"' for w in words)
             if not wikis:
                 return []
             filters = ["d.wiki_id IN (" + ",".join("?" for _ in wikis) + ")"]

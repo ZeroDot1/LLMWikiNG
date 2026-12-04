@@ -124,3 +124,14 @@ class TestMcpAndMagmaStats:
             e.get("relation") == "semantic" and {e["from"], e["to"]} == {"alpha", "beta"}
             for e in graph["edges"]
         )
+
+    def test_mcp_stats_does_not_double_count_write_concept(self, tmp_project):
+        from services.audit import log_action
+        from services.analytics import get_mcp_usage_stats
+
+        log_action(action="mcp_tool_call", details="MCP-Tool 'okf_write_concept' aufgerufen", username="mcp-agent")
+        log_action(action="mcp_write_concept", details="Concept saved", username="mcp-agent")
+
+        stats = get_mcp_usage_stats("main")
+        assert stats["total_calls"] == 1
+        assert stats["top_tools"] == [{"tool": "okf_write_concept", "count": 1}]

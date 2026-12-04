@@ -73,3 +73,20 @@ class TestRunLint:
         assert result["issue_count"] == 0
         assert any(p["slug"] == "yaml-tags" for p in result["orphans"])
         assert any(p["slug"] == "yaml-tags" for p in result["short_pages"])
+
+    def test_ignores_links_inside_code_blocks(self, tmp_project):
+        """Links und Rohquellen in Codeblöcken werden nicht als defekte Links gemeldet."""
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "code-doc.md").write_text(
+            "---\ntype: Reference\ntitle: Code Doc\ntags:\n- docs\n---\n"
+            "# Code Doc\n\n"
+            "Beispiel: `[Beispiel](./nicht-vorhanden.md)` und `[[FakeSlug]]`.\n\n"
+            "```markdown\n[InCode](./missing-in-code.md)\n[[CodeSlug]]\n**Quelle:** `missing-raw.txt`\n```\n",
+            encoding="utf-8",
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert result["broken_links"] == []
+        assert result["missing"] == []
+        assert result["missing_raw"] == []
+        assert result["issue_count"] == 0

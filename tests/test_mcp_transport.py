@@ -4,7 +4,12 @@ import json
 
 import pytest
 
+pytest.importorskip("mcp")
+
 from api.routes.mcp import mcp_server
+
+if mcp_server is None:
+    pytest.skip("mcp_server not initialized", allow_module_level=True)
 
 REGISTERED_TOOLS = [tool.name for tool in mcp_server._tool_manager.list_tools()]
 

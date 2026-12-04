@@ -21,6 +21,14 @@ from services.wiki import (
 )
 
 
+def _strip_code_blocks(text: str, strip_inline: bool = True) -> str:
+    """Remove fenced code blocks (and optionally inline code) before link scanning."""
+    cleaned = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
+    if strip_inline:
+        cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
+    return cleaned
+
+
 def run_lint(wiki: str = "main") -> dict:
     orphans: list[dict] = []
     missing_pages: list[dict] = []
@@ -83,7 +91,7 @@ def run_lint(wiki: str = "main") -> dict:
     missing_map: dict[str, dict] = {}
     for p in pages:
         try:
-            content = contents[p["slug"]]
+            content = _strip_code_blocks(contents[p["slug"]])
             refs = extract_links_from_content(content)
             for target_slug in refs:
                 if target_slug and target_slug not in all_slugs and target_slug not in SYSTEM_PAGES:
@@ -130,7 +138,7 @@ def run_lint(wiki: str = "main") -> dict:
     # 4. Fehlende Rohquellen
     for p in pages:
         try:
-            content = contents[p["slug"]]
+            content = _strip_code_blocks(contents[p["slug"]], strip_inline=False)
             raw_matches = re.findall(r"\*\*Quelle:\*\*\s*`([^`]+)`", content)
             for raw_file in raw_matches:
                 raw_file = raw_file.strip()
@@ -194,7 +202,7 @@ def run_lint(wiki: str = "main") -> dict:
                     "words": words_count,
                 })
 
-            for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", body):
+            for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", _strip_code_blocks(body)):
                 target = match.group(1)
                 clean = target.lstrip("/")
                 clean = re.sub(r"^\./", "", clean)

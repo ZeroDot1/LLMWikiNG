@@ -107,8 +107,12 @@ def get_mcp_usage_stats(wiki: str = "") -> dict:
     try:
         from services.audit import get_logs
         logs, total = get_logs(limit=500, offset=0, category="mcp")
-        total_calls = total
+        skipped_sub_events = 0
         for entry in logs:
+            if entry.get("action") == "mcp_write_concept":
+                # Avoid double-counting: okf_write_concept already logs mcp_tool_call.
+                skipped_sub_events += 1
+                continue
             details = entry.get("details", "") or ""
             m = re.search(r"MCP-Tool '([^']+)'", details)
             tool_name = m.group(1) if m else entry.get("action", "mcp")
@@ -120,6 +124,7 @@ def get_mcp_usage_stats(wiki: str = "") -> dict:
                     "username": entry.get("username", "mcp-agent"),
                     "details": details[:120],
                 })
+        total_calls = max(0, total - skipped_sub_events)
     except Exception:
         pass
 

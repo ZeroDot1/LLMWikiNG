@@ -1,0 +1,117 @@
+# LLMWikiNG – Copyright (C) 2026 ZeroDot1
+# Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Tests fuer MAGMA-inspiriertes Multi-Graph-Retrieval und Graph-Views."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import pytest
+
+from core import config
+from services.cache import get_cache
+from services.graph import build_multi_graph
+from services.magma_retrieval import (
+    adaptive_graph_retrieve,
+    classify_query_intent,
+    rrf_fuse,
+)
+
+
+@pytest.fixture
+def magma_wiki(tmp_project: Path):
+    main_dir = tmp_project / "wikis" / "main"
+    main_dir.mkdir(parents=True, exist_ok=True)
+    get_cache().clear()
+
+    (main_dir / "ursache-stromausfall.md").write_text(
+        "---\n"
+        "type: Concept\n"
+        "title: Ursache Stromausfall\n"
+        "tags: [infrastruktur, energie]\n"
+        "timestamp: 2026-01-10T10:00:00Z\n"
+        "---\n"
+        "# Ursache Stromausfall\n\n"
+        "Ein Transformatorfehler fuehrte zum Ausfall. "
+        "Dies causes [Notstrom-Aktivierung](./notstrom-aktivierung.md).\n",
+        encoding="utf-8",
+    )
+    (main_dir / "notstrom-aktivierung.md").write_text(
+        "---\n"
+        "type: Playbook\n"
+        "title: Notstrom Aktivierung\n"
+        "tags: [notfall]\n"
+        "timestamp: 2026-01-12T12:00:00Z\n"
+        "---\n"
+        "# Notstrom Aktivierung\n\n"
+        "Ablauf fuer die Aktivierung des Generators. "
+        "Siehe auch [Wartungsplan](./wartungsplan.md).\n",
+        encoding="utf-8",
+    )
+    (main_dir / "wartungsplan.md").write_text(
+        "---\n"
+        "type: Reference\n"
+        "title: Wartungsplan\n"
+        "tags: [infrastruktur]\n"
+        "timestamp: 2026-01-15T08:00:00Z\n"
+        "---\n"
+        "# Wartungsplan\n\n"
+        "Regelmaessige Pruefung der Anlagen.\n",
+        encoding="utf-8",
+    )
+    return main_dir
+
+
+def test_classify_query_intent():
+    intent_why, w_why = classify_query_intent("Warum fiel der Strom aus?")
+    assert intent_why == "WHY"
+    assert w_why["causal"] > w_why["semantic"]
+
+    intent_when, w_when = classify_query_intent("Wann wurde das Protokoll aktualisiert?")
+    assert intent_when == "WHEN"
+    assert w_when["temporal"] > w_when["causal"]
+
+    intent_ent, w_ent = classify_query_intent("Welche Seite verknuepft den Generator?")
+    assert intent_ent == "ENTITY"
+    assert w_ent["entity"] > w_ent["temporal"]
+
+    intent_sem, _ = classify_query_intent("Transformator")
+    assert intent_sem == "SEMANTIC"
+
+
+def test_rrf_fuse_merges_and_ranks():
+    list_a = [{"slug": "a", "title": "A"}, {"slug": "b", "title": "B"}]
+    list_b = [{"slug": "b", "title": "B", "extra": 1}, {"slug": "c", "title": "C"}]
+    fused = rrf_fuse([list_a, list_b], key="slug", k=60)
+    assert fused[0]["slug"] == "b"
+    assert fused[0]["extra"] == 1
+    assert {item["slug"] for item in fused} == {"a", "b", "c"}
+
+
+def test_build_multi_graph_partitions_four_views(magma_wiki):
+    mg = build_multi_graph("main")
+    views = mg["views"]
+    assert len(views["causal"]) >= 1
+    assert len(views["entity"]) >= 1
+    assert len(views["semantic"]) >= 1
+    assert len(views["temporal"]) == 2
+    assert views["temporal"][0]["from"] == "ursache-stromausfall"
+    assert views["temporal"][0]["to"] == "notstrom-aktivierung"
+    node_types = {n["id"]: n["type"] for n in mg["nodes"]}
+    assert node_types["ursache-stromausfall"] == "concept"
+    assert node_types["notstrom-aktivierung"] == "playbook"
+
+
+def test_adaptive_graph_retrieve_finds_causal_neighbors(magma_wiki):
+    res = adaptive_graph_retrieve("Warum Transformatorfehler", wiki="main", limit=5)
+    assert res["intent"] == "WHY"
+    slugs = [r["slug"] for r in res["results"]]
+    assert "ursache-stromausfall" in slugs
+    assert "notstrom-aktivierung" in slugs
+
+
+def test_adaptive_graph_retrieve_when_orders_chronologically(magma_wiki):
+    res = adaptive_graph_retrieve("Wann Generator Transformatorfehler", wiki="main", limit=5)
+    assert res["intent"] == "WHEN"
+    timestamps = [r.get("timestamp", "") for r in res["results"] if r.get("timestamp")]
+    assert timestamps == sorted(timestamps)

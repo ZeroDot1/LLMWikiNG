@@ -108,6 +108,8 @@ def _build_graph_uncached(wiki: str) -> dict:
         title = page["title"]
 
         group = "page"
+        page_type = page.get("type", "concept")
+        timestamp = ""
         tags: list[str] = []
 
         filepath = root / f"{slug}.md"
@@ -124,6 +126,10 @@ def _build_graph_uncached(wiki: str) -> dict:
                             page_tags[slug] = tags
                         elif line.startswith("source:"):
                             group = "source"
+                        elif line.startswith("timestamp:") and not timestamp:
+                            timestamp = line.split(":", 1)[1].strip().strip("'\"")
+                        elif line.startswith("updated:") and not timestamp:
+                            timestamp = line.split(":", 1)[1].strip().strip("'\"")
 
                 seen = set()
                 for m in re.finditer(r"\[.*?\]\((/.*?\.md|\./.*?\.md|.*?\.md|[^#:\s\)]+)\)", content):
@@ -140,11 +146,18 @@ def _build_graph_uncached(wiki: str) -> dict:
                     is_contradiction = any(
                         w in line_content for w in ("contradict", "widerspricht", "widerspruch", "tension", "spannung")
                     )
+                    is_causal = is_contradiction or any(
+                        w in line_content for w in ("causes", "leads to", "because", "weil", "deshalb", "daher", "ursache", "folge")
+                    )
 
                     if t_slug in wiki_slugs and t_slug != slug:
                         if t_slug not in seen:
                             seen.add(t_slug)
-                            edge = {"from": slug, "to": t_slug}
+                            edge = {
+                                "from": slug,
+                                "to": t_slug,
+                                "relation": "causal" if is_causal else "entity",
+                            }
                             if is_contradiction:
                                 edge["color"] = "#f56c6c"
                                 edge["dashes"] = True
@@ -158,7 +171,14 @@ def _build_graph_uncached(wiki: str) -> dict:
         elif tags:
             group = f"tag-{tags[0]}"
 
-        nodes.append({"id": slug, "label": title, "group": group, "url": f"{BASE_PATH}/wiki/{wiki}/{slug}"})
+        nodes.append({
+            "id": slug,
+            "label": title,
+            "group": group,
+            "type": page_type,
+            "timestamp": timestamp,
+            "url": f"{BASE_PATH}/wiki/{wiki}/{slug}",
+        })
 
     # Tag-basierte Kanten hinzufügen (Verknüpfung von Seiten mit gemeinsamen Tags)
     existing_edges = {(e["from"], e["to"]) for e in edges}
@@ -175,6 +195,7 @@ def _build_graph_uncached(wiki: str) -> dict:
                 edges.append({
                     "from": slug1,
                     "to": slug2,
+                    "relation": "semantic",
                     "color": "#a0c0f0",
                     "dashes": True,
                     "title": f"Gemeinsame Tags: {', '.join(shared_tags)}"
@@ -231,3 +252,46 @@ def build_graph_data_all() -> dict:
     result = {"nodes": all_nodes, "edges": all_edges}
     cache.set(cache_key, result, None)
     return result
+
+
+def build_multi_graph(wiki: str = "main") -> dict:
+    """Erstellt eine MAGMA-kompatible Multi-Graph-Sicht (4 orthogonale Relationen).
+
+    Partitioniert Kanten in die vier orthogonalen Teilgraphen:
+    - ``temporal``: Chronologische Kanten zwischen zeitlich geordneten Seiten
+    - ``causal``: Kausale / Widerspruchs-Kanten
+    - ``entity``: Explizite Wiki-Verknuepfungen (Entity/Concept-Links)
+    - ``semantic``: Tag-basierte semantische Aehnlichkeitskanten
+    """
+    base = build_graph_data_all() if wiki == "__all__" else build_graph_data(wiki)
+    nodes = base.get("nodes", [])
+    edges = base.get("edges", [])
+
+    views: dict[str, list[dict]] = {
+        "temporal": [],
+        "causal": [],
+        "entity": [],
+        "semantic": [],
+    }
+
+    for edge in edges:
+        rel = edge.get("relation", "entity")
+        views.setdefault(rel, []).append(edge)
+
+    timestamped = sorted(
+        (n for n in nodes if n.get("timestamp")),
+        key=lambda n: str(n["timestamp"]),
+    )
+    for prev_node, next_node in zip(timestamped, timestamped[1:]):
+        views["temporal"].append({
+            "from": prev_node["id"],
+            "to": next_node["id"],
+            "relation": "temporal",
+            "title": f"{prev_node['timestamp']} → {next_node['timestamp']}",
+        })
+
+    return {
+        "nodes": nodes,
+        "edges": edges,
+        "views": views,
+    }

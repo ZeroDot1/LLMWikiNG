@@ -105,3 +105,15 @@ class TestRunLint:
         result = run_lint("main")
         assert result["missing_raw"] == []
         assert result["issue_count"] == 0
+
+    def test_ignores_external_url_sources_in_raw_check(self, tmp_project):
+        """Externe HTTP/HTTPS-Quellen in **Quelle:** werden nicht als fehlende raw-Datei gemeldet."""
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "web-src.md").write_text(
+            "---\ntype: Reference\ntitle: Web Source\ntags:\n- web\n---\n# Web\n\n- **Quelle:** `https://modelcontextprotocol.io/llms.txt`\n",
+            encoding="utf-8",
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert result["missing_raw"] == []
+        assert result["issue_count"] == 0

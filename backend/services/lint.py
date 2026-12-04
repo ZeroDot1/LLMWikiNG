@@ -142,6 +142,8 @@ def run_lint(wiki: str = "main") -> dict:
             raw_matches = re.findall(r"\*\*Quelle:\*\*\s*`([^`]+)`", content)
             for raw_file in raw_matches:
                 raw_file = raw_file.strip()
+                if not raw_file or raw_file.startswith(("http://", "https://")):
+                    continue
                 raw_exists = (RAW_DIR / wiki / raw_file).exists() or (RAW_DIR / raw_file).exists()
                 if not raw_exists:
                     missing_raw_files.append({

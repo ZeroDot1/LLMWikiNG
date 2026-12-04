@@ -131,3 +131,22 @@ def test_tool_allowlist_cannot_override_user_role(role, tool):
     finally:
         mcp_user_ctx.reset(user_token)
         mcp_allowed_tools_ctx.reset(allowed_token)
+
+
+def test_generated_keys_render_valid_copy_buttons(client, auth_cookie):
+    from lxml import html
+
+    client.cookies.update(auth_cookie)
+    response = client.post("/LLMWikiNG/settings?tab=mcp", data={"action": "generate_mcp_keys"})
+    assert response.status_code == 200
+    document = html.fromstring(response.text)
+    for key_id in ("gen-mcp-key", "gen-api-key"):
+        code = document.get_element_by_id(key_id)
+        button = code.getparent().find("button")
+        assert button.get("onclick") == f"copySnippetCode(this, '{key_id}')"
+        assert button.text_content().strip()
+    for block in document.xpath("//code[@data-template]"):
+        snippet = json.loads(block.get("data-template"))
+        server = next(iter(next(iter(snippet.values())).values()))
+        assert server["url"] == "{MCP_URL}"
+        assert "headers" in server

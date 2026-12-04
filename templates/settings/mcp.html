@@ -20,14 +20,14 @@
             <p class="block text-xs font-semibold text-text-muted uppercase mb-1">{{ _('settings.mcp_gen_mcp_label') }}</p>
             <div class="flex gap-2 items-center">
                 <code class="rounded-lg bg-bg-sunken px-3 py-2 text-xs font-mono break-all border border-border select-all" id="gen-mcp-key">{{ new_generated_mcp_key }}</code>
-                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('gen-mcp-key').textContent).then(()=>{this.textContent={{ _('settings.mcp_copied_code')|tojson }};setTimeout(()=>this.textContent={{ _('settings.mcp_copy_code')|tojson }},1500)})" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-bg-sunken transition-colors">{{ _('settings.mcp_copy_code') }}</button>
+                <button type="button" onclick="copySnippetCode(this, 'gen-mcp-key')" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-bg-sunken transition-colors">{{ _('settings.mcp_copy_code') }}</button>
             </div>
         </div>
         <div>
             <p class="block text-xs font-semibold text-text-muted uppercase mb-1">{{ _('settings.mcp_gen_api_label') }}</p>
             <div class="flex gap-2 items-center">
                 <code class="rounded-lg bg-bg-sunken px-3 py-2 text-xs font-mono break-all border border-border select-all" id="gen-api-key">{{ new_generated_api_key }}</code>
-                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('gen-api-key').textContent).then(()=>{this.textContent={{ _('settings.mcp_copied_code')|tojson }};setTimeout(()=>this.textContent={{ _('settings.mcp_copy_code')|tojson }},1500)})" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-bg-sunken transition-colors">{{ _('settings.mcp_copy_code') }}</button>
+                <button type="button" onclick="copySnippetCode(this, 'gen-api-key')" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-bg-sunken transition-colors">{{ _('settings.mcp_copy_code') }}</button>
             </div>
             <p class="text-xs text-text-muted italic mt-1">{{ _('settings.mcp_gen_api_hint') }}</p>
         </div>
@@ -117,7 +117,7 @@
   "mcpServers": {
     "llmwiking-okf": {
       "type": "http",
-      "url": "{BASE_URL}LLMWikiNG/mcp",
+      "url": "{MCP_URL}",
       "headers": {
         "X-MCP-Key": "{MCP_KEY}",
         "X-API-Key": "{API_KEY}"
@@ -137,9 +137,9 @@
   "mcp": {
     "llmwiking-okf": {
       "type": "remote",
-      "url": "{BASE_URL}LLMWikiNG/mcp/sse",
+      "url": "{MCP_URL}",
       "enabled": true,
-      "environment": {
+      "headers": {
         "X-MCP-Key": "{MCP_KEY}",
         "X-API-Key": "{API_KEY}"
       }
@@ -157,7 +157,7 @@
             <pre class="bg-bg-sunken p-3 rounded-lg text-xs font-mono text-text overflow-x-auto border border-border"><code id="code-block-3" class="mcp-config-code" data-template='{
   "servers": {
     "llmwiking-okf": {
-      "url": "{BASE_URL}LLMWikiNG/mcp/sse",
+      "url": "{MCP_URL}",
       "headers": {
         "X-MCP-Key": "{MCP_KEY}",
         "X-API-Key": "{API_KEY}"
@@ -480,7 +480,7 @@ function unlockFullConfigKeys() {
         promises.push(
             fetch("{{ base_path }}/mcp-keys/reveal", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": window.CSRF_TOKEN },
                 body: JSON.stringify({ key_id: selectedMcpId, password: password })
             }).then(function(res) { return res.json(); }).then(function(data) {
                 if (data.raw_key) {
@@ -498,7 +498,7 @@ function unlockFullConfigKeys() {
         promises.push(
             fetch("{{ base_path }}/api-keys/reveal", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": window.CSRF_TOKEN },
                 body: JSON.stringify({ key_id: selectedApiId, password: password })
             }).then(function(res) { return res.json(); }).then(function(data) {
                 if (data.raw_key) {
@@ -525,7 +525,7 @@ function unlockFullConfigKeys() {
 }
 
 (function() {
-    var base_url = "{{ request.base_url }}";
+    var mcp_url = window.location.origin + {{ (base_path ~ '/mcp/http')|tojson }};
     
     var mcpKeyElem = document.getElementById("gen-mcp-key");
     var apiKeyElem = document.getElementById("gen-api-key");
@@ -599,7 +599,7 @@ function unlockFullConfigKeys() {
             var template = codeBlock.getAttribute("data-template");
             if (template) {
                 var rendered = template
-                    .replace(/{BASE_URL}/g, base_url)
+                    .replace(/{MCP_URL}/g, mcp_url)
                     .replace(/{MCP_KEY}/g, activeMcpKey)
                     .replace(/{API_KEY}/g, activeApiKey);
                 codeBlock.textContent = rendered;

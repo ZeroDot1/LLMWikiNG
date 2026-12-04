@@ -21,7 +21,7 @@
 </div>
 
 {% if is_text %}
-    <pre class="raw-code">{{ content }}</pre>
+    <pre class="raw-code"><code class="language-{{ filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'text' }}">{{ content }}</code></pre>
 {% else %}
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
         <p>{{ _('raw_view.binary_warning') }}</p>

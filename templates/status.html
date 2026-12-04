@@ -132,6 +132,7 @@
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
         <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2">{{ _('status.config_heading') }}</h2>
+        <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <tr class="border-b border-border"><td class="py-2 text-text-secondary">{{ _('status.config_llm_backend') }}</td><td class="font-semibold">{{ config.backend }}</td></tr>
             {% if config.backend == 'ollama' %}
@@ -141,10 +142,12 @@
             <tr class="border-b border-border"><td class="py-2 text-text-secondary">{{ _('status.config_raw_dir') }}</td><td class="font-mono text-xs break-all">{{ config.raw_dir }}</td></tr>
             <tr><td class="py-2 text-text-secondary">{{ _('status.config_export_dir') }}</td><td class="font-mono text-xs break-all">{{ config.export_dir }}</td></tr>
         </table>
+        </div>
     </div>
 
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
         <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2">{{ _('status.tools_heading') }}</h2>
+        <div class="overflow-x-auto">
         <table class="w-full text-sm">
             {% for tool, status in tools.items() %}
             <tr class="border-b border-border">
@@ -156,6 +159,7 @@
             </tr>
             {% endfor %}
         </table>
+        </div>
     </div>
 </div>
 

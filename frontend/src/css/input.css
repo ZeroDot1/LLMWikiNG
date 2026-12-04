@@ -140,7 +140,15 @@
 .wiki-content img { max-width: 100%; height: auto; border-radius: 0.5rem; }
 
 /* Raw code / pre views */
-.raw-code { background: var(--color-bg-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 1rem; overflow: auto; font-family: ui-monospace, "Cascadia Code", monospace; font-size: 0.85rem; }
+.raw-code { background: var(--color-bg-sunken); border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: 1rem; overflow: auto; max-height: 75vh; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.55; }
+.raw-code code { background: transparent; border: none; padding: 0; font-size: inherit; }
+
+/* Global accessibility & smooth scrolling */
+html { scroll-behavior: smooth; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 
 /* Back-to-top button */
 #backToTop { opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }

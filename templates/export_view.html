@@ -19,7 +19,7 @@
     {% if is_markdown %}
         <div class="wiki-content">{{ content_html|safe }}</div>
     {% else %}
-        <pre class="raw-code">{{ content }}</pre>
+        <pre class="raw-code"><code class="language-{{ filename.rsplit('.', 1)[-1].lower() if '.' in filename else 'text' }}">{{ content }}</code></pre>
     {% endif %}
 </div>
 {% endblock %}

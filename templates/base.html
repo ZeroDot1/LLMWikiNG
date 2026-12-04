@@ -17,6 +17,7 @@
     {% block head %}{% endblock %}
 </head>
 <body class="bg-bg text-text font-sans min-h-screen antialiased">
+<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:text-white">Skip to content</a>
 
 <!-- Mobile top bar -->
 <header class="md:hidden sticky top-0 z-30 flex items-center gap-3 bg-surface border-b border-border px-4 h-14">
@@ -116,7 +117,7 @@
         </a>
     </div>
 
-    <main class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
+    <main id="main-content" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
         {% block content %}{% endblock %}
     </main>
 

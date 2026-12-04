@@ -482,11 +482,16 @@ def create_app() -> FastAPI:
                         return
                     _response_started = True
                     headers = list(message.get("headers") or [])
-                    has_cc = any(k.lower() == b"cache-control" for k, _ in headers)
-                    if not has_cc:
+                    existing_keys = {k.lower() for k, _ in headers}
+                    if b"x-content-type-options" not in existing_keys:
+                        headers.append((b"x-content-type-options", b"nosniff"))
+                    if b"referrer-policy" not in existing_keys:
+                        headers.append((b"referrer-policy", b"strict-origin-when-cross-origin"))
+                    if b"x-frame-options" not in existing_keys:
+                        headers.append((b"x-frame-options", b"SAMEORIGIN"))
+                    if b"cache-control" not in existing_keys:
                         if _req_path.startswith(f"{BASE_PATH}/static/"):
                             headers.append((b"cache-control", b"no-cache, must-revalidate"))
-                            message["headers"] = headers
                         elif any(
                             k.lower() == b"content-type" and b"text/html" in v.lower()
                             for k, v in headers
@@ -496,11 +501,14 @@ def create_app() -> FastAPI:
                                 (b"pragma", b"no-cache"),
                                 (b"expires", b"0"),
                             ])
-                            message["headers"] = headers
+                    message["headers"] = headers
                 await _original_send(message)
 
             await self.app(scope, receive, _guarded_send)
 
+    from starlette.middleware.gzip import GZipMiddleware
+
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(_ResponseGuardMiddleware)
 
     @app.exception_handler(HTTPException)

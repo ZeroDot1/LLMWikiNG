@@ -47,10 +47,13 @@
 
   function initSearchShortcut() {
     document.addEventListener("keydown", function (e) {
-      if ((e.ctrlKey || e.metaKey) && e.key === "/") {
+      if ((e.ctrlKey || e.metaKey) && (e.key === "/" || e.key.toLowerCase() === "k")) {
         e.preventDefault();
-        const input = document.querySelector(".search-input");
-        if (input) input.focus();
+        const input = document.querySelector('.search-input, input[name="q"]');
+        if (input) {
+          input.focus();
+          if (typeof input.select === "function") input.select();
+        }
       }
     });
   }

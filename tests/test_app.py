@@ -726,3 +726,14 @@ class TestI18nCompleteness:
             for m in re.finditer(r"_\(\s*['\"]([a-zA-Z0-9_.-]+)['\"]\s*\)", txt):
                 key = m.group(1)
                 assert key in de_keys, f"Missing i18n key {key!r} in {tpl.name}"
+
+
+class TestSecurityHeaders:
+    """Prüft Sicherheitsheader (nosniff, Referrer-Policy, X-Frame-Options)."""
+
+    def test_security_headers_present(self, client):
+        resp = client.get("/LLMWikiNG/login")
+        assert resp.status_code == 200
+        assert resp.headers.get("x-content-type-options") == "nosniff"
+        assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+        assert resp.headers.get("x-frame-options") == "SAMEORIGIN"

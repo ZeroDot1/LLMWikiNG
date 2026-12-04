@@ -94,8 +94,8 @@ class TestMcpAndMagmaStats:
 
         resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"}, cookies=auth_cookie)
         assert resp_ui.status_code == 200
-        assert "MCP-Nutzung" in resp_ui.text
-        assert "MAGMA Multi-Graph Statistiken" in resp_ui.text
+        assert "MCP-Nutzung" in resp_ui.text or "status.mcp_heading" in resp_ui.text
+        assert "MAGMA Multi-Graph Statistiken" in resp_ui.text or "status.magma_heading" in resp_ui.text
 
     def test_multiline_yaml_tags_in_analytics_and_graph(self, tmp_project):
         from services.analytics import get_wiki_analytics

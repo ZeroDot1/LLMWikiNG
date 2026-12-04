@@ -283,7 +283,20 @@
     "update_run_button": "⬇️ Run Update",
     "update_confirm": "Run update now?\\n\\nThe web server must be restarted after the update.",
     "update_github_button": "Open GitHub Repository",
-    "update_not_available": "update.sh not found – Update function not available."
+    "update_not_available": "update.sh not found – Update function not available.",
+    "mcp_heading": "🤖 MCP Usage & Agent Activity",
+    "mcp_keys_active": "Active keys:",
+    "mcp_calls": "MCP Tool Calls",
+    "mcp_reads": "MCP Page Reads",
+    "web_reads": "Web UI Reads",
+    "api_reads": "REST API Reads",
+    "top_tools": "Top MCP Tools",
+    "no_mcp_calls": "No MCP tool calls recorded yet.",
+    "top_pages": "Most Accessed Pages (MCP / Web)",
+    "no_page_reads": "No page reads recorded yet.",
+    "magma_heading": "🕸️ MAGMA Multi-Graph Statistics",
+    "open_graph": "Open Graph →",
+    "magma_nodes": "Nodes"
   },
   "lint": {
     "page_title": "Wiki Health Check (Lint)",
@@ -1081,5 +1094,20 @@
     "graph": "Graph",
     "status": "Status",
     "search": "Search"
+  },
+  "all_wikis": {
+    "title": "All Wikis & MAGMA Overview",
+    "heading_suffix": "MAGMA Knowledge Base",
+    "subtitle": "Overview of all wikis, ingested pages, source references, and MAGMA multi-graph relations.",
+    "multi_graph": "🕸️ Multi-Graph",
+    "magma_search": "🔎 MAGMA Search",
+    "magma_relations": "MAGMA Relations",
+    "views_heading": "MAGMA Multi-Graph Views (All Wikis)",
+    "nodes_label": "Nodes",
+    "edges_label": "Edges",
+    "pages_heading": "📄 All Pages & Ingested Documents",
+    "filter_all_wikis": "All Wikis",
+    "filter_all_relations": "All MAGMA Relations",
+    "empty": "No wiki pages found."
   }
 }

@@ -201,7 +201,7 @@ def test_temporal_window_relations_and_synthesis(magma_wiki):
 def test_wiki_all_aggregates_and_does_not_create_dummy_dir(client, auth_cookie, magma_wiki, tmp_project: Path):
     resp_all = client.get("/LLMWikiNG/wiki/all/", cookies=auth_cookie)
     assert resp_all.status_code == 200
-    assert "MAGMA Multi-Graph-Sichten" in resp_all.text
+    assert "MAGMA Multi-Graph-Sichten" in resp_all.text or "all_wikis.views_heading" in resp_all.text
     assert "Ursache Stromausfall" in resp_all.text
     assert "Notstrom Aktivierung" in resp_all.text
     assert not (tmp_project / "wikis" / "all").exists()

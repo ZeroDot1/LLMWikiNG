@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 <!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
-{% block title %}Alle Wikis &amp; MAGMA Übersicht – {{ app_name }}{% endblock %}
+{% block title %}{{ _('all_wikis.title') }} – {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
-        <h1 class="text-2xl font-bold mb-1">🌍 {{ _('search.all_wikis') }} &amp; MAGMA Wissensbasis</h1>
-        <p class="text-text-secondary text-sm">Alle Wikis, ingestierten Seiten, Quellcode-Referenzen und MAGMA Multi-Graph-Relationen im Überblick.</p>
+        <h1 class="text-2xl font-bold mb-1">🌍 {{ _('search.all_wikis') }} &amp; {{ _('all_wikis.heading_suffix') }}</h1>
+        <p class="text-text-secondary text-sm">{{ _('all_wikis.subtitle') }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
-        <a href="{{ base_path }}/graph?wiki=__all__" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-bg-sunken">🕸️ Multi-Graph</a>
-        <a href="{{ base_path }}/search?wiki=all" class="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">🔎 MAGMA-Suche</a>
+        <a href="{{ base_path }}/graph?wiki=__all__" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-bg-sunken">{{ _('all_wikis.multi_graph') }}</a>
+        <a href="{{ base_path }}/search?wiki=all" class="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">{{ _('all_wikis.magma_search') }}</a>
     </div>
 </div>
 
@@ -29,14 +29,14 @@
     </div>
     <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
         <span class="block text-2xl font-bold text-accent">{{ magma_summary.total_edges }}</span>
-        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">MAGMA Relationen</span>
+        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('all_wikis.magma_relations') }}</span>
     </div>
 </div>
 
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-6">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-base font-semibold text-primary">MAGMA Multi-Graph-Sichten (Alle Wikis)</h2>
-        <span class="text-xs font-mono text-text-muted">{{ magma_summary.total_nodes }} Knoten · {{ magma_summary.total_edges }} Kanten</span>
+        <h2 class="text-base font-semibold text-primary">{{ _('all_wikis.views_heading') }}</h2>
+        <span class="text-xs font-mono text-text-muted">{{ magma_summary.total_nodes }} {{ _('all_wikis.nodes_label') }} · {{ magma_summary.total_edges }} {{ _('all_wikis.edges_label') }}</span>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
         <div class="rounded-lg border border-border bg-bg-sunken p-3">

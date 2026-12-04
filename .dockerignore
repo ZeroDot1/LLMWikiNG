@@ -5,6 +5,10 @@
 .gitignore
 .dockerignore
 .pytest_cache
+.ruff_cache
+.venv
+.venv/
+.env
 __pycache__
 *.pyc
 *.pyo
@@ -18,8 +22,14 @@ ts-config/
 ts-config*
 llmwiking.tar
 *.tar
+*.tar.gz
+*.tar.xz
 *.log
 data/
+wikis/
 raw/
 output_docs/
+backups/
+docker-exports/
 scratch/
+config.json

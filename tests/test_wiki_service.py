@@ -6,6 +6,28 @@
 import pytest
 
 
+class TestChunkContent:
+    def test_splits_single_oversized_paragraph_without_losing_words(self):
+        from services.wiki import chunk_content
+
+        text = " ".join(f"word{index}" for index in range(120))
+        chunks = chunk_content(text, "Long document", max_chars=64, min_chunk=20)
+
+        assert len(chunks) > 1
+        assert all(len(body) <= 64 for _, body in chunks)
+        assert " ".join(body for _, body in chunks).split() == text.split()
+
+    def test_splits_unbroken_text_and_clamps_invalid_limit(self):
+        from services.wiki import chunk_content
+
+        text = "x" * 101
+        chunks = chunk_content(text, "Unbroken", max_chars=25)
+
+        assert all(len(body) <= 25 for _, body in chunks)
+        assert "".join(body for _, body in chunks) == text
+        assert chunk_content("long enough", "Small limit", max_chars=0)
+
+
 class TestSlugifyPath:
     """Tests für slugify_path()."""
 

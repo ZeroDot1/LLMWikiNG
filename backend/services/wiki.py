@@ -31,8 +31,9 @@ def chunk_content(
 ) -> list[tuple[str, str]]:
     """Zerlegt großen Text in mehrere Blöcke.
 
-    Teilt an Absatzgrenzen (doppelter Zeilenumbruch), damit jeder Block
-    separat ingestiert werden kann.
+    Teilt an Absatzgrenzen (doppelter Zeilenumbruch). Absätze, die allein
+    größer als ``max_chars`` sind, werden zusätzlich an Wortgrenzen geteilt.
+    ``min_chunk`` bleibt für Aufrufer kompatibel; das Größenlimit hat Vorrang.
 
     Args:
         text:      Der vollständige Text.
@@ -44,22 +45,36 @@ def chunk_content(
     Returns:
         Liste von (Titel, Inhalt)-Tupeln.
     """
+    max_chars = max(1, int(max_chars))
     if len(text) <= max_chars:
         return [(title, text)]
 
     paragraphs = re.split(r"\n\n+", text)
+    bounded_paragraphs: list[str] = []
+    for paragraph in paragraphs:
+        remaining = paragraph.strip()
+        while len(remaining) > max_chars:
+            split_at = remaining.rfind(" ", 0, max_chars + 1)
+            if split_at <= 0:
+                split_at = max_chars
+            bounded_paragraphs.append(remaining[:split_at].strip())
+            remaining = remaining[split_at:].strip()
+        if remaining:
+            bounded_paragraphs.append(remaining)
+
     chunks: list[tuple[str, str]] = []
     current_lines: list[str] = []
     current_len = 0
     chunk_num = 1
 
-    for para in paragraphs:
+    for para in bounded_paragraphs:
         para = para.strip()
         if not para:
             continue
-        para_len = len(para) + 2  # +2 für die zwei Newlines
+        para_len = len(para)
 
-        if current_len + para_len > max_chars and current_len >= min_chunk:
+        separator_len = 2 if current_lines else 0
+        if current_lines and current_len + separator_len + para_len > max_chars:
             chunk_title = f"{title} – Teil {chunk_num}" if len(chunks) > 0 or chunk_num > 1 else title
             chunks.append((chunk_title, "\n\n".join(current_lines)))
             current_lines = [para]
@@ -67,7 +82,7 @@ def chunk_content(
             chunk_num += 1
         else:
             current_lines.append(para)
-            current_len += para_len
+            current_len += separator_len + para_len
 
     if current_lines:
         chunk_title = f"{title} – Teil {chunk_num}" if (chunk_num > 1 or len(chunks) > 0) else title

@@ -383,7 +383,7 @@ okf_version: "0.2"
         target_slug = slugify_wiki(new_slug) if new_slug else slug
 
         if target_slug != slug:
-            new_root = wiki_path(target_slug)
+            new_root = wiki_path(target_slug, create=False)
             if new_root.exists():
                 return f"Wiki mit Slug '{target_slug}' existiert bereits."
             try:

@@ -118,8 +118,27 @@ def usage_summary(wiki: str = "") -> dict[str, object]:
         entries = json.loads(_USAGE_FILE.read_text(encoding="utf-8")) if _USAGE_FILE.exists() else {}
     except (OSError, json.JSONDecodeError):
         entries = {}
-    values = [v for v in entries.values() if not wiki or v.get("wiki") == wiki]
+    scope = "" if wiki in ("", "all", "__all__") else wiki
+    values = [v for v in entries.values() if not scope or v.get("wiki") == scope]
     channels: Counter[str] = Counter()
+    top_pages: list[dict] = []
     for value in values:
-        channels.update(value.get("channels", {}))
-    return {"pages_tracked": len(values), "total_reads": sum(v.get("reads", 0) for v in values), "channels": dict(channels)}
+        ch = value.get("channels", {})
+        channels.update(ch)
+        top_pages.append({
+            "wiki": value.get("wiki", ""),
+            "slug": value.get("slug", ""),
+            "reads": value.get("reads", 0),
+            "mcp_reads": ch.get("mcp", 0) + ch.get("mcp-search", 0),
+            "channels": ch,
+            "last_read": value.get("last_read", ""),
+        })
+    top_pages.sort(key=lambda item: (-item["reads"], -item["mcp_reads"], item["slug"]))
+    mcp_reads = channels.get("mcp", 0) + channels.get("mcp-search", 0)
+    return {
+        "pages_tracked": len(values),
+        "total_reads": sum(v.get("reads", 0) for v in values),
+        "mcp_reads": mcp_reads,
+        "channels": dict(channels),
+        "top_pages": top_pages[:10],
+    }

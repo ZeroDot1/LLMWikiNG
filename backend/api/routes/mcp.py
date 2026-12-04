@@ -1197,6 +1197,14 @@ okf_version: "0.2"
         lines.append(f"- **Woerter gesamt:** {stats['word_count']}")
         lines.append(f"- **Rohquellen:** {stats['raw_count']}")
         lines.append(f"- **Exporte:** {stats['export_count']}")
+        try:
+            from services.analytics import get_magma_graph_stats, get_mcp_usage_stats
+            magma = get_magma_graph_stats(slug)
+            mcp_s = get_mcp_usage_stats(slug)
+            lines.append(f"- **MAGMA-Relationen:** {magma['total_edges']} (causal: {magma['causal']}, entity: {magma['entity']}, semantic: {magma['semantic']}, temporal: {magma['temporal']})")
+            lines.append(f"- **Nutzung (Reads):** {mcp_s['total_reads']} gesamt (MCP: {mcp_s['mcp_reads']}, Web: {mcp_s['web_reads']}, API: {mcp_s['api_reads']})")
+        except Exception:
+            pass
         if types:
             lines.append("\n## Seiten nach Typ\n")
             for t, count in sorted(types.items()):
@@ -1465,6 +1473,17 @@ okf_version: "0.2"
         lines.append(f"- **Wikis:** {len(wikis)}")
         lines.append(f"- **Benutzer:** {len(users)}")
         lines.append(f"- **API-Keys:** {len(keys)}")
+        try:
+            from services.analytics import get_mcp_usage_stats
+            mcp_s = get_mcp_usage_stats()
+            lines.append(f"- **MCP-Tool-Aufrufe:** {mcp_s['total_calls']}")
+            lines.append(f"- **MCP-Keys aktiv:** {mcp_s['active_keys']} / {mcp_s['total_keys']}")
+            lines.append(f"- **Seiten-Reads (MCP / Web / API):** {mcp_s['mcp_reads']} / {mcp_s['web_reads']} / {mcp_s['api_reads']}")
+            if mcp_s.get("top_tools"):
+                top_str = ", ".join(f"{t['tool']} ({t['count']})" for t in mcp_s["top_tools"][:5])
+                lines.append(f"- **Top MCP-Tools:** {top_str}")
+        except Exception:
+            pass
         if wikis:
             lines.append("\n## Wikis\n")
             for w in wikis:

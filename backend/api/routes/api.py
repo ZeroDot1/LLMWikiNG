@@ -313,7 +313,22 @@ def api_cache_clear(admin: dict = Depends(require_api_admin)):
 @router.get("/wikis/{wiki}/stats")
 def api_stats(wiki: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
-    return {"wiki": wiki, **get_wiki_stats(wiki)}
+    from services.analytics import get_magma_graph_stats, get_mcp_usage_stats
+    from services.quality import usage_summary
+    return {
+        "wiki": wiki,
+        **get_wiki_stats(wiki),
+        "usage": usage_summary(wiki),
+        "magma": get_magma_graph_stats(wiki),
+        "mcp": get_mcp_usage_stats(wiki),
+    }
+
+
+@router.get("/mcp/stats")
+def api_mcp_stats(wiki: str = "", user: dict = Depends(get_api_user)):
+    """Liefert detaillierte MCP-Nutzungsstatistiken (Tool-Calls, Keys, Channels)."""
+    from services.analytics import get_mcp_usage_stats
+    return get_mcp_usage_stats(wiki)
 
 
 @router.get("/wikis/{wiki}/lint")

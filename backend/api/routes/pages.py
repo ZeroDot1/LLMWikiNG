@@ -1674,6 +1674,8 @@ def status_dashboard(request: Request):
         tools=tools,
         config=config_data,
         analytics=snapshot["analytics"],
+        mcp_stats=snapshot.get("mcp_stats", {}),
+        magma_stats=snapshot.get("magma_stats", {}),
         readiness=snapshot["readiness"],
         sync_needed=snapshot["sync_needed"],
         app_version=app_version_text,

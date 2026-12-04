@@ -39,6 +39,96 @@
     {% if readiness.changed_sources %}<p class="mt-3 text-sm text-warning">{{ readiness.changed_sources }} {{ _('status.readiness_changed_sources') }}</p>{% endif %}
 </div>
 
+{% if mcp_stats %}
+<div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6" id="mcp-usage-stats">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-border pb-2">
+        <h2 class="text-lg font-semibold text-primary">🤖 MCP-Nutzung &amp; Agent-Aktivität</h2>
+        <span class="text-xs font-mono text-text-muted">Keys aktiv: {{ mcp_stats.active_keys|default(0) }} / {{ mcp_stats.total_keys|default(0) }}</span>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div class="rounded-lg border border-border bg-bg-sunken p-3 text-center">
+            <span class="block text-2xl font-bold text-primary">{{ mcp_stats.total_calls|default(0) }}</span>
+            <span class="block text-xs text-text-muted mt-0.5">MCP Tool-Aufrufe</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3 text-center">
+            <span class="block text-2xl font-bold text-success">{{ mcp_stats.mcp_reads|default(0) }}</span>
+            <span class="block text-xs text-text-muted mt-0.5">MCP Seiten-Reads</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3 text-center">
+            <span class="block text-2xl font-bold text-text">{{ mcp_stats.web_reads|default(0) }}</span>
+            <span class="block text-xs text-text-muted mt-0.5">Web-UI Reads</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3 text-center">
+            <span class="block text-2xl font-bold text-accent">{{ mcp_stats.api_reads|default(0) }}</span>
+            <span class="block text-xs text-text-muted mt-0.5">REST-API Reads</span>
+        </div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-sm">
+        <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">Top MCP-Tools</h3>
+            {% if mcp_stats.top_tools %}
+            <ul class="space-y-1.5">
+                {% for item in mcp_stats.top_tools[:8] %}
+                <li class="flex items-center justify-between gap-2 rounded-lg border border-border bg-bg-sunken px-3 py-1.5">
+                    <span class="font-mono text-xs text-primary truncate">{{ item.tool }}</span>
+                    <span class="text-xs font-mono font-semibold bg-surface border border-border rounded-full px-2 py-0.5">{{ item.count }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-text-muted">Noch keine MCP-Tool-Aufrufe protokolliert.</p>
+            {% endif %}
+        </div>
+        <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">Meistgenutzte Seiten (MCP / Web)</h3>
+            {% if mcp_stats.top_pages %}
+            <ul class="space-y-1.5">
+                {% for p in mcp_stats.top_pages[:8] %}
+                <li class="flex items-center justify-between gap-2 rounded-lg border border-border bg-bg-sunken px-3 py-1.5">
+                    <a href="{{ base_path }}/wiki/{{ p.wiki or current_wiki }}/{{ p.slug }}" class="text-xs font-medium text-primary hover:underline truncate">{{ p.slug }}</a>
+                    <span class="text-xs font-mono text-text-muted shrink-0">Gesamt: {{ p.reads }} · MCP: {{ p.mcp_reads }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="text-xs text-text-muted">Noch keine Seiten-Zugriffe aufgezeichnet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if magma_stats %}
+<div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6" id="magma-graph-stats">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 border-b border-border pb-2">
+        <h2 class="text-lg font-semibold text-primary">🕸️ MAGMA Multi-Graph Statistiken</h2>
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Graph öffnen →</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-xl font-bold text-text">{{ magma_stats.nodes|default(0) }}</span>
+            <span class="block text-xs font-mono text-text-muted">Knoten</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-xl font-bold" style="color:#f56c6c">{{ magma_stats.causal|default(0) }}</span>
+            <span class="block text-xs font-mono text-text-muted">Causal</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-xl font-bold text-primary">{{ magma_stats.entity|default(0) }}</span>
+            <span class="block text-xs font-mono text-text-muted">Entity</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-xl font-bold" style="color:#60a5fa">{{ magma_stats.semantic|default(0) }}</span>
+            <span class="block text-xs font-mono text-text-muted">Semantic</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-xl font-bold" style="color:#10b981">{{ magma_stats.temporal|default(0) }}</span>
+            <span class="block text-xs font-mono text-text-muted">Temporal</span>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
         <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2">{{ _('status.config_heading') }}</h2>

@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import time
 
-from services.analytics import get_wiki_analytics
+from services.analytics import get_magma_graph_stats, get_mcp_usage_stats, get_wiki_analytics
 from services.lint import run_lint
 from services.quality import usage_summary
 from services.sync import is_sync_needed
@@ -35,6 +35,8 @@ def get_status_snapshot(wiki: str) -> dict:
     snapshot = {
         "stats": get_wiki_stats(wiki),
         "analytics": get_wiki_analytics(wiki),
+        "mcp_stats": get_mcp_usage_stats(wiki),
+        "magma_stats": get_magma_graph_stats(wiki),
         "sync_needed": sync_needed,
         "readiness": {
             "ready": not sync_needed and lint.get("issue_count", 0) == 0,

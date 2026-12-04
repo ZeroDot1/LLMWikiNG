@@ -47,3 +47,52 @@ class TestGetWikiAnalytics:
         assert result["dead_ends"] == []
         assert result["top_tags"] == []
         assert result["bridges"] == []
+
+
+class TestMcpAndMagmaStats:
+    """Tests fuer MCP-Nutzungsstatistiken, MAGMA-Stats und Status-UI."""
+
+    def test_mcp_usage_and_magma_stats_aggregation(self, wiki_with_pages):
+        from services.analytics import get_magma_graph_stats, get_mcp_usage_stats
+        from services.audit import log_action
+        from services.quality import record_usage
+
+        log_action(action="mcp_tool_call", details="MCP-Tool 'okf_search' aufgerufen", username="mcp-agent")
+        log_action(action="mcp_tool_call", details="MCP-Tool 'okf_read_concept' aufgerufen", username="mcp-agent")
+        record_usage("main", "python", "mcp")
+        record_usage("main", "python", "web")
+        record_usage("main", "rust", "api")
+
+        mcp_stats = get_mcp_usage_stats("main")
+        assert mcp_stats["total_calls"] >= 2
+        assert mcp_stats["mcp_reads"] == 1
+        assert mcp_stats["web_reads"] == 1
+        assert mcp_stats["api_reads"] == 1
+        assert any(t["tool"] == "okf_search" for t in mcp_stats["top_tools"])
+        assert mcp_stats["top_pages"][0]["slug"] == "python"
+
+        magma_stats = get_magma_graph_stats("main")
+        assert magma_stats["nodes"] >= 2
+        assert magma_stats["total_edges"] >= 1
+
+    def test_api_mcp_stats_and_status_ui(self, client, sample_api_keys, auth_cookie, wiki_with_pages):
+        from services.audit import log_action
+        from services.status import invalidate_status_snapshot
+
+        log_action(action="mcp_tool_call", details="MCP-Tool 'okf_graph' aufgerufen", username="mcp-agent")
+        invalidate_status_snapshot("main")
+
+        headers = {"X-API-Key": sample_api_keys[1]["raw_key"]}
+        resp_mcp = client.get("/LLMWikiNG/api/v1/mcp/stats", headers=headers)
+        assert resp_mcp.status_code == 200
+        assert resp_mcp.json()["total_calls"] >= 1
+
+        resp_wiki_stats = client.get("/LLMWikiNG/api/v1/wikis/main/stats", headers=headers)
+        assert resp_wiki_stats.status_code == 200
+        body = resp_wiki_stats.json()
+        assert "magma" in body and "mcp" in body and "usage" in body
+
+        resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"}, cookies=auth_cookie)
+        assert resp_ui.status_code == 200
+        assert "MCP-Nutzung" in resp_ui.text
+        assert "MAGMA Multi-Graph Statistiken" in resp_ui.text

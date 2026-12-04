@@ -108,6 +108,42 @@
 })();
 </script>
 
+<div id="mcp-live-card" class="hidden rounded-xl border border-border bg-surface p-5 shadow-sm mb-8">
+    <div class="flex items-center justify-between mb-3">
+        <h2 class="text-lg font-semibold text-primary">🤖 MCP-Nutzung &amp; Agenten</h2>
+        <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Details →</a>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+        <div class="matrix-stat">
+            <span id="dash-mcp-calls" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">MCP Tool-Calls</span>
+        </div>
+        <div class="matrix-stat">
+            <span id="dash-mcp-reads" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">MCP Reads</span>
+        </div>
+        <div class="matrix-stat">
+            <span id="dash-mcp-keys" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">MCP-Keys aktiv</span>
+        </div>
+    </div>
+</div>
+<script>
+(async function loadMcpLive() {
+    var card = document.getElementById("mcp-live-card");
+    if (!card) return;
+    try {
+        var res = await fetch('{{ base_path }}/api/v1/mcp/stats');
+        if (!res.ok) return;
+        var data = await res.json();
+        card.classList.remove("hidden");
+        document.getElementById("dash-mcp-calls").textContent = data.total_calls != null ? data.total_calls : "0";
+        document.getElementById("dash-mcp-reads").textContent = data.mcp_reads != null ? data.mcp_reads : "0";
+        document.getElementById("dash-mcp-keys").textContent = (data.active_keys != null ? data.active_keys : "0") + " / " + (data.total_keys != null ? data.total_keys : "0");
+    } catch (e) {}
+})();
+</script>
+
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
     <div class="lg:col-span-2 space-y-6">
         <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">

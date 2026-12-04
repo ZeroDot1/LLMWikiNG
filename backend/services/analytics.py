@@ -114,3 +114,89 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
     }
     cache.set(cache_key, result, root)
     return result
+
+
+def get_mcp_usage_stats(wiki: str = "") -> dict:
+    """Aggregiert MCP-Nutzungsstatistiken aus Audit-Logs, MCP-Keys und Usage-Tracking."""
+    from collections import Counter
+    import re
+    from services.quality import usage_summary
+
+    tool_counts: Counter[str] = Counter()
+    recent_calls: list[dict] = []
+    total_calls = 0
+
+    try:
+        from services.audit import get_logs
+        logs, total = get_logs(limit=500, offset=0, category="mcp")
+        total_calls = total
+        for entry in logs:
+            details = entry.get("details", "") or ""
+            m = re.search(r"MCP-Tool '([^']+)'", details)
+            tool_name = m.group(1) if m else entry.get("action", "mcp")
+            tool_counts[tool_name] += 1
+            if len(recent_calls) < 10:
+                recent_calls.append({
+                    "timestamp": entry.get("timestamp", ""),
+                    "tool": tool_name,
+                    "username": entry.get("username", "mcp-agent"),
+                    "details": details[:120],
+                })
+    except Exception:
+        pass
+
+    keys_summary: list[dict] = []
+    active_keys = 0
+    total_keys = 0
+    try:
+        from core.storage import list_mcp_keys
+        keys = list_mcp_keys()
+        total_keys = len(keys)
+        for k in keys:
+            is_active = bool(k.get("active", True))
+            if is_active:
+                active_keys += 1
+            keys_summary.append({
+                "id": k.get("id", ""),
+                "name": k.get("name", "?"),
+                "active": is_active,
+                "last_used": k.get("last_used") or "",
+                "allowed_tools_count": len(k.get("allowed_tools") or []),
+            })
+    except Exception:
+        pass
+
+    usage = usage_summary(wiki)
+    channels = usage.get("channels", {}) if isinstance(usage.get("channels"), dict) else {}
+    return {
+        "total_calls": total_calls,
+        "top_tools": [{"tool": t, "count": c} for t, c in tool_counts.most_common(10)],
+        "recent_calls": recent_calls,
+        "active_keys": active_keys,
+        "total_keys": total_keys,
+        "keys": keys_summary,
+        "mcp_reads": usage.get("mcp_reads", 0),
+        "web_reads": channels.get("web", 0),
+        "api_reads": channels.get("api", 0),
+        "total_reads": usage.get("total_reads", 0),
+        "channels": channels,
+        "top_pages": usage.get("top_pages", []),
+    }
+
+
+def get_magma_graph_stats(wiki: str = "main") -> dict:
+    """Liefert kompakte MAGMA Multi-Graph-Statistiken (4 orthogonale Sichten)."""
+    try:
+        from services.graph import build_multi_graph
+        mg = build_multi_graph("__all__" if wiki in ("", "all", "__all__") else wiki)
+        views = mg.get("views", {})
+        return {
+            "nodes": len(mg.get("nodes", [])),
+            "total_edges": sum(len(v) for v in views.values()),
+            "causal": len(views.get("causal", [])),
+            "entity": len(views.get("entity", [])),
+            "semantic": len(views.get("semantic", [])),
+            "temporal": len(views.get("temporal", [])),
+        }
+    except Exception:
+        return {"nodes": 0, "total_edges": 0, "causal": 0, "entity": 0, "semantic": 0, "temporal": 0}

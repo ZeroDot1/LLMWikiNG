@@ -70,7 +70,7 @@
         {% endif %}
         <a href="{{ base_path }}/status" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'status' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.status_stats') }}</a>
         <a href="{{ base_path }}/briefings" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'briefings' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.weekly_reports') }}</a>
-        <a href="{{ base_path }}/admin/sync" id="syncBtn" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if sync_needed %}text-warning font-semibold{% else %}text-success{% endif %}">{% if sync_needed %}{{ _('sidebar.sync_needed') }}{% else %}{{ _('sidebar.sync_ok') }}{% endif %}</a>
+        <a href="{{ base_path }}/admin/sync?wiki={{ current_wiki|urlencode }}" id="syncBtn" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if sync_needed %}text-warning font-semibold{% else %}text-success{% endif %}">{% if sync_needed %}{{ _('sidebar.sync_needed') }}{% else %}{{ _('sidebar.sync_ok') }}{% endif %}</a>
         <a href="{{ base_path }}/about" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'about' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.about') }}</a>
         <a href="{{ base_path }}/docs" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'docs' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.docs') }}</a>
 

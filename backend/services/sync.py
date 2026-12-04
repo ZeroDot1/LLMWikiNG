@@ -187,8 +187,9 @@ def _compute_file_fingerprints(wiki: str = "main") -> tuple[dict[str, str], dict
         except OSError:
             return fps, mtimes
         for f in files:
-            rel = str(f.relative_to(root)).replace("\\", "/")
-            if rel.startswith(".") or f.stem in SYSTEM_STEMS:
+            rel_path = f.relative_to(root)
+            rel = str(rel_path).replace("\\", "/")
+            if any(part.startswith(".") for part in rel_path.parts) or f.stem in SYSTEM_STEMS:
                 continue
             try:
                 stat = f.stat()
@@ -227,6 +228,9 @@ def get_last_sync(wiki: str = "main") -> datetime | None:
 
 def is_sync_needed(wiki: str = "main") -> bool:
     """Prüft, ob seit dem letzten Sync neue/geänderte Dateien im Wiki sind."""
+    if wiki in ("all", "__all__"):
+        from core.config import list_wikis
+        return any(is_sync_needed(w["slug"]) for w in list_wikis())
     root = wiki_path(wiki, create=False)
     if not root.exists():
         return False
@@ -239,11 +243,13 @@ def is_sync_needed(wiki: str = "main") -> bool:
     current_mtimes = {}
     try:
         for f in root.rglob("*.md"):
-            if f.stem in SYSTEM_STEMS:
+            rel_path = f.relative_to(root)
+            if any(part.startswith(".") for part in rel_path.parts) or f.stem in SYSTEM_STEMS:
                 continue
+            rel = str(rel_path).replace("\\", "/")
             try:
                 stat = f.stat()
-                current_mtimes[f.name] = f"{stat.st_mtime_ns}:{stat.st_size}"
+                current_mtimes[rel] = f"{stat.st_mtime_ns}:{stat.st_size}"
             except OSError:
                 pass
     except OSError:

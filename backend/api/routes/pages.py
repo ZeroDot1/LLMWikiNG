@@ -1447,6 +1447,13 @@ def admin_status(request: Request):
     from fastapi.responses import JSONResponse
 
     wiki = request.query_params.get("wiki") or _default_wiki()
+    if wiki in ("all", "__all__"):
+        wikis = list_wikis()
+        return JSONResponse({
+            "sync_needed": any(is_sync_needed(w["slug"]) for w in wikis),
+            "pages": sum(len(get_all_wiki_pages(w["slug"])) for w in wikis),
+            "server": APP_VERSION,
+        })
     return JSONResponse({
         "sync_needed": is_sync_needed(wiki),
         "pages": len(get_all_wiki_pages(wiki)),
@@ -1459,7 +1466,18 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
     from fastapi.responses import JSONResponse
 
     wiki = request.query_params.get("wiki") or _default_wiki()
-    results = await run_sync_async(wiki, force=True)
+    if wiki in ("all", "__all__"):
+        all_ok_matrix = True
+        all_ok_index = True
+        agg_msgs: list[str] = []
+        for w in list_wikis():
+            res = await run_sync_async(w["slug"], force=True)
+            all_ok_matrix = all_ok_matrix and res.get("matrix", True)
+            all_ok_index = all_ok_index and res.get("index", True)
+            agg_msgs.extend(res.get("messages", []))
+        results = {"matrix": all_ok_matrix, "index": all_ok_index, "messages": agg_msgs}
+    else:
+        results = await run_sync_async(wiki, force=True)
     log_action(action="wiki_sync", details=f"Wiki '{wiki}' manuell synchronisiert", user_id=admin["id"], username=admin["username"], request=request)
     fmt = request.query_params.get("format", "html")
     if fmt == "json":

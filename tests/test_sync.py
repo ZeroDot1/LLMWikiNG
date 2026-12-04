@@ -121,3 +121,21 @@ class TestSyncStatus:
         set_last_sync(datetime.now() - timedelta(hours=1), "wiki2")
         assert get_last_sync("wiki1") is not None
         assert get_last_sync("wiki2") is not None
+
+
+def test_is_sync_needed_ignores_history_and_nested_paths_after_sync(tmp_project: Path):
+    from core import config
+    from services.sync import do_sync, is_sync_needed
+
+    main_dir = tmp_project / "wikis" / "main"
+    (main_dir / ".history" / "alpha").mkdir(parents=True, exist_ok=True)
+    (main_dir / ".history" / "alpha" / "2026-01-01.md").write_text("# Old\n", encoding="utf-8")
+    (main_dir / "sub").mkdir(parents=True, exist_ok=True)
+    (main_dir / "sub" / "nested.md").write_text("# Nested\n\nContent.\n", encoding="utf-8")
+    config.save_wiki_meta("main", "Main", "")
+
+    res = do_sync("main", force=True)
+    assert res["matrix"] is True
+    assert res["index"] is True
+    assert is_sync_needed("main") is False
+    assert is_sync_needed("all") is False

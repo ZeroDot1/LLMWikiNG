@@ -15,11 +15,13 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed cross-wiki and tag-filter fallback searches and stopped synchronization tools from reporting failed index updates as successful.
 - Added the EPUB extraction dependency, respected book spine order, removed script/style content, and fixed paragraph breaks.
 - Added PDF text-extraction support to the Docker image.
+- Passed book titles as data to the ingest cleaner and serialized titles safely for YAML.
 
 ### Tests
 - Added real HTTP coverage for every registered tool and every prompt, plus an actual SDK SSE connection.
 - Added regressions for page lifecycle, automatic tags, user roles, invalid paths, wiki renaming, failed syncs, and EPUB extraction.
 - Isolated backup, tag, usage, SMTP, and WebUI test data and waited for background sync completion before fixture teardown.
+- Verified the complete suite with MCP SDK 2.0.0: 720 tests passed. MCP transport and tool regressions also run with SDK 1.30.0; external update, restore, and Tailscale operations use isolated test conditions.
 
 ## [3.2.3] - 2026-10-08
 

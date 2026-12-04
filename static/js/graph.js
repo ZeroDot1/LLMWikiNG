@@ -157,6 +157,36 @@ function _temporalEdgesForNodes(nodes) {
   return edges;
 }
 
+function _styleEdgesByRelation(edges) {
+  const relColors = {
+    causal: "#f56c6c",
+    semantic: "#60a5fa",
+    temporal: "#10b981",
+  };
+  return edges.map(e => {
+    const rel = e.relation || "entity";
+    if (!e.color && relColors[rel]) {
+      return { ...e, color: relColors[rel], dashes: rel === "semantic" || e.dashes };
+    }
+    return e;
+  });
+}
+
+function updateRelationCounts() {
+  const counts = { causal: 0, entity: 0, semantic: 0, temporal: 0 };
+  for (const e of _allEdges) {
+    const rel = e.relation || "entity";
+    if (counts[rel] !== undefined) counts[rel]++;
+  }
+  counts.temporal = _temporalEdgesForNodes(_allNodes).length;
+  document.querySelectorAll(".graph-rel-btn").forEach(btn => {
+    const rel = btn.dataset.relation || "";
+    if (!rel) return;
+    const label = rel.charAt(0).toUpperCase() + rel.slice(1);
+    btn.textContent = `${label} (${counts[rel] || 0})`;
+  });
+}
+
 function renderFilteredGraph() {
   const filteredNodes = _currentTag
     ? _allNodes.filter(n => n.group === `tag-${_currentTag}` || n.group === "page")
@@ -164,7 +194,7 @@ function renderFilteredGraph() {
   const visibleIds = new Set(filteredNodes.map(n => n.id));
   const baseEdges = _currentRelation === "temporal"
     ? _temporalEdgesForNodes(filteredNodes)
-    : _allEdges.filter(e => !_currentRelation || (e.relation || "entity") === _currentRelation);
+    : _styleEdgesByRelation(_allEdges).filter(e => !_currentRelation || (e.relation || "entity") === _currentRelation);
   const filteredEdges = baseEdges.filter(e => visibleIds.has(e.from) && visibleIds.has(e.to));
 
   engine?.setData({
@@ -405,6 +435,7 @@ async function loadGraphPaginated(wiki, pageSize = 200) {
     page        = 1;
 
     buildTagBar(_allNodes);
+    updateRelationCounts();
     updateStatsOverlay(loadedNodes, _allEdges.length, null);
     updateBadge(loadedNodes, totalNodes, page >= totalPages);
   } catch (err) {
@@ -431,6 +462,7 @@ async function loadGraphPaginated(wiki, pageSize = 200) {
 
         // Tag-Leiste ggf. erweitern
         buildTagBar(_allNodes);
+        updateRelationCounts();
         updateStatsOverlay(loadedNodes, _allEdges.length, null);
         updateBadge(loadedNodes, totalNodes, page >= totalPages);
 

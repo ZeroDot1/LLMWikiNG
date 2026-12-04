@@ -65,6 +65,27 @@
     {% endif %}
 </div>
 
+{% if magma_relations %}
+<div class="mt-4 rounded-xl border border-border/80 bg-bg-sunken/40 p-4 shadow-sm" id="magma-page-relations">
+    <div class="text-xs font-bold uppercase tracking-wider text-text-muted mb-2.5">MAGMA Multi-Graph Relationen</div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+        {% for rel, items in magma_relations.items() %}
+        <div class="rounded-lg border border-border bg-surface p-3">
+            <div class="text-xs font-mono uppercase text-primary mb-1.5">{{ rel }} ({{ items|length }})</div>
+            <ul class="space-y-1">
+                {% for item in items[:6] %}
+                <li class="flex items-center justify-between gap-2 text-xs">
+                    <a href="{{ item.url or (base_path + '/wiki/' + current_wiki + '/' + item.slug) }}" class="text-primary hover:underline truncate">{{ item.title }}</a>
+                    <span class="font-mono text-text-muted shrink-0">{{ '→' if item.direction == 'outgoing' else '←' }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 <div class="mt-12 pt-4 border-t border-border text-sm text-text-muted flex flex-wrap items-center justify-between gap-3">
     <div>
         {% if show_source and source_path %}

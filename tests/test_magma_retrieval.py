@@ -14,7 +14,10 @@ from services.graph import build_multi_graph
 from services.magma_retrieval import (
     adaptive_graph_retrieve,
     classify_query_intent,
+    extract_temporal_window,
+    get_page_magma_relations,
     rrf_fuse,
+    synthesize_magma_context,
 )
 
 
@@ -172,3 +175,22 @@ def test_webui_search_and_graph_render_magma(client, auth_cookie, magma_wiki):
     assert resp_graph.status_code == 200
     assert 'data-relation="causal"' in resp_graph.text
     assert 'data-relation="temporal"' in resp_graph.text
+
+    resp_page = client.get("/LLMWikiNG/wiki/main/ursache-stromausfall", cookies=auth_cookie)
+    assert resp_page.status_code == 200
+    assert "MAGMA Multi-Graph Relationen" in resp_page.text
+
+
+def test_temporal_window_relations_and_synthesis(magma_wiki):
+    win = extract_temporal_window("Was passierte 2026?")
+    assert win == ("2026-01-01T00:00:00Z", "2026-12-31T23:59:59Z")
+
+    rels = get_page_magma_relations("main", "ursache-stromausfall")
+    assert "causal" in rels
+    assert any(item["slug"] == "notstrom-aktivierung" for item in rels["causal"])
+
+    res = adaptive_graph_retrieve("Wann 2026 Transformatorfehler", wiki="main", limit=5)
+    assert res["temporal_window"] == ("2026-01-01T00:00:00Z", "2026-12-31T23:59:59Z")
+    ctx = synthesize_magma_context("Wann 2026 Transformatorfehler", res)
+    assert "Intent: WHEN" in ctx
+    assert "Temporal Window:" in ctx

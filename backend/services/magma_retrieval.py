@@ -15,6 +15,7 @@ Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 import re
 
 from core.config import slugify_wiki
@@ -62,6 +63,36 @@ def _extract_content_tokens(query: str) -> list[str]:
     cleaned = _WHEN_PATTERN.sub(" ", cleaned)
     cleaned = _ENTITY_PATTERN.sub(" ", cleaned)
     return [t for t in re.findall(r"\w{3,}", cleaned) if t.lower() not in _STOP_TOKENS]
+
+
+def extract_temporal_window(
+    query: str,
+    now: datetime | None = None,
+) -> tuple[str, str] | None:
+    """Extrahiert ein optionales Zeitfenster ``(start_iso, end_iso)`` aus der Anfrage."""
+    q = (query or "").lower()
+    ref = now or datetime.now(timezone.utc)
+
+    year_match = re.search(r"\b(20\d{2})\b", q)
+    if year_match:
+        yr = year_match.group(1)
+        return (f"{yr}-01-01T00:00:00Z", f"{yr}-12-31T23:59:59Z")
+
+    if re.search(r"\b(heute|today)\b", q):
+        day = ref.date().isoformat()
+        return (f"{day}T00:00:00Z", f"{day}T23:59:59Z")
+    if re.search(r"\b(gestern|yesterday)\b", q):
+        day = (ref.date() - timedelta(days=1)).isoformat()
+        return (f"{day}T00:00:00Z", f"{day}T23:59:59Z")
+    if re.search(r"\b(letzte woche|last week)\b", q):
+        start = (ref - timedelta(days=7)).strftime("%Y-%m-%dT00:00:00Z")
+        end = ref.strftime("%Y-%m-%dT23:59:59Z")
+        return (start, end)
+    if re.search(r"\b(diesen monat|this month)\b", q):
+        start = ref.replace(day=1).strftime("%Y-%m-%dT00:00:00Z")
+        end = ref.strftime("%Y-%m-%dT23:59:59Z")
+        return (start, end)
+    return None
 
 
 def rrf_fuse(
@@ -241,6 +272,78 @@ def _finalize_fusion(
     return fused
 
 
+def _apply_temporal_boost(
+    results: list[dict],
+    temporal_window: tuple[str, str] | None,
+) -> list[dict]:
+    """Markiert und priorisiert Treffer innerhalb eines erkannten Zeitfensters."""
+    if not temporal_window or not results:
+        return results
+    start_iso, end_iso = temporal_window
+    in_window: list[dict] = []
+    out_window: list[dict] = []
+    for item in results:
+        ts = str(item.get("timestamp") or "")
+        if ts and start_iso <= ts <= end_iso:
+            item["temporal_match"] = True
+            in_window.append(item)
+        else:
+            out_window.append(item)
+    return in_window + out_window
+
+
+def get_page_magma_relations(wiki: str, slug: str) -> dict[str, list[dict]]:
+    """Liefert alle MAGMA-Relationen (causal, entity, semantic, temporal) einer Seite."""
+    graph = build_multi_graph(slugify_wiki(wiki))
+    node_map = {n["id"]: n for n in graph.get("nodes", [])}
+    grouped: dict[str, list[dict]] = {
+        "causal": [],
+        "entity": [],
+        "semantic": [],
+        "temporal": [],
+    }
+    seen: set[tuple[str, str]] = set()
+
+    for rel, view_edges in graph.get("views", {}).items():
+        for edge in view_edges:
+            src = edge.get("from")
+            dst = edge.get("to")
+            if src == slug and dst and dst != slug:
+                target_id, direction = dst, "outgoing"
+            elif dst == slug and src and src != slug:
+                target_id, direction = src, "incoming"
+            else:
+                continue
+            if (rel, target_id) in seen:
+                continue
+            seen.add((rel, target_id))
+            target_node = node_map.get(target_id, {})
+            grouped.setdefault(rel, []).append({
+                "slug": target_id,
+                "title": target_node.get("label", target_id),
+                "url": target_node.get("url", ""),
+                "type": target_node.get("type", "concept"),
+                "direction": direction,
+                "relation": rel,
+            })
+
+    return {rel: items for rel, items in grouped.items() if items}
+
+
+def synthesize_magma_context(query: str, retrieval: dict) -> str:
+    """Linearisiert ein MAGMA-Retrieval-Ergebnis in einen kompakten Kontextblock."""
+    intent = retrieval.get("intent", "SEMANTIC")
+    lines = [f"MAGMA Context (Query: {query!r}, Intent: {intent})"]
+    if retrieval.get("temporal_window"):
+        start_iso, end_iso = retrieval["temporal_window"]
+        lines.append(f"Temporal Window: {start_iso} .. {end_iso}")
+    for idx, item in enumerate(retrieval.get("results", []), 1):
+        ts = f" [{item['timestamp']}]" if item.get("timestamp") else ""
+        paths = f" via {', '.join(item['relation_paths'][:2])}" if item.get("relation_paths") else ""
+        lines.append(f"{idx}. {item.get('title', item.get('slug', '?'))}{ts}{paths}")
+    return "\n".join(lines)
+
+
 def adaptive_graph_retrieve(
     query: str,
     wiki: str = "main",
@@ -250,13 +353,14 @@ def adaptive_graph_retrieve(
 ) -> dict:
     """Fuehrt intent-gesteuertes Multi-Graph-Retrieval mit RRF-Fusion (synchron) aus."""
     intent, weights = classify_query_intent(query)
+    temporal_window = extract_temporal_window(query)
     default_wiki = "main" if wiki in ("all", "") or "," in wiki else slugify_wiki(wiki)
 
     if anchor_results is None:
         anchor_results = _anchor_fallback_search(query, wiki, limit)
 
     if not anchor_results:
-        return {"intent": intent, "weights": weights, "results": [], "neighbors": []}
+        return {"intent": intent, "weights": weights, "temporal_window": temporal_window, "results": [], "neighbors": []}
 
     graph, is_cross_wiki = _load_graph_for_wiki(wiki)
     anchor_ids = {
@@ -265,11 +369,13 @@ def adaptive_graph_retrieve(
     }
     graph_ranked = _traverse_multi_graph(graph, anchor_ids, weights, hops, default_wiki)
     fused = _finalize_fusion([anchor_results], graph_ranked, graph, intent, default_wiki, is_cross_wiki, limit)
+    fused = _apply_temporal_boost(fused, temporal_window)
 
     clean_neighbors = [{k: v for k, v in nb.items() if k != "fusion_key"} for nb in graph_ranked[:5]]
     return {
         "intent": intent,
         "weights": weights,
+        "temporal_window": temporal_window,
         "results": fused,
         "neighbors": clean_neighbors,
     }
@@ -283,6 +389,7 @@ async def adaptive_hybrid_retrieve(
 ) -> dict:
     """Asynchrones MAGMA-Hybrid-Retrieval: fusioniert Matrix-BM25, Local-Search und Multi-Graph."""
     intent, weights = classify_query_intent(query)
+    temporal_window = extract_temporal_window(query)
     default_wiki = "main" if wiki in ("all", "") or "," in wiki else slugify_wiki(wiki)
 
     matrix_res, local_res = await asyncio.gather(
@@ -292,7 +399,7 @@ async def adaptive_hybrid_retrieve(
     matrix_hits = matrix_res.get("results", [])
 
     if not matrix_hits and not local_res:
-        return {"intent": intent, "weights": weights, "results": [], "neighbors": []}
+        return {"intent": intent, "weights": weights, "temporal_window": temporal_window, "results": [], "neighbors": []}
 
     graph, is_cross_wiki = await asyncio.to_thread(_load_graph_for_wiki, wiki)
     anchor_ids = {
@@ -309,11 +416,13 @@ async def adaptive_hybrid_retrieve(
         is_cross_wiki,
         limit,
     )
+    fused = _apply_temporal_boost(fused, temporal_window)
 
     clean_neighbors = [{k: v for k, v in nb.items() if k != "fusion_key"} for nb in graph_ranked[:5]]
     return {
         "intent": intent,
         "weights": weights,
+        "temporal_window": temporal_window,
         "results": fused,
         "neighbors": clean_neighbors,
     }

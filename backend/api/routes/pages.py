@@ -415,6 +415,14 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     from services.tags import extract_tags
     page_tags = extract_tags(data["content"])
 
+    magma_relations: dict[str, list[dict]] = {}
+    if not is_index and not is_log:
+        try:
+            from services.magma_retrieval import get_page_magma_relations
+            magma_relations = get_page_magma_relations(wiki_name, data["name"])
+        except Exception:
+            magma_relations = {}
+
     return render(
         request, "page.html",
         wiki=wiki_name,
@@ -427,6 +435,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         show_source=bool(source_path),
         source_path=source_path,
         raw_page_name=data["name"],
+        magma_relations=magma_relations,
         success_msg=request.query_params.get("success_msg"),
         error_msg=request.query_params.get("error_msg"),
         trail_info=trail_info,

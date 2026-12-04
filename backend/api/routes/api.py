@@ -306,7 +306,7 @@ async def api_search(
     request: Request,
     q: str = "",
     wiki: str = "main",
-    magma: bool = False,
+    magma: bool = True,
     user: dict = Depends(get_api_user),
 ):
     if wiki != "all":
@@ -339,7 +339,7 @@ async def api_wiki_search(
     request: Request,
     wiki: str,
     q: str = "",
-    magma: bool = False,
+    magma: bool = True,
     user: dict = Depends(get_api_user),
 ):
     """Wiki-spezifische Suche (Alias für GET /search?wiki=…)."""

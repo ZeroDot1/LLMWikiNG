@@ -39,6 +39,7 @@ SELECT
     d.tags       AS tags,
     d.md_path    AS md_path,
     d.doc_type   AS doc_type,
+    d.updated_at AS updated_at,
     snippet(fts, 1, '<mark>', '</mark>', '...', 32) AS snippet,
     bm25(fts)    AS rank
 FROM fts
@@ -210,6 +211,8 @@ class MatrixSearcher:
                     "snippet": row["snippet"],
                     "tags": row_tags,
                     "doc_type": row["doc_type"],
+                    "updated_at": row["updated_at"],
+                    "timestamp": row["updated_at"],
                     "score": abs(row["rank"]),
                 }
             )

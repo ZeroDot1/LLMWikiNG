@@ -182,16 +182,19 @@ def _traverse_multi_graph(
     for node_id, gscore in sorted(neighbor_scores.items(), key=lambda pair: pair[1], reverse=True):
         node = node_map.get(node_id, {})
         w_slug, clean_slug = _split_node_id(node_id, default_wiki)
+        paths = neighbor_paths.get(node_id, [])
         ranked.append({
             "fusion_key": f"{w_slug}::{clean_slug}",
             "slug": clean_slug,
             "title": node.get("label", clean_slug),
             "wiki": node.get("wiki", w_slug),
+            "path": f"wikis/{w_slug}/{clean_slug}.md",
             "type": node.get("type", "concept"),
             "timestamp": node.get("timestamp", ""),
             "url": node.get("url", ""),
+            "snippet": f"MAGMA-Relation: {', '.join(paths[:2])}" if paths else "",
             "graph_score": round(gscore, 4),
-            "relation_paths": neighbor_paths.get(node_id, []),
+            "relation_paths": paths,
         })
     return ranked
 

@@ -230,6 +230,8 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -
                 "snippet": item.get("snippet", ""),
                 "score": abs(item.get("score", 0)),
                 "tags": item.get("tags", []),
+                "doc_type": item.get("doc_type", "concept"),
+                "timestamp": item.get("timestamp") or item.get("updated_at", ""),
                 "source": "matrix",
             }
         )

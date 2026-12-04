@@ -84,6 +84,8 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
     body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
     title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
     title = title_match.group(1).strip() if title_match else md_file.stem.title()
+    type_match = re.search(r"^type:\s*([^\n]+)", content, re.MULTILINE | re.IGNORECASE)
+    doc_type = type_match.group(1).strip().strip("'\"").lower() if type_match else "concept"
     tag_list = [normalize_tag(t) for t in extract_tags(content)]
     md_path = str(md_file.relative_to(WIKIS_ROOT / wiki_id)).replace("\\", "/")
     doc_id = md_path[:-3] if md_path.endswith(".md") else md_path
@@ -94,6 +96,7 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
         content=content,
         tags=",".join(tag_list),
         md_path=md_path,
+        doc_type=doc_type,
     )
 
 
@@ -173,6 +176,17 @@ async def matrix_search_get(
     searcher = MatrixSearcher()
     wiki_ids = ["all"] if wikis == "all" else [w.strip() for w in wikis.split(",") if w.strip()]
     data = await searcher.search(wiki_ids=wiki_ids, query=cleaned or q, limit=limit, tags=tags)
+    try:
+        from services.magma_retrieval import adaptive_graph_retrieve
+        hits = data.get("results", [])
+        if hits:
+            magma = await asyncio.to_thread(
+                adaptive_graph_retrieve, cleaned or q, wikis, limit, 2, hits
+            )
+            data["magma_intent"] = magma.get("intent")
+            data["magma_neighbors"] = magma.get("neighbors", [])
+    except Exception:
+        pass
     _audit(
         "matrix_search",
         f"Matrix-Suche '{cleaned or q}' in '{wikis}' – {len(data.get('results', []))} Treffer",
@@ -198,6 +212,18 @@ async def matrix_search_post(
         limit=payload.limit,
         tags=payload.tags,
     )
+    try:
+        from services.magma_retrieval import adaptive_graph_retrieve
+        hits = data.get("results", [])
+        if hits:
+            wiki_scope = "all" if "all" in payload.wikis else ",".join(payload.wikis)
+            magma = await asyncio.to_thread(
+                adaptive_graph_retrieve, payload.query, wiki_scope, payload.limit, 2, hits
+            )
+            data["magma_intent"] = magma.get("intent")
+            data["magma_neighbors"] = magma.get("neighbors", [])
+    except Exception:
+        pass
     _audit(
         "matrix_search",
         f"Matrix-Suche '{payload.query}' in '{','.join(payload.wikis)}' – {len(data.get('results', []))} Treffer",

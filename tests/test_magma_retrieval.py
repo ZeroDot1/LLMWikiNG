@@ -115,3 +115,44 @@ def test_adaptive_graph_retrieve_when_orders_chronologically(magma_wiki):
     assert res["intent"] == "WHEN"
     timestamps = [r.get("timestamp", "") for r in res["results"] if r.get("timestamp")]
     assert timestamps == sorted(timestamps)
+
+
+def test_adaptive_graph_retrieve_multi_hop_and_cross_wiki(magma_wiki, tmp_project: Path):
+    res = adaptive_graph_retrieve("Warum Transformatorfehler", wiki="main", limit=10, hops=2)
+    slugs = [r["slug"] for r in res["results"]]
+    assert "wartungsplan" in slugs
+
+    second_wiki = tmp_project / "wikis" / "alpha"
+    second_wiki.mkdir(parents=True, exist_ok=True)
+    config.save_wiki_meta("main", "Main", "")
+    config.save_wiki_meta("alpha", "Alpha", "")
+    (magma_wiki / "index.md").write_text("# Main\n", encoding="utf-8")
+    (second_wiki / "index.md").write_text("# Alpha\n", encoding="utf-8")
+    (second_wiki / "alpha-note.md").write_text(
+        "---\ntype: Concept\ntitle: Alpha Note\ntags: [infrastruktur]\n---\n# Alpha Note\n\nTransformatorfehler Detail.\n",
+        encoding="utf-8",
+    )
+    get_cache().clear()
+
+    res_all = adaptive_graph_retrieve("Transformatorfehler", wiki="all", limit=10, hops=2)
+    assert any(r.get("wiki") == "alpha" and r.get("slug") == "alpha-note" for r in res_all["results"])
+    assert any(r.get("wiki") == "main" and r.get("slug") == "notstrom-aktivierung" for r in res_all["results"])
+
+
+def test_api_graph_multi_and_search_magma(client, sample_api_keys, magma_wiki):
+    headers = {"X-API-Key": sample_api_keys[1]["raw_key"]}
+    resp_graph = client.get("/LLMWikiNG/api/v1/wikis/main/graph/multi", headers=headers)
+    assert resp_graph.status_code == 200
+    data_graph = resp_graph.json()
+    assert "views" in data_graph
+    assert set(data_graph["views"].keys()) == {"temporal", "causal", "entity", "semantic"}
+
+    resp_search = client.get(
+        "/LLMWikiNG/api/v1/search",
+        params={"q": "Warum Transformatorfehler", "wiki": "main", "magma": "true"},
+        headers=headers,
+    )
+    assert resp_search.status_code == 200
+    data_search = resp_search.json()
+    assert "magma" in data_search
+    assert data_search["magma"]["intent"] == "WHY"

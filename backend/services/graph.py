@@ -228,7 +228,7 @@ def build_graph_data_all() -> dict:
         wiki_slug = w["slug"]
 
         try:
-            full = _build_graph_uncached(wiki_name)
+            full = _build_graph_uncached(wiki_slug)
         except Exception:
             continue
 
@@ -236,11 +236,12 @@ def build_graph_data_all() -> dict:
             orig_id = n["id"]
             prefixed = f"{wiki_slug}::{orig_id}"
             n["id"] = prefixed
-            n["wiki"] = wiki_name
+            n["wiki"] = wiki_slug
+            n["wiki_name"] = wiki_name
             n["original_id"] = orig_id
             # Update URL to keep it working
             if orig_id in n.get("url", ""):
-                n["url"] = f"{BASE_PATH}/wiki/{wiki_name}/{orig_id}"
+                n["url"] = f"{BASE_PATH}/wiki/{wiki_slug}/{orig_id}"
             all_nodes.append(n)
             known_ids.add(prefixed)
 

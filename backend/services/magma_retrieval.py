@@ -7,16 +7,19 @@ Implementiert zentrale Konzepte aus "MAGMA: A Multi-Graph based Agentic
 Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 - Intent-Aware Query Routing (WHY, WHEN, ENTITY, SEMANTIC)
 - Adaptive Policy-Gewichte ueber orthogonale Relationen (causal, temporal, entity, semantic)
-- Reciprocal Rank Fusion (RRF) ueber mehrere Ranking-Signale
+- Multi-Hop Topological Traversal mit Hop-Decay
+- Reciprocal Rank Fusion (RRF) ueber Matrix-, Local- und Graph-Signale
 - Struktur-bewusste Linearisierung (chronologisch fuer WHEN, relational fuer WHY/ENTITY)
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
 
+from core.config import slugify_wiki
 from services.graph import build_multi_graph
-from services.search import local_search
+from services.search import local_search, matrix_search
 
 _INTENT_WEIGHTS: dict[str, dict[str, float]] = {
     "WHY": {"causal": 0.55, "entity": 0.20, "semantic": 0.15, "temporal": 0.10},
@@ -37,6 +40,7 @@ _ENTITY_PATTERN = re.compile(
     r"\b(wer|welche[rs]?|verknuepfung|verbindung|entitaet|who|which|entity|relation|link|connected)\b",
     re.IGNORECASE,
 )
+_STOP_TOKENS = {"der", "die", "das", "und", "oder", "ist", "ein", "eine", "the", "and", "for", "with"}
 
 
 def classify_query_intent(query: str) -> tuple[str, dict[str, float]]:
@@ -51,6 +55,13 @@ def classify_query_intent(query: str) -> tuple[str, dict[str, float]]:
     else:
         intent = "SEMANTIC"
     return intent, dict(_INTENT_WEIGHTS[intent])
+
+
+def _extract_content_tokens(query: str) -> list[str]:
+    cleaned = _WHY_PATTERN.sub(" ", query)
+    cleaned = _WHEN_PATTERN.sub(" ", cleaned)
+    cleaned = _ENTITY_PATTERN.sub(" ", cleaned)
+    return [t for t in re.findall(r"\w{3,}", cleaned) if t.lower() not in _STOP_TOKENS]
 
 
 def rrf_fuse(
@@ -71,7 +82,6 @@ def rrf_fuse(
             if item_key not in items:
                 items[item_key] = dict(item)
             else:
-                # Bestehende Felder erhalten, fehlende ergaenzen
                 for field, value in item.items():
                     if field not in items[item_key] or not items[item_key][field]:
                         items[item_key][field] = value
@@ -84,88 +94,223 @@ def rrf_fuse(
     return fused
 
 
-def adaptive_graph_retrieve(
-    query: str,
-    wiki: str = "main",
-    limit: int = 10,
-    anchor_results: list[dict] | None = None,
-) -> dict:
-    """Fuehrt intent-gesteuertes Multi-Graph-Retrieval mit RRF-Fusion aus."""
-    intent, weights = classify_query_intent(query)
+def _load_graph_for_wiki(wiki: str) -> tuple[dict, bool]:
+    """Laedt den Multi-Graph und meldet, ob Node-IDs mit ``wiki::`` praefixiert sind."""
+    is_cross_wiki = wiki == "all" or "," in wiki
+    graph = build_multi_graph("__all__" if is_cross_wiki else slugify_wiki(wiki))
+    return graph, is_cross_wiki
 
-    if anchor_results is None:
-        anchor_results = local_search(query, wiki, num_results=max(limit, 10)).get("results", [])
-        if not anchor_results:
-            cleaned = _WHY_PATTERN.sub(" ", query)
-            cleaned = _WHEN_PATTERN.sub(" ", cleaned)
-            cleaned = _ENTITY_PATTERN.sub(" ", cleaned)
-            tokens = [t for t in re.findall(r"\w{3,}", cleaned) if t.lower() not in {"der", "die", "das", "und", "oder", "ist", "the", "and", "for"}]
-            if tokens:
-                seen_slugs: set[str] = set()
-                for tok in tokens[:4]:
-                    for hit in local_search(tok, wiki, num_results=limit).get("results", []):
-                        if hit.get("slug") and hit["slug"] not in seen_slugs:
-                            seen_slugs.add(hit["slug"])
-                            anchor_results.append(hit)
 
-    if not anchor_results:
-        return {"intent": intent, "weights": weights, "results": [], "neighbors": []}
+def _to_node_id(item: dict, default_wiki: str, is_cross_wiki: bool) -> str:
+    slug = item.get("slug", "")
+    if not slug:
+        return ""
+    if is_cross_wiki and "::" not in slug:
+        w_slug = slugify_wiki(item.get("wiki") or default_wiki or "main")
+        return f"{w_slug}::{slug}"
+    return slug
 
-    graph = build_multi_graph("__all__" if wiki == "all" else wiki)
+
+def _split_node_id(node_id: str, default_wiki: str) -> tuple[str, str]:
+    if "::" in node_id:
+        w, s = node_id.split("::", 1)
+        return w, s
+    return default_wiki, node_id
+
+
+def _anchor_fallback_search(query: str, wiki: str, limit: int) -> list[dict]:
+    results = local_search(query, wiki, num_results=max(limit, 10)).get("results", [])
+    if results:
+        return results
+    tokens = _extract_content_tokens(query)
+    if not tokens:
+        return []
+    seen_keys: set[tuple[str, str]] = set()
+    collected: list[dict] = []
+    for tok in tokens[:4]:
+        for hit in local_search(tok, wiki, num_results=limit).get("results", []):
+            key = (hit.get("wiki", wiki), hit.get("slug", ""))
+            if key[1] and key not in seen_keys:
+                seen_keys.add(key)
+                collected.append(hit)
+    return collected
+
+
+def _traverse_multi_graph(
+    graph: dict,
+    anchor_ids: set[str],
+    weights: dict[str, float],
+    hops: int,
+    default_wiki: str,
+) -> list[dict]:
+    """Fuehrt Policy-gesteuerte Multi-Hop-Traversierung ab den Anchor-Knoten aus."""
     node_map = {n["id"]: n for n in graph.get("nodes", [])}
+    views = graph.get("views", {})
 
-    anchor_slugs = {r["slug"] for r in anchor_results if r.get("slug")}
     neighbor_scores: dict[str, float] = {}
     neighbor_paths: dict[str, list[str]] = {}
+    visited = set(anchor_ids)
+    frontier = set(anchor_ids)
 
-    for rel, view_edges in graph.get("views", {}).items():
-        rel_weight = weights.get(rel, 0.1)
-        for edge in view_edges:
-            src = edge.get("from")
-            dst = edge.get("to")
-            if not src or not dst:
-                continue
-            if src in anchor_slugs and dst not in anchor_slugs:
-                target, origin = dst, src
-            elif dst in anchor_slugs and src not in anchor_slugs and rel != "temporal":
-                target, origin = src, dst
-            else:
-                continue
-            neighbor_scores[target] = neighbor_scores.get(target, 0.0) + rel_weight
-            neighbor_paths.setdefault(target, []).append(f"{origin} --[{rel}]--> {target}")
+    for hop in range(1, max(1, hops) + 1):
+        decay = 0.5 ** (hop - 1)
+        next_frontier: set[str] = set()
+        for rel, view_edges in views.items():
+            rel_weight = weights.get(rel, 0.1) * decay
+            for edge in view_edges:
+                src = edge.get("from")
+                dst = edge.get("to")
+                if not src or not dst:
+                    continue
+                if src in frontier and dst not in visited:
+                    target, origin = dst, src
+                elif dst in frontier and src not in visited and rel != "temporal":
+                    target, origin = src, dst
+                else:
+                    continue
+                neighbor_scores[target] = neighbor_scores.get(target, 0.0) + rel_weight
+                _, orig_clean = _split_node_id(origin, default_wiki)
+                _, tgt_clean = _split_node_id(target, default_wiki)
+                neighbor_paths.setdefault(target, []).append(f"{orig_clean} --[{rel}]--> {tgt_clean}")
+                next_frontier.add(target)
+        visited.update(next_frontier)
+        frontier = next_frontier
+        if not frontier:
+            break
 
-    graph_ranked: list[dict] = []
-    for slug, gscore in sorted(neighbor_scores.items(), key=lambda pair: pair[1], reverse=True):
-        node = node_map.get(slug, {})
-        graph_ranked.append({
-            "slug": slug,
-            "title": node.get("label", slug),
-            "wiki": node.get("wiki", wiki),
+    ranked: list[dict] = []
+    for node_id, gscore in sorted(neighbor_scores.items(), key=lambda pair: pair[1], reverse=True):
+        node = node_map.get(node_id, {})
+        w_slug, clean_slug = _split_node_id(node_id, default_wiki)
+        ranked.append({
+            "fusion_key": f"{w_slug}::{clean_slug}",
+            "slug": clean_slug,
+            "title": node.get("label", clean_slug),
+            "wiki": node.get("wiki", w_slug),
             "type": node.get("type", "concept"),
             "timestamp": node.get("timestamp", ""),
             "url": node.get("url", ""),
             "graph_score": round(gscore, 4),
-            "relation_paths": neighbor_paths.get(slug, []),
+            "relation_paths": neighbor_paths.get(node_id, []),
         })
+    return ranked
 
-    # Anchor-Knoten mit Timestamp aus Graph anreichern
-    enriched_anchors: list[dict] = []
-    for r in anchor_results:
-        item = dict(r)
-        node = node_map.get(item.get("slug", ""), {})
-        if not item.get("timestamp") and node.get("timestamp"):
-            item["timestamp"] = node["timestamp"]
-        enriched_anchors.append(item)
 
-    fused = rrf_fuse([enriched_anchors, graph_ranked], key="slug")[:limit]
+def _finalize_fusion(
+    anchor_lists: list[list[dict]],
+    graph_ranked: list[dict],
+    graph: dict,
+    intent: str,
+    default_wiki: str,
+    is_cross_wiki: bool,
+    limit: int,
+) -> list[dict]:
+    node_map = {n["id"]: n for n in graph.get("nodes", [])}
+    prepared_lists: list[list[dict]] = []
 
-    # Struktur-bewusste Linearisierung: bei WHEN-Queries chronologisch ordnen
+    for lst in anchor_lists:
+        enriched: list[dict] = []
+        for r in lst:
+            slug = r.get("slug", "")
+            if not slug:
+                continue
+            item = dict(r)
+            w_slug = slugify_wiki(item.get("wiki") or default_wiki)
+            item["fusion_key"] = f"{w_slug}::{slug}"
+            nid = _to_node_id(item, default_wiki, is_cross_wiki)
+            node = node_map.get(nid, {})
+            if not item.get("timestamp") and node.get("timestamp"):
+                item["timestamp"] = node["timestamp"]
+            enriched.append(item)
+        if enriched:
+            prepared_lists.append(enriched)
+
+    if graph_ranked:
+        prepared_lists.append(graph_ranked)
+
+    fused = rrf_fuse(prepared_lists, key="fusion_key")[:limit]
+    for item in fused:
+        item.pop("fusion_key", None)
+
     if intent == "WHEN":
         fused.sort(key=lambda item: (str(item.get("timestamp") or "9999"), -item.get("rrf_score", 0.0)))
 
+    return fused
+
+
+def adaptive_graph_retrieve(
+    query: str,
+    wiki: str = "main",
+    limit: int = 10,
+    hops: int = 2,
+    anchor_results: list[dict] | None = None,
+) -> dict:
+    """Fuehrt intent-gesteuertes Multi-Graph-Retrieval mit RRF-Fusion (synchron) aus."""
+    intent, weights = classify_query_intent(query)
+    default_wiki = "main" if wiki in ("all", "") or "," in wiki else slugify_wiki(wiki)
+
+    if anchor_results is None:
+        anchor_results = _anchor_fallback_search(query, wiki, limit)
+
+    if not anchor_results:
+        return {"intent": intent, "weights": weights, "results": [], "neighbors": []}
+
+    graph, is_cross_wiki = _load_graph_for_wiki(wiki)
+    anchor_ids = {
+        nid for r in anchor_results
+        if (nid := _to_node_id(r, default_wiki, is_cross_wiki))
+    }
+    graph_ranked = _traverse_multi_graph(graph, anchor_ids, weights, hops, default_wiki)
+    fused = _finalize_fusion([anchor_results], graph_ranked, graph, intent, default_wiki, is_cross_wiki, limit)
+
+    clean_neighbors = [{k: v for k, v in nb.items() if k != "fusion_key"} for nb in graph_ranked[:5]]
     return {
         "intent": intent,
         "weights": weights,
         "results": fused,
-        "neighbors": graph_ranked[:5],
+        "neighbors": clean_neighbors,
+    }
+
+
+async def adaptive_hybrid_retrieve(
+    query: str,
+    wiki: str = "main",
+    limit: int = 10,
+    hops: int = 2,
+) -> dict:
+    """Asynchrones MAGMA-Hybrid-Retrieval: fusioniert Matrix-BM25, Local-Search und Multi-Graph."""
+    intent, weights = classify_query_intent(query)
+    default_wiki = "main" if wiki in ("all", "") or "," in wiki else slugify_wiki(wiki)
+
+    matrix_res, local_res = await asyncio.gather(
+        matrix_search(query, wiki, num_results=max(limit, 10)),
+        asyncio.to_thread(_anchor_fallback_search, query, wiki, limit),
+    )
+    matrix_hits = matrix_res.get("results", [])
+
+    if not matrix_hits and not local_res:
+        return {"intent": intent, "weights": weights, "results": [], "neighbors": []}
+
+    graph, is_cross_wiki = await asyncio.to_thread(_load_graph_for_wiki, wiki)
+    anchor_ids = {
+        nid for r in (matrix_hits + local_res)
+        if (nid := _to_node_id(r, default_wiki, is_cross_wiki))
+    }
+    graph_ranked = _traverse_multi_graph(graph, anchor_ids, weights, hops, default_wiki)
+    fused = _finalize_fusion(
+        [matrix_hits, local_res],
+        graph_ranked,
+        graph,
+        intent,
+        default_wiki,
+        is_cross_wiki,
+        limit,
+    )
+
+    clean_neighbors = [{k: v for k, v in nb.items() if k != "fusion_key"} for nb in graph_ranked[:5]]
+    return {
+        "intent": intent,
+        "weights": weights,
+        "results": fused,
+        "neighbors": clean_neighbors,
     }

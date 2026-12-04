@@ -7,7 +7,19 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-No changes yet.
+### Fixed
+- Restored MCP HTTP and SSE transports with Python SDK 2.x while retaining SDK 1.x compatibility.
+- Fixed wiki renaming, blocked unsafe/protected MCP page writes, and applied automatic tags to MCP concept writes.
+- Enforced user roles in addition to tool allowlists and assigned all 50 tools to permission groups.
+- Corrected generated-key copy controls, client endpoint examples, OpenCode authentication headers, and key-reveal CSRF headers.
+- Fixed cross-wiki and tag-filter fallback searches and stopped synchronization tools from reporting failed index updates as successful.
+- Added the EPUB extraction dependency, respected book spine order, removed script/style content, and fixed paragraph breaks.
+- Added PDF text-extraction support to the Docker image.
+
+### Tests
+- Added real HTTP coverage for every registered tool and every prompt, plus an actual SDK SSE connection.
+- Added regressions for page lifecycle, automatic tags, user roles, invalid paths, wiki renaming, failed syncs, and EPUB extraction.
+- Isolated backup, tag, usage, SMTP, and WebUI test data and waited for background sync completion before fixture teardown.
 
 ## [3.2.3] - 2026-10-08
 

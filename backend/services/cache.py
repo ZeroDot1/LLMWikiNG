@@ -28,6 +28,15 @@ class WikiCache:
         self._lock = threading.RLock()
         self._max_age = max_age_seconds
 
+    @staticmethod
+    def _dir_mtime_ns(directory: Path | None) -> int | None:
+        if directory is None:
+            return None
+        try:
+            return directory.stat().st_mtime_ns if directory.exists() else None
+        except OSError:
+            return None
+
     def get(self, key: str, directory: Path | None) -> Optional[Any]:
         """Return an unexpired value belonging to the requested directory."""
         with self._lock:
@@ -36,6 +45,11 @@ class WikiCache:
                 return None
             if entry["directory"] != directory:
                 return None
+            if entry.get("mtime_ns") is not None:
+                current_mtime = self._dir_mtime_ns(directory)
+                if current_mtime != entry["mtime_ns"]:
+                    del self._store[key]
+                    return None
             if time.monotonic() - entry["ts"] > self._max_age:
                 del self._store[key]
                 return None
@@ -48,6 +62,7 @@ class WikiCache:
                 "value": value,
                 "ts": time.monotonic(),
                 "directory": directory,
+                "mtime_ns": self._dir_mtime_ns(directory),
             }
 
     def invalidate(self, key: str) -> None:
@@ -89,6 +104,13 @@ def invalidate_wiki_cache(wiki: str) -> None:
     for namespace in ("pages", "graph", "tags", "analytics"):
         _cache.invalidate(f"{namespace}:{wiki}")
     _cache.invalidate("graph:__all__")
+    try:
+        from services.tags import invalidate_tag_store
+        invalidate_tag_store(wiki)
+    except Exception:
+        pass
     from services.status import invalidate_status_snapshot
 
     invalidate_status_snapshot(wiki)
+    invalidate_status_snapshot("all")
+    invalidate_status_snapshot("__all__")

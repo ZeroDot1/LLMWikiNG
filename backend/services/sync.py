@@ -550,11 +550,8 @@ async def do_matrix_sync_async(
             status.messages.append(f"Tag-Sync Fehler: {e}")
 
         if status.matrix and status.index:
-            _cache = get_cache()
-            _cache.invalidate_prefix(f"pages:{wiki}")
-            _cache.invalidate(f"graph:{wiki}")
-            _cache.invalidate_prefix(f"tags:{wiki}")
-            _cache.invalidate(f"analytics:{wiki}")
+            from services.cache import invalidate_wiki_cache
+            invalidate_wiki_cache(wiki)
 
         try:
             log_msg = f"matrix: {'ok' if status.matrix else 'err'} | index: {'ok' if status.index else 'err'}"

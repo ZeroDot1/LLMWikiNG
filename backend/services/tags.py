@@ -221,6 +221,14 @@ def _save_tag_store(store: dict[str, dict[str, list[dict]]]) -> None:
         log.warning("Konnte data/tags.json nicht schreiben: %s", e)
 
 
+def invalidate_tag_store(wiki: str) -> None:
+    """Entfernt veraltete Tag-Eintraege eines Wikis aus data/tags.json."""
+    store = _load_tag_store()
+    if wiki in store:
+        del store[wiki]
+        _save_tag_store(store)
+
+
 def get_page_tags(wiki: str, slug: str) -> list[str]:
     root = wiki_path(wiki)
     fp = root / f"{slug}.md"

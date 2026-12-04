@@ -409,6 +409,8 @@ okf_version: "0.2"
 
         try:
             save_wiki_meta(slug, new_name, new_desc)
+            from services.cache import invalidate_wiki_cache
+            invalidate_wiki_cache(slug)
             return (
                 f"Wiki erfolgreich aktualisiert.\n"
                 f"Slug: `{slug}`\n"
@@ -438,6 +440,8 @@ okf_version: "0.2"
             deleted = delete_wiki(slug)
             if not deleted:
                 return f"Wiki '{wiki}' (slug: `{slug}`) nicht gefunden."
+            from services.cache import invalidate_wiki_cache
+            invalidate_wiki_cache(slug)
             try:
                 from services.audit import log_action
                 log_action(

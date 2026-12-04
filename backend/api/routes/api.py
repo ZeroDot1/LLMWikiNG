@@ -101,6 +101,8 @@ def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
     if not d.exists():
         raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
     delete_wiki(wiki)
+    from services.cache import invalidate_wiki_cache
+    invalidate_wiki_cache(wiki)
     log_action(
         action="wiki_delete",
         details=f"Wiki '{wiki}' deleted via REST API",

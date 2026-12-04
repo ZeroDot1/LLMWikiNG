@@ -150,3 +150,30 @@ class TestWikiCache:
             t.join()
 
         assert errors == []
+
+
+def test_cache_auto_invalidates_on_directory_mtime_change(tmp_path):
+    cache = WikiCache(max_age_seconds=300)
+    (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
+    cache.set("pages:main", ["a"], tmp_path)
+    assert cache.get("pages:main", tmp_path) == ["a"]
+
+    # Adding a new file changes directory st_mtime_ns -> cache auto-invalidates without rglob
+    time.sleep(0.01)
+    (tmp_path / "b.md").write_text("# B\n", encoding="utf-8")
+    assert cache.get("pages:main", tmp_path) is None
+
+
+def test_invalidate_wiki_cache_clears_tag_store_and_all_snapshots(tmp_project):
+    from services.cache import get_cache, invalidate_wiki_cache
+    from services.tags import _load_tag_store, build_tag_index
+
+    main_dir = tmp_project / "wikis" / "main"
+    (main_dir / "page1.md").write_text("---\ntitle: P1\ntags: [alpha]\n---\n# P1\n", encoding="utf-8")
+    idx = build_tag_index("main")
+    assert "alpha" in idx
+    assert "main" in _load_tag_store()
+
+    invalidate_wiki_cache("main")
+    assert "main" not in _load_tag_store()
+    assert get_cache().get("tags:main", main_dir) is None

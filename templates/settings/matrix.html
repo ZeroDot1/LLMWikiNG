@@ -18,6 +18,33 @@
 
 <div class="matrix-stats-card mt-4">
     <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+        <h3 class="font-semibold text-text">🕸️ MAGMA Multi-Graph (Alle Wikis)</h3>
+        <a href="{{ base_path }}/graph?wiki=__all__" class="text-xs font-medium text-primary hover:underline">Multi-Graph öffnen →</a>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+        <div class="matrix-stat"><span id="matrix-magma-causal" class="matrix-stat-value" style="color:#f56c6c">–</span><span class="matrix-stat-label">Causal</span></div>
+        <div class="matrix-stat"><span id="matrix-magma-entity" class="matrix-stat-value">–</span><span class="matrix-stat-label">Entity</span></div>
+        <div class="matrix-stat"><span id="matrix-magma-semantic" class="matrix-stat-value" style="color:#60a5fa">–</span><span class="matrix-stat-label">Semantic</span></div>
+        <div class="matrix-stat"><span id="matrix-magma-temporal" class="matrix-stat-value" style="color:#10b981">–</span><span class="matrix-stat-label">Temporal</span></div>
+    </div>
+</div>
+<script>
+(async function loadMatrixMagmaStats() {
+    try {
+        const res = await fetch('{{ base_path }}/api/v1/wikis/all/graph/multi');
+        if (!res.ok) return;
+        const data = await res.json();
+        const v = data.views || {};
+        document.getElementById('matrix-magma-causal').textContent = (v.causal || []).length;
+        document.getElementById('matrix-magma-entity').textContent = (v.entity || []).length;
+        document.getElementById('matrix-magma-semantic').textContent = (v.semantic || []).length;
+        document.getElementById('matrix-magma-temporal').textContent = (v.temporal || []).length;
+    } catch (e) {}
+})();
+</script>
+
+<div class="matrix-stats-card mt-4">
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
         <h3 class="font-semibold text-text">{{ _('settings.matrix_stat_indexed') }}</h3>
         <span id="matrix-health" class="sync-badge sync-badge--pending">{{ _('settings.matrix_health_label') }} …</span>
     </div>

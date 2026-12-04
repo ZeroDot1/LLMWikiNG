@@ -35,6 +35,44 @@
 </div>
 {% endif %}
 
+<div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-2xl mb-6" id="settings-mcp-live-stats">
+    <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 class="text-base font-semibold text-primary">🤖 MCP-Nutzung &amp; Aktivität</h3>
+        <a href="{{ base_path }}/status" class="text-xs font-medium text-primary hover:underline">Vollständige Statistiken →</a>
+    </div>
+    <div class="grid grid-cols-3 gap-3 text-center mb-3">
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span id="settings-mcp-calls" class="block text-xl font-bold text-primary">–</span>
+            <span class="block text-xs text-text-muted">Tool-Aufrufe</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span id="settings-mcp-reads" class="block text-xl font-bold text-success">–</span>
+            <span class="block text-xs text-text-muted">MCP Reads</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span id="settings-mcp-keys" class="block text-xl font-bold text-text">–</span>
+            <span class="block text-xs text-text-muted">Keys aktiv</span>
+        </div>
+    </div>
+    <div id="settings-mcp-top-tools" class="text-xs font-mono text-text-secondary"></div>
+</div>
+<script>
+(async function loadSettingsMcpStats() {
+    try {
+        const res = await fetch('{{ base_path }}/api/v1/mcp/stats');
+        if (!res.ok) return;
+        const data = await res.json();
+        document.getElementById('settings-mcp-calls').textContent = data.total_calls != null ? data.total_calls : '0';
+        document.getElementById('settings-mcp-reads').textContent = data.mcp_reads != null ? data.mcp_reads : '0';
+        document.getElementById('settings-mcp-keys').textContent = (data.active_keys || 0) + ' / ' + (data.total_keys || 0);
+        const topEl = document.getElementById('settings-mcp-top-tools');
+        if (topEl && Array.isArray(data.top_tools) && data.top_tools.length > 0) {
+            topEl.textContent = 'Top Tools: ' + data.top_tools.slice(0, 5).map(t => t.tool + ' (' + t.count + ')').join(' · ');
+        }
+    } catch (e) {}
+})();
+</script>
+
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-2xl mb-6">
     <h2 class="text-lg font-semibold mb-2 text-primary">{{ _('settings.mcp_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('settings.mcp_subtitle') }}</p>

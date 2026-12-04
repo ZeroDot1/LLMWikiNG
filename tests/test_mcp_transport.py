@@ -107,3 +107,27 @@ def test_mcp_write_generates_tags(rpc_client, tmp_project, monkeypatch):
     document = frontmatter.load(tmp_project / "wikis/main/automatic-tags.md")
     assert document["tags"]
     assert document["updated_by"] == "mcp"
+
+
+def test_every_registered_tool_has_a_permission_group():
+    from api.routes.mcp import mcp_server
+    from core.config import MCP_TOOL_GROUPS
+
+    grouped = {tool for group in MCP_TOOL_GROUPS.values() for tool in group["tools"]}
+    assert grouped == {tool.name for tool in mcp_server._tool_manager.list_tools()}
+
+
+@pytest.mark.parametrize("role,tool", [("editor", "okf_create_api_key"),
+                                     ("viewer", "okf_write_concept"),
+                                     ("viewer", "okf_ingest_file")])
+def test_tool_allowlist_cannot_override_user_role(role, tool):
+    from api.routes.mcp import _check_tool_permission, mcp_user_ctx, mcp_allowed_tools_ctx
+
+    user_token = mcp_user_ctx.set({"id": "test", "role": role})
+    allowed_token = mcp_allowed_tools_ctx.set(["__all__"])
+    try:
+        assert _check_tool_permission(tool) is not None
+        assert _check_tool_permission("okf_list_wikis") is None
+    finally:
+        mcp_user_ctx.reset(user_token)
+        mcp_allowed_tools_ctx.reset(allowed_token)

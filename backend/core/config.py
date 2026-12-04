@@ -467,7 +467,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
         "tools": [
             "okf_list_wikis", "okf_list_pages", "okf_read_concept",
             "okf_wiki_stats", "okf_graph", "okf_search", "okf_export_page",
-            "okf_matrix_search",
+            "okf_matrix_search", "okf_list_tags",
         ],
     },
     "wiki_write": {
@@ -476,13 +476,13 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
         "tools": [
             "okf_create_wiki", "okf_update_wiki", "okf_delete_wiki",
             "okf_write_concept", "okf_delete_page", "okf_ingest_text",
-            "okf_process_pending", "okf_list_pending", "okf_matrix_ingest",
+            "okf_process_pending", "okf_list_pending", "okf_matrix_ingest", "okf_ingest_file",
         ],
     },
     "raw_sources": {
         "label_de": "Rohquellen",
         "label_en": "Raw Sources",
-        "tools": ["okf_read_raw", "okf_list_raw"],
+        "tools": ["okf_read_raw", "okf_list_raw", "okf_delete_raw"],
     },
     "system": {
         "label_de": "System",

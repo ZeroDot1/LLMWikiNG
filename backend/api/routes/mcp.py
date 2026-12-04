@@ -127,13 +127,28 @@ def _check_tool_permission(tool_name: str) -> str | None:
     Gibt None zurueck wenn erlaubt, oder eine Fehlermeldung wenn nicht.
     __all__ und Leerliste bedeuten: alle Tools erlaubt.
     """
+    from core.config import MCP_TOOL_GROUPS
+    user = mcp_user_ctx.get()
+    if user is not None and user.get("role") != "admin":
+        admin_tools = {
+            name for group, definition in MCP_TOOL_GROUPS.items()
+            if group.endswith("_admin") or group == "audit"
+            for name in definition["tools"]
+        }
+        if tool_name in admin_tools:
+            return f"Tool '{tool_name}' requires administrator privileges."
+        write_tools = set(MCP_TOOL_GROUPS["wiki_write"]["tools"]) | {
+            "okf_delete_raw", "okf_system_sync", "okf_cache_clear",
+        }
+        if user.get("role") == "viewer" and tool_name in write_tools:
+            return f"Tool '{tool_name}' requires write privileges."
+
     allowed = mcp_allowed_tools_ctx.get()
     if not allowed:
         return None
     if "__all__" in allowed:
         return None
     # Tool-Gruppen auflösen: z.B. "wiki_read" → okf_list_wikis, okf_read_concept, ...
-    from core.config import MCP_TOOL_GROUPS
     resolved = set()
     for entry in allowed:
         if entry in MCP_TOOL_GROUPS:

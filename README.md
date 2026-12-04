@@ -2,7 +2,7 @@
 
 # LLMWikiNG (OKF Edition)
 
-**Current release: 3.2.3**
+**Current release: 3.3.0**
 
 This release fixes Matrix search filtering and cross-wiki registry collisions, hardens editor and backup access, improves cache freshness and performance, and expands automated regression coverage.
 

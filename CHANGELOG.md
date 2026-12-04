@@ -7,6 +7,24 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-04
+
+### Added
+- Implemented MAGMA-inspired Multi-Graph architecture (`temporal`, `causal`, `entity`, `semantic`) in `backend/services/graph.py` (`build_multi_graph`).
+- Added `backend/services/magma_retrieval.py` with intent-aware query routing (`WHY`, `WHEN`, `ENTITY`, `SEMANTIC`), temporal window extraction, multi-hop topological traversal, RRF fusion, page-level relation lookup (`get_page_magma_relations`), and context synthesis (`synthesize_magma_context`).
+- Added `GET /LLMWikiNG/api/v1/wikis/{wiki}/graph/multi` and enabled `magma=True` by default on `/api/v1/search` and `/api/v1/wikis/{wiki}/search`.
+- Enriched Matrix SQLite FTS5 search (`MatrixSearcher`) with `updated_at`/`timestamp` and `doc_type` metadata plus MAGMA context in `/api/v1/matrix/search`.
+- Updated Web UI search (`/search`), wiki page view (`/wiki/{wiki}/{slug}`), and graph view (`/graph`) with MAGMA intent badges, relational context panels, and color-coded multi-graph relation filters.
+- Added `pypdf` fallback for PDF text extraction in `wiki.sh`.
+- Added MCP prompts `/matrix-search` and `/matrix-ingest` (48 prompts total).
+
+### Fixed
+- Fixed `okf_graph` node type and edge endpoint (`from`/`to`) mapping and included relation types.
+- Fixed `okf_list_mcp_keys`, `okf_create_mcp_key`, and `okf_delete_mcp_key` to expose full IDs and support prefix matching.
+- Added path traversal validation in `okf_delete_page` and `okf_export_page`.
+- Fixed cross-wiki URL generation in `build_graph_data_all()` using `wiki_slug` and added `wiki` parameter alias in `okf_matrix_ingest`.
+- Fixed natural-language search fallback in Web UI `/search` when exact phrase matching returns zero hits.
+
 ### Fixed
 - Restored MCP HTTP and SSE transports with Python SDK 2.x while retaining SDK 1.x compatibility.
 - Fixed wiki renaming, blocked unsafe/protected MCP page writes, and applied automatic tags to MCP concept writes.

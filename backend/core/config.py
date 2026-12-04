@@ -89,10 +89,10 @@ def _read_app_version() -> str:
     try:
         version_file = PROJECT_ROOT / "VERSION"
         if version_file.exists():
-            return version_file.read_text(encoding="utf-8").strip() or "3.2.3"
+            return version_file.read_text(encoding="utf-8").strip() or "3.3.0"
     except Exception:
         pass
-    return "3.2.3"
+    return "3.3.0"
 
 
 APP_VERSION = _read_app_version()

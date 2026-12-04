@@ -593,7 +593,11 @@ okf_version: "0.2"
             return f"Wiki '{wiki}' not found."
 
         raw_slug = re.sub(r"\.md$", "", slug)
-        filepath = root / f"{raw_slug}.md"
+        filepath = (root / f"{raw_slug}.md").resolve()
+        if (not raw_slug or raw_slug in {"index", "log", "ingestlater"}
+                or ".." in raw_slug.replace("\\", "/").split("/")
+                or not filepath.is_relative_to(root.resolve())):
+            return "ERROR: Invalid or protected page slug."
 
         existed = filepath.exists()
 

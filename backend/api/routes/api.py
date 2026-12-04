@@ -11,7 +11,7 @@ bzw. `api_password` (Anforderung 4).
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import os
 import re
@@ -85,7 +85,7 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
         encoding="utf-8",
     )
     (d / "log.md").write_text(
-        f'---\nokf_version: "0.2"\n---\n# Wiki activity log\n\n## {datetime.now(timezone.utc).date().isoformat()}\n'
+        f'---\nokf_version: "0.2"\n---\n# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
         f"- **Create**: Wiki '{name}' created via API\n",
         encoding="utf-8",
     )
@@ -147,7 +147,7 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
                         "slug": new_slug,
                         "name": name,
                         "description": description,
-                        "created_at": datetime.now(timezone.utc).isoformat(),
+                        "created_at": datetime.now(UTC).isoformat(),
                     })
                     _atomic_write(wikis_file, json.dumps(wikis_data, indent=2, ensure_ascii=False))
                 except Exception:
@@ -623,7 +623,7 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     for upload in files:
         if hasattr(upload, "filename") and upload.filename:
-            dest = RAW_DIR / os.path.basename(upload.filename)
+            dest = RAW_DIR / Path(upload.filename).name
             dest.write_bytes(await upload.read())
             saved.append(upload.filename)
     if saved:
@@ -822,7 +822,7 @@ def api_system_health(user: dict = Depends(get_api_user)):
         },
         "cache_entries": get_cache().stats().get("entries", 0),
         "usage": usage_summary(),
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
 
@@ -1189,13 +1189,10 @@ async def api_direct_ingest(
     elif files:
         for upload in files:
             if hasattr(upload, "filename") and upload.filename:
-                temp_filepath = temp_dir / os.path.basename(upload.filename)
+                temp_filepath = temp_dir / Path(upload.filename).name
                 temp_filepath.write_bytes(await upload.read())
-                
+
                 try:
-                    cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
-                    if title:
-                        cmd += ["--title", title]
                     result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
                     if result.returncode == 0:
                         processed.append(upload.filename)

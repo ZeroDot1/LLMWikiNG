@@ -15,7 +15,7 @@ Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import re
 
 from core.config import slugify_wiki
@@ -71,7 +71,7 @@ def extract_temporal_window(
 ) -> tuple[str, str] | None:
     """Extrahiert ein optionales Zeitfenster ``(start_iso, end_iso)`` aus der Anfrage."""
     q = (query or "").lower()
-    ref = now or datetime.now(timezone.utc)
+    ref = now or datetime.now(UTC)
 
     year_match = re.search(r"\b(20\d{2})\b", q)
     if year_match:

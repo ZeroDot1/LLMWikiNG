@@ -16,7 +16,8 @@ import os
 import shutil
 import shlex
 import tempfile
-from datetime import datetime, timezone
+from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -77,7 +78,7 @@ def save_config(cfg: dict[str, Any]) -> None:
     """Saves Tailscale configuration to data/tailscale.json securely."""
     from core.config import _atomic_write
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    cfg["updated_at"] = datetime.now(timezone.utc).isoformat()
+    cfg["updated_at"] = datetime.now(UTC).isoformat()
     _atomic_write(CONFIG_PATH, json.dumps(cfg, indent=2, ensure_ascii=False))
     try:
         CONFIG_PATH.chmod(0o600)
@@ -288,11 +289,8 @@ async def up(cfg: dict[str, Any], raw_auth_key: str | None = None) -> dict[str, 
         code, out, err = await _run(cmd, timeout=120.0)
         return {"ok": code == 0, "stdout": out, "stderr": err, "code": code}
     finally:
-        try:
-            if os.path.exists(key_file_path):
-                os.remove(key_file_path)
-        except Exception:
-            pass
+        with suppress(OSError):
+            Path(key_file_path).unlink(missing_ok=True)
 
 
 async def down() -> dict[str, Any]:
@@ -509,7 +507,7 @@ async def setup_all(
     status = apply_res.get("status") or await get_status()
     cfg["last_status"] = {
         **status,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(UTC).isoformat(),
         "error": None if apply_res.get("ok") else "serve/funnel partial failure",
     }
     save_config(cfg)

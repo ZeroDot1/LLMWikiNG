@@ -9,7 +9,7 @@ import hashlib
 import json
 import re
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 import yaml
@@ -108,7 +108,7 @@ def record_usage(wiki: str, slug: str, channel: str) -> None:
     entry = data.get(key, {"wiki": wiki, "slug": slug, "reads": 0, "channels": {}})
     entry["reads"] += 1
     entry["channels"][channel] = entry["channels"].get(channel, 0) + 1
-    entry["last_read"] = datetime.now(timezone.utc).isoformat()
+    entry["last_read"] = datetime.now(UTC).isoformat()
     data[key] = entry
     _atomic_write(_USAGE_FILE, json.dumps(data, indent=2, ensure_ascii=False))
 

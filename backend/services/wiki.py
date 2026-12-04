@@ -423,7 +423,7 @@ def get_wiki_stats(wiki: str = "main") -> dict:
 
 def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:
     """Liest eine Wiki-Datei und gibt Inhalt + Metadaten zurück (mit Path-Traversal-Schutz)."""
-    from datetime import timezone
+    from datetime import UTC
     root = wiki_path(wiki, create=False)
     if not root.exists():
         return None
@@ -446,7 +446,7 @@ def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:
             "path": str(filepath.relative_to(PROJECT_ROOT)),
             "name": filepath.stem,
             "filename": filepath.name,
-            "modified": datetime.fromtimestamp(filepath.stat().st_mtime, tz=timezone.utc),
+            "modified": datetime.fromtimestamp(filepath.stat().st_mtime, tz=UTC),
             "wiki": wiki,
         }
     except Exception:
@@ -482,7 +482,7 @@ def find_wiki_slug_for_raw(filename: str, wiki: str = "main") -> str | None:
 
 def get_pending_files() -> list[dict]:
     """Gibt eine Liste aller un-ingestierten Dateien in raw/ zurück."""
-    from datetime import timezone
+    from datetime import UTC
     files: list[dict] = []
     if RAW_DIR.exists():
         for f in sorted(RAW_DIR.iterdir()):
@@ -492,7 +492,7 @@ def get_pending_files() -> list[dict]:
                     stat = f.stat()
                     size_kb = stat.st_size / 1024
                     size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-                    mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                    mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
                     files.append({
                         "name": f.name,
                         "size": stat.st_size,

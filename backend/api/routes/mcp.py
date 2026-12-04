@@ -1063,7 +1063,7 @@ okf_version: "0.2"
         root = wiki_path(slug, create=False)
         if not root.exists():
             return f"Wiki '{wiki}' nicht gefunden."
-        source = Path(os.path.abspath(os.path.expanduser(filepath)))
+        source = Path(filepath).expanduser().resolve()
         if not source.is_file():
             return f"Quelldatei nicht gefunden: {filepath}"
         if source.suffix.lower() not in {".md", ".markdown", ".txt", ".pdf", ".epub"}:

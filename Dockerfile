@@ -1,7 +1,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-FROM python:slim
+FROM python:3.15-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
@@ -33,6 +33,8 @@ RUN mkdir -p data/matrix data raw output_docs wikis/main /var/lib/tailscale /con
 RUN chmod +x run.py clean_release.sh start.sh wiki.sh update.sh docker/entrypoint.sh 2>/dev/null || true
 
 ENV PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUTF8=1
 ENV PORT=8080
 ENV HOST=0.0.0.0
 ENV TS_STATE_DIR=/var/lib/tailscale
@@ -42,8 +44,8 @@ EXPOSE 8080
 
 VOLUME ["/app/data", "/app/wikis", "/app/raw", "/app/output_docs", "/var/lib/tailscale", "/config/tailscale"]
 
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8080/LLMWikiNG/status || exit 1
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+  CMD curl -fsS http://localhost:8080/LLMWikiNG/login >/dev/null || exit 1
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["python", "run.py", "--port", "8080", "--host", "0.0.0.0"]

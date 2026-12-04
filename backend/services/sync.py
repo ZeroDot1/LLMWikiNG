@@ -11,7 +11,7 @@ import logging
 import re
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from core.config import wiki_path, DATA_DIR
@@ -289,7 +289,7 @@ async def is_sync_needed_async(wiki: str = "main") -> bool:
 
 def set_last_sync(value: datetime | None = None, wiki: str = "main") -> None:
     times = _load_sync_times()
-    base = value or datetime.now(timezone.utc)
+    base = value or datetime.now(UTC)
     times[wiki] = base.isoformat()
 
     content_hash: str | None = None
@@ -318,7 +318,7 @@ def regenerate_index(wiki: str = "main") -> bool:
         "# Wiki-Index",
         "",
         "> Automatisch gepflegtes Inhaltsverzeichnis.",
-        f"> Aktualisiert am {datetime.now(timezone.utc).strftime('%Y-%m-%d')}",
+        f"> Aktualisiert am {datetime.now(UTC).strftime('%Y-%m-%d')}",
         "",
         "## Inhaltsverzeichnis",
         "",
@@ -344,7 +344,7 @@ def regenerate_index(wiki: str = "main") -> bool:
         "## Statistik",
         "",
         f"- **Seiten gesamt:** {len(pages)}",
-        f"- **Letzte Aktualisierung:** {datetime.now(timezone.utc).strftime('%Y-%m-%d')}",
+        f"- **Letzte Aktualisierung:** {datetime.now(UTC).strftime('%Y-%m-%d')}",
         "",
     ]
 
@@ -469,7 +469,7 @@ async def do_matrix_sync_async(
     status = SyncStatus.load(wiki)
     status.wiki = wiki
     status.messages = []
-    status.last_attempt = datetime.now(timezone.utc).isoformat()
+    status.last_attempt = datetime.now(UTC).isoformat()
 
 
     lock = get_wiki_lock(wiki)
@@ -563,18 +563,18 @@ async def do_matrix_sync_async(
         except Exception as exc:
             log.warning("Could not append sync audit entry for %s: %s", wiki, exc)
 
-        await asyncio.to_thread(set_last_sync, datetime.now(timezone.utc), wiki)
+        await asyncio.to_thread(set_last_sync, datetime.now(UTC), wiki)
 
         fps, mtimes = await asyncio.to_thread(_compute_file_fingerprints, wiki)
         await asyncio.to_thread(_save_sync_cache, {
             "version": 1,
             "fingerprints": fps,
             "mtimes": mtimes,
-            "last_sync": datetime.now(timezone.utc).isoformat(),
+            "last_sync": datetime.now(UTC).isoformat(),
         }, wiki)
 
         status.duration_ms = int((_time.monotonic() - _start) * 1000)
-        status.last_success = datetime.now(timezone.utc).isoformat()
+        status.last_success = datetime.now(UTC).isoformat()
         status.pages_count = await asyncio.to_thread(_get_pages_count, wiki)
         await asyncio.to_thread(status.save)
 
@@ -596,7 +596,7 @@ async def do_sync_async(wiki: str = "main", force: bool = False) -> dict:
     status = SyncStatus.load(wiki)
     status.wiki = wiki
     status.messages = []
-    status.last_attempt = datetime.now(timezone.utc).isoformat()
+    status.last_attempt = datetime.now(UTC).isoformat()
 
     needed = await is_sync_needed_async(wiki)
     if not needed and not force:
@@ -627,7 +627,7 @@ async def do_sync_async(wiki: str = "main", force: bool = False) -> dict:
 def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main") -> None:
     """Schreibt einen OKF-konformen Logbucheintrag (## YYYY-MM-DD mit Bullets)."""
     log_path = wiki_path(wiki) / "log.md"
-    today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    today_str = datetime.now(UTC).strftime("%Y-%m-%d")
 
     action_type = "Update"
     if action.lower() in ("ingest", "create", "creation"):

@@ -9,7 +9,7 @@ Each version is a full-page snapshot with a UTC timestamp filename.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from core.config import wiki_path
@@ -24,7 +24,7 @@ def history_dir(wiki: str, slug: str) -> Path:
 
 
 def save_version(wiki: str, slug: str, content: str) -> Path:
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     target = history_dir(wiki, slug) / f"{ts}.md"
     target.write_text(content, encoding="utf-8")
     versions = sorted(history_dir(wiki, slug).glob("*.md"), reverse=True)

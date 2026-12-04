@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 
 import yaml
 
@@ -40,7 +40,7 @@ def update_content_hash(content: str, updated_by: str = "web") -> str:
     fm_data = yaml.safe_load(fm_text) or {}
 
     fm_data["content_hash"] = _compute_content_hash(content)
-    fm_data["updated"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fm_data["updated"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     fm_data["updated_by"] = updated_by
     # OKF v0.2 lifecycle/trust defaults. Preserve all producer extensions.
     if fm_data.get("status") not in {"draft", "stable", "deprecated"}:
@@ -94,7 +94,7 @@ def ensure_okf_frontmatter(content: str, title: str | None = None, tags: list[st
             tags = auto_generate_tags_for_content(content, title=page_title)
 
     tags_str = ", ".join(f'"{t}"' for t in tags) if tags else ""
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     new_fm = (
         f"---\n"
         f"type: Concept\n"

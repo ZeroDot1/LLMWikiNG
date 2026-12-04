@@ -20,11 +20,11 @@ from core.storage import get_user, get_key_by_hash, list_users
 
 def update_key_last_used(key_id: str):
     from core.storage import list_keys, save_keys
-    from datetime import datetime, timezone
+    from datetime import datetime, UTC
     keys = list_keys()
     for k in keys:
         if k["id"] == key_id:
-            k["last_used"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            k["last_used"] = datetime.now(UTC).isoformat(timespec="seconds")
             save_keys(keys)
             break
 

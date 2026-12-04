@@ -12,11 +12,9 @@ Stellt gemeinsame Fixtures für alle Tests bereit, inkl.:
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import sys
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import pytest
 

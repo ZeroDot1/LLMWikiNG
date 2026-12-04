@@ -15,7 +15,7 @@ import os
 import secrets
 import threading
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from core.config import DATA_DIR
@@ -101,7 +101,7 @@ def create_user(username: str, password: str, role: str = "admin", language: str
             "role": role,
             "language": language,
             "active": True,
-            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         }
         users.append(user)
         _write(USERS_FILE, users)
@@ -148,7 +148,7 @@ def create_key(user_id: str, name: str, require_password: bool = False,
         "require_password": require_password,
         "scopes": scopes or ["read", "write"],
         "active": True,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "last_used": None,
     }
     with _locked_write(KEYS_FILE):
@@ -223,7 +223,7 @@ def create_mcp_key(user_id: str, name: str, allowed_tools: list[str] | None = No
         "name": name,
         "allowed_tools": allowed_tools or [],  # Leer = alle Tools erlaubt
         "active": True,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "last_used": None,
     }
     data = _load_mcp_data()

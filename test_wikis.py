@@ -2,7 +2,6 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
-import os
 from datetime import datetime
 from pathlib import Path
 
@@ -12,11 +11,11 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 def get_directory_size(path):
     total = 0
-    for dirpath, dirnames, filenames in os.walk(path):
+    for dirpath, _dirnames, filenames in Path(path).walk():
         for f in filenames:
-            fp = os.path.join(dirpath, f)
-            if not os.path.islink(fp):
-                total += os.path.getsize(fp)
+            fp = dirpath / f
+            if not fp.is_symlink():
+                total += fp.stat().st_size
     return total
 
 def list_wikis():

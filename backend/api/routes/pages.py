@@ -14,7 +14,7 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile as FastAPIUploadFile
@@ -773,7 +773,7 @@ def raw_list(request: Request):
                 stat = f.stat()
                 size_kb = stat.st_size / 1024
                 size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
                 wiki_slug = find_wiki_slug_for_raw(f.name, wiki)
                 files.append({
                     "name": f.name,
@@ -806,7 +806,7 @@ def raw_page(filename: str, request: Request):
         stat = filepath.stat()
         size_kb = stat.st_size / 1024
         size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-        mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         wiki_slug = find_wiki_slug_for_raw(filename, wiki)
         return render(
             request, "raw_view.html",
@@ -930,7 +930,7 @@ def export_list(request: Request):
                 stat = f.stat()
                 size_kb = stat.st_size / 1024
                 size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
                 files.append({"name": f.name, "size_formatted": size_formatted, "mtime_formatted": mtime_formatted})
     return render(request, "export_list.html", active_page="export_list", files=files, wikis=list_wikis())
 
@@ -952,7 +952,7 @@ def export_view(filename: str, request: Request):
         stat = filepath.stat()
         size_kb = stat.st_size / 1024
         size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-        mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
         content_html = render_markdown(content) if is_markdown else ""
         return render(
             request, "export_view.html",
@@ -1916,7 +1916,7 @@ def settings_ai_config_json(request: Request):
     availability = {}
     for key in ("opencode_path", "hermes_path", "agy_path"):
         path = cfg.get(key, "")
-        availability[key] = bool(path) and os.path.isfile(path)
+        availability[key] = bool(path) and Path(path).is_file()
     cfg["docker"] = in_docker()
     cfg["availability"] = availability
     return JSONResponse(cfg)
@@ -2257,7 +2257,7 @@ def _briefings(request: Request, form):
         if file_path.exists():
             try:
                 stat = file_path.stat()
-                mtime_date = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).date()
+                mtime_date = datetime.fromtimestamp(stat.st_mtime, tz=UTC).date()
                 created_date = None
                 content = file_path.read_text(encoding="utf-8", errors="replace")
                 fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)

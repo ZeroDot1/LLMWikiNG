@@ -6,7 +6,7 @@
 import pytest
 import asyncio
 import re
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from services.sync import (
     do_sync,
@@ -52,7 +52,7 @@ def test_s3_regex_heading_matching():
 
 def test_s6_set_last_sync_no_future_buffer():
     """Test that set_last_sync does not add a 1 hour buffer into the future."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     set_last_sync(now, wiki="main")
     stored = get_last_sync("main")
     assert stored is not None

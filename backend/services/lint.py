@@ -121,13 +121,13 @@ def run_lint(wiki: str = "main") -> dict:
         file_path = root / f"{p['slug']}.md"
         if file_path.exists():
             try:
-                from datetime import datetime, timezone
+                from datetime import datetime, UTC
 
                 stat = file_path.stat()
                 stale_pages.append({
                     "slug": p["slug"],
                     "title": p["title"],
-                    "mtime_formatted": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%Y-%m-%d"),
+                    "mtime_formatted": datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d"),
                     "mtime": stat.st_mtime,
                 })
             except OSError:

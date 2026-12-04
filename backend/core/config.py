@@ -149,12 +149,12 @@ def migrate_legacy_wiki() -> None:
 
 def get_directory_size(path: Path) -> int:
     total = 0
-    for dirpath, dirnames, filenames in os.walk(path):
+    for dirpath, _dirnames, filenames in Path(path).walk():
         for f in filenames:
-            fp = os.path.join(dirpath, f)
-            if not os.path.islink(fp):
+            fp = dirpath / f
+            if not fp.is_symlink():
                 try:
-                    total += os.path.getsize(fp)
+                    total += fp.stat().st_size
                 except OSError:
                     pass
     return total
@@ -162,7 +162,7 @@ def get_directory_size(path: Path) -> int:
 
 def _discover_wikis_from_filesystem() -> list[dict]:
     """Sucht Wikis im Dateisystem unter WIKIS_ROOT."""
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
     discovered: list[dict] = []
     if WIKIS_ROOT.exists():
         for d in sorted(WIKIS_ROOT.iterdir()):
@@ -182,14 +182,14 @@ def _discover_wikis_from_filesystem() -> list[dict]:
                     "slug": name,
                     "name": display,
                     "description": desc,
-                    "created_at": datetime.now(timezone.utc).isoformat()
+                    "created_at": datetime.now(UTC).isoformat()
                 })
     return discovered
 
 
 def list_wikis() -> list[dict]:
     """Listet alle vorhandenen Wikis mit Metadaten (aus data/wikis.json, plus dynamische Stats)."""
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
     wikis_file = DATA_DIR / "wikis.json"
 
     if not wikis_file.exists():
@@ -225,7 +225,7 @@ def list_wikis() -> list[dict]:
                         if mt > latest_mtime:
                             latest_mtime = mt
                 if latest_mtime > 0:
-                    last_modified = datetime.fromtimestamp(latest_mtime, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
+                    last_modified = datetime.fromtimestamp(latest_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M")
             except Exception:
                 pass
             w["page_count"] = page_count
@@ -240,7 +240,7 @@ def list_wikis() -> list[dict]:
 
 def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
     """Speichert Anzeigename/Beschreibung eines Wikis in data/wikis.json."""
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
     wikis_file = DATA_DIR / "wikis.json"
     wikis = list_wikis()
     found = False
@@ -255,7 +255,7 @@ def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
             "slug": name,
             "name": display_name,
             "description": description,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "page_count": 0,
             "size": 0,
             "status": "online"

@@ -1,10 +1,9 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import os
-import tarfile
 import shutil
-from datetime import datetime, timezone
+import tarfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 from core.config import PROJECT_ROOT
@@ -58,7 +57,7 @@ def restore_backup_xz(archive_path: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="llmwiki_restore_", dir=temp_root) as tmp:
         temp_dir = Path(tmp)
         with tarfile.open(archive_path, "r:xz") as tar:
-            tar.extractall(path=temp_dir)
+            tar.extractall(path=temp_dir, filter="data")
 
         archive_path_abs = archive_path.resolve()
 
@@ -80,7 +79,7 @@ def restore_backup_xz(archive_path: Path) -> None:
                 shutil.copytree(item, dest_path)
             else:
                 if dest_path.exists():
-                    os.remove(dest_path)
+                    dest_path.unlink()
                 shutil.copy(item, dest_path)
 
 def list_server_backups() -> list[dict]:
@@ -101,8 +100,8 @@ def list_server_backups() -> list[dict]:
                 "filepath": str(p),
                 "size_bytes": stat.st_size,
                 "size_mb": round(stat.st_size / (1024 * 1024), 2),
-                "created_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat(),
-                "created_at_fmt": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).strftime("%d.%m.%Y %H:%M:%S"),
+                "created_at": datetime.fromtimestamp(stat.st_mtime, tz=UTC).isoformat(),
+                "created_at_fmt": datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%d.%m.%Y %H:%M:%S"),
                 "location": "backups" if folder == BACKUP_DIR else "data",
             })
 
@@ -111,7 +110,7 @@ def list_server_backups() -> list[dict]:
 
 def delete_server_backup(filename: str) -> bool:
     """Löscht eine bestimmte Backup-Datei sicher von Disk."""
-    safe_filename = os.path.basename(filename)
+    safe_filename = Path(filename).name
     if not safe_filename.endswith(".tar.xz"):
         return False
 
@@ -124,7 +123,7 @@ def delete_server_backup(filename: str) -> bool:
 
 def get_backup_filepath(filename: str) -> Path | None:
     """Gibt den Pfad einer Backup-Datei zurück, falls existiert."""
-    safe_filename = os.path.basename(filename)
+    safe_filename = Path(filename).name
     if not safe_filename.endswith(".tar.xz"):
         return None
 

@@ -15,7 +15,7 @@ import asyncio
 import hashlib
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from core.config import MATRIX_DATA_ROOT, MATRIX_SHARDS, WIKIS_ROOT
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS doc_registry (
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class MatrixIndexer:

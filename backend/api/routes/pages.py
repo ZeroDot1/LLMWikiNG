@@ -312,13 +312,105 @@ async def wiki_new_create(request: Request):
     return redirect(f"{BASE_PATH}/wiki/{safe}/")
 
 
+@router.get("/wiki/{wiki_name}")
+async def wiki_home_no_slash(wiki_name: str, request: Request):
+    if wiki_name in ("all", "__all__"):
+        return await _render_all_wikis_page(request)
+    return redirect(f"{BASE_PATH}/wiki/{urlencode(wiki_name)}/")
+
+
 @router.get("/wiki/{wiki_name}/")
 async def wiki_home(wiki_name: str, request: Request):
+    if wiki_name in ("all", "__all__"):
+        return await _render_all_wikis_page(request)
     return await _render_page(wiki_name, "index", request)
+
+
+async def _render_all_wikis_page(request: Request):
+    """Aggregierte Uebersichtsseite fuer /wiki/all/ inkl. MAGMA Multi-Graph."""
+    from services.graph import build_multi_graph
+    from services.tags import extract_tags
+
+    wikis = list_wikis()
+    wiki_stats = []
+    aggregated_pages: list[dict] = []
+    total_raw = 0
+
+    mg = await asyncio.to_thread(build_multi_graph, "__all__")
+    views = mg.get("views", {})
+    magma_summary = {
+        "total_nodes": len(mg.get("nodes", [])),
+        "total_edges": sum(len(v) for v in views.values()),
+        "causal": len(views.get("causal", [])),
+        "entity": len(views.get("entity", [])),
+        "semantic": len(views.get("semantic", [])),
+        "temporal": len(views.get("temporal", [])),
+    }
+
+    node_rel_counts: dict[str, dict[str, int]] = {}
+    for rel, view_edges in views.items():
+        for edge in view_edges:
+            for endpoint in (edge.get("from"), edge.get("to")):
+                if endpoint:
+                    bucket = node_rel_counts.setdefault(endpoint, {})
+                    bucket[rel] = bucket.get(rel, 0) + 1
+
+    for w in wikis:
+        w_slug = w["slug"]
+        st = get_wiki_stats(w_slug)
+        total_raw += st.get("raw_count", 0)
+        wiki_stats.append({
+            "slug": w_slug,
+            "name": w.get("name", w_slug),
+            "description": w.get("description", ""),
+            "stats": st,
+        })
+        for p in get_all_wiki_pages(w_slug):
+            node_id = f"{w_slug}::{p['slug']}"
+            counts = node_rel_counts.get(node_id, {})
+            file_data = read_wiki_file(f"{p['slug']}.md", w_slug)
+            tags = extract_tags(file_data["content"]) if file_data else []
+            mod_str = ""
+            if p.get("modified"):
+                mod_str = p["modified"].strftime("%Y-%m-%d %H:%M") if hasattr(p["modified"], "strftime") else str(p["modified"])[:16]
+            aggregated_pages.append({
+                "wiki": w_slug,
+                "wiki_name": w.get("name", w_slug),
+                "slug": p["slug"],
+                "title": p.get("title", p["slug"]),
+                "desc": p.get("desc", ""),
+                "type": p.get("type", "concept"),
+                "tags": tags,
+                "modified": mod_str,
+                "magma_counts": counts,
+                "magma_rels": sorted(counts.keys()),
+            })
+
+    aggregated_pages.sort(key=lambda item: (item.get("modified") or "", item.get("title", "").lower()), reverse=True)
+
+    return render(
+        request, "all_wikis.html",
+        wiki="all",
+        active_page="index",
+        wiki_stats=wiki_stats,
+        aggregated_pages=aggregated_pages,
+        total_raw=total_raw,
+        magma_summary=magma_summary,
+    )
 
 
 async def _render_page(wiki_name: str, page_name: str, request: Request):
     page_name = re.sub(r"\.md$", "", page_name)
+    if wiki_name in ("all", "__all__"):
+        if page_name == "index":
+            return await _render_all_wikis_page(request)
+        for w in list_wikis():
+            candidate = read_wiki_file(f"{page_name}.md", w["slug"])
+            if candidate:
+                wiki_name = w["slug"]
+                break
+        else:
+            abort(404, f"Seite '{page_name}' in keinem Wiki gefunden.")
     data = read_wiki_file(f"{page_name}.md", wiki_name)
     if not data:
         if page_name == "ingestlater":
@@ -416,7 +508,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     page_tags = extract_tags(data["content"])
 
     magma_relations: dict[str, list[dict]] = {}
-    if not is_index and not is_log:
+    if not is_log:
         try:
             from services.magma_retrieval import get_page_magma_relations
             magma_relations = get_page_magma_relations(wiki_name, data["name"])

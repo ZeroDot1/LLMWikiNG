@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+<!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
+{% block title %}Alle Wikis &amp; MAGMA Übersicht – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold mb-1">🌍 {{ _('search.all_wikis') }} &amp; MAGMA Wissensbasis</h1>
+        <p class="text-text-secondary text-sm">Alle Wikis, ingestierten Seiten, Quellcode-Referenzen und MAGMA Multi-Graph-Relationen im Überblick.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ base_path }}/graph?wiki=__all__" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-medium hover:bg-bg-sunken">🕸️ Multi-Graph</a>
+        <a href="{{ base_path }}/search?wiki=all" class="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-white hover:bg-primary-hover">🔎 MAGMA-Suche</a>
+    </div>
+</div>
+
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
+        <span class="block text-2xl font-bold text-primary">{{ wiki_stats|length }}</span>
+        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
+    </div>
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
+        <span class="block text-2xl font-bold text-primary">{{ aggregated_pages|length }}</span>
+        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
+    </div>
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
+        <span class="block text-2xl font-bold text-success">{{ total_raw }}</span>
+        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
+    </div>
+    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
+        <span class="block text-2xl font-bold text-accent">{{ magma_summary.total_edges }}</span>
+        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">MAGMA Relationen</span>
+    </div>
+</div>
+
+<div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-base font-semibold text-primary">MAGMA Multi-Graph-Sichten (Alle Wikis)</h2>
+        <span class="text-xs font-mono text-text-muted">{{ magma_summary.total_nodes }} Knoten · {{ magma_summary.total_edges }} Kanten</span>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-lg font-bold" style="color:#f56c6c">{{ magma_summary.causal }}</span>
+            <span class="block text-xs font-mono text-text-muted">Causal</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-lg font-bold text-primary">{{ magma_summary.entity }}</span>
+            <span class="block text-xs font-mono text-text-muted">Entity</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-lg font-bold" style="color:#60a5fa">{{ magma_summary.semantic }}</span>
+            <span class="block text-xs font-mono text-text-muted">Semantic</span>
+        </div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-3">
+            <span class="block text-lg font-bold" style="color:#10b981">{{ magma_summary.temporal }}</span>
+            <span class="block text-xs font-mono text-text-muted">Temporal</span>
+        </div>
+    </div>
+</div>
+
+<div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-6">
+    <div class="flex items-center justify-between mb-3 border-b border-border pb-2">
+        <h2 class="text-lg font-semibold">{{ _('index.wiki_overview_heading') }}</h2>
+        <a href="{{ base_path }}/wikis/new" class="rounded-lg bg-primary px-3 py-1.5 text-xs text-white hover:bg-primary-hover">+ {{ _('index.new_wiki') }}</a>
+    </div>
+    {% if wiki_stats %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% for ws in wiki_stats %}
+        <a href="{{ base_path }}/wiki/{{ ws.slug }}/" class="no-underline rounded-lg border border-border bg-bg-sunken p-4 hover:border-primary transition-colors">
+            <div class="flex items-center justify-between">
+                <span class="font-semibold text-primary">📚 {{ ws.name }}</span>
+                <span class="text-xs text-text-muted">{{ ws.stats.page_count }} {{ _('index.pages_short') }}</span>
+            </div>
+            {% if ws.description %}<p class="text-xs text-text-secondary mt-1 line-clamp-2">{{ ws.description }}</p>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-text-muted text-sm">{{ _('index.no_wikis_yet') }}</p>
+    {% endif %}
+</div>
+
+<div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-border pb-3">
+        <h2 class="text-lg font-semibold">📄 Alle Seiten &amp; Ingestierte Dokumente (<span id="all-pages-count">{{ aggregated_pages|length }}</span>)</h2>
+        <div class="flex flex-wrap gap-2">
+            <input type="search" id="all-pages-search" placeholder="Filter (Titel, Slug, Tag)..." class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text focus:border-border-focus">
+            <select id="all-pages-wiki" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
+                <option value="">Alle Wikis</option>
+                {% for ws in wiki_stats %}
+                <option value="{{ ws.slug }}">{{ ws.name }}</option>
+                {% endfor %}
+            </select>
+            <select id="all-pages-type" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
+                <option value="">Alle Typen</option>
+                <option value="concept">concept</option>
+                <option value="reference">reference</option>
+                <option value="playbook">playbook</option>
+                <option value="api-doc">api-doc</option>
+            </select>
+            <select id="all-pages-rel" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
+                <option value="">Alle MAGMA-Relationen</option>
+                <option value="causal">Causal</option>
+                <option value="entity">Entity</option>
+                <option value="semantic">Semantic</option>
+                <option value="temporal">Temporal</option>
+            </select>
+        </div>
+    </div>
+
+    {% if aggregated_pages %}
+    <div id="all-pages-list" class="space-y-2.5">
+        {% for p in aggregated_pages %}
+        <div class="all-page-card rounded-lg border border-border bg-bg-sunken p-3.5 hover:border-primary transition-colors"
+             data-wiki="{{ p.wiki }}"
+             data-type="{{ p.type|default('concept')|lower }}"
+             data-search="{{ (p.title ~ ' ' ~ p.slug ~ ' ' ~ (p.desc or '') ~ ' ' ~ (p.tags|join(' ')))|lower }}"
+             data-rels="{{ p.magma_rels|join(',') }}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <a href="{{ base_path }}/wiki/{{ p.wiki }}/{{ p.slug }}" class="font-semibold text-primary hover:underline truncate">{{ p.title }}</a>
+                    <span class="text-xs font-mono bg-surface border border-border rounded-full px-2 py-0.5 text-text-secondary">{{ p.wiki }}</span>
+                    <span class="text-xs font-mono bg-primary-subtle text-primary rounded-full px-2 py-0.5">{{ p.type|default('concept') }}</span>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs font-mono text-text-muted">
+                    {% for rel, cnt in p.magma_counts.items() %}
+                    <span class="bg-surface border border-border rounded px-1.5 py-0.5">{{ rel }}: {{ cnt }}</span>
+                    {% endfor %}
+                    {% if p.modified %}<span class="ml-1">{{ p.modified }}</span>{% endif %}
+                </div>
+            </div>
+            {% if p.desc %}<p class="text-xs text-text-secondary mt-1">{{ p.desc }}</p>{% endif %}
+            {% if p.tags %}
+            <div class="flex flex-wrap gap-1 mt-2">
+                {% for t in p.tags[:8] %}
+                <a href="{{ base_path }}/tags?wiki={{ p.wiki }}&tag={{ t }}" class="text-[11px] font-mono bg-surface border border-border text-primary rounded-full px-2 py-0.5 hover:bg-primary hover:text-white">#{{ t }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-text-muted text-sm">Keine Wiki-Seiten gefunden.</p>
+    {% endif %}
+</div>
+
+<script>
+(function () {
+    "use strict";
+    var searchEl = document.getElementById("all-pages-search");
+    var wikiEl = document.getElementById("all-pages-wiki");
+    var typeEl = document.getElementById("all-pages-type");
+    var relEl = document.getElementById("all-pages-rel");
+    var countEl = document.getElementById("all-pages-count");
+    var cards = Array.prototype.slice.call(document.querySelectorAll(".all-page-card"));
+
+    function applyFilter() {
+        var q = (searchEl && searchEl.value || "").trim().toLowerCase();
+        var w = (wikiEl && wikiEl.value || "");
+        var t = (typeEl && typeEl.value || "").toLowerCase();
+        var r = (relEl && relEl.value || "");
+        var visible = 0;
+        cards.forEach(function (card) {
+            var ok = true;
+            if (q && (card.dataset.search || "").indexOf(q) === -1) ok = false;
+            if (w && card.dataset.wiki !== w) ok = false;
+            if (t && card.dataset.type !== t) ok = false;
+            if (r && (card.dataset.rels || "").split(",").indexOf(r) === -1) ok = false;
+            card.style.display = ok ? "" : "none";
+            if (ok) visible++;
+        });
+        if (countEl) countEl.textContent = String(visible);
+    }
+
+    [searchEl, wikiEl, typeEl, relEl].forEach(function (el) {
+        if (el) el.addEventListener("input", applyFilter);
+        if (el) el.addEventListener("change", applyFilter);
+    });
+})();
+</script>
+{% endblock %}

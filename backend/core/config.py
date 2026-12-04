@@ -166,7 +166,7 @@ def _discover_wikis_from_filesystem() -> list[dict]:
     discovered: list[dict] = []
     if WIKIS_ROOT.exists():
         for d in sorted(WIKIS_ROOT.iterdir()):
-            if d.is_dir():
+            if d.is_dir() and d.name not in ("all", "__all__"):
                 meta = d / "wiki.json"
                 name = d.name
                 display = name
@@ -202,7 +202,10 @@ def list_wikis() -> list[dict]:
 
     result = []
     for w in stored_wikis:
-        d = WIKIS_ROOT / w.get("slug", "")
+        slug = w.get("slug", "")
+        if not slug or slug in ("all", "__all__"):
+            continue
+        d = WIKIS_ROOT / slug
         if d.exists() and d.is_dir():
             # Seiten-Zähler (exkl. Systemseiten + .history)
             page_count = sum(

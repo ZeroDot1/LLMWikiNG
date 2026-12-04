@@ -72,12 +72,30 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         from core.security import create_csrf_token
         csrf_token = create_csrf_token(current_user["id"])
 
+    wikis = list_wikis()
+    is_all = wiki in ("all", "__all__")
+    if is_all:
+        aggregated_pages: list[dict] = []
+        for w in wikis:
+            w_slug = w["slug"]
+            for p in get_all_wiki_pages(w_slug):
+                item = dict(p)
+                item["wiki"] = w_slug
+                aggregated_pages.append(item)
+        all_pages = aggregated_pages
+        wiki_exists = True
+        sync_needed = any(is_sync_needed(w["slug"]) for w in wikis)
+    else:
+        all_pages = get_all_wiki_pages(wiki)
+        wiki_exists = wiki_path(wiki, create=False).exists()
+        sync_needed = is_sync_needed(wiki)
+
     return {
         "request": request,
-        "all_pages": get_all_wiki_pages(wiki),
-        "wikis": list_wikis(),
-        "current_wiki": wiki,
-        "wiki_exists": wiki_path(wiki).exists(),
+        "all_pages": all_pages,
+        "wikis": wikis,
+        "current_wiki": "all" if is_all else wiki,
+        "wiki_exists": wiki_exists,
         "now": datetime.now(),
         "app_name": APP_NAME,
         "app_edition": APP_EDITION,
@@ -85,7 +103,7 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         "base_path": BASE_PATH,
         "theme": load_app_config().get("theme", "dark"),
         "syntax_highlighting": load_app_config().get("syntax_highlighting", True),
-        "sync_needed": is_sync_needed(wiki),
+        "sync_needed": sync_needed,
         "current_user": current_user,
         "csrf_token": csrf_token,
         "_": _t,

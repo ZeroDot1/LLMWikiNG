@@ -418,18 +418,21 @@ elif suffix == ".epub":
         from html import unescape
         book = epub.read_epub(str(path))
         parts = []
-        for item in book.get_items_of_type(ITEM_DOCUMENT):
+        chapters = [book.get_item_with_id(item_id) for item_id, _ in book.spine]
+        for item in chapters:
+            if item is None or item.get_type() != ITEM_DOCUMENT:
+                continue
             html = item.get_content().decode("utf-8", errors="replace")
-            html = re.sub(r"<(script|style)\\b[^>]*>.*?</\\1>", " ", html, flags=re.I | re.S)
-            html = re.sub(r"<br\\s*/?>", "\\n", html, flags=re.I)
-            html = re.sub(r"</(p|div|h[1-6]|li|section|article|blockquote)>", "\\n\\n", html, flags=re.I)
+            html = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", html, flags=re.I | re.S)
+            html = re.sub(r"<br\s*/?>", "\n", html, flags=re.I)
+            html = re.sub(r"</(p|div|h[1-6]|li|section|article|blockquote)>", "\n\n", html, flags=re.I)
             plain = re.sub(r"<[^>]+>", " ", html)
             plain = unescape(plain)
-            plain = re.sub(r"[ \\t]+", " ", plain)
-            plain = re.sub(r"\\n{3,}", "\\n\\n", plain).strip()
+            plain = re.sub(r"[ \t]+", " ", plain)
+            plain = re.sub(r"\n{3,}", "\n\n", plain).strip()
             if plain:
                 parts.append(plain)
-        text = "\\n\\n".join(parts)
+        text = "\n\n".join(parts)
     except Exception as exc:
         raise SystemExit(f"EPUB extraction failed: {exc}")
 else:

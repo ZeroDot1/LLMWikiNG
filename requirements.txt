@@ -15,6 +15,7 @@ itsdangerous>=2.1
 mcp>=1.2.0
 sse-starlette>=2.1.0
 python-frontmatter>=1.1.0
+ebooklib>=0.18
 
 # Background File-Watcher (optional, enabled via config.json "enable_watcher")
 watchdog>=4.0.0

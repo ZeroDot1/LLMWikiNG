@@ -42,6 +42,7 @@ from services.audit import log_action, get_recent_audit_logs, ALL_CATEGORIES
 from core.storage import list_users, list_keys, list_mcp_keys
 from services.wiki import (
     get_all_wiki_pages,
+    get_global_storage_counts,
     get_wiki_stats,
     read_wiki_file,
     is_text_file,
@@ -118,7 +119,10 @@ def dashboard(request: Request):
 
     wiki_stats = []
     recent_pages = []
-    total_pages = total_words = total_raw = total_export = 0
+    total_pages = total_words = 0
+    global_counts = get_global_storage_counts()
+    total_raw = global_counts["raw_count"]
+    total_export = global_counts["export_count"]
     for w in wikis:
         slug = w.get("slug") or w.get("name")
         s = get_wiki_stats(slug)
@@ -130,8 +134,6 @@ def dashboard(request: Request):
         })
         total_pages += s["page_count"]
         total_words += s["word_count"]
-        total_raw += s["raw_count"]
-        total_export += s["export_count"]
 
         w_root = wiki_path(slug)
         for p in get_all_wiki_pages(slug):
@@ -385,7 +387,7 @@ async def _render_all_wikis_page(request: Request):
     wikis = list_wikis()
     wiki_stats = []
     aggregated_pages: list[dict] = []
-    total_raw = 0
+    total_raw = get_global_storage_counts()["raw_count"]
 
     mg = await asyncio.to_thread(build_multi_graph, "__all__")
     views = mg.get("views", {})
@@ -409,7 +411,6 @@ async def _render_all_wikis_page(request: Request):
     for w in wikis:
         w_slug = w["slug"]
         st = get_wiki_stats(w_slug)
-        total_raw += st.get("raw_count", 0)
         wiki_stats.append({
             "slug": w_slug,
             "name": w.get("name", w_slug),

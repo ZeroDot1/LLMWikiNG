@@ -418,11 +418,11 @@ def get_wiki_stats(wiki: str = "main") -> dict:
             page_count += 1
             word_count += len(f.read_text(encoding="utf-8", errors="replace").split())
 
-    wiki_raw_dir = RAW_DIR / wiki if (RAW_DIR / wiki).exists() else RAW_DIR
+    wiki_raw_dir = RAW_DIR / wiki
     if wiki_raw_dir.exists():
         raw_count = sum(1 for _ in wiki_raw_dir.rglob("*") if _.is_file() and not _.name.startswith("."))
 
-    wiki_export_dir = EXPORT_DIR / wiki if (EXPORT_DIR / wiki).exists() else EXPORT_DIR
+    wiki_export_dir = EXPORT_DIR / wiki
     if wiki_export_dir.exists():
         export_count = sum(1 for _ in wiki_export_dir.rglob("*") if _.is_file() and not _.name.startswith("."))
 
@@ -432,6 +432,21 @@ def get_wiki_stats(wiki: str = "main") -> dict:
         "raw_count": raw_count,
         "export_count": export_count,
     }
+
+
+def get_global_storage_counts() -> dict[str, int]:
+    """Zählt alle eindeutigen Roh- und Exportdateien über alle Wikis hinweg (ohne Doppelzählung)."""
+    raw_count = (
+        sum(1 for _ in RAW_DIR.rglob("*") if _.is_file() and not _.name.startswith("."))
+        if RAW_DIR.exists()
+        else 0
+    )
+    export_count = (
+        sum(1 for _ in EXPORT_DIR.rglob("*") if _.is_file() and not _.name.startswith("."))
+        if EXPORT_DIR.exists()
+        else 0
+    )
+    return {"raw_count": raw_count, "export_count": export_count}
 
 
 def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:

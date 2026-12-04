@@ -274,3 +274,26 @@ class TestGetWikiStats:
         stats = get_wiki_stats("main")
         assert stats["page_count"] == 0
         assert stats["word_count"] == 0
+
+    def test_raw_and_export_not_double_counted_across_wikis(self, tmp_project):
+        import services.wiki as wiki_svc
+        from services.wiki import get_wiki_stats, get_global_storage_counts, wiki_path
+
+        # Datei im Wiki-spezifischen raw/main und eine lose Datei in raw/
+        (wiki_svc.RAW_DIR / "main").mkdir(parents=True, exist_ok=True)
+        (wiki_svc.RAW_DIR / "main" / "source_a.md").write_text("a", encoding="utf-8")
+        (wiki_svc.RAW_DIR / "loose.md").write_text("loose", encoding="utf-8")
+        wiki_svc.EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+        (wiki_svc.EXPORT_DIR / "report.pdf").write_bytes(b"%PDF")
+
+        # Zweites Wiki ohne eigenes raw/<wiki>- oder export/<wiki>-Verzeichnis
+        wiki_path("other")
+        stats_main = get_wiki_stats("main")
+        stats_other = get_wiki_stats("other")
+        assert stats_main["raw_count"] == 1
+        assert stats_other["raw_count"] == 0
+        assert stats_other["export_count"] == 0
+
+        global_counts = get_global_storage_counts()
+        assert global_counts["raw_count"] == 2
+        assert global_counts["export_count"] == 1

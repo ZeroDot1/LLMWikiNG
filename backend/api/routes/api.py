@@ -8,8 +8,6 @@ Alle Endpunkte erfordern einen gültigen API-Key (Header `X-API-Key` oder Query
 bzw. `api_password` (Anforderung 4).
 """
 
-from __future__ import annotations
-
 import asyncio
 from datetime import datetime, UTC
 import json
@@ -1138,7 +1136,7 @@ async def api_direct_ingest(
                 h = html2text.HTML2Text()
                 h.ignore_links = False
                 md_content = h.handle(html)
-            except (ImportError, Exception):
+            except ImportError, Exception:
                 import re as _re
                 _text = _re.sub(r'<[^>]+>', ' ', html)
                 _text = _re.sub(r'\s+', ' ', _text).strip()

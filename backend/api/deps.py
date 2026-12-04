@@ -7,8 +7,6 @@
 - get_api_user: API-Key via Header/Query (optional mit Passwort)
 """
 
-from __future__ import annotations
-
 import hashlib
 
 from fastapi import HTTPException, Request, BackgroundTasks

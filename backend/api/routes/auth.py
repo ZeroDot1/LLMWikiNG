@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """LLMWikiNG – Authentifizierungs-Routen (Login, Logout, User- & API-Key-Verwaltung)."""
 
-from __future__ import annotations
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 

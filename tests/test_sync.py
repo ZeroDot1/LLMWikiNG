@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.sync – Sync-Logik, Index, Logbuch."""
 
-from __future__ import annotations
-
 from datetime import datetime, timedelta
 
 import pytest

@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Quality controls for source freshness, duplicate detection, usage, and readiness."""
 
-from __future__ import annotations
-
 import hashlib
 import json
 import re
@@ -102,7 +100,7 @@ def record_usage(wiki: str, slug: str, channel: str) -> None:
     """Record aggregate local page usage without storing request content."""
     try:
         data = json.loads(_USAGE_FILE.read_text(encoding="utf-8")) if _USAGE_FILE.exists() else {}
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         data = {}
     key = f"{wiki}/{slug}"
     entry = data.get(key, {"wiki": wiki, "slug": slug, "reads": 0, "channels": {}})
@@ -116,7 +114,7 @@ def record_usage(wiki: str, slug: str, channel: str) -> None:
 def usage_summary(wiki: str = "") -> dict[str, object]:
     try:
         entries = json.loads(_USAGE_FILE.read_text(encoding="utf-8")) if _USAGE_FILE.exists() else {}
-    except (OSError, json.JSONDecodeError):
+    except OSError, json.JSONDecodeError:
         entries = {}
     scope = "" if wiki in ("", "all", "__all__") else wiki
     values = [v for v in entries.values() if not scope or v.get("wiki") == scope]

@@ -7,8 +7,6 @@ Einfacher JSON-Store (passend zum bestehenden config.json-Ansatz). Bei vielen
 Benutzern später auf SQLite wechselbar, ohne die storage-API zu ändern.
 """
 
-from __future__ import annotations
-
 import fcntl
 import json
 import os

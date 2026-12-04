@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für die FastAPI-App und HTTP-Integration (TestClient)."""
 
-from __future__ import annotations
-
 import pytest
 
 

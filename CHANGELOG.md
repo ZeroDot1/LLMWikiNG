@@ -7,6 +7,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Upgraded runtime & container baseline to **Python 3.15+** (`pyproject.toml`, `Dockerfile` using `python:3.15-slim`, `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`).
+- Modernized Python codebase for Python 3.15 (PEP 649/749 native deferred annotations, PEP 758 parentless `except A, B:`, `datetime.UTC`, `pathlib.Path.walk()`, `contextlib.closing` for `sqlite3`, `tarfile.extractall(..., filter="data")`, `asyncio.get_running_loop()`).
+
 ### Added
 - Aggregated `/wiki/all/` (and `/wiki/all/<slug>`) in Web UI with vanilla JS live filtering, MAGMA multi-graph statistics, and Matrix live health card (`templates/all_wikis.html`, `backend/api/routes/pages.py`).
 - Added light/dark syntax highlighting CSS for Pygments (`.codehilite`) and vanilla fallback (`.hl-*`), plus copy buttons and YAML/Dockerfile/Markdown support (`frontend/src/css/input.css`, `static/js/highlighter.js`).
@@ -15,6 +19,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
 
 ### Fixed
+- Fixed Docker & Compose `HEALTHCHECK` endpoint from auth-protected `/LLMWikiNG/status` to `/LLMWikiNG/login`, and excluded local `.venv/`, `wikis/`, `backups/`, `docker-exports/`, `config.json`, and `.env` in `.dockerignore`.
+- Fixed async MCP unit tests (`tests/test_mcp.py`) and eliminated `starlette.testclient` cookie deprecation warnings.
 - Prevented `base_context()` from auto-creating dummy `wikis/all/` directories and filtered reserved `all`/`__all__` slugs in `list_wikis()`.
 - Fixed stale `sync_needed` detection after `do_sync()` caused by `.history/` files and `f.name` vs relative path mismatch in `backend/services/sync.py`, and added `wiki=all` support to `/admin/status` and `/admin/sync`.
 - Preserved `type` and `timestamp` node properties in `GraphEngine.setData()` and `appendData()`.

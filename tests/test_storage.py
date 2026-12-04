@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für core.storage – User und API-Key CRUD."""
 
-from __future__ import annotations
-
 import pytest
 
 

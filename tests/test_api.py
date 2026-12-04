@@ -12,8 +12,6 @@ Testet alle in SKILL.md dokumentierten Endpunkte:
 Jeder Test arbeitet im isolierten tmp_project mit eigenen Usern/Keys.
 """
 
-from __future__ import annotations
-
 import io
 import json
 import sys

@@ -7,8 +7,6 @@ Protokolliert alle sicherheitsrelevanten Aktionen (Logins, API-Zugriffe, Wiki-Ä
 inklusive IPv4/IPv6-Adressen und Metadaten.
 """
 
-from __future__ import annotations
-
 import sqlite3
 import ipaddress
 import os

@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.graph – Wissensgraph-Daten."""
 
-from __future__ import annotations
-
 import pytest
 
 

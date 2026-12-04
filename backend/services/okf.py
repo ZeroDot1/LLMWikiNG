@@ -4,8 +4,6 @@ The implementation deliberately validates only the structural contract from
 the specification. Producer-defined frontmatter extensions are preserved.
 """
 
-from __future__ import annotations
-
 from datetime import datetime
 from typing import Any
 

@@ -7,8 +7,6 @@ Stores versions of wiki pages in .history/<slug>/ directories.
 Each version is a full-page snapshot with a UTC timestamp filename.
 """
 
-from __future__ import annotations
-
 from datetime import datetime, UTC
 from pathlib import Path
 

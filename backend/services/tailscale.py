@@ -7,8 +7,6 @@ Manages Tailscale authentication, serve (Tailnet-private proxy),
 and funnel (public HTTP/HTTPS proxy) in same-container deployment.
 """
 
-from __future__ import annotations
-
 import asyncio
 import json
 import logging
@@ -104,7 +102,7 @@ async def _run(cmd: list[str], timeout: float = 60.0, env: dict[str, str] | None
         )
         try:
             out_b, err_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
-        except (asyncio.TimeoutError, TimeoutError):
+        except asyncio.TimeoutError, TimeoutError:
             proc.kill()
             await proc.wait()
             return 124, "", "command timeout"

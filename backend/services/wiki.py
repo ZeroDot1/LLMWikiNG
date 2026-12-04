@@ -7,8 +7,6 @@ Portiert aus llmWiki.py. Alle Funktionen akzeptieren einen optionalen `wiki`-Nam
 (Default "main") und operieren auf dem entsprechenden Verzeichnis wiki_path(wiki).
 """
 
-from __future__ import annotations
-
 import asyncio
 import os
 import re

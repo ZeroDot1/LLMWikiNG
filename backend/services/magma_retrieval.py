@@ -12,8 +12,6 @@ Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 - Struktur-bewusste Linearisierung (chronologisch fuer WHEN, relational fuer WHY/ENTITY)
 """
 
-from __future__ import annotations
-
 import asyncio
 from datetime import datetime, timedelta, UTC
 import re

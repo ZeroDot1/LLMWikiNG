@@ -7,8 +7,6 @@
 via itsdangerous, gehashte API-Keys (SHA-256, roher Key nur einmal sichtbar).
 """
 
-from __future__ import annotations
-
 import hashlib
 import hmac
 import secrets

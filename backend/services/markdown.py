@@ -7,8 +7,6 @@ Portiert aus llmWiki.py: transformiert lokale Markdown-Links zu /wiki/<slug>
 und markiert fehlende Ziele als 'wikilink-missing'.
 """
 
-from __future__ import annotations
-
 import os
 import re
 

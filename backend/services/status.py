@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Short-lived snapshots for the expensive status dashboard."""
 
-from __future__ import annotations
-
 import threading
 import time
 

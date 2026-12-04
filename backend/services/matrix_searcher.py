@@ -8,8 +8,6 @@ Abfrage aus und aggregiert die Ergebnisse. Die Anzahl gleichzeitiger
 Verbindungen ist über ein asyncio.Semaphore begrenzt.
 """
 
-from __future__ import annotations
-
 import asyncio
 import logging
 import re
@@ -84,7 +82,7 @@ class MatrixSearcher:
         try:
             from services.tags import normalize_tag
             tag_filters = [normalize_tag(t) for t in (tags or []) if t]
-        except (ImportError, Exception):
+        except ImportError, Exception:
             tag_filters = [t.lower() for t in (tags or []) if t]
         wikis = self._resolve_wikis(wiki_ids)
         query_text = query.strip()

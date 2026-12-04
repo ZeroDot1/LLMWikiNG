@@ -6,8 +6,6 @@
 Multi-Wiki-fähig, unter BASE_PATH gemountet und durch require_login geschützt.
 """
 
-from __future__ import annotations
-
 import asyncio
 import os
 import json
@@ -1019,11 +1017,11 @@ async def graph_data_paginated(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     try:
         page = int(request.query_params.get("page", 0))
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         page = 0
     try:
         page_size = min(max(1, int(request.query_params.get("page_size", 200))), 1000)
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         page_size = 200
     tag = request.query_params.get("tag", "") or None
     return JSONResponse(
@@ -1934,7 +1932,7 @@ async def settings_ai_config_post(request: Request):
         raw = (form.get(name) or "").strip()
         try:
             return int(raw)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return fallback
 
     updates = {
@@ -1978,7 +1976,7 @@ def _trigger_server_restart() -> None:
                     if pid and pid != os.getpid() and os.kill(pid, 0):
                         os.kill(pid, signal.SIGTERM)
                         return
-                except (ValueError, ProcessLookupError, PermissionError):
+                except ValueError, ProcessLookupError, PermissionError:
                     pass
         except Exception:
             pass

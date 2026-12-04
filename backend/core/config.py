@@ -8,8 +8,6 @@ das Laden der config.json, das Sprachensystem und die Übersetzungsfunktion
 bereit, die in allen Templates und Routen genutzt werden.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -361,7 +359,7 @@ def load_app_config() -> dict[str, Any]:
             for k, v in default_config.items():
                 data.setdefault(k, v)
             return data
-        except (json.JSONDecodeError, Exception):
+        except json.JSONDecodeError, Exception:
             return default_config
     return default_config
 
@@ -399,7 +397,7 @@ def get_available_languages() -> dict[str, str]:
                     data = json.loads(f.read_text(encoding="utf-8"))
                     name = data.get("_meta", {}).get("name", code)
                     langs[code] = name
-                except (json.JSONDecodeError, Exception):
+                except json.JSONDecodeError, Exception:
                     langs[code] = code
     if not langs:
         langs[DEFAULT_LANG] = "Deutsch" if DEFAULT_LANG == "de" else DEFAULT_LANG
@@ -416,7 +414,7 @@ def load_translations(lang_code: str) -> dict:
             data = json.loads(filepath.read_text(encoding="utf-8"))
             _translations_cache[lang_code] = data
             return data
-        except (json.JSONDecodeError, Exception):
+        except json.JSONDecodeError, Exception:
             pass
     if lang_code != DEFAULT_LANG:
         return load_translations(DEFAULT_LANG)
@@ -454,7 +452,7 @@ class Translator:
         if kwargs and isinstance(value, str):
             try:
                 return value.format(**kwargs)
-            except (KeyError, ValueError):
+            except KeyError, ValueError:
                 return value
         return value
 

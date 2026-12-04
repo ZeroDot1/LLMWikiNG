@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.audit – Audit-Logging SQLite."""
 
-from __future__ import annotations
-
 import sqlite3
 import csv
 import io

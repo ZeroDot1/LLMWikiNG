@@ -8,8 +8,6 @@ den globalen Template-Context bereit, der jedem Render-Call mitgegeben wird
 (Äquivalent zum Flask @app.context_processor).
 """
 
-from __future__ import annotations
-
 from datetime import datetime
 from urllib.parse import quote
 

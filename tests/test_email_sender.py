@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.email_sender – SMTP-Konfiguration."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest

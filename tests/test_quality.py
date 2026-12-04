@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Regression tests for local knowledge quality controls."""
 
-from __future__ import annotations
-
 
 def test_source_change_is_detected_and_usage_is_aggregated(tmp_path, monkeypatch):
     import services.quality as quality

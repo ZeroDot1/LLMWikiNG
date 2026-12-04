@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """LLMWikiNG – central in-memory cache with explicit invalidation and TTL."""
 
-from __future__ import annotations
-
 import threading
 import time
 from pathlib import Path

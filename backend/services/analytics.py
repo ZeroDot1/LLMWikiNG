@@ -6,8 +6,6 @@
 Portiert aus llmWikiNG (get_wiki_analytics).
 """
 
-from __future__ import annotations
-
 import re
 
 from core.config import WIKI_DIR, wiki_path

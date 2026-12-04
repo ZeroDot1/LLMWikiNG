@@ -60,8 +60,6 @@ Verfuegbare MCP-Prompts (48 Slash-Commands):
   Tailscale         : /tailscale-status /tailscale-setup /tailscale-save /tailscale-apply /tailscale-cert /tailscale-reset
 """
 
-from __future__ import annotations
-
 import asyncio
 import contextvars
 import datetime

@@ -606,7 +606,7 @@ This is where the free-form, human-readable Markdown body begins.
 ### 1. Install Prerequisites
 Make sure the following tools are installed on your system:
 *   `bash`, `ripgrep` (`rg`), `jq`
-*   Python 3.11+ with `aiosqlite` (Matrix full-text search, no external search binary required)
+*   **Python 3.15+** (`requires-python = ">=3.15"` in `pyproject.toml`) with `aiosqlite` (Matrix full-text search, no external search binary required)
 *   [Ollama](https://ollama.com/) (for local summaries, by default with `llama3.2:3b`)
 
 ### 2. Initialize the Wiki
@@ -709,6 +709,14 @@ When importing the exported image into the UGreen Container Manager, the system 
 * `/app/output_docs` -> `/volume1/docker/llmwiking/output_docs` (exported documents)
 
 To run it via Docker Compose on your UGreen NAS, the default paths in `docker-compose.yml` are pre-configured to point directly to these directories.
+
+#### Importing a Versioned Container Archive (`.tar`)
+If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.3.0-<sha>-py315.tar`, based on `python:3.15-slim` with `PYTHONUTF8=1` and `/LLMWikiNG/login` healthcheck):
+```bash
+sha256sum -c llmwiking-v3.3.0-<sha>-py315.tar.sha256
+docker load -i llmwiking-v3.3.0-<sha>-py315.tar
+docker compose up -d
+```
 
 ### Local Development / Alternative Host Setup
 If you want to build and run the Docker container locally on another host system, you can use the configurable environment variable `DOCKER_VOLUME_BASE` in the `docker-compose.yml`.

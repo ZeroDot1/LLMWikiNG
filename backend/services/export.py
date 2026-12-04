@@ -6,8 +6,6 @@
 Extends HTML export with PDF generation via weasyprint.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 
 from core.config import EXPORT_DIR

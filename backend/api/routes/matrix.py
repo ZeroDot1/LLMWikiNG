@@ -8,8 +8,6 @@ Health-Check, Prune und Bulk-Ingest. Alle Schreibzugriffe laufen über den
 sequentiellen Queue-Worker des ``MatrixIndexer``.
 """
 
-from __future__ import annotations
-
 import asyncio
 import logging
 import sqlite3

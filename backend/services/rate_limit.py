@@ -4,8 +4,6 @@
 """LLMWikiNG – Simple IP-based Rate Limiter for Login/Auth.
 """
 
-from __future__ import annotations
-
 import time
 from collections import defaultdict
 

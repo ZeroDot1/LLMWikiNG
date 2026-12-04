@@ -6,8 +6,6 @@
 Portiert aus editor.py.
 """
 
-from __future__ import annotations
-
 import hashlib
 import re
 from datetime import date, datetime, UTC

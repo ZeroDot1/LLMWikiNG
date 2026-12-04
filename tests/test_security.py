@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für core.security – Passwort-Hashing, Sessions, API-Keys."""
 
-from __future__ import annotations
-
 import hashlib
 import secrets
 

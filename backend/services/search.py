@@ -6,8 +6,6 @@
 Portiert aus llmWiki.py.
 """
 
-from __future__ import annotations
-
 import asyncio
 import re
 
@@ -196,7 +194,7 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -
     """
     try:
         from services.matrix_searcher import MatrixSearcher
-    except (ImportError, Exception):
+    except ImportError, Exception:
         return await asyncio.to_thread(local_search, query, wiki, num_results)
 
     cleaned_query, search_tags = parse_search_tags(query)
@@ -300,6 +298,6 @@ def search_wiki(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                     }
                 )
             return {"results": results, "error": None}
-    except (ImportError, Exception):
+    except ImportError, Exception:
         pass
     return local_search(query, wiki)

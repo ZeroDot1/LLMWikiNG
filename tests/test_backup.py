@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.backup – Backup und Restore."""
 
-from __future__ import annotations
-
 import tarfile
 from pathlib import Path
 

@@ -9,8 +9,6 @@ asyncio.Queue-Worker, damit SQLite auf NAS-freundlichen Pragma-Einstellungen
 (WAL, synchronous=FULL, busy_timeout) kollisionsfrei bedient wird.
 """
 
-from __future__ import annotations
-
 import asyncio
 import hashlib
 import logging
@@ -115,7 +113,7 @@ class MatrixIndexer:
                 self._worker_task.cancel()
                 try:
                     await self._worker_task
-                except (asyncio.CancelledError, Exception):
+                except asyncio.CancelledError, Exception:
                     pass
             except Exception:
                 log.exception("MatrixIndexer.stop: Worker räumt nicht auf")

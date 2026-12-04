@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für services.cache – WikiCache In-Memory-Cache."""
 
-from __future__ import annotations
-
 import time
 from pathlib import Path
 

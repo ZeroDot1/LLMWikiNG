@@ -7,8 +7,6 @@ Vollständiger Port von llmWiki.py (Flask) auf FastAPI. Die bestehenden
 Jinja-Templates werden wiederverwendet.
 """
 
-from __future__ import annotations
-
 import argparse
 import asyncio
 import os

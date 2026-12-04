@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests für core.config – Konfiguration, Slugs, Übersetzungen, Wikis."""
 
-from __future__ import annotations
-
 import json
 from pathlib import Path
 

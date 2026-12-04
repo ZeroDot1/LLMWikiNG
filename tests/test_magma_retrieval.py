@@ -3,8 +3,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tests fuer MAGMA-inspiriertes Multi-Graph-Retrieval und Graph-Views."""
 
-from __future__ import annotations
-
 from pathlib import Path
 import pytest
 

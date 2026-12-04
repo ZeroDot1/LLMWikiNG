@@ -7,8 +7,6 @@ Checks Python, CSS, JavaScript, and HTML/XML files for syntax errors.
 Uses: ast (Python), tinycss2 (CSS), acorn (JS), lxml (HTML/XML).
 """
 
-from __future__ import annotations
-
 import ast
 import os
 import subprocess

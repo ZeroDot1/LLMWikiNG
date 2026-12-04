@@ -12,8 +12,6 @@ Die Pfade zu opencode / hermes / agy werden mit shutil.which() aufgelöst
 in der Regel nicht verfügbar, dort bleiben die Pfade leer.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import shutil

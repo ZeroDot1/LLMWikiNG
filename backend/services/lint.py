@@ -8,8 +8,6 @@ eine strukturierte Ergebnismenge, die sowohl in /lint als auch in /settings
 angezeigt wird.
 """
 
-from __future__ import annotations
-
 import re
 
 from core.config import WIKI_DIR, RAW_DIR, wiki_path

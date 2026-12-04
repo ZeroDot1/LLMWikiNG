@@ -11,8 +11,6 @@ Die Tests rufen die MCP-Tools direkt als Python-Funktionen auf
 trennt. Die API-Key-Middleware wird separat getestet.
 """
 
-from __future__ import annotations
-
 import json
 import pytest
 from pathlib import Path

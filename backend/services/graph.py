@@ -9,8 +9,6 @@ Portiert aus llmWiki.py. Jetzt mit In-Memory-Cache:
 - Separate paginated API für große Wikis (>500 Knoten).
 """
 
-from __future__ import annotations
-
 import re
 
 from core.config import WIKI_DIR, BASE_PATH, wiki_path, list_wikis

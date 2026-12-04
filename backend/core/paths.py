@@ -7,8 +7,6 @@ Prevents Path-Traversal attacks by validating that wiki roots and file paths
 remain strictly within allowed directory bounds.
 """
 
-from __future__ import annotations
-
 import re
 from pathlib import Path
 from core.config import slugify_wiki

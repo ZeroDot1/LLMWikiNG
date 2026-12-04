@@ -9,8 +9,6 @@ Stellt gemeinsame Fixtures für alle Tests bereit, inkl.:
 - API-Client für Integrationstests
 """
 
-from __future__ import annotations
-
 import json
 import sys
 from collections.abc import Generator

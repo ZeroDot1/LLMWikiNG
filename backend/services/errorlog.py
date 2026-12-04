@@ -16,8 +16,6 @@ Alle Schreibzugriffe sind thread-sicher und werfen nie (der Error-Log darf
 niemals selbst einen Fehler verursachen).
 """
 
-from __future__ import annotations
-
 import asyncio
 import datetime
 import logging

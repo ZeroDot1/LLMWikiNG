@@ -39,10 +39,33 @@
 {% endif %}
 
 
-<h1 class="text-2xl font-bold mb-1">{{ _('index.welcome_heading') }}</h1>
-<p class="text-text-secondary mb-6">{{ _('index.welcome_subtitle') }}</p>
+<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold mb-1">{{ _('index.welcome_heading') }}</h1>
+        <p class="text-text-secondary">{{ _('index.welcome_subtitle') }}</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+        <a href="{{ base_path }}/wiki/{{ current_wiki }}/new" class="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover no-underline whitespace-nowrap">+ {{ _('nav.new_page') }}</a>
+        <a href="{{ base_path }}/ingest?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap">
+            📥 Ingest{% if stats.pending_count %} <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs bg-warning-subtle text-warning font-semibold">{{ stats.pending_count }}</span>{% endif %}
+        </a>
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap">🕸️ {{ _('nav.graph') }}</a>
+        <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap">🩺 {{ _('nav.status') }}</a>
+    </div>
+</div>
 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+<form action="{{ base_path }}/search" method="get" class="rounded-xl border border-border bg-surface p-3 shadow-sm mb-6 flex flex-col sm:flex-row gap-2">
+    <input type="search" name="q" placeholder="{{ _('search.placeholder') }}" aria-label="{{ _('search.placeholder') }}" class="flex-1 rounded-lg border border-border bg-bg-sunken px-3 py-2 text-sm text-text focus:outline-none focus:border-primary" required>
+    <select name="wiki" aria-label="Wiki" class="rounded-lg border border-border bg-bg-sunken px-3 py-2 text-sm text-text">
+        <option value="all">🌍 {{ _('search.all_wikis') }}</option>
+        {% for w in wikis %}
+        <option value="{{ w.slug }}" {% if w.slug == current_wiki %}selected{% endif %}>📚 {{ w.name }}</option>
+        {% endfor %}
+    </select>
+    <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover whitespace-nowrap">🔍 {{ _('nav.search') }}</button>
+</form>
+
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-primary">{{ wiki_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
@@ -50,14 +73,81 @@
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
+        <span class="block text-xs text-text-muted mt-1">{{ stats.word_count }} Wörter</span>
     </div>
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-success">{{ stats.raw_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
+        {% if stats.pending_count %}<span class="block text-xs text-warning mt-1">{{ stats.pending_count }} ausstehend</span>{% endif %}
     </div>
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
         <span class="block text-3xl font-bold text-accent">{{ stats.export_count }}</span>
         <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_exported') }}</span>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-primary">✅ Knowledge Readiness</h2>
+            <a href="{{ base_path }}/lint?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Lint →</a>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-sm font-bold {% if readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.ready %}✅ Ready{% else %}⚠️ Check{% endif %}</span>
+                <span class="block text-[11px] text-text-muted mt-0.5">State</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ readiness.issues|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">Issues</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ readiness.usage.total_reads if readiness.usage else 0 }}</span>
+                <span class="block text-[11px] text-text-muted">Reads</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-primary">🧠 MAGMA Multi-Graph</h2>
+            <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Graph →</a>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ magma_stats.nodes|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">Knoten</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ magma_stats.total_edges|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">Relationen</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ (magma_stats.by_relation.entity|default(0)) + (magma_stats.by_relation.causal|default(0)) if magma_stats.by_relation else 0 }}</span>
+                <span class="block text-[11px] text-text-muted">Entity/Causal</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="mcp-live-card" class="rounded-xl border border-border bg-surface p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-primary">🤖 MCP-Nutzung &amp; Agenten</h2>
+            <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Details →</a>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span id="dash-mcp-calls" class="block text-lg font-bold text-text">{{ mcp_stats.total_calls|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">Tool-Calls</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span id="dash-mcp-reads" class="block text-lg font-bold text-text">{{ mcp_stats.mcp_reads|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">MCP Reads</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span id="dash-mcp-keys" class="block text-lg font-bold text-text">{{ mcp_stats.active_keys|default(0) }} / {{ mcp_stats.total_keys|default(0) }}</span>
+                <span class="block text-[11px] text-text-muted">MCP-Keys</span>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -108,26 +198,6 @@
 })();
 </script>
 
-<div id="mcp-live-card" class="hidden rounded-xl border border-border bg-surface p-5 shadow-sm mb-8">
-    <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-semibold text-primary">🤖 MCP-Nutzung &amp; Agenten</h2>
-        <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">Details →</a>
-    </div>
-    <div class="grid grid-cols-3 gap-3">
-        <div class="matrix-stat">
-            <span id="dash-mcp-calls" class="matrix-stat-value">–</span>
-            <span class="matrix-stat-label">MCP Tool-Calls</span>
-        </div>
-        <div class="matrix-stat">
-            <span id="dash-mcp-reads" class="matrix-stat-value">–</span>
-            <span class="matrix-stat-label">MCP Reads</span>
-        </div>
-        <div class="matrix-stat">
-            <span id="dash-mcp-keys" class="matrix-stat-value">–</span>
-            <span class="matrix-stat-label">MCP-Keys aktiv</span>
-        </div>
-    </div>
-</div>
 <script>
 (async function loadMcpLive() {
     var card = document.getElementById("mcp-live-card");
@@ -136,7 +206,6 @@
         var res = await fetch('{{ base_path }}/api/v1/mcp/stats');
         if (!res.ok) return;
         var data = await res.json();
-        card.classList.remove("hidden");
         document.getElementById("dash-mcp-calls").textContent = data.total_calls != null ? data.total_calls : "0";
         document.getElementById("dash-mcp-reads").textContent = data.mcp_reads != null ? data.mcp_reads : "0";
         document.getElementById("dash-mcp-keys").textContent = (data.active_keys != null ? data.active_keys : "0") + " / " + (data.total_keys != null ? data.total_keys : "0");
@@ -157,23 +226,59 @@
             {% if wiki_stats %}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {% for ws in wiki_stats %}
-                <a href="{{ base_path }}/wiki/{{ ws.slug }}/index" class="no-underline rounded-lg border border-border bg-bg-sunken p-4 hover:border-primary transition-colors">
-                    <div class="flex items-center justify-between">
-                        <span class="font-semibold text-primary text-lg">📚 {{ ws.name }}</span>
-                        <span class="text-xs text-text-muted">{{ ws.stats.page_count }} {{ _('index.pages_short') }}</span>
+                <div class="rounded-lg border border-border bg-bg-sunken p-4 hover:border-primary transition-colors flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <a href="{{ base_path }}/wiki/{{ ws.slug }}/index" class="font-semibold text-primary text-lg no-underline hover:underline">📚 {{ ws.name }}</a>
+                            <span class="text-xs text-text-muted whitespace-nowrap">{{ ws.stats.page_count }} {{ _('index.pages_short') }}</span>
+                        </div>
+                        {% if ws.description %}
+                        <p class="text-xs text-text-secondary mt-1 line-clamp-2">{{ ws.description }}</p>
+                        {% endif %}
                     </div>
-                    <div class="mt-2 flex gap-4 text-xs text-text-secondary">
-                        <span>📄 {{ ws.stats.page_count }}</span>
-                        <span>🗂️ {{ ws.stats.raw_count }}</span>
-                        <span>📤 {{ ws.stats.export_count }}</span>
+                    <div class="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-xs text-text-secondary">
+                        <div class="flex gap-3">
+                            <span title="Seiten">📄 {{ ws.stats.page_count }}</span>
+                            <span title="Wörter">📝 {{ ws.stats.word_count }}</span>
+                            <span title="Rohquellen">🗂️ {{ ws.stats.raw_count }}</span>
+                        </div>
+                        <div class="flex gap-2">
+                            <a href="{{ base_path }}/graph?wiki={{ ws.slug }}" class="text-primary hover:underline no-underline">Graph</a>
+                            <a href="{{ base_path }}/status?wiki={{ ws.slug }}" class="text-primary hover:underline no-underline">Status</a>
+                        </div>
                     </div>
-                </a>
+                </div>
                 {% endfor %}
             </div>
             {% else %}
             <p class="text-text-muted">{{ _('index.no_wikis_yet') }}</p>
             {% endif %}
         </div>
+
+        {% if recent_pages %}
+        <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-3 border-b border-border pb-2">
+                <h2 class="text-lg font-semibold">🕒 Zuletzt aktualisierte Seiten</h2>
+                <a href="{{ base_path }}/wiki/all/" class="text-xs font-medium text-primary hover:underline">Alle anzeigen →</a>
+            </div>
+            <div class="divide-y divide-border/60">
+                {% for rp in recent_pages %}
+                <div class="py-2.5 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <a href="{{ base_path }}/wiki/{{ rp.wiki }}/{{ rp.slug }}" class="font-medium text-primary hover:underline truncate block">{{ rp.title }}</a>
+                        <div class="flex items-center gap-2 text-xs text-text-muted mt-0.5">
+                            <span class="px-1.5 py-0.5 rounded bg-bg-sunken border border-border/60">{{ rp.wiki_name }}</span>
+                            <span>{{ rp.type }}</span>
+                        </div>
+                    </div>
+                    {% if rp.updated %}
+                    <span class="text-xs font-mono text-text-muted whitespace-nowrap">{{ rp.updated }}</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
         {% if index_content %}
         <div class="rounded-xl border border-border bg-surface p-6 shadow-sm wiki-content">{{ index_content|safe }}</div>

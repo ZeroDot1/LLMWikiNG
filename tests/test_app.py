@@ -327,6 +327,10 @@ class TestProtectedPages:
             follow_redirects=False,
         )
         assert resp.status_code == 200
+        assert "Knowledge Readiness" in resp.text
+        assert "MAGMA Multi-Graph" in resp.text
+        assert "MCP-Nutzung" in resp.text
+        assert 'action="/LLMWikiNG/search"' in resp.text
 
     def test_authenticated_access_search(self, auth_cookie):
         from fastapi.testclient import TestClient

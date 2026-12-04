@@ -119,15 +119,63 @@ def dashboard(request: Request):
     default = _default_wiki()
 
     wiki_stats = []
+    recent_pages = []
     total_pages = total_words = total_raw = total_export = 0
     for w in wikis:
         slug = w.get("slug") or w.get("name")
         s = get_wiki_stats(slug)
-        wiki_stats.append({"name": w["name"], "slug": slug, "stats": s})
+        wiki_stats.append({
+            "name": w["name"],
+            "slug": slug,
+            "description": w.get("description", ""),
+            "stats": s,
+        })
         total_pages += s["page_count"]
         total_words += s["word_count"]
         total_raw += s["raw_count"]
         total_export += s["export_count"]
+
+        w_root = wiki_path(slug)
+        for p in get_all_wiki_pages(slug):
+            p_slug = p.get("slug", "")
+            if not p_slug or p_slug in ("index", "log", "ingestlater"):
+                continue
+            fp = w_root / f"{p_slug}.md"
+            try:
+                mtime = fp.stat().st_mtime if fp.exists() else 0.0
+            except OSError:
+                mtime = 0.0
+            recent_pages.append({
+                "wiki": slug,
+                "wiki_name": w["name"],
+                "slug": p_slug,
+                "title": p.get("title") or p_slug,
+                "type": p.get("type") or "Concept",
+                "mtime": mtime,
+                "updated": datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M") if mtime else "",
+            })
+
+    recent_pages.sort(key=lambda x: x["mtime"], reverse=True)
+    recent_pages = recent_pages[:6]
+
+    try:
+        pending_count = len(get_pending_files())
+    except Exception:
+        pending_count = 0
+
+    try:
+        snapshot = get_status_snapshot(default)
+        readiness = snapshot.get("readiness", {})
+    except Exception:
+        readiness = {}
+
+    try:
+        from services.analytics import get_mcp_usage_stats, get_magma_graph_stats
+        mcp_stats = get_mcp_usage_stats()
+        magma_stats = get_magma_graph_stats(default)
+    except Exception:
+        mcp_stats = {}
+        magma_stats = {}
 
     recent_logs = get_recent_audit_logs(5)
     return render(
@@ -141,7 +189,12 @@ def dashboard(request: Request):
             "word_count": total_words,
             "raw_count": total_raw,
             "export_count": total_export,
+            "pending_count": pending_count,
         },
+        recent_pages=recent_pages,
+        readiness=readiness,
+        mcp_stats=mcp_stats,
+        magma_stats=magma_stats,
         recent_logs=recent_logs,
         sync_status=request.query_params.get("sync_status", ""),
         sync_msg=request.query_params.get("sync_msg", ""),

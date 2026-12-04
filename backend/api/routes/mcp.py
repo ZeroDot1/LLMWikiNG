@@ -762,7 +762,14 @@ okf_version: "0.2"
         if raw_slug in ("index", "log", "ingestlater"):
             return f"System-Seite '{raw_slug}' kann nicht geloescht werden."
 
-        filepath = wiki_path(wiki_slug) / f"{raw_slug}.md"
+        root = wiki_path(wiki_slug).resolve()
+        filepath = (root / f"{raw_slug}.md").resolve()
+        if (
+            not raw_slug
+            or ".." in raw_slug.replace("\\", "/").split("/")
+            or not filepath.is_relative_to(root)
+        ):
+            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not filepath.exists():
             return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
 
@@ -810,7 +817,14 @@ okf_version: "0.2"
             return err
 
         raw_slug = re.sub(r"\.md$", "", slug)
-        src = wiki_path(wiki_slug) / f"{raw_slug}.md"
+        root = wiki_path(wiki_slug).resolve()
+        src = (root / f"{raw_slug}.md").resolve()
+        if (
+            not raw_slug
+            or ".." in raw_slug.replace("\\", "/").split("/")
+            or not src.is_relative_to(root)
+        ):
+            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not src.exists():
             return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
 
@@ -980,7 +994,7 @@ okf_version: "0.2"
                 except Exception:
                     pass
                 return (
-                    f"Text erfolgreich ingesti.\n"
+                    f"Text erfolgreich ingestiert.\n"
                     f"Wiki: {wiki}\n"
                     f"Slug: `{safe_title}`\n"
                     f"Titel: {title}"
@@ -1019,7 +1033,7 @@ okf_version: "0.2"
             if result.returncode != 0:
                 return f"Fehler beim Datei-Ingest: {result.stderr.strip() or result.stdout.strip()}"
             request_sync_background(slug)
-            return (f"Datei erfolgreich ingesti: {source.name}\nWiki: {wiki}\n"
+            return (f"Datei erfolgreich ingestiert: {source.name}\nWiki: {wiki}\n"
                     f"OKF: v0.2; automatische Tags und Synchronisierung gestartet.")
         except subprocess.TimeoutExpired:
             return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
@@ -1055,6 +1069,21 @@ okf_version: "0.2"
                 f"(Wiki: {r.get('wiki', wiki)})\n"
                 f"   {r.get('snippet', '')[:150]}...\n"
             )
+        if wiki != "all":
+            try:
+                from services.magma_retrieval import adaptive_graph_retrieve
+                magma = adaptive_graph_retrieve(query.strip(), wiki, limit=10, anchor_results=results)
+                neighbors = magma.get("neighbors", [])
+                if neighbors:
+                    lines.append(f"\n## MAGMA-Kontext (Intent: {magma['intent']})\n")
+                    for nb in neighbors[:5]:
+                        paths = ", ".join(nb.get("relation_paths", [])[:2])
+                        lines.append(
+                            f"- [{nb['title']}](./{nb['slug']}.md) "
+                            f"(Score: {nb.get('graph_score', 0)}, Pfad: `{paths}`)"
+                        )
+            except Exception:
+                pass
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -1187,12 +1216,16 @@ okf_version: "0.2"
         if nodes:
             lines.append("\n## Knoten (Seiten)\n")
             for n in nodes:
-                ntype = n.get("type", "?")
+                ntype = n.get("type") or n.get("group", "?")
                 lines.append(f"- [{n['label']}](./{n['id']}.md) (Typ: `{ntype}`)")
         if edges:
             lines.append("\n## Kanten (Verknuepfungen)\n")
             for e in edges:
-                lines.append(f"- {e.get('source', '?')} → {e.get('target', '?')}")
+                src = e.get("source") or e.get("from", "?")
+                dst = e.get("target") or e.get("to", "?")
+                rel = e.get("relation")
+                rel_suffix = f" [{rel}]" if rel else ""
+                lines.append(f"- {src} → {dst}{rel_suffix}")
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -2061,7 +2094,7 @@ okf_version: "0.2"
         for k in keys:
             active = "Aktiv" if k.get("active", True) else "Inaktiv"
             tools = ", ".join(k.get("allowed_tools", [])) or "Alle Tools"
-            lines.append(f"- **{k['name']}** (ID: {k['id'][:8]}...) | User: {k['user_id'][:8]}... | Status: {active} | Allowed Tools: {tools}")
+            lines.append(f"- **{k['name']}** (ID: `{k['id']}`) | User: {k['user_id'][:8]}... | Status: {active} | Allowed Tools: {tools}")
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -2104,7 +2137,11 @@ okf_version: "0.2"
         except Exception:
             pass
 
-        return f"MCP-Key '{name}' erfolgreich erstellt!\n\n**Roher MCP-Key (jetzt sichern):** `{raw_key}`"
+        return (
+            f"MCP-Key '{name}' erfolgreich erstellt!\n\n"
+            f"ID: `{key_obj['id']}`\n"
+            f"**Roher MCP-Key (jetzt sichern):** `{raw_key}`"
+        )
 
     @mcp_server.tool()
     @_require_tool("okf_delete_mcp_key")
@@ -2112,20 +2149,27 @@ okf_version: "0.2"
         """Loescht einen Per-User MCP-Key anhand seiner ID.
 
         Args:
-            key_id: ID des zu löschenden MCP-Keys.
+            key_id: ID oder Praefix der ID des zu loeschenden MCP-Keys.
 
         Returns:
             Bestätigungsmeldung.
         """
-        from core.storage import delete_mcp_key
-        success = delete_mcp_key(key_id)
+        from core.storage import list_mcp_keys, delete_mcp_key
+        keys = list_mcp_keys()
+        target = next(
+            (k for k in keys if k["id"] == key_id or k["id"].startswith(key_id)),
+            None,
+        )
+        if not target:
+            return f"MCP-Key '{key_id}' konnte nicht gefunden werden."
+        success = delete_mcp_key(target["id"])
         if success:
             try:
                 from services.audit import log_action
-                log_action(action="mcp_key_delete", details=f"MCP: MCP-Key ID '{key_id}' geloescht", username="mcp-agent")
+                log_action(action="mcp_key_delete", details=f"MCP: MCP-Key ID '{target['id']}' geloescht", username="mcp-agent")
             except Exception:
                 pass
-            return f"MCP-Key '{key_id}' wurde erfolgreich geloescht."
+            return f"MCP-Key '{target.get('name', target['id'])}' (ID: `{target['id']}`) wurde erfolgreich geloescht."
         return f"MCP-Key '{key_id}' konnte nicht gefunden werden."
 
     @mcp_server.tool()
@@ -2377,7 +2421,7 @@ okf_version: "0.2"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # MCP-Prompts (Slash-Command-Templates fuer AGY, OpenCode, Cursor, Claude)
-# Jedes MCP-Tool hat einen eigenen /slash-command Prompt (37 gesamt).
+# Jedes MCP-Tool hat einen eigenen /slash-command Prompt (48 gesamt).
 # Werden via `list_prompts` und `get_prompt` vom Client abgerufen.
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -2510,6 +2554,24 @@ if _MCP_AVAILABLE and mcp_server is not None:
                 f"Bitte suche im Wiki '{wiki}' nach: **{query}**\n"
                 f"`okf_search(query='{query}', wiki='{wiki}')`\n"
                 f"Fasse die Ergebnisse mit Titeln und Snippets zusammen."
+            )))]
+
+        @mcp_server.prompt(name="matrix-search", description="Durchsucht den persistenten Matrix-Volltextindex.")
+        async def prompt_matrix_search(query: str, wikis: str = "main", limit: int = 30) -> list[PromptMessage]:
+            """Slash-Command: /matrix-search <query> [wikis] [limit]"""
+            return [PromptMessage(role="user", content=TextContent(type="text", text=(
+                f"Bitte durchsuche den Matrix-Index (Wikis: '{wikis}', Limit: {limit}) nach: **{query}**\n"
+                f"`okf_matrix_search(query='{query}', wikis='{wikis}', limit={limit})`\n"
+                f"Fasse die Treffer mit Titel, Wiki, Score und Snippet zusammen."
+            )))]
+
+        @mcp_server.prompt(name="matrix-ingest", description="Indexiert ein Dokument direkt in den Matrix-Index.")
+        async def prompt_matrix_ingest(doc_id: str, wiki_id: str = "main", title: str = "") -> list[PromptMessage]:
+            """Slash-Command: /matrix-ingest <doc_id> [wiki_id] [title]"""
+            return [PromptMessage(role="user", content=TextContent(type="text", text=(
+                f"Bitte indexiere das Dokument '{doc_id}' in den Matrix-Index von Wiki '{wiki_id}' (Titel: {title or '(auto)'}):\n"
+                f"`okf_matrix_ingest(wiki_id='{wiki_id}', doc_id='{doc_id}', title='{title}', content=...)`\n"
+                f"Bestaetige die Indexierung."
             )))]
 
         @mcp_server.prompt(name="stats", description="Zeigt Wiki-Statistiken (Seiten, Woerter, Typen etc.).")

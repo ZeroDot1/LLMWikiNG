@@ -11,6 +11,8 @@ Portiert aus llmWiki.py. Jetzt mit In-Memory-Cache:
 
 import re
 
+import yaml
+
 from core.config import WIKI_DIR, BASE_PATH, wiki_path, list_wikis
 from services.tags import extract_tags
 from services.wiki import get_all_wiki_pages
@@ -117,10 +119,29 @@ def _build_graph_uncached(wiki: str) -> dict:
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
                 fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
+                declared_relations: dict[str, str] = {}
                 tags = extract_tags(content)
                 if tags:
                     page_tags[slug] = tags
                 if fm_match:
+                    try:
+                        metadata = yaml.safe_load(fm_match.group(1)) or {}
+                    except yaml.YAMLError:
+                        metadata = {}
+                    relations = metadata.get("relations", []) if isinstance(metadata, dict) else []
+                    if isinstance(relations, list):
+                        for relation in relations:
+                            if not isinstance(relation, dict):
+                                continue
+                            target = relation.get("target") or relation.get("to") or relation.get("slug")
+                            relation_type = relation.get("type") or relation.get("relation")
+                            if not isinstance(target, str) or not isinstance(relation_type, str) or relation_type not in {
+                                "causal", "entity", "semantic", "temporal"
+                            }:
+                                continue
+                            target_slug = re.sub(r"^\./|\.md$", "", target.strip(), flags=re.IGNORECASE)
+                            target_slug = target_slug.lower().replace(" ", "-").replace("_", "-")
+                            declared_relations[target_slug] = relation_type
                     for line in fm_match.group(1).split("\n"):
                         if line.startswith("source:"):
                             group = "source"
@@ -137,31 +158,14 @@ def _build_graph_uncached(wiki: str) -> dict:
                     target = clean_target.lstrip("/").replace(".md", "")
                     t_slug = target.lower().replace(" ", "-").replace("_", "-")
 
-                    line_start = content.rfind("\n", 0, m.start()) + 1
-                    line_end = content.find("\n", m.start())
-                    if line_end == -1:
-                        line_end = len(content)
-                    line_content = content[line_start:line_end].lower()
-
-                    is_contradiction = any(
-                        w in line_content for w in ("contradict", "widerspricht", "widerspruch", "tension", "spannung")
-                    )
-                    is_causal = is_contradiction or any(
-                        w in line_content for w in ("causes", "leads to", "because", "weil", "deshalb", "daher", "ursache", "folge")
-                    )
-
                     if t_slug in wiki_slugs and t_slug != slug:
                         if t_slug not in seen:
                             seen.add(t_slug)
                             edge = {
                                 "from": slug,
                                 "to": t_slug,
-                                "relation": "causal" if is_causal else "entity",
+                                "relation": declared_relations.get(t_slug, "entity"),
                             }
-                            if is_contradiction:
-                                edge["color"] = "#f56c6c"
-                                edge["dashes"] = True
-                                edge["title"] = "Widerspruch / Tension"
                             edges.append(edge)
 
                 # Latente Entity-Verknuepfungen (MAGMA Slow-Path-Aequivalent):

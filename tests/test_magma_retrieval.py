@@ -34,6 +34,9 @@ def magma_wiki(tmp_project: Path):
         "tags: [infrastruktur, energie]\n"
         "timestamp: 2026-01-10T10:00:00Z\n"
         "event_time: 2026-01-10T10:00:00Z\n"
+        "relations:\n"
+        "  - type: causal\n"
+        "    target: notstrom-aktivierung\n"
         "---\n"
         "# Ursache Stromausfall\n\n"
         "Ein Transformatorfehler fuehrte zum Ausfall. "
@@ -121,6 +124,20 @@ def test_page_update_timestamps_do_not_create_event_relations(magma_wiki):
 
     graph = build_multi_graph("main")
     assert graph["views"]["temporal"] == []
+
+
+def test_causal_words_do_not_infer_causal_relations(magma_wiki):
+    (magma_wiki / "ursache-stromausfall.md").write_text(
+        "---\ntype: Concept\ntitle: Ursache\ntags: [infrastruktur]\n---\n"
+        "# Ursache\n\nThis link is relevant because [the generator](./notstrom-aktivierung.md) exists.\n",
+        encoding="utf-8",
+    )
+    get_cache().clear()
+
+    graph = build_multi_graph("main")
+    edge = next(edge for edge in graph["views"]["entity"] if edge["from"] == "ursache-stromausfall")
+    assert edge["to"] == "notstrom-aktivierung"
+    assert not any(edge["from"] == "ursache-stromausfall" for edge in graph["views"]["causal"])
 
 
 def test_adaptive_graph_retrieve_finds_causal_neighbors(magma_wiki):

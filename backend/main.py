@@ -464,6 +464,7 @@ def create_app() -> FastAPI:
 
             _response_started = False
             _original_send = send
+            _req_path = scope.get("path", "")
 
             async def _guarded_send(message):
                 nonlocal _response_started
@@ -472,6 +473,22 @@ def create_app() -> FastAPI:
                         # Suppression beibehalten, aber ohne Console-Lärm.
                         return
                     _response_started = True
+                    headers = list(message.get("headers") or [])
+                    has_cc = any(k.lower() == b"cache-control" for k, _ in headers)
+                    if not has_cc:
+                        if _req_path.startswith(f"{BASE_PATH}/static/"):
+                            headers.append((b"cache-control", b"no-cache, must-revalidate"))
+                            message["headers"] = headers
+                        elif any(
+                            k.lower() == b"content-type" and b"text/html" in v.lower()
+                            for k, v in headers
+                        ):
+                            headers.extend([
+                                (b"cache-control", b"no-store, no-cache, must-revalidate, max-age=0"),
+                                (b"pragma", b"no-cache"),
+                                (b"expires", b"0"),
+                            ])
+                            message["headers"] = headers
                 await _original_send(message)
 
             await self.app(scope, receive, _guarded_send)

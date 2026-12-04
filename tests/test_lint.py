@@ -58,3 +58,18 @@ class TestRunLint:
         from services.lint import run_lint
         result = run_lint("main")
         assert result["broken_links"] == [{"page_title": "Source", "page_slug": "source", "target": "./missing.md"}]
+
+    def test_multiline_yaml_tags_recognized_and_advisory_not_blocking(self, tmp_project):
+        """YAML-Listen-Tags werden erkannt; Orphans/Short-Pages blockieren issue_count nicht."""
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "yaml-tags.md").write_text(
+            "---\ntype: Concept\ntitle: YAML Tags\ntags:\n- llm\n- memory\n---\n# YAML Tags\n\nKurzer Text.",
+            encoding="utf-8",
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert result["no_tags"] == []
+        assert result["missing_type"] == []
+        assert result["issue_count"] == 0
+        assert any(p["slug"] == "yaml-tags" for p in result["orphans"])
+        assert any(p["slug"] == "yaml-tags" for p in result["short_pages"])

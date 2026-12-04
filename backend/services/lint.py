@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from core.config import WIKI_DIR, RAW_DIR, wiki_path
+from services.tags import extract_tags
 from services.wiki import (
     get_all_wiki_pages,
     extract_links_from_content,
@@ -75,8 +76,8 @@ def run_lint(wiki: str = "main") -> dict:
         if p["slug"] in SYSTEM_PAGES:
             continue
         if p["slug"] not in backlinks:
+            # Advisory only: orphans do not block knowledge readiness.
             orphans.append(p)
-            issue_count += 1
 
     # 2. Fehlende verlinkte Seiten
     missing_map: dict[str, dict] = {}
@@ -162,15 +163,11 @@ def run_lint(wiki: str = "main") -> dict:
             content = contents[p["slug"]]
             fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
             has_type = False
-            has_tags = False
+            has_tags = bool(extract_tags(content))
             if fm_match:
                 for line in fm_match.group(1).splitlines():
                     if line.strip().startswith("type:"):
                         has_type = True
-                    if line.strip().startswith("tags:"):
-                        val = line.split(":", 1)[1].strip()
-                        if val and val != "[]":
-                            has_tags = True
             if not has_type:
                 missing_type.append(p)
                 issue_count += 1
@@ -188,7 +185,7 @@ def run_lint(wiki: str = "main") -> dict:
             content = contents[p["slug"]]
             body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
             
-            # Wortanzahl
+            # Wortanzahl (Advisory only: short pages do not block readiness)
             words_count = len(body.split())
             if words_count < 100:
                 short_pages.append({
@@ -196,7 +193,6 @@ def run_lint(wiki: str = "main") -> dict:
                     "slug": p["slug"],
                     "words": words_count,
                 })
-                issue_count += 1
 
             for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", body):
                 target = match.group(1)

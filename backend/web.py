@@ -115,4 +115,9 @@ def base_context(request: Request, wiki: str = "main") -> dict:
 def render(request: Request, template: str, status_code: int = 200, wiki: str = "main", **ctx: object) -> object:
     context = base_context(request, wiki=wiki)
     context.update(ctx)
-    return templates.TemplateResponse(request, template, context, status_code=status_code)
+    response = templates.TemplateResponse(request, template, context, status_code=status_code)
+    # Prevent browser caching of dynamic HTML pages across wiki/frontend updates.
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response

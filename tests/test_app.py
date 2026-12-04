@@ -647,3 +647,22 @@ class TestUserManagementAPI:
             headers={"X-API-Key": data["raw_key"]},
         )
         assert resp.status_code == 400
+
+
+class TestCacheControlHeaders:
+    """Tests für HTTP Cache-Control-Header gegen veraltete Browser-Seiten."""
+
+    def test_html_response_disables_cache(self, client):
+        resp = client.get("/LLMWikiNG/login")
+        assert resp.status_code == 200
+        cc = resp.headers.get("cache-control", "")
+        assert "no-store" in cc
+        assert "no-cache" in cc
+        assert resp.headers.get("pragma") == "no-cache"
+
+    def test_static_response_forces_revalidation(self, client):
+        resp = client.get("/LLMWikiNG/static/css/tailwind-build.css")
+        if resp.status_code == 200:
+            cc = resp.headers.get("cache-control", "")
+            assert "no-cache" in cc
+            assert "must-revalidate" in cc

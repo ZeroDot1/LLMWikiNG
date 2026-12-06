@@ -9,6 +9,7 @@ Verbindungen ist über ein asyncio.Semaphore begrenzt.
 """
 
 import asyncio
+from contextlib import asynccontextmanager
 import logging
 import re
 import sqlite3
@@ -26,19 +27,18 @@ log = logging.getLogger("llmwiking.matrix.searcher")
 _PER_SHARD_LIMIT = 10
 _QUERY_TIMEOUT = 10.0
 _SHARD_PATH_CACHE: dict[Path, tuple[int, list[Path]]] = {}
-_GLOBAL_QUERY_SEMAPHORES: dict[asyncio.AbstractEventLoop, asyncio.Semaphore] = {}
-_GLOBAL_QUERY_SEMAPHORES_LOCK = threading.Lock()
+_GLOBAL_QUERY_SLOTS = threading.BoundedSemaphore(max(1, MATRIX_MAX_CONCURRENT_READS))
 
 
-def _global_query_semaphore() -> asyncio.Semaphore:
-    """Share one SQLite fan-out budget across all searches in this process."""
-    loop = asyncio.get_running_loop()
-    with _GLOBAL_QUERY_SEMAPHORES_LOCK:
-        semaphore = _GLOBAL_QUERY_SEMAPHORES.get(loop)
-        if semaphore is None:
-            semaphore = asyncio.Semaphore(max(1, MATRIX_MAX_CONCURRENT_READS))
-            _GLOBAL_QUERY_SEMAPHORES[loop] = semaphore
-        return semaphore
+@asynccontextmanager
+async def _global_query_semaphore():
+    """Share one SQLite fan-out budget without retaining request event loops."""
+    if not _GLOBAL_QUERY_SLOTS.acquire(blocking=False):
+        await run_blocking(_GLOBAL_QUERY_SLOTS.acquire)
+    try:
+        yield
+    finally:
+        _GLOBAL_QUERY_SLOTS.release()
 
 _QUERY_SQL = """
 SELECT

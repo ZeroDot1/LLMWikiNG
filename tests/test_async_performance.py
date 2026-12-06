@@ -1,7 +1,11 @@
 """Runtime checks for the bounded async offloading primitives."""
 
 import asyncio
+import gc
+import threading
 import time
+import weakref
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -59,6 +63,55 @@ async def test_matrix_query_semaphore_bounds_concurrent_work():
     await asyncio.gather(*(query() for _ in range(80)))
     assert peak <= 32
     assert peak > 1
+
+
+def test_matrix_query_limit_is_shared_across_event_loops():
+    from services.matrix_searcher import MATRIX_MAX_CONCURRENT_READS, _global_query_semaphore
+
+    active = 0
+    peak = 0
+    state_lock = threading.Lock()
+
+    # Each worker creates an independent event loop, as sync wrappers and
+    # short-lived clients can do. The process-wide bound must span all of them.
+    def run_group():
+        async def group():
+            await asyncio.gather(*(query() for _ in range(32)))
+        async def query():
+            nonlocal active, peak
+            async with _global_query_semaphore():
+                with state_lock:
+                    active += 1
+                    peak = max(peak, active)
+                await asyncio.sleep(0.01)
+                with state_lock:
+                    active -= 1
+        asyncio.run(group())
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda _index: run_group(), range(4)))
+
+    assert 1 < peak <= MATRIX_MAX_CONCURRENT_READS
+
+
+def test_matrix_query_slots_do_not_keep_closed_event_loops_alive():
+    from services.matrix_searcher import _global_query_semaphore
+
+    loop_refs = []
+    for _ in range(50):
+        loop = asyncio.new_event_loop()
+        loop_refs.append(weakref.ref(loop))
+
+        async def acquire_once():
+            async with _global_query_semaphore():
+                pass
+
+        loop.run_until_complete(acquire_once())
+        loop.close()
+        del loop
+
+    gc.collect()
+    assert all(loop_ref() is None for loop_ref in loop_refs)
 
 
 @pytest.mark.asyncio

@@ -3,16 +3,17 @@ type: Reference
 title: "LLMWikiNG MCP Server — Integration & Tool Reference"
 description: "Complete guide to embedding the LLMWikiNG MCP (Model Context Protocol) server into Antigravity agy, Claude Desktop, Cursor, OpenCode, and other agents, plus a per-tool reference with copy-paste prompts. Replace the example host/keys with your own."
 tags: [mcp, okf, opencode, agy, integration, reference, ai-agent]
-timestamp: "2026-07-27T16:50:00Z"
-author: "LLMWikiNG Documentation"
-status: AI-Generated
+generated:
+  by: llmwiking/documentation
+  at: 2026-07-27T16:50:00Z
+status: stable
 ---
 
 # LLMWikiNG MCP Server — Integration & Tool Reference
 
 This page explains exactly how to connect the LLMWikiNG **MCP (Model Context Protocol)** server to AI coding agents such as **Antigravity `agy`**, **Claude Desktop**, **Cursor**, **OpenCode**, and any other MCP-compatible client. It also documents **every one of the 47 MCP tools** with ready-to-use prompts you can paste into your agent so it reads from and writes to your wiki automatically.
 
-LLMWikiNG speaks the **Open Knowledge Format (OKF v0.1)**: every wiki page is a plain, human-readable Markdown file with a small YAML frontmatter block. That means the AI never works with a proprietary blob — it reads and writes normal Markdown, and you can open every page in any editor.
+LLMWikiNG speaks the **Open Knowledge Format (OKF v0.2)**: concept pages are plain, human-readable Markdown files with YAML frontmatter. Reserved `index.md` and `log.md` files follow their own format rules, so logs have no frontmatter.
 
 > [!NOTE]
 > **Placeholders in this guide:** Replace `<host>:<port>` with your server's address and `X-MCP-Key` / `X-API-Key` with your own credentials. The example values shown here are **illustrative only** — never paste real keys into a wiki page that others can read.
@@ -30,7 +31,7 @@ LLMWikiNG speaks the **Open Knowledge Format (OKF v0.1)**: every wiki page is a 
 7. [How agents use the wiki automatically (workflows)](#7-how-agents-use-the-wiki-automatically-workflows)
 8. [Full tool reference (47 tools)](#8-full-tool-reference-47-tools)
 10. [MCP Prompts (46 Remote Slash Commands)](#10-mcp-prompts-46-remote-slash-commands)
-9. [OKF v0.1 page format](#9-okf-v01-page-format)
+9. [OKF v0.2 page format](#9-okf-v02-page-format)
 11. [Troubleshooting](#11-troubleshooting)
 
 ---
@@ -155,7 +156,7 @@ Configure yourself to use the LLMWikiNG MCP server.
     X-MCP-Key: YOUR_MCP_KEY
     X-API-Key: YOUR_API_KEY
 In Claude Desktop / agy add it under "mcpServers" in the configuration file.
-Once connected, use the okf_* tools to read, search, write and ingest wiki pages in OKF v0.1 format.
+Once connected, use the okf_* tools to read, search, write and ingest wiki pages in OKF v0.2 format.
 ```
 
 ---
@@ -304,7 +305,7 @@ Each entry shows the tool, what it does, and a **copy-paste prompt** you can giv
 
 ---
 
-## 9. OKF v0.1 page format
+## 9. OKF v0.2 page format
 
 Every page the agent writes looks like this (you can edit it by hand too):
 
@@ -314,9 +315,10 @@ type: Concept
 title: MCP Architecture 2026
 description: Technical specification of the SSE-based protocol
 tags: [backend, mcp, security]
-timestamp: 2026-07-18T16:43:00Z
-author: Agent (Cursor-Dev)
-status: AI-Generated
+generated:
+  by: agent/cursor-dev
+  at: 2026-07-18T16:43:00Z
+status: stable
 ---
 
 # MCP Architektur 2026
@@ -324,7 +326,7 @@ status: AI-Generated
 Here begins the free, human-readable Markdown body.
 ```
 
-Required field: `type` (one of `Concept`, `Reference`, `Playbook`, `API-Doc`, `Trail`, …). The agent sets these automatically when you use `okf_write_concept`.
+Required field: `type`. Tags and the other provenance/lifecycle fields are optional; when present, timestamps use ISO 8601 with an explicit UTC offset. The agent sets these automatically when you use `okf_write_concept`.
 
 ---
 

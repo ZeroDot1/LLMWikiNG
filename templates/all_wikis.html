@@ -14,22 +14,30 @@
     </div>
 </div>
 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
-        <span class="block text-2xl font-bold text-primary">{{ wiki_stats|length }}</span>
-        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
+<div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 mb-6" aria-label="{{ _('index.global_stats_scope') }}">
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:0">
+        <span class="metric-value block text-2xl font-bold text-primary">{{ wiki_stats|length }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
-        <span class="block text-2xl font-bold text-primary">{{ aggregated_pages|length }}</span>
-        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:1">
+        <span class="metric-value block text-2xl font-bold text-primary">{{ total_pages }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
-        <span class="block text-2xl font-bold text-success">{{ total_raw }}</span>
-        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:2">
+        <span class="metric-value block text-2xl font-bold text-accent">{{ total_words }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_total_words') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-4 shadow-sm text-center">
-        <span class="block text-2xl font-bold text-accent">{{ magma_summary.total_edges }}</span>
-        <span class="block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('all_wikis.magma_relations') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:3">
+        <span class="metric-value block text-2xl font-bold text-success">{{ total_raw }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
+    </div>
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:4">
+        <span class="metric-value block text-2xl font-bold text-primary">{{ total_exports }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('index.stat_exported') }}</span>
+    </div>
+    <div class="metric-card rounded-xl border border-border bg-surface p-4 text-center" style="--metric-order:5">
+        <span class="metric-value block text-2xl font-bold text-accent">{{ magma_summary.total_edges }}</span>
+        <span class="metric-label block text-text-secondary text-xs mt-1 uppercase tracking-wide">{{ _('all_wikis.magma_relations') }}</span>
     </div>
 </div>
 
@@ -76,6 +84,10 @@
             <span id="all-dash-matrix-queue" class="matrix-stat-value">–</span>
             <span class="matrix-stat-label">{{ _('index.stat_queue_pending') }}</span>
         </div>
+        <div class="matrix-stat">
+            <span id="all-dash-matrix-indexed" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">{{ _('index.stat_indexed') }}</span>
+        </div>
     </div>
 </div>
 <script>
@@ -93,13 +105,17 @@
         document.getElementById("all-dash-matrix-shards").textContent = s.shard_count != null ? s.shard_count : "–";
         document.getElementById("all-dash-matrix-size").textContent = s.total_size_mb != null ? s.total_size_mb + " MB" : "–";
         document.getElementById("all-dash-matrix-queue").textContent = i.queue_size != null ? i.queue_size : "0";
+        document.getElementById("all-dash-matrix-indexed").textContent = i.indexed != null ? i.indexed : "–";
         var badge = document.getElementById("all-matrix-status-badge");
-        if (i.queue_size > 0) {
+        if (data.health_state === "building") {
             badge.className = "sync-badge sync-badge--pending";
             badge.textContent = '{{ _('index.matrix_status_building') }}';
-        } else {
+        } else if (data.health_state === "ready") {
             badge.className = "sync-badge sync-badge--ok";
             badge.textContent = '{{ _('index.matrix_status_healthy') }}';
+        } else {
+            badge.className = "sync-badge sync-badge--error";
+            badge.textContent = '{{ _('index.matrix_status_unavailable') }}';
         }
     } catch (e) {}
 })();

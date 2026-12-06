@@ -110,6 +110,15 @@ class TestExtractLinks:
         assert "page" in links
         assert "other" in links
 
+    def test_wiki_links_and_aliases(self):
+        from services.wiki import extract_links_from_content
+
+        links = extract_links_from_content(
+            "[[Target Page]] [[target_page|Readable label]] [[section#part]] [[#local-anchor]]"
+        )
+
+        assert links == ["target-page", "target-page", "section"]
+
     def test_ignores_external_links(self):
         from services.wiki import extract_links_from_content
         content = "[Google](https://google.com) und [Local](local.md)"

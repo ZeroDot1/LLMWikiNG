@@ -67,14 +67,34 @@
 {% if tag_stats %}
 <div class="mt-8 rounded-xl border border-border bg-surface p-6 shadow-sm">
     <h2 class="text-lg font-semibold mb-3">📊 {{ _('tags.statistics') }}</h2>
-    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-sm">
-        <div class="rounded-lg bg-bg-sunken p-4 border border-border/60">
-            <div class="text-3xl font-bold text-primary">{{ tag_stats.total_tags }}</div>
-            <div class="text-text-muted text-xs mt-1">{{ _('tags.unique_tags') }}</div>
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 text-sm">
+        <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:0">
+            <div class="metric-value text-3xl font-bold text-primary">{{ tag_stats.total_tags }}</div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.unique_tags') }}</div>
         </div>
-        <div class="rounded-lg bg-bg-sunken p-4 border border-border/60">
-            <div class="text-3xl font-bold text-primary">{{ tag_stats.tagged_pages }}</div>
-            <div class="text-text-muted text-xs mt-1">{{ _('tags.tagged_pages') }}</div>
+        <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:1">
+            <div class="metric-value text-3xl font-bold text-primary">{{ tag_stats.tagged_pages }} <span class="text-base font-medium text-text-muted">/ {{ tag_stats.page_count }}</span></div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.indexed_pages') }}</div>
+        </div>
+        <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:2">
+            <div class="metric-value text-3xl font-bold text-success">{{ tag_stats.coverage }}%</div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.index_coverage') }}</div>
+            <div class="analytics-meter mt-3" role="img" aria-label="{{ tag_stats.index_coverage }}% {{ _('tags.index_coverage') }}"><span style="--meter-value:{{ tag_stats.index_coverage }}%"></span></div>
+        </div>
+        <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:3">
+            <div class="metric-value text-3xl font-bold text-accent">{{ tag_stats.tag_assignments }}</div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.total_assignments') }}</div>
+            <div class="metric-note text-xs text-text-muted mt-1">{{ tag_stats.average_tags_per_page }} {{ _('tags.avg_tags_per_page') }}</div>
+        </div>
+        <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:4">
+            {% if tag_stats.most_used_tag %}
+            <div class="metric-value text-xl font-bold text-primary">#{{ tag_stats.most_used_tag.tag }}</div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.top_tag') }}</div>
+            <div class="metric-note text-xs text-text-muted mt-1">{{ tag_stats.most_used_tag.count }} {{ _('tags.pages_label') }}</div>
+            {% else %}
+            <div class="metric-value text-xl font-bold text-text-muted">—</div>
+            <div class="metric-label text-text-muted text-xs mt-1">{{ _('tags.top_tag') }}</div>
+            {% endif %}
         </div>
     </div>
 </div>

@@ -444,4 +444,95 @@ main#main-content > section.rounded-xl:nth-of-type(3) { animation-delay: 70ms; }
   }
 }
 
+/* A consistent, animated visual language for statistics across every page. */
+body {
+  background-image: radial-gradient(ellipse 52rem 30rem at 100% -8rem, color-mix(in oklch, var(--color-primary) 7%, transparent), transparent 72%);
+  background-attachment: fixed;
+}
+main#main-content {
+  animation: ui-enter 360ms cubic-bezier(.2,.7,.25,1) both;
+}
+@keyframes metric-enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes metric-glow {
+  from { opacity: 0.35; transform: scale(0.92); }
+  to { opacity: 0.8; transform: scale(1.08); }
+}
+.metric-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: color-mix(in oklch, var(--color-border) 82%, var(--color-primary));
+  background: linear-gradient(145deg, var(--color-surface), color-mix(in oklch, var(--color-bg-sunken) 78%, var(--color-primary-subtle)));
+  box-shadow: 0 8px 26px color-mix(in oklch, var(--color-text) 5%, transparent), inset 0 1px 0 color-mix(in oklch, white 55%, transparent);
+  animation: metric-enter 520ms cubic-bezier(.2,.75,.25,1) both;
+  animation-delay: calc(var(--metric-order, 0) * 55ms);
+  transition: transform 220ms cubic-bezier(.2,.75,.25,1), border-color 220ms ease, box-shadow 220ms ease;
+}
+.metric-card::after {
+  position: absolute;
+  z-index: -1;
+  inset: auto -2.5rem -4rem auto;
+  width: 8rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in oklch, var(--color-primary) 16%, transparent), transparent 68%);
+  content: "";
+  opacity: 0.65;
+  pointer-events: none;
+  animation: metric-glow 900ms ease-out both;
+}
+.metric-value {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.metric-label {
+  max-width: 100%;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.metric-note { line-height: 1.4; }
+.matrix-stat {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--color-bg-sunken), color-mix(in oklch, var(--color-surface) 70%, var(--color-primary-subtle)));
+  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+.matrix-stat-value {
+  font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.035em;
+}
+.matrix-stats-card {
+  border-radius: calc(var(--radius-card) * 1.4);
+  box-shadow: 0 10px 30px color-mix(in oklch, var(--color-text) 5%, transparent);
+}
+.analytics-panel {
+  background-image: radial-gradient(ellipse at 100% 0, color-mix(in oklch, var(--color-accent) 8%, transparent), transparent 40%);
+}
+.analytics-meter > span {
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: meter-enter 760ms cubic-bezier(.18,.72,.24,1) 100ms both;
+}
+:where(a, button, [role="button"], input, select, textarea) {
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .metric-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in oklch, var(--color-primary) 55%, var(--color-border));
+    box-shadow: 0 14px 32px color-mix(in oklch, var(--color-primary) 13%, transparent), inset 0 1px 0 color-mix(in oklch, white 65%, transparent);
+  }
+  .metric-card:hover::after { opacity: 1; }
+  .matrix-stat:hover { transform: translateY(-2px); border-color: var(--color-border-focus); box-shadow: 0 8px 20px color-mix(in oklch, var(--color-primary) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  main#main-content, .metric-card, .metric-card::after { animation: none !important; }
+  .analytics-meter > span { transform: none; animation: none !important; }
+}
+
 

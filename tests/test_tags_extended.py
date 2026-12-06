@@ -12,6 +12,7 @@ from services.tags import (
     extract_tags,
     auto_generate_tags_for_content,
     build_tag_index,
+    get_all_tags_aggregated,
     get_pages_by_tag,
     TAGS_STORE_FILE,
 )
@@ -172,6 +173,29 @@ def test_force_tag_index_reads_each_page_only_once(monkeypatch):
 
     assert set(index) >= {"search", "index"}
     assert reads == 1
+
+
+def test_aggregated_tag_statistics_include_coverage_and_assignments():
+    wiki_dir = wiki_path("tag_stats_wiki")
+    (wiki_dir / "first.md").write_text(
+        "---\ntype: Concept\ntitle: First\ntags: [alpha, beta]\n---\n# First\n",
+        encoding="utf-8",
+    )
+    (wiki_dir / "second.md").write_text(
+        "---\ntype: Concept\ntitle: Second\ntags: [alpha]\n---\n# Second\n",
+        encoding="utf-8",
+    )
+    get_cache().clear()
+
+    stats = get_all_tags_aggregated("tag_stats_wiki")
+
+    assert stats["total_tags"] == 2
+    assert stats["tagged_pages"] == 2
+    assert stats["page_count"] == 2
+    assert stats["coverage"] == 100.0
+    assert stats["tag_assignments"] == 3
+    assert stats["average_tags_per_page"] == 1.5
+    assert stats["most_used_tag"] == {"tag": "alpha", "count": 2}
 
 
 def test_tag_search():

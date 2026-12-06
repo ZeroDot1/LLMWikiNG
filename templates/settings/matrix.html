@@ -142,7 +142,10 @@
         setText("matrix-errors", data.indexer ? data.indexer.errors : "–");
         var health = document.getElementById("matrix-health");
         if (health) {
-          if (data.healthy) {
+          if (data.health_state === "building") {
+            health.className = "sync-badge sync-badge--pending";
+            health.textContent = "{{ _('index.matrix_status_building') }}";
+          } else if (data.health_state === "ready") {
             health.className = "sync-badge sync-badge--ok";
             health.textContent = "{{ _('settings.matrix_health_ok') }}";
           } else {

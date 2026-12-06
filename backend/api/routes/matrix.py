@@ -33,6 +33,15 @@ router = APIRouter(prefix="/matrix", tags=["matrix"])
 SYSTEM_STEMS = {"index", "log", "ingestlater"}
 
 
+def _matrix_health(*, enabled: bool, registry_exists: bool, indexed: int, queued: int, errors: int) -> tuple[bool, str]:
+    """Return service health and completeness separately from an empty index."""
+    if not enabled or not registry_exists or errors:
+        return False, "unavailable"
+    if queued:
+        return True, "building"
+    return True, "ready"
+
+
 class IngestPayload(BaseModel):
     wiki_id: str = "main"
     doc_id: str
@@ -355,7 +364,16 @@ async def matrix_stats(
     combined["indexer"] = indexer_stats
     combined["searcher"] = searcher_stats
     combined["enabled"] = indexer is not None
-    combined["healthy"] = indexer is not None and (searcher_stats.get("shard_count", 0) > 0 or indexed_doc_count >= 0)
+    registry_exists = bool(indexer is not None and await run_blocking(indexer._registry_path.exists))
+    health_ok, health_state = _matrix_health(
+        enabled=indexer is not None,
+        registry_exists=registry_exists,
+        indexed=indexed_doc_count,
+        queued=int(indexer_stats.get("queue_size", 0) or 0),
+        errors=int(indexer_stats.get("errors", 0) or 0),
+    )
+    combined["healthy"] = health_ok
+    combined["health_state"] = health_state
     combined["config"] = matrix_cfg
     rebuild = getattr(request.app.state, "matrix_rebuild", None)
     if rebuild:

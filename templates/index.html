@@ -65,27 +65,58 @@
     <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover whitespace-nowrap">🔍 {{ _('nav.search') }}</button>
 </form>
 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6" aria-label="{{ _('index.global_stats_scope') }}">
     <p class="col-span-full -mb-2 text-xs font-semibold uppercase tracking-wider text-text-muted">{{ _('index.global_stats_scope') }}</p>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-primary">{{ wiki_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:0">
+        <span class="metric-value block text-3xl font-bold text-primary">{{ wiki_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wikis') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
-        <span class="block text-xs text-text-muted mt-1">{{ stats.word_count }} {{ _('index.words_label') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:1">
+        <span class="metric-value block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_wiki_pages') }}</span>
+        <span class="metric-note block text-xs text-text-muted mt-1">{{ stats.word_count }} {{ _('index.words_label') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-success">{{ stats.raw_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
-        {% if stats.pending_count %}<span class="block text-xs text-warning mt-1">{{ stats.pending_count }} {{ _('index.pending_label') }}</span>{% endif %}
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:2">
+        <span class="metric-value block text-3xl font-bold text-success">{{ stats.raw_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_raw_sources') }}</span>
+        {% if stats.pending_count %}<span class="metric-note block text-xs text-warning mt-1">{{ stats.pending_count }} {{ _('index.pending_label') }}</span>{% endif %}
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-accent">{{ stats.export_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_exported') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:3">
+        <span class="metric-value block text-3xl font-bold text-accent">{{ stats.export_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1 uppercase tracking-wide">{{ _('index.stat_exported') }}</span>
     </div>
 </div>
+
+{% if wiki_analytics %}
+<section class="analytics-panel rounded-2xl border border-border bg-surface p-5 sm:p-6 mb-6" aria-labelledby="dashboard-insights-heading">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-[.16em] text-accent">{{ _('index.selected_wiki_scope') }}</p>
+            <h2 id="dashboard-insights-heading" class="text-lg font-semibold mt-1">{{ _('index.insights_heading') }}</h2>
+        </div>
+        <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="text-sm font-semibold text-primary hover:underline">{{ _('index.insights_details') }} →</a>
+    </div>
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:0">
+            <span class="metric-value block text-2xl font-bold text-primary">{{ wiki_analytics.tag_coverage|default(0) }}%</span>
+            <span class="metric-label block text-xs text-text-secondary mt-1">{{ _('index.tag_coverage') }}</span>
+            <div class="analytics-meter mt-3" role="img" aria-label="{{ wiki_analytics.tag_coverage|default(0) }}% {{ _('index.tag_coverage') }}"><span style="--meter-value:{{ wiki_analytics.tag_coverage|default(0) }}%"></span></div>
+        </div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:1">
+            <span class="metric-value block text-2xl font-bold text-accent">{{ wiki_analytics.unique_tags|default(0) }}</span>
+            <span class="metric-label block text-xs text-text-secondary mt-1">{{ _('index.unique_tags') }}</span>
+        </div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:2">
+            <span class="metric-value block text-2xl font-bold text-success">{{ wiki_analytics.link_count|default(0) }}</span>
+            <span class="metric-label block text-xs text-text-secondary mt-1">{{ _('index.internal_links') }}</span>
+        </div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:3">
+            <span class="metric-value block text-2xl font-bold text-warning">{{ wiki_analytics.isolated_pages|default(0) }}</span>
+            <span class="metric-label block text-xs text-text-secondary mt-1">{{ _('index.isolated_pages') }}</span>
+        </div>
+    </div>
+</section>
+{% endif %}
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
@@ -124,7 +155,7 @@
                 <span class="block text-[11px] text-text-muted">{{ _('index.magma_relations') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-lg font-bold text-text">{{ (magma_stats.by_relation.entity|default(0)) + (magma_stats.by_relation.causal|default(0)) if magma_stats.by_relation else 0 }}</span>
+                <span class="block text-lg font-bold text-text">{{ (magma_stats.entity|default(0)) + (magma_stats.causal|default(0)) }}</span>
                 <span class="block text-[11px] text-text-muted">{{ _('index.magma_entity_causal') }}</span>
             </div>
         </div>
@@ -170,6 +201,10 @@
             <span id="dash-matrix-queue" class="matrix-stat-value">–</span>
             <span class="matrix-stat-label">{{ _('index.stat_queue_pending') }}</span>
         </div>
+        <div class="matrix-stat">
+            <span id="dash-matrix-indexed" class="matrix-stat-value">–</span>
+            <span class="matrix-stat-label">{{ _('index.stat_indexed') }}</span>
+        </div>
     </div>
 </div>
 <script>
@@ -187,13 +222,17 @@
         document.getElementById("dash-matrix-shards").textContent = s.shard_count != null ? s.shard_count : "–";
         document.getElementById("dash-matrix-size").textContent = s.total_size_mb != null ? s.total_size_mb + " MB" : "–";
         document.getElementById("dash-matrix-queue").textContent = i.queue_size != null ? i.queue_size : "0";
+        document.getElementById("dash-matrix-indexed").textContent = i.indexed != null ? i.indexed : "–";
         var badge = document.getElementById("matrix-status-badge");
-        if (i.queue_size > 0) {
+        if (data.health_state === "building") {
             badge.className = "sync-badge sync-badge--pending";
             badge.textContent = '{{ _('index.matrix_status_building') }}';
-        } else {
+        } else if (data.health_state === "ready") {
             badge.className = "sync-badge sync-badge--ok";
             badge.textContent = '{{ _('index.matrix_status_healthy') }}';
+        } else {
+            badge.className = "sync-badge sync-badge--error";
+            badge.textContent = '{{ _('index.matrix_status_unavailable') }}';
         }
     } catch (e) { card.classList.add("hidden"); }
 })();

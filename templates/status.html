@@ -9,22 +9,22 @@
     <p class="mt-2 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-3 py-1 text-xs font-semibold text-primary"><span aria-hidden="true">◉</span>{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}</p>
 </div>
 
-<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1">{{ _('status.stat_wiki_pages') }}</span>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6" aria-label="{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}">
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:0">
+        <span class="metric-value block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1">{{ _('status.stat_wiki_pages') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-primary">{{ stats.raw_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1">{{ _('status.stat_raw_sources') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:1">
+        <span class="metric-value block text-3xl font-bold text-primary">{{ stats.raw_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1">{{ _('status.stat_raw_sources') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-text">{{ stats.word_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1">{{ _('status.stat_total_words') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:2">
+        <span class="metric-value block text-3xl font-bold text-text">{{ stats.word_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1">{{ _('status.stat_total_words') }}</span>
     </div>
-    <div class="rounded-xl border border-border bg-surface p-5 shadow-sm text-center">
-        <span class="block text-3xl font-bold text-text">{{ stats.export_count }}</span>
-        <span class="block text-text-secondary text-sm mt-1">{{ _('status.stat_exported') }}</span>
+    <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:3">
+        <span class="metric-value block text-3xl font-bold text-text">{{ stats.export_count }}</span>
+        <span class="metric-label block text-text-secondary text-sm mt-1">{{ _('status.stat_exported') }}</span>
     </div>
 </div>
 
@@ -101,16 +101,16 @@
 </div>
 {% endif %}
 
-<section class="mb-6 rounded-xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="wiki-insights-heading">
+<section class="analytics-panel mb-6 rounded-2xl border border-border bg-surface p-6" aria-labelledby="wiki-insights-heading">
     <div class="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
         <div><h2 id="wiki-insights-heading" class="text-lg font-semibold text-primary">{{ _('status.insights_heading') }}</h2><p class="mt-1 text-xs text-text-muted">{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}</p></div>
         <span class="text-xs text-text-muted">{{ analytics.page_count|default(stats.page_count) }} {{ _('status.stat_wiki_pages') }}</span>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-primary">{{ analytics.tag_coverage|default(0) }}%</span><span class="text-xs text-text-secondary">{{ _('status.tag_coverage') }}</span><div class="analytics-meter mt-3" role="img" aria-label="{{ analytics.tag_coverage|default(0) }}% {{ _('status.tag_coverage') }}"><span style="--meter-value: {{ analytics.tag_coverage|default(0) }}%"></span></div></div>
-        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-accent">{{ analytics.unique_tags|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.unique_tags') }}</span></div>
-        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-success">{{ analytics.link_count|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.internal_links') }}</span></div>
-        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-warning">{{ analytics.isolated_pages|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.isolated_pages') }}</span></div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:0"><span class="metric-value block text-2xl font-bold text-primary">{{ analytics.tag_coverage|default(0) }}%</span><span class="metric-label text-xs text-text-secondary">{{ _('status.tag_coverage') }}</span><div class="analytics-meter mt-3" role="img" aria-label="{{ analytics.tag_coverage|default(0) }}% {{ _('status.tag_coverage') }}"><span style="--meter-value: {{ analytics.tag_coverage|default(0) }}%"></span></div></div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:1"><span class="metric-value block text-2xl font-bold text-accent">{{ analytics.unique_tags|default(0) }}</span><span class="metric-label text-xs text-text-secondary">{{ _('status.unique_tags') }}</span></div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:2"><span class="metric-value block text-2xl font-bold text-success">{{ analytics.link_count|default(0) }}</span><span class="metric-label text-xs text-text-secondary">{{ _('status.internal_links') }}</span></div>
+        <div class="metric-card rounded-xl border border-border bg-bg-sunken p-4" style="--metric-order:3"><span class="metric-value block text-2xl font-bold text-warning">{{ analytics.isolated_pages|default(0) }}</span><span class="metric-label text-xs text-text-secondary">{{ _('status.isolated_pages') }}</span></div>
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>

@@ -3,6 +3,22 @@
 import pytest
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"enabled": False, "registry_exists": True, "indexed": 0, "queued": 0, "errors": 0}, (False, "unavailable")),
+        ({"enabled": True, "registry_exists": False, "indexed": 0, "queued": 0, "errors": 0}, (False, "unavailable")),
+        ({"enabled": True, "registry_exists": True, "indexed": 0, "queued": 4, "errors": 0}, (True, "building")),
+        ({"enabled": True, "registry_exists": True, "indexed": 0, "queued": 0, "errors": 0}, (True, "ready")),
+        ({"enabled": True, "registry_exists": True, "indexed": 2, "queued": 0, "errors": 1}, (False, "unavailable")),
+    ],
+)
+def test_matrix_health_reports_service_state(kwargs, expected):
+    from api.routes.matrix import _matrix_health
+
+    assert _matrix_health(**kwargs) == expected
+
+
 @pytest.mark.asyncio
 async def test_matrix_connection_configuration_applies_all_pragmas(tmp_path):
     import aiosqlite

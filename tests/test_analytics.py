@@ -31,6 +31,27 @@ class TestGetWikiAnalytics:
         assert result["isolated_pages"] == 1
         assert sum(count for _, count in result["type_counts"]) == 4
 
+    def test_counts_okf_wiki_links_and_aliases(self, tmp_project):
+        from services.analytics import get_wiki_analytics
+
+        root = tmp_project / "wikis" / "main"
+        (root / "alpha.md").write_text(
+            "---\ntype: Concept\ntitle: Alpha\n---\n# Alpha\n\n[[Beta Page|Readable label]]\n",
+            encoding="utf-8",
+        )
+        (root / "beta-page.md").write_text(
+            "---\ntype: Concept\ntitle: Beta\n---\n# Beta\n\n[[alpha]]\n",
+            encoding="utf-8",
+        )
+        from services.cache import get_cache
+        get_cache().clear()
+
+        result = get_wiki_analytics("main")
+
+        assert result["link_count"] == 2
+        assert result["linked_pages"] == 2
+        assert result["isolated_pages"] == 0
+
     def test_finds_hubs(self, wiki_with_pages):
         """Seiten die von vielen anderen verlinkt werden."""
         from services.analytics import get_wiki_analytics
@@ -104,7 +125,11 @@ class TestMcpAndMagmaStats:
         resp_wiki_stats = client.get("/LLMWikiNG/api/v1/wikis/main/stats", headers=headers)
         assert resp_wiki_stats.status_code == 200
         body = resp_wiki_stats.json()
-        assert "magma" in body and "mcp" in body and "usage" in body
+        assert all(key in body for key in ("magma", "mcp", "usage", "analytics", "tags"))
+
+        documented_stats = client.get("/LLMWikiNG/api/v1/stats?wiki=main", headers=headers)
+        assert documented_stats.status_code == 200
+        assert documented_stats.json()["analytics"]["page_count"] == 4
 
         client.cookies.update(auth_cookie)
         resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"})

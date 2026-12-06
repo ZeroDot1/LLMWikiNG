@@ -337,9 +337,13 @@ def slugify_german(value: str) -> str:
 
 
 def extract_links_from_content(content: str) -> list[str]:
-    """Extrahiert alle lokalen Wiki-Verknüpfungen aus dem Markdown-Body."""
+    """Extrahiert lokale Markdown-Links und Wiki-Links aus dem Dokument."""
     body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
     raw_links = re.findall(r"\[.*?\]\((/.*?\.md|\./.*?\.md|[^\[\]()\s]+\.md|[^#:\s\)\[\]()]+)\)", body)
+    raw_links.extend(
+        target.strip()
+        for target in re.findall(r"(?<!\[)\[\[([^\]|]+)(?:\|[^\]]*)?\]\](?!\])", body)
+    )
 
     slugs: list[str] = []
     for link in raw_links:
@@ -347,7 +351,9 @@ def extract_links_from_content(content: str) -> list[str]:
             continue
         clean = re.sub(r"^\.+/", "", link)
         clean = clean.lstrip("/")
-        clean = re.sub(r"\.md$", "", clean)
+        clean = re.sub(r"(?:\.md)?(?:#.*)?$", "", clean)
+        if not clean:
+            continue
         slug = clean.lower().replace(" ", "-").replace("_", "-")
         slugs.append(slug)
     return slugs

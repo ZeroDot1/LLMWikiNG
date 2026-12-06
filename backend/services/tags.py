@@ -367,9 +367,23 @@ def get_all_tags_aggregated(wiki: str = "main") -> dict:
     for ps in index.values():
         for p in ps:
             all_pages.add(p["slug"])
+    from services.wiki import get_wiki_stats
+
+    page_count = get_wiki_stats(wiki)["page_count"]
+    assignments = sum(tag_counts.values())
+    ranked_tags = sorted(tag_counts.items(), key=lambda item: (-item[1], item[0]))
     return {
         "total_tags": len(index),
         "tagged_pages": len(all_pages),
+        "page_count": page_count,
+        "coverage": round(len(all_pages) / page_count * 100, 1) if page_count else 0.0,
+        "index_coverage": round(len(all_pages) / page_count * 100, 1) if page_count else 0.0,
+        "tag_assignments": assignments,
+        "average_tags_per_page": round(assignments / page_count, 2) if page_count else 0.0,
+        "most_used_tag": (
+            {"tag": ranked_tags[0][0], "count": ranked_tags[0][1]}
+            if ranked_tags else None
+        ),
         "tags": tag_counts,
     }
 

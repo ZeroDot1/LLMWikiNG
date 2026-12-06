@@ -185,12 +185,14 @@ def dashboard(request: Request):
         readiness = {}
 
     try:
-        from services.analytics import get_mcp_usage_stats, get_magma_graph_stats
+        from services.analytics import get_mcp_usage_stats, get_magma_graph_stats, get_wiki_analytics
         mcp_stats = get_mcp_usage_stats()
         magma_stats = get_magma_graph_stats(default)
+        wiki_analytics = get_wiki_analytics(default)
     except Exception:
         mcp_stats = {}
         magma_stats = {}
+        wiki_analytics = {}
 
     recent_logs = get_recent_audit_logs(5)
     return render(
@@ -210,6 +212,7 @@ def dashboard(request: Request):
         readiness=readiness,
         mcp_stats=mcp_stats,
         magma_stats=magma_stats,
+        wiki_analytics=wiki_analytics,
         recent_logs=recent_logs,
         sync_status=request.query_params.get("sync_status", ""),
         sync_msg=request.query_params.get("sync_msg", ""),
@@ -402,7 +405,11 @@ async def _render_all_wikis_page(request: Request):
     wikis = list_wikis()
     wiki_stats = []
     aggregated_pages: list[dict] = []
-    total_raw = get_global_storage_counts()["raw_count"]
+    global_storage = get_global_storage_counts()
+    total_raw = global_storage["raw_count"]
+    total_exports = global_storage["export_count"]
+    total_pages = 0
+    total_words = 0
 
     mg = await run_blocking(build_multi_graph, "__all__")
     views = mg.get("views", {})
@@ -426,6 +433,8 @@ async def _render_all_wikis_page(request: Request):
     for w in wikis:
         w_slug = w["slug"]
         st = get_wiki_stats(w_slug)
+        total_pages += st["page_count"]
+        total_words += st["word_count"]
         wiki_stats.append({
             "slug": w_slug,
             "name": w.get("name", w_slug),
@@ -437,9 +446,11 @@ async def _render_all_wikis_page(request: Request):
             counts = node_rel_counts.get(node_id, {})
             file_data = read_wiki_file(f"{p['slug']}.md", w_slug)
             tags = extract_tags(file_data["content"]) if file_data else []
-            mod_str = ""
-            if p.get("modified"):
-                mod_str = p["modified"].strftime("%Y-%m-%d %H:%M") if hasattr(p["modified"], "strftime") else str(p["modified"])[:16]
+            mtime = p.get("mtime")
+            mod_str = (
+                datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M")
+                if isinstance(mtime, (int, float)) and mtime > 0 else ""
+            )
             aggregated_pages.append({
                 "wiki": w_slug,
                 "wiki_name": w.get("name", w_slug),
@@ -462,6 +473,9 @@ async def _render_all_wikis_page(request: Request):
         wiki_stats=wiki_stats,
         aggregated_pages=aggregated_pages,
         total_raw=total_raw,
+        total_exports=total_exports,
+        total_pages=total_pages,
+        total_words=total_words,
         magma_summary=magma_summary,
     )
 

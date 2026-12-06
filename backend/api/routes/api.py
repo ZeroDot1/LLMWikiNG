@@ -321,18 +321,30 @@ def api_cache_clear(admin: dict = Depends(require_api_admin)):
     return {"ok": True, "message": "Cache geleert"}
 
 
-@router.get("/wikis/{wiki}/stats")
-def api_stats(wiki: str, user: dict = Depends(get_api_user)):
+def _wiki_stats_payload(wiki: str) -> dict:
     _wiki_or_404(wiki)
-    from services.analytics import get_magma_graph_stats, get_mcp_usage_stats
+    from services.analytics import get_magma_graph_stats, get_mcp_usage_stats, get_wiki_analytics
     from services.quality import usage_summary
     return {
         "wiki": wiki,
         **get_wiki_stats(wiki),
+        "analytics": get_wiki_analytics(wiki),
+        "tags": get_all_tags_aggregated(wiki),
         "usage": usage_summary(wiki),
         "magma": get_magma_graph_stats(wiki),
         "mcp": get_mcp_usage_stats(wiki),
     }
+
+
+@router.get("/stats")
+def api_stats_default(wiki: str = "main", user: dict = Depends(get_api_user)):
+    """Returns the complete statistics payload documented for the API."""
+    return _wiki_stats_payload(wiki)
+
+
+@router.get("/wikis/{wiki}/stats")
+def api_stats(wiki: str, user: dict = Depends(get_api_user)):
+    return _wiki_stats_payload(wiki)
 
 
 @router.get("/mcp/stats")

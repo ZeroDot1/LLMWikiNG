@@ -183,3 +183,30 @@ class TestGraphTDAAndWikiLinks:
         pairs = {(e["from"], e["to"]) for e in data["edges"]}
         assert ("alpha", "beta") in pairs
         assert ("alpha", "gamma") in pairs
+
+    def test_title_matcher_preserves_case_and_word_boundaries(self):
+        from services.graph import _build_title_matcher, _find_title_mentions
+
+        matcher = _build_title_matcher([
+            {"slug": "python", "title": "Python"},
+            {"slug": "python-tools", "title": "Python Tools"},
+            {"slug": "tools", "title": "Tools"},
+        ])
+        assert set(_find_title_mentions("PYTHON tools, but not pythonic", matcher)) == {
+            "python", "python-tools", "tools",
+        }
+
+    def test_tag_semantic_edges_are_preserved(self, tmp_project):
+        from core.config import wiki_path
+        from services.graph import _build_graph_uncached
+
+        root = wiki_path("main")
+        (root / "alpha.md").write_text("---\ntype: Concept\ntitle: Alpha\ntags: [shared]\n---\n# Alpha\n", encoding="utf-8")
+        (root / "beta.md").write_text("---\ntype: Concept\ntitle: Beta\ntags: [shared]\n---\n# Beta\n", encoding="utf-8")
+
+        data = _build_graph_uncached("main")
+        semantic = [edge for edge in data["edges"] if edge.get("relation") == "semantic"]
+        assert semantic == [{
+            "from": "alpha", "to": "beta", "relation": "semantic",
+            "color": "#a0c0f0", "dashes": True, "title": "Gemeinsame Tags: shared",
+        }]

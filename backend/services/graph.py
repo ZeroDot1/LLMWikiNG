@@ -10,6 +10,7 @@ Portiert aus llmWiki.py. Jetzt mit In-Memory-Cache:
 """
 
 import re
+from collections import deque
 
 import yaml
 
@@ -20,6 +21,59 @@ from services.cache import get_cache
 
 _MAX_CLIQUE_TRIANGLES = 2_000
 _MAX_CLIQUE_TETRAHEDRA = 2_000
+
+
+def _build_title_matcher(pages: list[dict]) -> list[dict]:
+    """Build an Aho-Corasick matcher for page titles, once per graph build."""
+    nodes: list[dict] = [{"next": {}, "fail": 0, "outputs": [], "output_link": 0}]
+    for page in pages:
+        title = str(page.get("title") or "").strip().lower()
+        if len(title) < 5:
+            continue
+        state = 0
+        for char in title:
+            child = nodes[state]["next"].get(char)
+            if child is None:
+                child = len(nodes)
+                nodes[state]["next"][char] = child
+                nodes.append({"next": {}, "fail": 0, "outputs": [], "output_link": 0})
+            state = child
+        nodes[state]["outputs"].append((page["slug"], title))
+
+    queue: deque[int] = deque(nodes[0]["next"].values())
+    while queue:
+        parent = queue.popleft()
+        for char, child in nodes[parent]["next"].items():
+            failure = nodes[parent]["fail"]
+            while failure and char not in nodes[failure]["next"]:
+                failure = nodes[failure]["fail"]
+            failure = nodes[failure]["next"].get(char, 0)
+            nodes[child]["fail"] = failure
+            nodes[child]["output_link"] = failure if nodes[failure]["outputs"] else nodes[failure]["output_link"]
+            queue.append(child)
+    return nodes
+
+
+def _find_title_mentions(text: str, matcher: list[dict]):
+    """Yield title slugs found with regex-word-boundary semantics."""
+    text = text.lower()
+    state = 0
+    for index, char in enumerate(text):
+        while state and char not in matcher[state]["next"]:
+            state = matcher[state]["fail"]
+        state = matcher[state]["next"].get(char, 0)
+        output_state = state
+        while output_state:
+            for slug, phrase in matcher[output_state]["outputs"]:
+                start = index + 1 - len(phrase)
+                before_word = start > 0 and (text[start - 1].isalnum() or text[start - 1] == "_")
+                after_word = index + 1 < len(text) and (text[index + 1].isalnum() or text[index + 1] == "_")
+                if (phrase[0].isalnum() or phrase[0] == "_") == before_word:
+                    continue
+                if (phrase[-1].isalnum() or phrase[-1] == "_") == after_word:
+                    continue
+                yield slug
+            output_state = matcher[output_state]["output_link"]
 
 
 class _CliqueComplexTooLarge(Exception):
@@ -109,6 +163,7 @@ def _build_graph_uncached(wiki: str) -> dict:
 
     wiki_pages = get_all_wiki_pages(wiki)
     wiki_slugs = {page["slug"]: page["title"] for page in wiki_pages}
+    title_matcher = _build_title_matcher(wiki_pages)
     root = wiki_path(wiki)
 
     for page in wiki_pages:
@@ -191,19 +246,18 @@ def _build_graph_uncached(wiki: str) -> dict:
                 # Erwaehnt eine Seite den exakten Titel einer anderen Seite im Fließtext?
                 # Auf die ersten 25.000 Zeichen begrenzt, damit große Volltext-Wikis schnell bleiben.
                 body_lower = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)[:25000].lower()
-                for target_slug, target_title in wiki_slugs.items():
+                for target_slug in _find_title_mentions(body_lower, title_matcher):
                     if target_slug == slug or target_slug in seen:
                         continue
-                    t_clean = (target_title or "").strip().lower()
-                    if len(t_clean) >= 5 and t_clean in body_lower and re.search(rf"\b{re.escape(t_clean)}\b", body_lower):
-                        seen.add(target_slug)
-                        edges.append({
-                            "from": slug,
-                            "to": target_slug,
-                            "relation": "entity",
-                            "latent": True,
-                            "title": f"Erwaehnt Konzept: {target_title}",
-                        })
+                    target_title = wiki_slugs[target_slug]
+                    seen.add(target_slug)
+                    edges.append({
+                        "from": slug,
+                        "to": target_slug,
+                        "relation": "entity",
+                        "latent": True,
+                        "title": f"Erwaehnt Konzept: {target_title}",
+                    })
             except Exception:
                 pass
 
@@ -226,13 +280,22 @@ def _build_graph_uncached(wiki: str) -> dict:
     existing_edges = {(e["from"], e["to"]) for e in edges}
     existing_edges.update({(e["to"], e["from"]) for e in edges})
 
-    for i in range(len(wiki_pages)):
-        for j in range(i + 1, len(wiki_pages)):
-            slug1 = wiki_pages[i]["slug"]
-            slug2 = wiki_pages[j]["slug"]
-            tags1 = page_tags.get(slug1, [])
-            tags2 = page_tags.get(slug2, [])
-            shared_tags = set(tags1).intersection(tags2)
+    tag_pages: dict[str, list[str]] = {}
+    for slug, tags in page_tags.items():
+        for tag in tags:
+            tag_pages.setdefault(tag, []).append(slug)
+    page_order = {page["slug"]: index for index, page in enumerate(wiki_pages)}
+    page_tag_sets = {slug: set(tags) for slug, tags in page_tags.items()}
+
+    for page in wiki_pages:
+        slug1 = page["slug"]
+        candidates: set[str] = set()
+        for tag in page_tags.get(slug1, ()):
+            candidates.update(tag_pages[tag])
+        for slug2 in sorted(candidates, key=page_order.__getitem__):
+            if page_order[slug2] <= page_order[slug1]:
+                continue
+            shared_tags = page_tag_sets[slug1].intersection(page_tag_sets[slug2])
             if shared_tags and (slug1, slug2) not in existing_edges and (slug2, slug1) not in existing_edges:
                 edges.append({
                     "from": slug1,

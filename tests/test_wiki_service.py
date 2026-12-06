@@ -28,6 +28,26 @@ class TestChunkContent:
         assert chunk_content("long enough", "Small limit", max_chars=0)
 
 
+def test_index_summary_uses_article_text_instead_of_import_placeholder():
+    from services.wiki import _is_import_boilerplate, _markdown_summary
+
+    content = """---
+type: Reference
+description: Ingested source from imported-file.md
+---
+# Section 1
+
+The HTML parser constructs a document tree from the input token stream.
+
+## Details
+More text.
+"""
+    assert _is_import_boilerplate("Ingested source from imported-file.md")
+    assert _markdown_summary(content, "Fallback") == (
+        "The HTML parser constructs a document tree from the input token stream."
+    )
+
+
 class TestSlugifyPath:
     """Tests für slugify_path()."""
 

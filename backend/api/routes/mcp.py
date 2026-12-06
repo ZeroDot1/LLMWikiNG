@@ -623,6 +623,7 @@ okf_version: "0.2"
         agent_name: str = "MCP-Agent",
         force: bool = False,
         sources: list[dict] | None = None,
+        usage_window: dict | None = None,
         generated_by: str = "",
         status: str = "stable",
         verified: list[dict] | dict | None = None,
@@ -706,6 +707,8 @@ okf_version: "0.2"
         )
         if sources:
             metadata["sources"] = sources
+        if usage_window is not None:
+            metadata["usage_window"] = usage_window
         if verified:
             metadata["verified"] = verified
         if stale_after:
@@ -1196,7 +1199,7 @@ okf_version: "0.2"
             indexer = MatrixIndexer()
             await indexer.start()
             try:
-                indexer.index_document(
+                await indexer.index_document_async(
                     wiki_id=target_wiki,
                     doc_id=doc_id,
                     title=title,

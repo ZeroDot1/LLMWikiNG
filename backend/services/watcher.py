@@ -32,7 +32,7 @@ log = logging.getLogger("llmwiking.watcher")
 SYSTEM_STEMS = {"index", "log", "ingestlater"}
 
 
-def _index_changed_file(
+async def _index_changed_file(
     wiki: str,
     changed_path: Path | None,
     matrix_indexer,
@@ -49,7 +49,7 @@ def _index_changed_file(
         if changed_path.stem in SYSTEM_STEMS:
             return
 
-        content = changed_path.read_text(encoding="utf-8", errors="replace")
+        content = await run_blocking(changed_path.read_text, encoding="utf-8", errors="replace")
         body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
         title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
         title = title_match.group(1).strip() if title_match else changed_path.stem.title()
@@ -62,7 +62,7 @@ def _index_changed_file(
 
             tags = ",".join(parse_tags_from_fm(fm.group(1)))
 
-        matrix_indexer.index_document(
+        await matrix_indexer.index_document_async(
             wiki_id=wiki,
             doc_id=doc_id,
             title=title,
@@ -121,7 +121,9 @@ class WikiChangeHandler(FileSystemEventHandler):
         try:
             rel = Path(event.src_path).relative_to(wiki_path(self.wiki))
             doc_id = str(rel.with_suffix("")).replace("\\", "/")
-            self.matrix_indexer.remove_document(self.wiki, doc_id)
+            asyncio.run_coroutine_threadsafe(
+                self.matrix_indexer.remove_document_async(self.wiki, doc_id), self.loop
+            )
         except Exception as e:
             log.warning("Watcher: Matrix-Remove für '%s' fehlgeschlagen: %s", event.src_path, e)
 
@@ -129,7 +131,7 @@ class WikiChangeHandler(FileSystemEventHandler):
         await asyncio.sleep(2.0)
         log.info("Watcher: change in wiki '%s' -> sync", self.wiki)
         if event_type in ("created", "modified"):
-            await run_blocking(_index_changed_file, self.wiki, changed_path, self.matrix_indexer)
+            await _index_changed_file(self.wiki, changed_path, self.matrix_indexer)
         max_retries = 3
         for attempt in range(1, max_retries + 1):
             try:

@@ -91,7 +91,7 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
     tag_list = [normalize_tag(t) for t in extract_tags(content)]
     md_path = str(md_file.relative_to(WIKIS_ROOT / wiki_id)).replace("\\", "/")
     doc_id = md_path[:-3] if md_path.endswith(".md") else md_path
-    indexer.index_document(
+    await indexer.index_document_async(
         wiki_id=wiki_id,
         doc_id=doc_id,
         title=title,
@@ -244,7 +244,7 @@ async def matrix_ingest(
     indexer = _get_indexer(request)
     if not payload.doc_id:
         raise HTTPException(status_code=400, detail="doc_id ist erforderlich")
-    accepted = indexer.index_document(
+    accepted = await indexer.index_document_async(
         wiki_id=payload.wiki_id,
         doc_id=payload.doc_id,
         title=payload.title,
@@ -277,7 +277,7 @@ async def matrix_ingest_bulk(
     for payload in payloads:
         if not payload.doc_id:
             continue
-        if indexer.index_document(
+        if await indexer.index_document_async(
             wiki_id=payload.wiki_id,
             doc_id=payload.doc_id,
             title=payload.title,
@@ -304,7 +304,7 @@ async def matrix_delete_document(
     admin: dict = Depends(require_api_admin),
 ) -> dict:
     indexer = _get_indexer(request)
-    indexer.remove_document(wiki_id, doc_id)
+    await indexer.remove_document_async(wiki_id, doc_id)
     await _audit(
         "matrix_document_delete",
         f"Matrix-Dokument '{doc_id}' in Wiki '{wiki_id}' entfernt",
@@ -444,7 +444,7 @@ async def matrix_prune(
 
         removed, removed_rows = await run_blocking(_prune_registry)
         for wiki_id, doc_id in removed_rows:
-            indexer.remove_document(wiki_id, doc_id)
+            await indexer.remove_document_async(wiki_id, doc_id)
         if removed:
             await indexer._write_queue.join()
     except Exception as exc:

@@ -1221,7 +1221,7 @@ async def search_tags_autocomplete(request: Request):
     if not q:
         return JSONResponse({"tags": []})
 
-    all_tags = _list_tags(wiki) if wiki != "all" else []
+    all_tags = await run_blocking(_list_tags, wiki) if wiki != "all" else []
     matched = [t for t in all_tags if q in t["tag"].lower()]
     matched = matched[:limit]
 

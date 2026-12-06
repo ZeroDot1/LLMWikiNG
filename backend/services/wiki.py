@@ -377,10 +377,8 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
             except Exception:
                 pass
 
-        if not desc:
-            content_no_fm = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL).strip()
-            desc_match = re.search(r"^([^.]+\.)", content_no_fm.replace("#", "", 1).strip(), re.MULTILINE)
-            desc = desc_match.group(1)[:120] if desc_match else title
+        if not desc or _is_import_boilerplate(str(desc)):
+            desc = _markdown_summary(content, title)
 
         pages.append({
             "slug": slug,
@@ -393,6 +391,36 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
             "wiki": wiki,
         })
     return pages
+
+
+def _is_import_boilerplate(description: str) -> bool:
+    """Detect importer-generated metadata that is not useful to a reader."""
+    return bool(re.match(
+        r"\s*(?:ingested source from|imported source from|source file:|imported from:?)\b",
+        description,
+        re.IGNORECASE,
+    ))
+
+
+def _markdown_summary(content: str, fallback: str, limit: int = 200) -> str:
+    """Extract a readable first prose paragraph for indexes and navigation."""
+    body = re.sub(r"\A---\s*\n.*?\n---\s*", "", content, count=1, flags=re.DOTALL)
+    paragraphs = re.split(r"\n\s*\n", body)
+    for paragraph in paragraphs:
+        lines = [line.strip() for line in paragraph.splitlines() if line.strip()]
+        if not lines or any(line.startswith(("#", "```", "~~~", "|", "<")) for line in lines):
+            continue
+        text = " ".join(lines)
+        text = re.sub(r"!?(\[([^\]]*)\])\([^)]*\)", r"\2", text)
+        text = re.sub(r"[`*_~]", "", text)
+        text = re.sub(r"\s+", " ", text).strip(" >-\t")
+        if not text or _is_import_boilerplate(text):
+            continue
+        if len(text) > limit:
+            clipped = text[:limit].rsplit(" ", 1)[0].rstrip(".,;:")
+            return f"{clipped}…"
+        return text
+    return fallback
 
 
 def _yaml_minimal(text: str) -> dict:

@@ -28,3 +28,60 @@ def test_okf_v02_requires_runtime_for_attested_computation():
 
 def test_okf_v02_accepts_minimal_concept():
     assert validate_concept("---\ntype: Concept\n---\nKnowledge") == []
+
+
+def test_okf_v02_accepts_usage_provenance_and_computation_contract():
+    document = """---
+type: Attested Computation
+runtime: python
+parameters:
+  - name: count
+    type: integer
+    required: true
+executor:
+  resource: references/run.md
+  receipt: [result]
+attester:
+  resource: references/check.py
+sources:
+  - id: source-a
+    resource: https://example.com/data
+    author: process:collector
+    usage_count: 7
+    last_modified: 2026-12-01T10:00:00Z
+    usage_window: {from: 2026-12-01T00:00:00Z, to: 2026-12-05T00:00:00Z}
+usage_window:
+  from: 2026-12-01T00:00:00Z
+  to: 2026-12-05T00:00:00Z
+---
+# Computation
+"""
+    assert validate_concept(document) == []
+
+
+def test_okf_v02_rejects_malformed_optional_metadata():
+    document = """---
+type: Reference
+sources:
+  - resource: https://example.com
+    usage_count: -1
+usage_window: {from: 2026-12-05T00:00:00Z, to: 2026-12-01T00:00:00Z}
+---
+Knowledge
+"""
+    errors = " ".join(validate_concept(document))
+    assert "usage_count" in errors
+    assert "usage_window" in errors
+
+
+def test_okf_v02_rejects_timestamps_without_explicit_timezone():
+    document = """---
+type: Reference
+generated: {by: agent/test, at: '2026-12-01T10:00:00'}
+stale_after: '2026-12-02T00:00:00'
+---
+Knowledge
+"""
+    errors = " ".join(validate_concept(document))
+    assert "generated requires" in errors
+    assert "stale_after" in errors

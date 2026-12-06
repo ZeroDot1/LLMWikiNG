@@ -75,6 +75,7 @@ class MatrixIndexer:
     """Sequentieller Volltext-Indexer auf SQLite-Shards."""
 
     SHARDS = MATRIX_SHARDS
+    MAX_PENDING_JOBS = 64
 
     def __init__(
         self,
@@ -84,7 +85,9 @@ class MatrixIndexer:
         self.data_root = Path(data_root or MATRIX_DATA_ROOT)
         self.wiki_root = Path(wiki_root or WIKIS_ROOT)
         self.shards = int(getattr(self, "SHARDS", 0) or MATRIX_SHARDS)
-        self._write_queue: asyncio.Queue = asyncio.Queue(maxsize=0)
+        # Bound queued document bodies. An unlimited queue let bulk syncs retain
+        # the entire wiki in RAM while SQLite drained jobs one at a time.
+        self._write_queue: asyncio.Queue = asyncio.Queue(maxsize=self.MAX_PENDING_JOBS)
         self._worker_task: asyncio.Task | None = None
         self._running = False
         self._stats: dict = {"indexed": 0, "errors": 0, "queue_peak": 0}
@@ -104,21 +107,23 @@ class MatrixIndexer:
         if not self._running:
             return
         self._running = False
-        await self._write_queue.put(None)
-        if self._worker_task:
-            try:
+        try:
+            await asyncio.wait_for(self._write_queue.put(None), timeout=30)
+            if self._worker_task:
                 await asyncio.wait_for(self._worker_task, timeout=30)
-            except asyncio.TimeoutError:
-                log.warning(
-                    "MatrixIndexer.stop: Worker-Timeout (30s) – Task wird abgebrochen"
-                )
+        except asyncio.TimeoutError:
+            log.warning(
+                "MatrixIndexer.stop: queue/worker timeout (30s) – worker task will be cancelled"
+            )
+            if self._worker_task:
                 self._worker_task.cancel()
                 try:
                     await self._worker_task
-                except asyncio.CancelledError, Exception:
+                except (asyncio.CancelledError, Exception):
                     pass
-            except Exception:
-                log.exception("MatrixIndexer.stop: Worker räumt nicht auf")
+        except Exception:
+            log.exception("MatrixIndexer.stop: Worker räumt nicht auf")
+        finally:
             self._worker_task = None
 
     # ──────────────────────────────────────────────────────── Öffentliche API
@@ -135,30 +140,55 @@ class MatrixIndexer:
         """Reiht ein Dokument zur Indexierung ein. Retourniert True, wenn angenommen."""
         if not self._running or not doc_id:
             return False
-        self._write_queue.put_nowait(
-            {
-                "_action": "index",
-                "wiki_id": wiki_id,
-                "doc_id": doc_id,
-                "title": title,
-                "content": content,
-                "tags": tags,
-                "md_path": md_path,
-                "doc_type": doc_type,
-            }
-        )
+        try:
+            self._write_queue.put_nowait(self._index_job(
+                wiki_id, doc_id, title, content, tags, md_path, doc_type
+            ))
+        except asyncio.QueueFull:
+            return False
         self._stats["queue_peak"] = max(
             self._stats["queue_peak"], self._write_queue.qsize()
         )
+        return True
+
+    @staticmethod
+    def _index_job(wiki_id, doc_id, title, content, tags, md_path, doc_type):
+        return {
+            "_action": "index", "wiki_id": wiki_id, "doc_id": doc_id,
+            "title": title, "content": content, "tags": tags,
+            "md_path": md_path, "doc_type": doc_type,
+        }
+
+    async def index_document_async(
+        self, wiki_id: str, doc_id: str, title: str, content: str,
+        tags: str = "", md_path: str = "", doc_type: str = "concept",
+    ) -> bool:
+        """Enqueue with backpressure instead of rejecting a busy indexer."""
+        if not self._running or not doc_id:
+            return False
+        await self._write_queue.put(
+            self._index_job(wiki_id, doc_id, title, content, tags, md_path, doc_type)
+        )
+        self._stats["queue_peak"] = max(self._stats["queue_peak"], self._write_queue.qsize())
         return True
 
     def remove_document(self, wiki_id: str, doc_id: str) -> bool:
         """Reiht das Entfernen eines Dokuments ein."""
         if not self._running or not doc_id:
             return False
-        self._write_queue.put_nowait(
-            {"_action": "delete", "wiki_id": wiki_id, "doc_id": doc_id}
-        )
+        try:
+            self._write_queue.put_nowait(
+                {"_action": "delete", "wiki_id": wiki_id, "doc_id": doc_id}
+            )
+        except asyncio.QueueFull:
+            return False
+        return True
+
+    async def remove_document_async(self, wiki_id: str, doc_id: str) -> bool:
+        """Enqueue a delete with backpressure."""
+        if not self._running or not doc_id:
+            return False
+        await self._write_queue.put({"_action": "delete", "wiki_id": wiki_id, "doc_id": doc_id})
         return True
 
     def get_stats(self) -> dict:

@@ -18,6 +18,27 @@ async def test_run_blocking_keeps_event_loop_responsive():
 
 
 @pytest.mark.asyncio
+async def test_tag_autocomplete_offloads_tag_index_scan(monkeypatch):
+    import time as time_module
+    from starlette.requests import Request
+    import services.tags as tags
+    from api.routes.pages import search_tags_autocomplete
+
+    def slow_tag_scan(_wiki):
+        time_module.sleep(0.1)
+        return [{"tag": "python", "count": 1, "pages": []}]
+
+    monkeypatch.setattr(tags, "list_all_tags", slow_tag_scan)
+    request = Request({"type": "http", "query_string": b"q=py", "headers": []})
+    task = asyncio.create_task(search_tags_autocomplete(request))
+    await asyncio.sleep(0.01)
+
+    assert not task.done(), "tag-index filesystem work blocked the event loop"
+    response = await task
+    assert response.status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_matrix_query_semaphore_bounds_concurrent_work():
     from services.matrix_searcher import _global_query_semaphore
 
@@ -38,6 +59,29 @@ async def test_matrix_query_semaphore_bounds_concurrent_work():
     await asyncio.gather(*(query() for _ in range(80)))
     assert peak <= 32
     assert peak > 1
+
+
+@pytest.mark.asyncio
+async def test_matrix_index_queue_is_bounded_and_async_producers_wait():
+    from services.matrix_indexer import MatrixIndexer
+
+    indexer = MatrixIndexer(data_root="/tmp/llmwiking-bounded-queue-test")
+    indexer._running = True
+    for number in range(indexer.MAX_PENDING_JOBS):
+        assert indexer.index_document("bench", str(number), "title", "content")
+
+    assert indexer._write_queue.qsize() == indexer.MAX_PENDING_JOBS
+    assert indexer.index_document("bench", "overflow", "title", "content") is False
+
+    pending = asyncio.create_task(
+        indexer.index_document_async("bench", "async", "title", "content")
+    )
+    await asyncio.sleep(0)
+    assert not pending.done()
+    indexer._write_queue.get_nowait()
+    indexer._write_queue.task_done()
+    assert await pending is True
+    assert indexer._write_queue.qsize() == indexer.MAX_PENDING_JOBS
 
 
 @pytest.mark.asyncio

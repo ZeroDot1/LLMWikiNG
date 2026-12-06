@@ -137,3 +137,25 @@ def test_is_sync_needed_ignores_history_and_nested_paths_after_sync(tmp_project:
     assert res["index"] is True
     assert is_sync_needed("main") is False
     assert is_sync_needed("all") is False
+
+
+def test_okf_log_keeps_newest_date_first(tmp_project, monkeypatch):
+    from datetime import UTC, datetime as DateTime
+    import services.sync as sync
+
+    class FixedDateTime(DateTime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 6, tzinfo=UTC)
+
+    monkeypatch.setattr(sync, "datetime", FixedDateTime)
+    log_path = tmp_project / "wikis" / "main" / "log.md"
+    log_path.write_text(
+        '---\nokf_version: "0.2"\n---\n# Wiki activity log\n\n'
+        "## 2026-12-05\n* **Update**: Older entry\n",
+        encoding="utf-8",
+    )
+
+    sync.append_okf_log("create", "New entry", wiki="main")
+    content = log_path.read_text(encoding="utf-8")
+    assert content.index("## 2026-12-06") < content.index("## 2026-12-05")

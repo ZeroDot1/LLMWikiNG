@@ -322,8 +322,6 @@ def regenerate_index(wiki: str = "main") -> bool:
         "> Automatisch gepflegtes Inhaltsverzeichnis.",
         f"> Aktualisiert am {datetime.now(UTC).strftime('%Y-%m-%d')}",
         "",
-        "## Inhaltsverzeichnis",
-        "",
     ]
 
     pages_by_type: dict[str, list[dict]] = {}
@@ -331,11 +329,38 @@ def regenerate_index(wiki: str = "main") -> bool:
         ptype = p["type"].title()
         pages_by_type.setdefault(ptype, []).append(p)
 
-    for ptype, type_pages in sorted(pages_by_type.items()):
-        lines.append(f"### {ptype}")
+    start_pages = [
+        page for page in pages
+        if any(word in page["title"].casefold() for word in ("overview", "source", "introduction", "getting started"))
+    ]
+    if start_pages:
+        lines += ["## Start here", ""]
+        for page in start_pages[:8]:
+            lines.append(f"* [{page['title']}](./{page['slug']}.md) — {page['desc']}")
         lines.append("")
-        for p in type_pages:
-            lines.append(f"* [{p['title']}](./{p['slug']}.md) - {p['desc']}")
+
+    lines += [
+        "## Browse the pages",
+        "",
+        f"This wiki contains **{len(pages)} pages**. Use the wiki search for a topic or term, "
+        "or browse the sections below.",
+        "",
+    ]
+
+    for ptype, type_pages in sorted(pages_by_type.items()):
+        lines.append(f"### {ptype} ({len(type_pages)})")
+        lines.append("")
+        if len(type_pages) > 24:
+            for start in range(0, len(type_pages), 24):
+                end = min(start + 24, len(type_pages))
+                lines.append(f"#### Pages {start + 1}–{end}")
+                lines.append("")
+                for p in type_pages[start:end]:
+                    lines.append(f"* [{p['title']}](./{p['slug']}.md) — {p['desc']}")
+                lines.append("")
+        else:
+            for p in type_pages:
+                lines.append(f"* [{p['title']}](./{p['slug']}.md) — {p['desc']}")
         lines.append("")
 
     if not pages:
@@ -413,16 +438,16 @@ def _matrix_registry_rows(wiki: str, registry_path: Path) -> list[tuple[str, str
         conn.close()
 
 
-def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> bool:
-    """Extrahiert und indexiert eine Markdown-Datei in den Matrix-Index."""
+def _read_matrix_index_document(wiki: str, md_file: Path) -> dict | None:
+    """Read and parse one Markdown document for Matrix indexing."""
     try:
         rel = md_file.relative_to(wiki_path(wiki))
         if rel.parts and rel.parts[0].startswith("."):
-            return False
+            return None
         if md_file.suffix.lower() != ".md":
-            return False
+            return None
         if md_file.stem in SYSTEM_STEMS:
-            return False
+            return None
 
         content = md_file.read_text(encoding="utf-8", errors="replace")
         body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
@@ -439,18 +464,19 @@ def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> bool:
 
             tags = ",".join(parse_tags_from_fm(fm.group(1)))
 
-        matrix_indexer.index_document(
-            wiki_id=wiki,
-            doc_id=doc_id,
-            title=title,
-            content=content,
-            tags=tags,
-            md_path=md_path,
-        )
-        return True
+        return {"wiki_id": wiki, "doc_id": doc_id, "title": title,
+                "content": content, "tags": tags, "md_path": md_path}
     except Exception as e:
         log.warning("Matrix-Delta-Sync: Index für '%s' fehlgeschlagen: %s", md_file, e)
+        return None
+
+
+async def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> bool:
+    """Read a file off-loop, then enqueue it without unbounded buffering."""
+    document = await run_blocking(_read_matrix_index_document, wiki, md_file)
+    if document is None:
         return False
+    return await matrix_indexer.index_document_async(**document)
 
 
 async def do_matrix_sync_async(
@@ -502,11 +528,11 @@ async def do_matrix_sync_async(
                 if md_file.stem in SYSTEM_STEMS:
                     continue
                 current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
-                await run_blocking(_matrix_index_md_file, matrix_indexer, wiki, md_file)
+                await _matrix_index_md_file(matrix_indexer, wiki, md_file)
             registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
             for doc_id, _md_path in registry:
                 if doc_id not in current_ids:
-                    matrix_indexer.remove_document(wiki, doc_id)
+                    await matrix_indexer.remove_document_async(wiki, doc_id)
         else:
             added, changed, removed = await run_blocking(_get_changed_files, wiki)
             if added:
@@ -522,13 +548,13 @@ async def do_matrix_sync_async(
                 if root.exists():
                     target_file = root / rel_name
                     if target_file.is_file():
-                        await run_blocking(_matrix_index_md_file, matrix_indexer, wiki, target_file)
+                        await _matrix_index_md_file(matrix_indexer, wiki, target_file)
 
             if removed and root.exists():
                 registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
                 for doc_id, md_path in registry:
                     if md_path in removed or Path(md_path).name in removed:
-                        matrix_indexer.remove_document(wiki, doc_id)
+                        await matrix_indexer.remove_document_async(wiki, doc_id)
 
 
         await matrix_indexer._write_queue.join()
@@ -679,7 +705,18 @@ def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main
             eol = len(content)
         new_content = content[:eol] + f"\n{log_entry}" + content[eol:]
     else:
-        new_content = content.rstrip() + f"\n\n{header}\n{log_entry}\n"
+        # OKF log dates are newest first. Insert a new day immediately after
+        # the log title instead of appending it after older history.
+        title_match = re.search(r"(?m)^# .+\n", content)
+        if title_match:
+            insert_at = title_match.end()
+            new_content = (
+                content[:insert_at].rstrip()
+                + f"\n\n{header}\n{log_entry}\n\n"
+                + content[insert_at:].lstrip("\n")
+            )
+        else:
+            new_content = content.rstrip() + f"\n\n{header}\n{log_entry}\n"
 
     log_path.write_text(new_content, encoding="utf-8")
 

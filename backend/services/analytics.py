@@ -15,13 +15,14 @@ from services.wiki import get_all_wiki_pages, extract_links_from_content
 
 
 def get_wiki_analytics(wiki: str = "main") -> dict:
-    wiki_pages = get_all_wiki_pages(wiki)
     root = wiki_path(wiki)
     cache = get_cache()
     cache_key = f"analytics:{wiki}"
     cached = cache.get(cache_key, root)
     if cached is not None:
         return cached
+
+    wiki_pages = get_all_wiki_pages(wiki)
 
     inbound_links = {page["slug"]: 0 for page in wiki_pages}
     outbound_count = {page["slug"]: 0 for page in wiki_pages}

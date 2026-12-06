@@ -9,6 +9,23 @@ import pytest
 class TestGetWikiAnalytics:
     """Tests für get_wiki_analytics()."""
 
+    def test_cached_analytics_skips_page_catalog_lookup(self, tmp_project, monkeypatch):
+        from services import analytics
+        from services.cache import WikiCache
+        from services.wiki import wiki_path
+
+        cache = WikiCache()
+        expected = {"page_count": 17}
+        cache.set("analytics:main", expected, wiki_path("main"))
+        monkeypatch.setattr(analytics, "get_cache", lambda: cache)
+        monkeypatch.setattr(
+            analytics,
+            "get_all_wiki_pages",
+            lambda _wiki: (_ for _ in ()).throw(AssertionError("catalog should stay untouched on a cache hit")),
+        )
+
+        assert analytics.get_wiki_analytics("main") == expected
+
     def test_returns_all_keys(self, wiki_with_pages):
         from services.analytics import get_wiki_analytics
         result = get_wiki_analytics("main")

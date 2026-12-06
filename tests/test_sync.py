@@ -268,6 +268,26 @@ def test_tag_sync_does_not_modify_external_symlink(tmp_project, tmp_path, monkey
     assert outside.read_text(encoding="utf-8") == original
 
 
+def test_tag_sync_persists_tag_index_from_the_same_page_scan(tmp_project):
+    from services.tags import build_tag_index
+    from services.sync import sync_tags_for_wiki
+    from services.wiki import wiki_path
+
+    root = wiki_path("main")
+    (root / "tagged.md").write_text(
+        "---\ntype: Concept\ntitle: Tagged page\ntags: [alpha]\n---\n# Tagged\n\n#beta\n",
+        encoding="utf-8",
+    )
+    (root / "plain.md").write_text("# Plain markdown\nNot a concept.\n", encoding="utf-8")
+
+    assert sync_tags_for_wiki("main") == 0
+    index = build_tag_index("main")
+
+    assert {page["slug"] for page in index["alpha"]} == {"tagged"}
+    assert {page["slug"] for page in index["beta"]} == {"tagged"}
+    assert all("plain" not in {page["slug"] for page in pages} for pages in index.values())
+
+
 def test_tagged_content_is_indexed_after_tag_sync(tmp_project, monkeypatch):
     """The sync invokes tag generation before the Matrix indexing phase."""
     import asyncio

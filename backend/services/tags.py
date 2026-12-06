@@ -230,6 +230,18 @@ def _save_tag_store(store: dict[str, dict[str, list[dict]]]) -> None:
         log.warning("Konnte data/tags.json nicht schreiben: %s", e)
 
 
+def replace_tag_index(wiki: str, index: dict[str, list[dict]]) -> None:
+    """Persist and cache an index built by a caller that already scanned pages."""
+    root = wiki_path(wiki)
+    cache = get_cache()
+    cache.invalidate(f"tags:{wiki}")
+    cache.invalidate(f"pages:{wiki}")
+    store = _load_tag_store()
+    store[wiki] = index
+    _save_tag_store(store)
+    cache.set(f"tags:{wiki}", index, root)
+
+
 def invalidate_tag_store(wiki: str) -> None:
     """Entfernt veraltete Tag-Eintraege eines Wikis aus data/tags.json."""
     store = _load_tag_store()

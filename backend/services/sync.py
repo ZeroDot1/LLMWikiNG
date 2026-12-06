@@ -439,7 +439,7 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
     from services.tags import (
         extract_tags,
         auto_generate_tags_for_content,
-        build_tag_index,
+        replace_tag_index,
     )
     from services.editor import ensure_okf_frontmatter
     from services.okf import _frontmatter
@@ -450,6 +450,7 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
 
     updated_count = 0
     known_tags: set[str] = set()
+    tag_index: dict[str, list[dict]] = {}
     for f in root.rglob("*.md"):
         if not is_safe_bundle_file(f, root):
             continue
@@ -464,10 +465,9 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
             if not isinstance(concept_type, str) or not concept_type.strip():
                 continue
             tags = extract_tags(content)
-            known_tags.update(tags)
+            title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
+            title = str(metadata.get("title") or (title_match.group(1) if title_match else f.stem))
             if not tags:
-                title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
-                title = title_match.group(1) if title_match else f.stem
                 new_tags = auto_generate_tags_for_content(
                     content,
                     title=title,
@@ -477,12 +477,24 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
                 if new_tags:
                     new_content = ensure_okf_frontmatter(content, title=title, tags=new_tags, updated_by="sync")
                     f.write_text(new_content, encoding="utf-8")
-                    known_tags.update(new_tags)
+                    tags = extract_tags(new_content)
                     updated_count += 1
+            known_tags.update(tags)
+            slug = str(f.relative_to(root).with_suffix("")).lower().replace("\\", "/")
+            slug = slug.replace(" ", "-").replace("_", "-")
+            page = {
+                "slug": slug,
+                "title": title,
+                "type": concept_type.strip().lower(),
+            }
+            for tag in tags:
+                tag_index.setdefault(tag, []).append(page)
         except Exception as e:
             log.warning("Fehler beim Auto-Tagging der Datei %s: %s", f.name, e)
 
-    build_tag_index(wiki, force_rebuild=True)
+    replace_tag_index(wiki, tag_index)
+    if updated_count:
+        invalidate_wiki_stats(wiki)
     return updated_count
 
 def _get_pages_count(wiki: str) -> int:

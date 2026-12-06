@@ -9,6 +9,8 @@ den globalen Template-Context bereit, der jedem Render-Call mitgegeben wird
 """
 
 from datetime import datetime
+import threading
+import time
 from urllib.parse import quote
 
 from fastapi import Request
@@ -28,12 +30,32 @@ from core.config import (
     Translator,
     list_wikis,
 )
-from services.wiki import get_all_wiki_pages
 from services.sync import is_sync_needed
 from api.deps import get_current_user
 
 
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates"))
+_SYNC_BADGE_TTL_SECONDS = 2.0
+_sync_badge_cache: dict[str, tuple[float, bool]] = {}
+_sync_badge_lock = threading.Lock()
+
+
+def _cached_sync_needed(wiki: str) -> bool:
+    """Avoid repeating a full sync-delta scan during rapid page navigation."""
+    now = time.monotonic()
+    with _sync_badge_lock:
+        cached = _sync_badge_cache.get(wiki)
+        if cached and now - cached[0] < _SYNC_BADGE_TTL_SECONDS:
+            return cached[1]
+    needed = is_sync_needed(wiki)
+    with _sync_badge_lock:
+        _sync_badge_cache[wiki] = (now, needed)
+        if len(_sync_badge_cache) > 256:
+            expired_before = now - _SYNC_BADGE_TTL_SECONDS
+            for key, entry in tuple(_sync_badge_cache.items()):
+                if entry[0] < expired_before:
+                    _sync_badge_cache.pop(key, None)
+    return needed
 
 
 def abort(status_code: int, detail: str = "") -> None:
@@ -76,20 +98,16 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         wikis = list_wikis()
         is_all = wiki in ("all", "__all__")
         if is_all:
-            aggregated_pages: list[dict] = []
-            for w in wikis:
-                w_slug = w["slug"]
-                for p in get_all_wiki_pages(w_slug):
-                    item = dict(p)
-                    item["wiki"] = w_slug
-                    aggregated_pages.append(item)
-            all_pages = aggregated_pages
+            # The wiki index and search are the page-navigation surfaces.
+            # Re-rendering every page as a sidebar link makes each response
+            # grow linearly with the corpus (multi-megabyte HTML at scale).
+            all_pages = []
             wiki_exists = True
-            sync_needed = any(is_sync_needed(w["slug"]) for w in wikis)
+            sync_needed = any(_cached_sync_needed(w["slug"]) for w in wikis)
         else:
-            all_pages = get_all_wiki_pages(wiki)
+            all_pages = []
             wiki_exists = wiki_path(wiki, create=False).exists()
-            sync_needed = is_sync_needed(wiki)
+            sync_needed = _cached_sync_needed(wiki)
     else:
         # Public auth pages must not enumerate or expose private wiki metadata.
         is_all = False

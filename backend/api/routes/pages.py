@@ -7,6 +7,7 @@ Multi-Wiki-fähig, unter BASE_PATH gemountet und durch require_login geschützt.
 """
 
 import asyncio
+import heapq
 
 from services.async_utils import run_blocking
 import os
@@ -120,7 +121,8 @@ def dashboard(request: Request):
     default = _default_wiki()
 
     wiki_stats = []
-    recent_pages = []
+    recent_page_heap = []
+    page_order = 0
     total_pages = total_words = 0
     global_counts = get_global_storage_counts()
     total_raw = global_counts["raw_count"]
@@ -142,23 +144,34 @@ def dashboard(request: Request):
             p_slug = p.get("slug", "")
             if not p_slug or p_slug in ("index", "log", "ingestlater"):
                 continue
-            fp = w_root / f"{p_slug}.md"
-            try:
-                mtime = fp.stat().st_mtime if fp.exists() else 0.0
-            except OSError:
-                mtime = 0.0
-            recent_pages.append({
+            mtime = p.get("mtime")
+            if not isinstance(mtime, (int, float)):
+                fp = w_root / f"{p_slug}.md"
+                try:
+                    mtime = fp.stat().st_mtime if fp.exists() else 0.0
+                except OSError:
+                    mtime = 0.0
+            if not mtime:
+                page_order += 1
+                continue
+            recent_page = {
                 "wiki": slug,
                 "wiki_name": w["name"],
                 "slug": p_slug,
                 "title": p.get("title") or p_slug,
                 "type": p.get("type") or "Concept",
                 "mtime": mtime,
-                "updated": datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M") if mtime else "",
-            })
+            }
+            entry = (mtime, page_order, recent_page)
+            if len(recent_page_heap) < 6:
+                heapq.heappush(recent_page_heap, entry)
+            elif entry[:2] > recent_page_heap[0][:2]:
+                heapq.heapreplace(recent_page_heap, entry)
+            page_order += 1
 
-    recent_pages.sort(key=lambda x: x["mtime"], reverse=True)
-    recent_pages = recent_pages[:6]
+    recent_pages = [entry[2] for entry in sorted(recent_page_heap, reverse=True)]
+    for page in recent_pages:
+        page["updated"] = datetime.fromtimestamp(page["mtime"]).strftime("%Y-%m-%d %H:%M")
 
     try:
         pending_count = len(get_pending_files())

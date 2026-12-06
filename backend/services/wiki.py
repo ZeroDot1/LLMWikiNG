@@ -386,6 +386,10 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
         slug = str(rel_path.with_suffix("")).lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
 
         content = f.read_text(encoding="utf-8", errors="replace")
+        try:
+            mtime = f.stat().st_mtime
+        except OSError:
+            mtime = 0.0
         title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
         title = title_match.group(1) if title_match else f.stem.replace("-", " ").title()
 
@@ -415,6 +419,7 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
             "path": str(f.relative_to(PROJECT_ROOT)),
             "type": page_type,
             "wiki": wiki,
+            "mtime": mtime,
         })
     return pages
 

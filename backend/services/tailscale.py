@@ -51,6 +51,20 @@ DEFAULTS: dict[str, Any] = {
 }
 
 
+def _create_auth_key_file(key: str) -> str:
+    """Write a Tailscale key to a restricted temporary file."""
+    key_fd, key_file_path = tempfile.mkstemp(prefix=".ts_key_", dir="/tmp")
+    try:
+        with os.fdopen(key_fd, "w", encoding="utf-8") as key_file:
+            key_file.write(key.strip())
+        os.chmod(key_file_path, 0o600)
+    except Exception:
+        with suppress(OSError):
+            Path(key_file_path).unlink(missing_ok=True)
+        raise
+    return key_file_path
+
+
 def get_proxy_target(cfg: dict[str, Any]) -> str:
     """Returns the configured proxy target URL or defaults to http://127.0.0.1:<app_port>."""
     target = (cfg.get("proxy_target") or "").strip()
@@ -264,13 +278,9 @@ async def up(cfg: dict[str, Any], raw_auth_key: str | None = None) -> dict[str, 
     if not key:
         return {"ok": False, "error": "No Auth key configured"}
 
-    # Pass Auth key securely via a temporary restricted file to prevent process list leakage (ps aux)
-    key_fd, key_file_path = tempfile.mkstemp(prefix=".ts_key_", dir="/tmp")
+    # Pass Auth key securely via a temporary restricted file to prevent process list leakage (ps aux).
+    key_file_path = await run_blocking(_create_auth_key_file, key)
     try:
-        with os.fdopen(key_fd, "w", encoding="utf-8") as f:
-            f.write(key.strip())
-        os.chmod(key_file_path, 0o600)
-
         cmd = [
             "tailscale", "up",
             f"--authkey=file:{key_file_path}",
@@ -289,7 +299,7 @@ async def up(cfg: dict[str, Any], raw_auth_key: str | None = None) -> dict[str, 
         return {"ok": code == 0, "stdout": out, "stderr": err, "code": code}
     finally:
         with suppress(OSError):
-            Path(key_file_path).unlink(missing_ok=True)
+            await run_blocking(Path(key_file_path).unlink, missing_ok=True)
 
 
 async def down() -> dict[str, Any]:

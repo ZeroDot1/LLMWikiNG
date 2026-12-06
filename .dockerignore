@@ -9,6 +9,8 @@
 .venv
 .venv/
 .env
+.agy.yaml
+ai.config.json
 __pycache__
 *.pyc
 *.pyo

@@ -96,7 +96,7 @@ class MatrixIndexer:
     # ──────────────────────────────────────────────────────────── Lebenszyklus
     async def start(self) -> None:
         """Öffnet das Datenverzeichnis und startet den Schreib-Worker."""
-        self.data_root.mkdir(parents=True, exist_ok=True)
+        await run_blocking(self.data_root.mkdir, parents=True, exist_ok=True)
         self._running = True
         self._worker_task = asyncio.create_task(self._write_worker())
         await run_blocking(self._init_registry)
@@ -317,7 +317,7 @@ class MatrixIndexer:
         content = job.get("content", "") or ""
         updated_at = _now()
 
-        shard.parent.mkdir(parents=True, exist_ok=True)
+        await run_blocking(shard.parent.mkdir, parents=True, exist_ok=True)
         async with aiosqlite.connect(str(shard), timeout=10) as conn:
             await self._configure_connection(conn)
             await conn.executescript(_SCHEMA_SQL)
@@ -371,7 +371,7 @@ class MatrixIndexer:
         wiki_id = job["wiki_id"]
         doc_id = job["doc_id"]
         shard = self._get_shard_path(wiki_id, doc_id)
-        if not shard.exists():
+        if not await run_blocking(shard.exists):
             await self._remove_registry(wiki_id, doc_id)
             return
 

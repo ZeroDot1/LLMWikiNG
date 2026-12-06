@@ -16,6 +16,18 @@ import pytest
 from pathlib import Path
 
 
+def test_page_suggestion_title_lookup_preserves_titles_and_unknown_slugs():
+    from api.routes.mcp import _page_titles_by_slug
+
+    titles = _page_titles_by_slug([
+        {"slug": "python", "title": "Python Language"},
+        {"slug": "rust", "title": "Rust Language"},
+    ])
+
+    assert titles.get("python") == "Python Language"
+    assert titles.get("missing", "missing") == "missing"
+
+
 # Hilfsfixtures
 
 

@@ -119,6 +119,11 @@ mcp_user_ctx: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
 )
 
 
+def _page_titles_by_slug(pages: list[dict]) -> dict[str, str]:
+    """Index page titles for bounded O(1) lookup in missing-page suggestions."""
+    return {page["slug"]: page["title"] for page in pages}
+
+
 def _check_tool_permission(tool_name: str) -> str | None:
     """Prueft ob das angegebene Tool fuer den aktuellen MCP-Key erlaubt ist.
 
@@ -572,10 +577,10 @@ Willkommen im Wiki **{name}**.
             
             lines = [f"Seite '{slug}' in Wiki '{wiki}' nicht gefunden."]
             if matches:
+                titles_by_slug = _page_titles_by_slug(all_pages)
                 lines.append("\nMeintest du vielleicht:")
                 for m in matches:
-                    p_info = next((p for p in all_pages if p["slug"] == m), None)
-                    title = p_info["title"] if p_info else m
+                    title = titles_by_slug.get(m, m)
                     lines.append(f"- **{title}** (Slug: `{m}`)")
             else:
                 lines.append("\nVerfuegbare Seiten:")

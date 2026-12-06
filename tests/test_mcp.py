@@ -413,11 +413,15 @@ class TestMcpToolsOkfWriteConcept:
             content="A readable concept body.",
             wiki="main",
             resource="https://example.com/dataset/42",
-            extra_fields={"custom_extension": {"owner": "team:research", "revision": 4}},
+            extra_fields={
+                "author": "team:research",
+                "custom_extension": {"owner": "team:research", "revision": 4},
+            },
         )
         assert "OKF v0.2 conformant: Yes" in result
         post = frontmatter.loads((mcp_wiki / "wikis" / "main" / "extended-okf.md").read_text(encoding="utf-8"))
         assert post["resource"] == "https://example.com/dataset/42"
+        assert post["author"] == "team:research"
         assert post["custom_extension"] == {"owner": "team:research", "revision": 4}
 
     def test_writes_to_nonexistent_wiki(self, mcp_wiki: Path):

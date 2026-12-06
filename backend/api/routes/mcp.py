@@ -727,15 +727,16 @@ Willkommen im Wiki **{name}**.
             metadata["executor"] = executor
         if attester is not None:
             metadata["attester"] = attester
-        post = frontmatter.Post(
-            content=content_body,
-            **metadata,
-            timestamp=now_iso,
-            updated=now_iso,
-            updated_by="mcp",
-            content_hash=_content_hash,
-            author=f"Agent ({agent_name})",
-        )
+        post = frontmatter.Post(content=content_body)
+        post.metadata.update(extra_fields or {})
+        post.metadata.update(metadata)
+        post.metadata.update({
+            "timestamp": now_iso,
+            "updated": now_iso,
+            "updated_by": "mcp",
+            "content_hash": _content_hash,
+        })
+        post.metadata.setdefault("author", f"Agent ({agent_name})")
         from services.editor import ensure_okf_frontmatter
         okf_content = ensure_okf_frontmatter(
             stamp_source_fingerprints(frontmatter.dumps(post)),

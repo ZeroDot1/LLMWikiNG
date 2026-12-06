@@ -304,6 +304,18 @@ class TestGetWikiStats:
         assert stats["page_count"] == 0
         assert stats["word_count"] == 0
 
+    def test_word_count_streaming_preserves_whitespace_tokenization(self, tmp_project):
+        from services.wiki import get_wiki_stats, wiki_path
+
+        root = wiki_path("main")
+        (root / "words.md").write_text("  alpha\tbeta\n\ngamma\r\ndelta  ", encoding="utf-8")
+        (root / "index.md").write_text("excluded system page", encoding="utf-8")
+
+        stats = get_wiki_stats("main")
+
+        assert stats["word_count"] == 4
+        assert stats["page_count"] == 1
+
     def test_raw_and_export_not_double_counted_across_wikis(self, tmp_project):
         import services.wiki as wiki_svc
         from services.wiki import get_wiki_stats, get_global_storage_counts, wiki_path

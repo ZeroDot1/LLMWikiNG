@@ -501,7 +501,10 @@ def get_wiki_stats(wiki: str = "main") -> dict:
             if any(p.startswith(".") for p in f.relative_to(root).parts):
                 continue
             page_count += 1
-            word_count += len(f.read_text(encoding="utf-8", errors="replace").split())
+            # Keep the same whitespace tokenization as str.split() without
+            # materializing the entire page and a second list of all words.
+            with f.open("r", encoding="utf-8", errors="replace") as stream:
+                word_count += sum(len(line.split()) for line in stream)
 
     wiki_raw_dir = RAW_DIR / wiki
     if wiki_raw_dir.exists():

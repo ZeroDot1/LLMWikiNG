@@ -99,6 +99,9 @@ def get_cache() -> WikiCache:
 
 def invalidate_wiki_cache(wiki: str) -> None:
     """Invalidate derived data immediately after a wiki mutation."""
+    from services.wiki import invalidate_wiki_storage_stats
+
+    invalidate_wiki_storage_stats(wiki)
     for namespace in ("pages", "graph", "tags", "analytics"):
         _cache.invalidate(f"{namespace}:{wiki}")
     _cache.invalidate("graph:__all__")

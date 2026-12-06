@@ -8,6 +8,8 @@ Portiert aus llmWiki.py. Alle Funktionen akzeptieren einen optionalen `wiki`-Nam
 """
 
 import asyncio
+import threading
+import time
 
 from services.async_utils import run_blocking
 import os
@@ -20,6 +22,22 @@ from core.config import WIKI_DIR, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, wiki_path
 from services.cache import get_cache
 
 SYSTEM_PAGES = ("index", "log", "ingestlater")
+_STATS_CACHE_TTL_SECONDS = 30.0
+_stats_cache_lock = threading.RLock()
+_stats_cache: dict[tuple[str, Path], tuple[float, dict[str, int]]] = {}
+_global_storage_cache: tuple[float, Path, int, Path, int, dict[str, int]] | None = None
+
+
+def invalidate_wiki_storage_stats(wiki: str | None = None) -> None:
+    """Invalidate cached page and storage counts after filesystem mutations."""
+    global _global_storage_cache
+    with _stats_cache_lock:
+        if wiki is None:
+            _stats_cache.clear()
+        else:
+            for key in [key for key in _stats_cache if key[0] == wiki]:
+                _stats_cache.pop(key, None)
+        _global_storage_cache = None
 
 CHUNK_THRESHOLD = 6000
 CHUNK_MIN = 2000
@@ -257,7 +275,7 @@ async def run_ingest_async(
         cmd += ["--title", safe_title]
     run_env = env if env is not None else os.environ.copy()
     run_env["PROJECT_ROOT"] = str(PROJECT_ROOT)
-    return await run_blocking(
+    result = await run_blocking(
         subprocess.run,
         cmd,
         capture_output=True,
@@ -266,36 +284,38 @@ async def run_ingest_async(
         cwd=str(PROJECT_ROOT),
         env=run_env,
     )
+    if result.returncode == 0:
+        invalidate_wiki_storage_stats()
+    return result
 
 
 async def run_sync_async(wiki: str, force: bool = False) -> dict:
-    """Führt den Sync asynchron aus, ohne den Event-Loop zu blockieren.
-
-    Prüft ob enable_matrix aktiv ist und nutzt dann bevorzugt `do_matrix_sync_async`.
-    """
+    """Run wiki synchronization without blocking the event loop."""
     from core.config import load_app_config
     from services.sync import do_matrix_sync_async, do_sync_async, get_runtime_matrix_indexer
 
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
+    result: dict
     if cfg.get("enable_matrix", True):
         shared_indexer = get_runtime_matrix_indexer()
         if shared_indexer is not None:
-            return await do_matrix_sync_async(wiki, force=force, matrix_indexer=shared_indexer)
-        try:
-            from services.matrix_indexer import MatrixIndexer
-            indexer = MatrixIndexer()
-            await indexer.start()
+            result = await do_matrix_sync_async(wiki, force=force, matrix_indexer=shared_indexer)
+        else:
             try:
-                return await do_matrix_sync_async(wiki, force=force, matrix_indexer=indexer)
-            finally:
-                # Indexer IMMER stoppen: Ein nicht gestoppter Worker-Task
-                # verbleibt pending und wird beim GC zerstört
-                # ('Task was destroyed but it is pending!').
-                await indexer.stop()
-        except Exception:
-            pass
+                from services.matrix_indexer import MatrixIndexer
+                indexer = MatrixIndexer()
+                await indexer.start()
+                try:
+                    result = await do_matrix_sync_async(wiki, force=force, matrix_indexer=indexer)
+                finally:
+                    await indexer.stop()
+            except Exception:
+                result = await do_sync_async(wiki, force=force)
+    else:
+        result = await do_sync_async(wiki, force=force)
 
-    return await do_sync_async(wiki, force=force)
+    invalidate_wiki_storage_stats(wiki)
+    return result
 
 
 
@@ -442,12 +462,19 @@ def _yaml_minimal(text: str) -> dict:
 
 def get_wiki_stats(wiki: str = "main") -> dict:
     """Ermittelt Wiki-Statistiken isoliert pro Wiki."""
+    root = wiki_path(wiki)
+    cache_key = (wiki, root.resolve())
+    now = time.monotonic()
+    with _stats_cache_lock:
+        cached = _stats_cache.get(cache_key)
+        if cached and now - cached[0] < _STATS_CACHE_TTL_SECONDS:
+            return dict(cached[1])
+
     page_count = 0
     word_count = 0
     raw_count = 0
     export_count = 0
 
-    root = wiki_path(wiki)
     if root.exists():
         for f in root.rglob("*.md"):
             if f.stem in SYSTEM_PAGES:
@@ -465,16 +492,36 @@ def get_wiki_stats(wiki: str = "main") -> dict:
     if wiki_export_dir.exists():
         export_count = sum(1 for _ in wiki_export_dir.rglob("*") if _.is_file() and not _.name.startswith("."))
 
-    return {
+    stats = {
         "page_count": page_count,
         "word_count": word_count,
         "raw_count": raw_count,
         "export_count": export_count,
     }
+    with _stats_cache_lock:
+        _stats_cache[cache_key] = (time.monotonic(), stats)
+    return dict(stats)
 
 
 def get_global_storage_counts() -> dict[str, int]:
     """Zählt alle eindeutigen Roh- und Exportdateien über alle Wikis hinweg (ohne Doppelzählung)."""
+    global _global_storage_cache
+    now = time.monotonic()
+    try:
+        raw_mtime = RAW_DIR.stat().st_mtime_ns
+    except OSError:
+        raw_mtime = -1
+    try:
+        export_mtime = EXPORT_DIR.stat().st_mtime_ns
+    except OSError:
+        export_mtime = -1
+    with _stats_cache_lock:
+        cached = _global_storage_cache
+        if (cached and now - cached[0] < _STATS_CACHE_TTL_SECONDS
+                and cached[1] == RAW_DIR and cached[2] == raw_mtime
+                and cached[3] == EXPORT_DIR and cached[4] == export_mtime):
+            return dict(cached[5])
+
     raw_count = (
         sum(1 for _ in RAW_DIR.rglob("*") if _.is_file() and not _.name.startswith("."))
         if RAW_DIR.exists()
@@ -485,7 +532,12 @@ def get_global_storage_counts() -> dict[str, int]:
         if EXPORT_DIR.exists()
         else 0
     )
-    return {"raw_count": raw_count, "export_count": export_count}
+    counts = {"raw_count": raw_count, "export_count": export_count}
+    with _stats_cache_lock:
+        _global_storage_cache = (
+            time.monotonic(), RAW_DIR, raw_mtime, EXPORT_DIR, export_mtime, counts
+        )
+    return dict(counts)
 
 
 def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:
@@ -615,6 +667,7 @@ def save_to_ingestlater(item_type: str, title: str, content: str, wiki: str = "m
             new_lines.append(f"{content}\n")
 
     file_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    invalidate_wiki_storage_stats(wiki)
     request_sync_background(wiki)
 
 

@@ -129,7 +129,10 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
         root = wiki_path(w, create=False)
         if root.exists():
             for page in get_all_wiki_pages(w):
-                f = PROJECT_ROOT / page["path"]
+                # Resolve against the wiki root used for this search. The
+                # page catalogue may belong to a configured or isolated
+                # project root different from this module's import-time root.
+                f = root / f"{page['slug']}.md"
                 if not f.is_file():
                     continue
                 try:

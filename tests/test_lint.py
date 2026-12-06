@@ -14,7 +14,8 @@ class TestRunLint:
         result = run_lint("main")
         expected_keys = {"orphans", "missing", "stale", "missing_raw",
                          "missing_type", "broken_links", "no_tags",
-                         "short_pages", "link_suggestions", "changed_sources", "issue_count"}
+                         "short_pages", "link_suggestions", "changed_sources",
+                         "link_suggestions_truncated", "okf_format_issues", "issue_count"}
         assert set(result.keys()) == expected_keys
 
     def test_finds_missing_pages(self, wiki_with_pages):
@@ -28,6 +29,28 @@ class TestRunLint:
         from services.lint import run_lint
         result = run_lint("main")
         assert result["issue_count"] == 0
+
+    def test_reserved_files_are_checked_against_okf_v02(self, tmp_project):
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "index.md").write_text(
+            '---\ntitle: Invalid root metadata\n---\n# Index\n', encoding="utf-8"
+        )
+        (wiki_root / "log.md").write_text(
+            '---\nokf_version: "0.2"\n---\n# Log\n', encoding="utf-8"
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert {item["slug"] for item in result["okf_format_issues"]} == {"index", "log"}
+
+    def test_missing_optional_tags_are_advisory(self, tmp_project):
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "minimal.md").write_text(
+            "---\ntype: Concept\n---\nA conformant minimal concept.", encoding="utf-8"
+        )
+        from services.lint import run_lint
+        result = run_lint("main")
+        assert result["issue_count"] == 0
+        assert [page["slug"] for page in result["no_tags"]] == ["minimal"]
 
     def test_nonexistent_wiki(self, tmp_project):
         from services.lint import run_lint

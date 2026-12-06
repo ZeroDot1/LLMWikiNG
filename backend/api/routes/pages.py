@@ -250,7 +250,7 @@ async def settings_wikis_create(request: Request):
         encoding="utf-8",
     )
     await run_blocking((root / "log.md").write_text,
-        f"---\nokf_version: \"0.2\"\n---\n# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
+        f"# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
         f"- **Create**: Wiki '{name}' angelegt\n",
         encoding="utf-8",
     )
@@ -371,7 +371,7 @@ async def wiki_new_create(request: Request):
             encoding="utf-8",
         )
         await run_blocking((root / "log.md").write_text,
-            f"---\nokf_version: \"0.2\"\n---\n# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
+            f"# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
             f"- **Create**: Wiki '{name}' angelegt\n",
             encoding="utf-8",
         )
@@ -1767,7 +1767,8 @@ def lint_dashboard(request: Request):
     else:
         res = {
             "orphans": [], "missing": [], "stale": [], "missing_raw": [],
-            "changed_sources": [], "missing_type": [], "broken_links": [], "no_tags": [], "short_pages": [], "link_suggestions": [], "issue_count": 0,
+            "changed_sources": [], "missing_type": [], "broken_links": [], "no_tags": [],
+            "okf_format_issues": [], "short_pages": [], "link_suggestions": [], "issue_count": 0,
         }
     return render(
         request, "lint.html",
@@ -1781,6 +1782,7 @@ def lint_dashboard(request: Request):
         missing_type=res.get("missing_type", []),
         broken_links=res.get("broken_links", []),
         no_tags=res.get("no_tags", []),
+        okf_format_issues=res.get("okf_format_issues", []),
         short_pages=res.get("short_pages", []),
         link_suggestions=res.get("link_suggestions", []),
         issue_count=res.get("issue_count", 0),
@@ -2553,9 +2555,6 @@ def clear_log(request: Request, admin: dict = Depends(require_admin)):
     today = date.today().isoformat()
     try:
         template = (
-            f"---\n"
-            f'okf_version: "0.2"\n'
-            f"---\n"
             f"# Wiki-Aktivitätslogbuch\n\n"
             f"## {today}\n"
             f"- **Clear**: Logbuch zurückgesetzt\n"

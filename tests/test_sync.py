@@ -91,12 +91,12 @@ class TestAppendOwfLog:
         content = log_path.read_text(encoding="utf-8")
         assert "Creation" in content
 
-    def test_has_frontmatter(self, tmp_project):
+    def test_reserved_log_has_no_frontmatter(self, tmp_project):
         from services.sync import append_okf_log
         append_okf_log("create", "Test", "", "main")
         log_path = tmp_project / "wikis" / "main" / "log.md"
         content = log_path.read_text(encoding="utf-8")
-        assert content.startswith("---")
+        assert not content.startswith("---")
 
 
 class TestSyncStatus:
@@ -158,4 +158,5 @@ def test_okf_log_keeps_newest_date_first(tmp_project, monkeypatch):
 
     sync.append_okf_log("create", "New entry", wiki="main")
     content = log_path.read_text(encoding="utf-8")
+    assert not content.startswith("---")
     assert content.index("## 2026-12-06") < content.index("## 2026-12-05")

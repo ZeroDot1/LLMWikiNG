@@ -383,10 +383,7 @@ okf_version: "0.2"
 Willkommen im Wiki **{name}**.
 """
             (root / "index.md").write_text(index_content, encoding="utf-8")
-            log_content = f"""---
-okf_version: "0.2"
----
-# Wiki-Aktivitätslogbuch
+            log_content = f"""# Wiki-Aktivitätslogbuch
 
 ## {datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
 - **Create**: Wiki '{name}' via MCP angelegt
@@ -702,7 +699,7 @@ okf_version: "0.2"
             title=title,
             description=description,
             tags=tags or [],
-            generated={"by": generated_by or f"llmwiking/{APP_VERSION}", "at": now_iso},
+            generated={"by": generated_by or "llmwiking/server", "at": now_iso},
             status=status,
         )
         if sources:
@@ -1389,6 +1386,13 @@ okf_version: "0.2"
                 lines.append(f"- **{mt['title']}** (Slug: `{mt['slug']}`)")
             lines.append("")
 
+        format_issues = result.get("okf_format_issues", [])
+        if format_issues:
+            lines.append(f"## OKF v0.2 Formatfehler ({len(format_issues)})\n")
+            for issue in format_issues:
+                lines.append(f"- `{issue['file']}`: {'; '.join(issue['errors'])}")
+            lines.append("")
+
         no_tags = result.get("no_tags", [])
         if no_tags:
             lines.append(f"## Seiten ohne Tags ({len(no_tags)})\n")
@@ -1418,7 +1422,10 @@ okf_version: "0.2"
                 lines.append(f"- **{s['title']}** (Slug: `{s['slug']}`): Zuletzt geaendert am {s['mtime_formatted']}")
             lines.append("")
 
-        if not orphans and not missing and not broken and not missing_raw and not missing_type and not no_tags and not short_pages:
+        if not any((
+            orphans, missing, broken, missing_raw, missing_type, format_issues,
+            no_tags, short_pages, stale, result.get("changed_sources", []),
+        )):
             lines.append("Alle Pruefungen bestanden. Keine Probleme gefunden.")
 
         return "\n".join(lines).strip()

@@ -54,6 +54,9 @@ ts-data/
 ts-config/
 backups/
 backups/*
+docker-exports/*.tar
+docker-exports/*.tar.gz
+docker-exports/*.tar.xz
 *.db
 scratch.py
 scratch/

@@ -177,10 +177,6 @@ def tmp_project(tmp_path_factory, monkeypatch: pytest.MonkeyPatch) -> Path:
     import services.analytics as analytics_svc
     monkeypatch.setattr(analytics_svc, "WIKI_DIR", main_wiki)
 
-    # services.markdown: WIKI_DIR
-    import services.markdown as markdown_svc
-    monkeypatch.setattr(markdown_svc, "WIKI_DIR", main_wiki)
-
     # api.routes.api: WIKIS_ROOT, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, DATA_DIR, SCRATCH_DIR
     import api.routes.api as api_mod
     monkeypatch.setattr(api_mod, "WIKIS_ROOT", wikis_root)
@@ -313,10 +309,7 @@ title: "Lernpfad Programmierung"
 
     # log.md
     (wiki_root / "log.md").write_text(
-        """---
-okf_version: "0.1"
----
-# Wiki-Aktivitätslogbuch
+        """# Wiki-Aktivitätslogbuch
 
 ## 2025-01-15
 * **Creation**: Python - Erstellt

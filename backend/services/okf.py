@@ -4,7 +4,8 @@ The implementation deliberately validates only the structural contract from
 the specification. Producer-defined frontmatter extensions are preserved.
 """
 
-from datetime import datetime
+from datetime import date, datetime
+import re
 from typing import Any
 
 import frontmatter
@@ -45,11 +46,20 @@ def validate_concept(text: str) -> list[str]:
         errors.append("tags must be a list of non-empty strings")
 
     status = post.get("status")
-    if status is not None and status not in OKF_STATUSES:
+    if status is not None and (
+        not isinstance(status, str) or status not in OKF_STATUSES
+    ):
         errors.append("status must be draft, stable, or deprecated")
 
     def valid_actor(value: Any) -> bool:
-        return isinstance(value, str) and bool(value.strip())
+        if not isinstance(value, str):
+            return False
+        actor = value.strip()
+        return bool(
+            re.fullmatch(r"[^\s/:]+/[^\s/]+", actor)
+            or re.fullmatch(r"human:.+", actor)
+            or re.fullmatch(r"process:.+", actor)
+        )
 
     def valid_usage_window(value: Any) -> bool:
         return (
@@ -88,7 +98,9 @@ def validate_concept(text: str) -> list[str]:
                 if not isinstance(item, dict) or not isinstance(item.get("resource"), str) or not item["resource"].strip():
                     errors.append("each sources entry requires resource")
                     continue
-                if item.get("id") is not None and not valid_actor(item.get("id")):
+                if item.get("id") is not None and (
+                    not isinstance(item.get("id"), str) or not item["id"].strip()
+                ):
                     errors.append("sources[].id must be a non-empty string")
                 if item.get("title") is not None and not isinstance(item.get("title"), str):
                     errors.append("sources[].title must be a string")
@@ -122,8 +134,10 @@ def validate_concept(text: str) -> list[str]:
                 for parameter in parameters:
                     if (
                         not isinstance(parameter, dict)
-                        or not valid_actor(parameter.get("name"))
-                        or not valid_actor(parameter.get("type"))
+                        or not isinstance(parameter.get("name"), str)
+                        or not parameter["name"].strip()
+                        or not isinstance(parameter.get("type"), str)
+                        or not parameter["type"].strip()
                         or not isinstance(parameter.get("required"), bool)
                     ):
                         errors.append("each parameter requires non-empty name and type plus boolean required")
@@ -146,6 +160,65 @@ def validate_concept(text: str) -> list[str]:
                 errors.append("executor.receipt must be a list of non-empty strings")
 
     return errors
+
+
+def _frontmatter(text: str) -> tuple[bool, dict[str, Any] | None, str | None]:
+    """Return whether frontmatter exists, its mapping, and a parse error."""
+    if not re.match(r"\A---[ \t]*\r?\n", text):
+        return False, None, None
+    match = re.match(r"\A---[ \t]*\r?\n(.*?)\r?\n---[ \t]*(?:\r?\n|\Z)", text, re.DOTALL)
+    if match is None:
+        return True, None, "opening delimiter has no closing delimiter"
+    try:
+        metadata = frontmatter.loads(f"---\n{match.group(1)}\n---\n").metadata
+    except Exception as exc:
+        return True, None, str(exc)
+    if not isinstance(metadata, dict):
+        return True, None, "frontmatter must contain a YAML mapping"
+    return True, dict(metadata), None
+
+
+def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
+    """Validate the reserved index-file rules from OKF v0.2."""
+    has_frontmatter, metadata, parse_error = _frontmatter(text)
+    if parse_error:
+        return [f"invalid YAML frontmatter: {parse_error}"]
+    if not has_frontmatter:
+        return []
+    if not is_bundle_root:
+        return ["index.md below the bundle root must not contain frontmatter"]
+    if metadata is None:
+        return ["invalid YAML frontmatter"]
+    unknown = set(metadata) - {"okf_version"}
+    errors = []
+    if unknown:
+        errors.append("bundle-root index frontmatter may only contain okf_version")
+    if "okf_version" in metadata and str(metadata["okf_version"]) != OKF_VERSION:
+        errors.append(f"okf_version must be {OKF_VERSION}")
+    return errors
+
+
+def validate_log(text: str) -> list[str]:
+    """Validate the reserved log-file rules from OKF v0.2."""
+    has_frontmatter, _, parse_error = _frontmatter(text)
+    if parse_error:
+        return [f"invalid YAML frontmatter: {parse_error}"]
+    if has_frontmatter:
+        return ["log.md must not contain frontmatter"]
+
+    headings = re.findall(r"(?m)^##\s+(.+?)\s*$", text)
+    dates = [value for value in headings if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)]
+    invalid = [value for value in headings if value not in dates]
+    for value in dates:
+        try:
+            date.fromisoformat(value)
+        except ValueError:
+            invalid.append(value)
+    if invalid:
+        return ["log date headings must use YYYY-MM-DD"]
+    if dates != sorted(dates, reverse=True):
+        return ["log date headings must be newest first"]
+    return []
 
 
 def normalize_concept(text: str) -> str:

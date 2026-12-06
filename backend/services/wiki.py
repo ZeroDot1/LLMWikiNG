@@ -15,6 +15,7 @@ from services.async_utils import run_blocking
 import os
 import re
 import subprocess
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -371,7 +372,11 @@ def get_all_wiki_pages(wiki: str = "main") -> list[dict]:
     return result
 
 
-def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
+def _get_all_wiki_pages_uncached(
+    wiki: str = "main",
+    *,
+    on_page_content: Callable[[dict, str], None] | None = None,
+) -> list[dict]:
     """Interne Funktion – liest alle Wiki-Seiten ohne Cache."""
     root = wiki_path(wiki)
     pages: list[dict] = []
@@ -410,7 +415,7 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
         if not desc or _is_import_boilerplate(str(desc)):
             desc = _markdown_summary(content, title)
 
-        pages.append({
+        page = {
             "slug": slug,
             "name": slug,
             "title": title,
@@ -420,7 +425,10 @@ def _get_all_wiki_pages_uncached(wiki: str = "main") -> list[dict]:
             "type": page_type,
             "wiki": wiki,
             "mtime": mtime,
-        })
+        }
+        pages.append(page)
+        if on_page_content is not None:
+            on_page_content(page, content)
     return pages
 
 

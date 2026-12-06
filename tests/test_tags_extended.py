@@ -150,6 +150,30 @@ Inhalt Eins #inline_tag
     shutil.rmtree(wiki_dir, ignore_errors=True)
 
 
+def test_force_tag_index_reads_each_page_only_once(monkeypatch):
+    wiki_dir = wiki_path("single_read_tags")
+    page = wiki_dir / "page.md"
+    page.write_text(
+        "---\ntype: Concept\ntitle: Search\ntags: [search, index]\n---\n# Search\n",
+        encoding="utf-8",
+    )
+    original_read_text = Path.read_text
+    reads = 0
+
+    def counted_read_text(path, *args, **kwargs):
+        nonlocal reads
+        if path == page:
+            reads += 1
+        return original_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counted_read_text)
+    get_cache().clear()
+    index = build_tag_index("single_read_tags", force_rebuild=True)
+
+    assert set(index) >= {"search", "index"}
+    assert reads == 1
+
+
 def test_tag_search():
     res = local_search("tag:alpha", wiki="all")
     assert "results" in res

@@ -264,7 +264,27 @@ def build_tag_index(
     root = wiki_path(wiki)
     key = f"tags:{wiki}"
 
-    from services.wiki import get_all_wiki_pages, _get_all_wiki_pages_uncached
+    from services.wiki import _get_all_wiki_pages_uncached
+
+    index: dict[str, list[dict]] = {}
+
+    def add_page_tags(page: dict, content: str) -> None:
+        try:
+            page_tags = extract_tags(content)
+            if not page_tags:
+                page_tags = auto_generate_tags_for_content(
+                    content, title=page["title"], wiki=wiki
+                )
+        except Exception:
+            return
+        for tag in page_tags:
+            index.setdefault(tag, []).append(
+                {
+                    "slug": page["slug"],
+                    "title": page["title"],
+                    "type": page["type"],
+                }
+            )
 
     if not force_rebuild:
         cached = cache.get(key, root)
@@ -276,35 +296,25 @@ def build_tag_index(
         if wiki in store and store[wiki]:
             cache.set(key, store[wiki], root)
             return store[wiki]
-        pages = get_all_wiki_pages(wiki)
+        pages = cache.get(f"pages:{wiki}", root)
     else:
         cache.invalidate(f"pages:{wiki}")
-        pages = _get_all_wiki_pages_uncached(wiki)
+        pages = None
 
-    index: dict[str, list[dict]] = {}
-
-    for p in pages:
-        slug = p["slug"]
-        fp = root / f"{slug}.md"
-        if not fp.exists():
-            continue
-        try:
-            content = fp.read_text(encoding="utf-8", errors="replace")
-            tags = extract_tags(content)
-            if not tags:
-                tags = auto_generate_tags_for_content(
-                    content, title=p["title"], wiki=wiki
-                )
-        except Exception:
-            continue
-        for tag in tags:
-            index.setdefault(tag, []).append(
-                {
-                    "slug": slug,
-                    "title": p["title"],
-                    "type": p["type"],
-                }
-            )
+    if pages is None:
+        pages = _get_all_wiki_pages_uncached(
+            wiki, on_page_content=add_page_tags
+        )
+        if not force_rebuild:
+            cache.set(f"pages:{wiki}", pages, root)
+    else:
+        for page in pages:
+            filepath = root / f"{page['slug']}.md"
+            try:
+                content = filepath.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            add_page_tags(page, content)
 
     cache.set(key, index, root)
 

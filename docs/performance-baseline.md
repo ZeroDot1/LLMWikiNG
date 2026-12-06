@@ -57,3 +57,7 @@ With a 78,901-byte `tags.json` containing 5,000 tags, 2,000 calls to `auto_gener
 ### Local file-search fallback cache: 2026-12-06
 
 A synthetic wiki with 1,500 Markdown files (333,060 bytes total) was searched using the same local fallback implementation before and after the cache change. The old implementation had medians of 154.98 ms for a selective query returning one page and 158.42 ms for a common query returning 20 pages. The new implementation returned the same result counts; repeated warm searches measured 7.61 ms and 8.94 ms respectively (about 95.1% and 94.4% lower wall time). The cache is invalidated by file modification time and size and capped at a conservative, approximate 16 MiB accounting budget. This is a local synthetic warm-cache comparison, not a live-server, cold-storage, or petabyte-scale benchmark.
+
+### Markdown rendering link lookup: 2026-12-06
+
+On Python 3.14.10, a synthetic wiki with 1,200 Markdown files was rendered 35 times using the same short Markdown input. Before the change, each render recursively enumerated all Markdown files: the first render took 24.64 ms and the 34 warm renders had a 5.84 ms median (6.27 ms p95). The page renderer already loads the cached page catalogue before rendering, so link resolution now reuses that catalogue. With it warm, rendering measured 0.37 ms median (0.62 ms p95), about 93.7% lower warm median latency. This measures only the local rendering function with warm page-catalogue state; it is not an end-to-end HTTP measurement or a large-dataset scalability claim.

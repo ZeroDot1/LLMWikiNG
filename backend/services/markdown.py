@@ -14,7 +14,7 @@ import markdown
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 
-from core.config import WIKI_DIR, BASE_PATH, wiki_path
+from core.config import BASE_PATH
 
 MD_EXTENSIONS = [
     "extra",
@@ -72,14 +72,12 @@ class LLMWikiLinkExtension(Extension):
         self.wiki = wiki
 
     def extendMarkdown(self, md):
-        page_cache = set()
-        root = wiki_path(self.wiki)
-        if root.exists():
-            for f in root.rglob("*.md"):
-                if f.stem not in ("index", "log", "ingestlater"):
-                    rel_path = f.relative_to(root)
-                    slug = str(rel_path.with_suffix("")).lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
-                    page_cache.add(slug)
+        # The wiki page service already maintains an invalidation-aware list.
+        # Reuse it instead of recursively walking the entire wiki on every
+        # Markdown render (which otherwise scales linearly with page count).
+        from services.wiki import get_all_wiki_pages
+
+        page_cache = {page["slug"] for page in get_all_wiki_pages(self.wiki)}
         md.treeprocessors.register(OKFLinkTreeprocessor(md, page_cache, self.page_name, self.wiki), "okf_links", 15)
 
 

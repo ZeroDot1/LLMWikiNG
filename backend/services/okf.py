@@ -104,7 +104,9 @@ def validate_concept(text: str) -> list[str]:
                     errors.append("sources[].id must be a non-empty string")
                 if item.get("title") is not None and not isinstance(item.get("title"), str):
                     errors.append("sources[].title must be a string")
-                if item.get("author") is not None and not valid_actor(item.get("author")):
+                if item.get("author") is not None and (
+                    not isinstance(item.get("author"), str) or not item["author"].strip()
+                ):
                     errors.append("sources[].author must be a non-empty string")
                 if item.get("usage_count") is not None and (
                     isinstance(item.get("usage_count"), bool)

@@ -46,7 +46,7 @@ attester:
 sources:
   - id: source-a
     resource: https://example.com/data
-    author: process:collector
+    author: team:finance-fpa
     usage_count: 7
     last_modified: 2026-12-01T10:00:00Z
     usage_window: {from: 2026-12-01T00:00:00Z, to: 2026-12-05T00:00:00Z}
@@ -72,6 +72,16 @@ Knowledge
     errors = " ".join(validate_concept(document))
     assert "usage_count" in errors
     assert "usage_window" in errors
+
+    invalid_author = """---
+type: Reference
+sources:
+  - resource: https://example.com
+    author: 42
+---
+Knowledge
+"""
+    assert "sources[].author" in " ".join(validate_concept(invalid_author))
 
 
 def test_okf_v02_rejects_timestamps_without_explicit_timezone():

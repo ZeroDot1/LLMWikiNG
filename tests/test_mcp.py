@@ -403,6 +403,23 @@ class TestMcpToolsOkfWriteConcept:
         assert post.get("generated", {}).get("at")
         assert "timestamp" in post.metadata
 
+    def test_writer_preserves_optional_resource_and_extension_fields(self, mcp_wiki: Path):
+        import frontmatter
+        from api.routes.mcp import okf_write_concept
+
+        result = okf_write_concept(
+            slug="extended-okf",
+            title="Extended OKF",
+            content="A readable concept body.",
+            wiki="main",
+            resource="https://example.com/dataset/42",
+            extra_fields={"custom_extension": {"owner": "team:research", "revision": 4}},
+        )
+        assert "OKF v0.2 conformant: Yes" in result
+        post = frontmatter.loads((mcp_wiki / "wikis" / "main" / "extended-okf.md").read_text(encoding="utf-8"))
+        assert post["resource"] == "https://example.com/dataset/42"
+        assert post["custom_extension"] == {"owner": "team:research", "revision": 4}
+
     def test_writes_to_nonexistent_wiki(self, mcp_wiki: Path):
         """Sollte Fehler fuer Wiki das nicht registriert ist.
 

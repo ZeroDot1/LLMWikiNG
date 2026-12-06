@@ -630,6 +630,8 @@ Willkommen im Wiki **{name}**.
         computation: str = "",
         executor: dict | None = None,
         attester: dict | None = None,
+        resource: str = "",
+        extra_fields: dict | None = None,
     ) -> str:
         """Erstellt oder aktualisiert eine Wiki-Seite nach OKF v0.2 Standard.
 
@@ -645,10 +647,12 @@ Willkommen im Wiki **{name}**.
             content: Der eigentliche Inhalt in sauberem Markdown.
             wiki: Slug des Wikis (Default: 'main').
             description: Einzeilige Zusammenfassung.
+            resource: Optionale kanonische URI der beschriebenen Ressource.
             tags: Liste von Kategorie-Tags.
             concept_type: OKF-Typ (Concept, Playbook, API-Doc, Reference).
             agent_name: Name des schreibenden Agenten/Systems.
             force: Bei True wird der Konflikt ignoriert und ueberschrieben.
+            extra_fields: Weitere OKF-Frontmatter-Felder. Unbekannte Erweiterungen bleiben erhalten.
 
         Returns:
             Bestaetigung mit Pfad zur geschriebenen Datei.
@@ -694,31 +698,34 @@ Willkommen im Wiki **{name}**.
         if concept_type == "Attested Computation" and not runtime:
             return "ERROR: Attested Computation requires runtime."
 
-        metadata = dict(
+        metadata = dict(extra_fields or {})
+        metadata.update(dict(
             type=concept_type,
             title=title,
             description=description,
             tags=tags or [],
             generated={"by": generated_by or "llmwiking/server", "at": now_iso},
             status=status,
-        )
-        if sources:
+        ))
+        if resource:
+            metadata["resource"] = resource
+        if sources is not None:
             metadata["sources"] = sources
         if usage_window is not None:
             metadata["usage_window"] = usage_window
-        if verified:
+        if verified is not None:
             metadata["verified"] = verified
         if stale_after:
             metadata["stale_after"] = stale_after
         if runtime:
             metadata["runtime"] = runtime
-        if parameters:
+        if parameters is not None:
             metadata["parameters"] = parameters
         if computation:
             metadata["computation"] = computation
-        if executor:
+        if executor is not None:
             metadata["executor"] = executor
-        if attester:
+        if attester is not None:
             metadata["attester"] = attester
         post = frontmatter.Post(
             content=content_body,

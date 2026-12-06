@@ -17,9 +17,10 @@ from core.config import (
     RAW_DIR,
     EXPORT_DIR,
     BASE_PATH,
+    PROJECT_ROOT,
     wiki_path,
 )
-from services.wiki import is_text_file
+from services.wiki import get_all_wiki_pages, is_text_file
 
 TAG_SYNTAX_RE = re.compile(r'(?:^|\s)(?:tag:([\w-]+)|#([\w-]+))')
 _PAGE_CACHE_MAX_BYTES = 16 * 1024 * 1024
@@ -117,8 +118,9 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
     for w in wikis_to_search:
         root = wiki_path(w, create=False)
         if root.exists():
-            for f in sorted(root.iterdir()):
-                if f.suffix != ".md" or f.stem in ("index", "log", "ingestlater"):
+            for page in get_all_wiki_pages(w):
+                f = PROJECT_ROOT / page["path"]
+                if not f.is_file():
                     continue
                 try:
                     clean_content, clean_content_lower, title, page_tags = _search_document(f)
@@ -149,10 +151,10 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                         results.append(
                             {
                                 "title": title,
-                                "slug": f.stem,
-                                "path": f"wiki/{f.name}",
+                                "slug": page["slug"],
+                                "path": f"wiki/{f.relative_to(root).as_posix()}",
                                 "wiki": w,
-                                "url": f"{BASE_PATH}/wiki/{w}/{f.stem}",
+                                "url": f"{BASE_PATH}/wiki/{w}/{page['slug']}",
                                 "snippet": snippet_of(clean_content, query_lower),
                                 "score": score,
                                 "tags": page_tags,

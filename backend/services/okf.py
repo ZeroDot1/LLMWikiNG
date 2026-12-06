@@ -1,33 +1,61 @@
-"""Open Knowledge Format (OKF) v0.2 helpers.
+"""Open Knowledge Format (OKF) v0.3 helpers.
 
 The implementation deliberately validates only the structural contract from
 the specification. Producer-defined frontmatter extensions are preserved.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, time, timezone
+from functools import lru_cache
 import re
 from typing import Any
 
 import frontmatter
 
-OKF_VERSION = "0.2"
-OKF_STATUSES = {"draft", "stable", "deprecated"}
+OKF_VERSION = "0.3"
+_RFC3339_DATETIME_RE = re.compile(
+    r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\Z"
+)
+_RFC3339_DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+
+
+@lru_cache(maxsize=4096)
+def _parse_timestamp_string(value: str) -> datetime | None:
+    """Parse the bounded set of RFC 3339 timestamp strings used by a wiki."""
+    if _RFC3339_DATE_RE.fullmatch(value):
+        try:
+            return datetime.combine(date.fromisoformat(value), time.min, timezone.utc)
+        except ValueError:
+            return None
+    if not _RFC3339_DATETIME_RE.fullmatch(value):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        return None
+    return parsed
+
+
+def _parse_timestamp(value: Any) -> datetime | None:
+    """Return a timezone-aware timestamp for OKF RFC 3339 values."""
+    if isinstance(value, datetime):
+        if value.tzinfo is None or value.utcoffset() is None:
+            return None
+        return value
+    if isinstance(value, date):
+        return datetime.combine(value, time.min, timezone.utc)
+    if isinstance(value, str):
+        return _parse_timestamp_string(value)
+    return None
 
 
 def _is_iso8601(value: Any) -> bool:
-    if isinstance(value, datetime):
-        return value.tzinfo is not None
-    if not isinstance(value, str):
-        return False
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return False
-    return parsed.tzinfo is not None and parsed.utcoffset() is not None
+    return _parse_timestamp(value) is not None
 
 
 def validate_concept(text: str) -> list[str]:
-    """Return OKF v0.2 validation errors without rejecting extensions."""
+    """Return OKF v0.3 validation diagnostics without rejecting extensions."""
     try:
         post = frontmatter.loads(text)
     except Exception as exc:
@@ -39,17 +67,15 @@ def validate_concept(text: str) -> list[str]:
         errors.append("missing required frontmatter field: type")
 
     tags = post.get("tags")
-    if tags is not None and (
+    if tags in (None, "", []):
+        tags = None
+    if isinstance(tags, str):
+        tags = [tags]
+    if tags not in (None, "", []) and (
         not isinstance(tags, list)
         or any(not isinstance(tag, str) or not tag.strip() for tag in tags)
     ):
         errors.append("tags must be a list of non-empty strings")
-
-    status = post.get("status")
-    if status is not None and (
-        not isinstance(status, str) or status not in OKF_STATUSES
-    ):
-        errors.append("status must be draft, stable, or deprecated")
 
     def valid_actor(value: Any) -> bool:
         if not isinstance(value, str):
@@ -57,18 +83,15 @@ def validate_concept(text: str) -> list[str]:
         actor = value.strip()
         return bool(
             re.fullmatch(r"[^\s/:]+/[^\s/]+", actor)
-            or re.fullmatch(r"human:.+", actor)
-            or re.fullmatch(r"process:.+", actor)
+            or re.fullmatch(r"[^\s:]+:.+", actor)
         )
 
     def valid_usage_window(value: Any) -> bool:
-        return (
-            isinstance(value, dict)
-            and _is_iso8601(value.get("from"))
-            and _is_iso8601(value.get("to"))
-            and datetime.fromisoformat(str(value["from"]).replace("Z", "+00:00"))
-            <= datetime.fromisoformat(str(value["to"]).replace("Z", "+00:00"))
-        )
+        if not isinstance(value, dict):
+            return False
+        start = _parse_timestamp(value.get("from"))
+        end = _parse_timestamp(value.get("to"))
+        return start is not None and end is not None and start <= end
 
     generated = post.get("generated")
     if generated is not None and (
@@ -79,6 +102,8 @@ def validate_concept(text: str) -> list[str]:
         errors.append("generated requires by and an ISO 8601 at")
 
     verified = post.get("verified")
+    if verified in (None, "", []):
+        verified = None
     if isinstance(verified, dict):
         verified = [verified]
     if verified is not None:
@@ -90,6 +115,10 @@ def validate_concept(text: str) -> list[str]:
                     errors.append("each verified entry requires by and an ISO 8601 at")
 
     sources = post.get("sources")
+    if sources in (None, "", []):
+        sources = None
+    if isinstance(sources, dict):
+        sources = [sources]
     if sources is not None:
         if not isinstance(sources, list):
             errors.append("sources must be a list")
@@ -129,6 +158,10 @@ def validate_concept(text: str) -> list[str]:
         if not isinstance(post.get("runtime"), str) or not post["runtime"].strip():
             errors.append("Attested Computation requires runtime")
         parameters = post.get("parameters")
+        if parameters in (None, "", []):
+            parameters = None
+        if isinstance(parameters, dict):
+            parameters = [parameters]
         if parameters is not None:
             if not isinstance(parameters, list):
                 errors.append("parameters must be a list")
@@ -140,7 +173,7 @@ def validate_concept(text: str) -> list[str]:
                         or not parameter["name"].strip()
                         or not isinstance(parameter.get("type"), str)
                         or not parameter["type"].strip()
-                        or not isinstance(parameter.get("required"), bool)
+                        or ("required" in parameter and not isinstance(parameter.get("required"), bool))
                     ):
                         errors.append("each parameter requires non-empty name and type plus boolean required")
         computation = post.get("computation")
@@ -181,7 +214,7 @@ def _frontmatter(text: str) -> tuple[bool, dict[str, Any] | None, str | None]:
 
 
 def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
-    """Validate the reserved index-file rules from OKF v0.2."""
+    """Validate reserved index rules while preserving bundle metadata."""
     has_frontmatter, metadata, parse_error = _frontmatter(text)
     if parse_error:
         return [f"invalid YAML frontmatter: {parse_error}"]
@@ -191,17 +224,13 @@ def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
         return ["index.md below the bundle root must not contain frontmatter"]
     if metadata is None:
         return ["invalid YAML frontmatter"]
-    unknown = set(metadata) - {"okf_version"}
-    errors = []
-    if unknown:
-        errors.append("bundle-root index frontmatter may only contain okf_version")
-    if "okf_version" in metadata and str(metadata["okf_version"]) != OKF_VERSION:
-        errors.append(f"okf_version must be {OKF_VERSION}")
-    return errors
+    # Bundle-root index metadata is extensible. Consumers should attempt
+    # best-effort reading for unknown versions instead of rejecting a bundle.
+    return []
 
 
 def validate_log(text: str) -> list[str]:
-    """Validate the reserved log-file rules from OKF v0.2."""
+    """Validate the reserved log-file rules from OKF v0.3."""
     has_frontmatter, _, parse_error = _frontmatter(text)
     if parse_error:
         return [f"invalid YAML frontmatter: {parse_error}"]

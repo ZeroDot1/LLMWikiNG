@@ -40,8 +40,9 @@ def update_content_hash(content: str, updated_by: str = "web") -> str:
     fm_data["content_hash"] = _compute_content_hash(content)
     fm_data["updated"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     fm_data["updated_by"] = updated_by
-    # OKF v0.2 lifecycle/trust defaults. Preserve all producer extensions.
-    if fm_data.get("status") not in {"draft", "stable", "deprecated"}:
+    # Keep producer-defined lifecycle values intact. OKF v0.3 consumers must
+    # not treat unknown statuses as stable, but still preserve them on write.
+    if fm_data.get("status") in (None, ""):
         fm_data["status"] = "stable"
     fm_data.setdefault("generated", {
         "by": f"llmwiking/{updated_by}",

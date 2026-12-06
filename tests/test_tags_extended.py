@@ -50,6 +50,10 @@ tags: [artificial-intelligence, neural-networks]
     assert tags == ["artificial-intelligence", "neural-networks"]
 
 
+def test_okf_v03_scalar_tag_remains_one_tag_even_with_commas():
+    assert parse_tags_from_fm('type: Concept\ntags: "research, ai"') == ["research-ai"]
+
+
 def test_extract_hashtags():
     content = """---
 tags: [main-tag]

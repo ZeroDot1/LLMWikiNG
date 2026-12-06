@@ -102,7 +102,7 @@ Knowledge
     assert "stale_after" in errors
 
 
-def test_okf_v02_rejects_unrecognized_actor_and_unhashable_status():
+def test_okf_v03_rejects_invalid_actor_and_tolerates_unknown_status():
     document = """---
 type: Reference
 generated: {by: 'an agent', at: 2026-12-01T10:00:00Z}
@@ -112,13 +112,60 @@ Knowledge
 """
     errors = " ".join(validate_concept(document))
     assert "generated requires" in errors
-    assert "status must be" in errors
+    # v0.3 consumers preserve and tolerate status values they do not know.
+    assert "status" not in errors
+
+
+def test_okf_v03_accepts_date_only_timestamps_and_team_actor():
+    document = """---
+type: Reference
+generated: {by: 'team:finance-fpa', at: 2026-12-01}
+verified: {by: 'process:nightly', at: '2026-12-02'}
+stale_after: 2026-12-31
+sources:
+  resource: https://example.com/source
+  author: team:finance-fpa
+  last_modified: 2026-12-01
+usage_window: {from: 2026-12-01, to: 2026-12-02}
+tags: okf
+---
+Knowledge
+"""
+    assert validate_concept(document) == []
+
+
+def test_okf_v03_accepts_singleton_parameters_without_required_and_empty_fields():
+    document = """---
+type: Attested Computation
+runtime: python
+parameters: {name: limit, type: integer}
+sources: {resource: https://example.com/source}
+verified: {by: 'human:reviewer', at: '2026-12-02T12:00:00Z'}
+tags: []
+---
+Knowledge
+"""
+    assert validate_concept(document) == []
+
+
+def test_okf_v03_preserves_bundle_index_metadata_and_unknown_version():
+    index = """---
+okf_version: "0.3"
+title: Example bundle
+description: A portable knowledge bundle.
+license: CC-BY-4.0
+x-example-owner: docs-team
+---
+# Contents
+"""
+    assert validate_index(index) == []
+    assert validate_index(index.replace('"0.3"', '"0.4"')) == []
 
 
 def test_okf_v02_reserved_index_and_log_rules():
     assert validate_index("# Bundle\n") == []
     assert validate_index('---\nokf_version: "0.2"\n---\n# Bundle\n') == []
-    assert validate_index('---\nokf_version: "0.1"\n---\n# Bundle\n')
+    assert validate_index('---\nokf_version: "0.1"\n---\n# Bundle\n') == []
     assert validate_index('---\ntitle: Nested\n---\n# Nested\n', is_bundle_root=False)
 
     valid_log = "# Updates\n\n## 2026-12-06\n* Updated.\n\n## 2026-12-05\n* Created.\n"

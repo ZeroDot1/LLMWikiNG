@@ -1,7 +1,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""LLMWikiNG – MCP-Server Tests (OKF v0.2).
+"""LLMWikiNG – MCP-Server Tests (OKF v0.3).
 
 Testet alle 31 MCP-Tools, die API-Key-Validierung, OKF-konforme
 Ausgabe und die SSE/Message-Endpunkte.
@@ -357,7 +357,7 @@ class TestMcpToolsOkfWriteConcept:
             agent_name="TestAgent",
         )
         assert "erfolgreich erstellt" in result
-        assert "OKF v0.2 conformant: Yes" in result
+        assert "OKF v0.3 conformant: Yes" in result
 
         # Datei existiert
         page_file = mcp_wiki / "wikis" / "main" / "neues-konzept.md"
@@ -430,7 +430,7 @@ class TestMcpToolsOkfWriteConcept:
                 "custom_extension": {"owner": "team:research", "revision": 4},
             },
         )
-        assert "OKF v0.2 conformant: Yes" in result
+        assert "OKF v0.3 conformant: Yes" in result
         post = frontmatter.loads((mcp_wiki / "wikis" / "main" / "extended-okf.md").read_text(encoding="utf-8"))
         assert post["resource"] == "https://example.com/dataset/42"
         assert post["author"] == "team:research"
@@ -1069,11 +1069,11 @@ class TestMcpApiKeyMiddleware:
             assert result.get("status") != 401
 
 
-# K. OKF v0.2-konforme Ausgabe
+# K. OKF v0.3-konforme Ausgabe
 
 
 class TestOkfCompliance:
-    """Tests fuer OKF v0.2 Konformitaet der MCP-Ausgabe."""
+    """Tests fuer OKF v0.3 Konformitaet der MCP-Ausgabe."""
 
     def test_write_produces_valid_okf(self, mcp_wiki: Path):
         """Geschriebene Seiten sollten OKF-konform sein."""

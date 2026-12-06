@@ -38,6 +38,15 @@ class TestEnsureOwfFrontmatter:
         assert "status: stable" in result
         assert "generated:" in result
 
+    def test_preserves_unknown_okf_v03_status_without_crashing(self):
+        import yaml
+        from services.editor import ensure_okf_frontmatter
+
+        content = "---\ntype: Concept\nstatus: [experimental]\ntags: [okf]\n---\n\nContent"
+        result = ensure_okf_frontmatter(content)
+        metadata = yaml.safe_load(result.split("---", 2)[1])
+        assert metadata["status"] == ["experimental"]
+
     def test_adds_type_to_existing_frontmatter_without_type(self):
         from services.editor import ensure_okf_frontmatter
         content = "---\ntitle: \"No Type\"\n---\n\nContent"

@@ -30,17 +30,17 @@ class TestRunLint:
         result = run_lint("main")
         assert result["issue_count"] == 0
 
-    def test_reserved_files_are_checked_against_okf_v02(self, tmp_project):
+    def test_reserved_files_follow_okf_v03_root_index_and_log_rules(self, tmp_project):
         wiki_root = tmp_project / "wikis" / "main"
         (wiki_root / "index.md").write_text(
-            '---\ntitle: Invalid root metadata\n---\n# Index\n', encoding="utf-8"
+            '---\nokf_version: "0.3"\ntitle: Example bundle\ndescription: Wiki metadata.\nlicense: CC-BY-4.0\n---\n# Index\n', encoding="utf-8"
         )
         (wiki_root / "log.md").write_text(
             '---\nokf_version: "0.2"\n---\n# Log\n', encoding="utf-8"
         )
         from services.lint import run_lint
         result = run_lint("main")
-        assert {item["slug"] for item in result["okf_format_issues"]} == {"index", "log"}
+        assert {item["slug"] for item in result["okf_format_issues"]} == {"log"}
 
     def test_nested_reserved_files_are_checked_at_their_bundle_scope(self, tmp_project):
         nested = tmp_project / "wikis" / "main" / "nested"

@@ -48,11 +48,9 @@ def parse_tags_from_fm(fm_text: str) -> list[str]:
             if isinstance(raw, list):
                 tags = [normalize_tag(str(t)) for t in raw if t]
             elif isinstance(raw, str):
-                tags = [
-                    normalize_tag(t)
-                    for t in raw.replace("[", "").replace("]", "").split(",")
-                    if t.strip()
-                ]
+                # OKF v0.3 defines a scalar tags value as exactly one tag.
+                # Commas in a scalar must not be reinterpreted as list syntax.
+                tags = [normalize_tag(raw)] if raw.strip() else []
     except Exception:
         pass
 
@@ -63,7 +61,7 @@ def parse_tags_from_fm(fm_text: str) -> list[str]:
                 val = line_s.split(":", 1)[1].strip()
                 val = val.strip("[]").replace('"', "").replace("'", "")
                 if val:
-                    tags = [normalize_tag(t) for t in val.split(",") if t.strip()]
+                    tags = [normalize_tag(val)]
                 break
 
     # Deduplizieren

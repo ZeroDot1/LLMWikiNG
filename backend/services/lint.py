@@ -278,7 +278,7 @@ def run_lint(wiki: str = "main") -> dict:
             orphans.append(page)
 
     # Reserved bundle files are not concept documents, so validate their own
-    # OKF v0.2 contracts. This also covers nested bundle indexes and logs.
+    # OKF v0.3 contracts. This also covers nested bundle indexes and logs.
     try:
         for path in root.rglob("*.md"):
             if path.stem not in {"index", "log"}:

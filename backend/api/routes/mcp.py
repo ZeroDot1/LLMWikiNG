@@ -1,11 +1,11 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""LLMWikiNG – MCP-Server (Model Context Protocol) mit OKF v0.2.
+"""LLMWikiNG – MCP-Server (Model Context Protocol) mit OKF v0.3.
 
 Stellt einen SSE-basierten MCP-Server bereit, der KI-Agenten (AGY,
 Cursor, Windsurf, Claude Code, OpenCode etc.) erlaubt, das Wiki im
-Open Knowledge Format (OKF v0.2) zu lesen, zu schreiben und zu
+Open Knowledge Format (OKF v0.3) zu lesen, zu schreiben und zu
 durchsuchen – sowie Server-Wartungsaufgaben remote durchzufuehren.
 
 Sicherheit: Alle MCP-Endpunkte werden ueber den konfigurierbaren
@@ -233,7 +233,7 @@ try:
     mcp_server = FastMCP(
         "LLMWikiNG-OKF",
         instructions=(
-            "LLMWikiNG MCP-Server - Open Knowledge Format (OKF v0.2). "
+            "LLMWikiNG MCP-Server - Open Knowledge Format (OKF v0.3). "
             "Lies und schreibe Wiki-Konzepte als standardisiertes Markdown "
             "mit YAML-Frontmatter. Alle Dokumente sind menschenlesbar und "
             "maschineninterpretierbar."
@@ -554,7 +554,7 @@ Willkommen im Wiki **{name}**.
     @mcp_server.tool()
     @_require_tool("okf_read_concept")
     def okf_read_concept(slug: str, wiki: str = "main") -> str:
-        """Liest eine Wiki-Seite im Open Knowledge Format (OKF v0.2).
+        """Liest eine Wiki-Seite im Open Knowledge Format (OKF v0.3).
 
         Liefert das vollstaendige YAML-Frontmatter (Metadaten) und den
         menschenlesbaren Markdown-Inhalt.
@@ -595,7 +595,7 @@ Willkommen im Wiki **{name}**.
         lines = [f"# OKF-Concept: {raw_slug}\n"]
         lines.append("## Metadaten (YAML-Frontmatter)\n")
         # Return the complete frontmatter so MCP consumers can use every OKF
-        # v0.2 field (including provenance, trust, lifecycle, and attestations).
+        # v0.3 field (including provenance, trust, lifecycle, and attestations).
         metadata = yaml.safe_dump(
             dict(post.metadata), sort_keys=False, allow_unicode=True,
         ).rstrip()
@@ -638,7 +638,7 @@ Willkommen im Wiki **{name}**.
         resource: str = "",
         extra_fields: dict | None = None,
     ) -> str:
-        """Erstellt oder aktualisiert eine Wiki-Seite nach OKF v0.2 Standard.
+        """Erstellt oder aktualisiert eine Wiki-Seite nach OKF v0.3 Standard.
 
         Die Seite erhaelt automatisch ein gueltiges YAML-Frontmatter mit
         dem Pflichtfeld 'type' gemaess Open Knowledge Format.
@@ -749,7 +749,7 @@ Willkommen im Wiki **{name}**.
         )
         validation_errors = validate_concept(okf_content)
         if validation_errors:
-            return "ERROR: invalid OKF v0.2 document: " + "; ".join(validation_errors)
+            return "ERROR: invalid OKF v0.3 document: " + "; ".join(validation_errors)
 
         if not existed and not force:
             similar = find_similar_pages(wiki_slug, title, content_body, exclude_slug=raw_slug)
@@ -1111,7 +1111,7 @@ Willkommen im Wiki **{name}**.
                 return f"Fehler beim Datei-Ingest: {err_txt}"
             request_sync_background(slug)
             return (f"Datei erfolgreich ingestiert: {source.name}\nWiki: {wiki}\n"
-                    f"OKF: v0.2; automatische Tags und Synchronisierung gestartet.")
+                    f"OKF: v0.3; automatische Tags und Synchronisierung gestartet.")
         except asyncio.TimeoutError:
             return "Fehler beim Datei-Ingest: Timeout nach 600 Sekunden."
         except Exception as exc:
@@ -1401,7 +1401,7 @@ Willkommen im Wiki **{name}**.
 
         format_issues = result.get("okf_format_issues", [])
         if format_issues:
-            lines.append(f"## OKF v0.2 Formatfehler ({len(format_issues)})\n")
+            lines.append(f"## OKF v0.3 Formatfehler ({len(format_issues)})\n")
             for issue in format_issues:
                 lines.append(f"- `{issue['file']}`: {'; '.join(issue['errors'])}")
             lines.append("")

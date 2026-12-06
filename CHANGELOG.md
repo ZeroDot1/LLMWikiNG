@@ -27,6 +27,15 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Fixed stale `sync_needed` detection after `do_sync()` caused by `.history/` files and `f.name` vs relative path mismatch in `backend/services/sync.py`, and added `wiki=all` support to `/admin/status` and `/admin/sync`.
 - Preserved `type` and `timestamp` node properties in `GraphEngine.setData()` and `appendData()`.
 
+## [3.3.0.5 Beta] - 2026-12-06
+
+### Changed
+- Set the application release to **3.3.0.5 Beta**, using PEP 440 and npm-compatible prerelease metadata and a `v3.3.0.5-beta` Git tag.
+
+### Fixed
+- Fixed update checks that treated normal `git fetch` progress output as part of the remote version.
+- Kept `GITHUB_TOKEN` out of persistent Git remote configuration by using a transient HTTP authorization header.
+
 ## [3.3.0] - 2026-12-04
 
 ### Added

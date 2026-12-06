@@ -128,10 +128,15 @@ if ! git rev-parse --git-dir &>/dev/null; then
 fi
 
 if [ -n "${GITHUB_TOKEN:-}" ]; then
-    ORIGINAL_URL=$(git remote get-url origin)
-    CLEAN_URL=$(echo "$ORIGINAL_URL" | sed -E "s|https://[^@]+@|https://|")
-    AUTH_URL=$(echo "$CLEAN_URL" | sed -E "s|https://|https://${GITHUB_TOKEN}@|")
-    git remote set-url origin "$AUTH_URL"
+    GITHUB_AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+    git_fetch() {
+        GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+        GIT_CONFIG_VALUE_0="$GITHUB_AUTH_HEADER" \
+            git fetch origin
+    }
+else
+    git_fetch() { git fetch origin; }
 fi
 
 REMOTE_URL=$(git remote get-url origin)
@@ -144,7 +149,12 @@ if [ "${1:-}" = "--check" ]; then
     echo ""
     echo -e "  Pruefe auf Updates..."
 
-    REMOTE_VERSION=$(git fetch origin 2>&1 && git show origin/main:VERSION 2>/dev/null || echo "unbekannt")
+    if ! git_fetch; then
+        echo -e "${RED}Konnte Version von GitHub nicht abrufen.${NC}"
+        exit 2
+    fi
+    REMOTE_VERSION=$(git show origin/main:VERSION 2>/dev/null || echo "unbekannt")
+    REMOTE_VERSION="$(printf '%s' "$REMOTE_VERSION" | tr -d '\r\n')"
 
     if [ "$REMOTE_VERSION" = "unbekannt" ] || [ -z "$REMOTE_VERSION" ]; then
         echo -e "${RED}Konnte Version von GitHub nicht abrufen.${NC}"
@@ -196,7 +206,7 @@ if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; th
     git stash push -m "Auto-Stash vor Update $(date '+%Y-%m-%d %H:%M:%S')" 2>/dev/null && STASHED=1 || true
 fi
 
-if ! git fetch origin 2>&1; then
+if ! git_fetch 2>&1; then
     die "Git fetch fehlgeschlagen. Bitte Netzwerk pruefen."
 fi
 

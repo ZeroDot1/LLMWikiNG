@@ -31,8 +31,8 @@ case "$1:$2" in
   remote:get-url) echo https://example.invalid/repo.git ;;
   diff:--quiet) exit 0 ;;
   fetch:origin) exit 0 ;;
-  show:origin/main:VERSION) echo 9.9.9 ;;
-  show:origin/main:requirements.txt) echo fake-dependency ;;
+  show:origin/main:VERSION:) echo 9.9.9 ;;
+  show:origin/main:requirements.txt:) echo fake-dependency ;;
   reset:--mixed) touch "$RESET_MARKER" ;;
   restore:*) touch "$RESET_MARKER" ;;
   *) exit 0 ;;
@@ -71,3 +71,54 @@ exit 0
     assert install_marker.exists(), result.stdout + result.stderr
     assert not reset_marker.exists(), "git reset ran despite failed dependency installation"
     assert "bisheriger Quellcode bleibt aktiv" in result.stdout + result.stderr
+
+
+def test_update_check_ignores_fetch_output_and_does_not_persist_token(tmp_path: Path) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    update_script = tmp_path / "update.sh"
+    shutil.copy2(PROJECT_ROOT / "update.sh", update_script)
+    git_calls = tmp_path / "git-calls"
+    auth_value = tmp_path / "auth-header"
+
+    _write_executable(
+        bin_dir / "git",
+        """#!/bin/bash
+printf '%s\n' "$*" >> "$GIT_CALLS"
+case "$1:$2:$3" in
+  rev-parse:--git-dir:) exit 0 ;;
+  remote:get-url:origin) echo https://github.com/ZeroDot1/LLMWikiNG.git ;;
+  fetch:origin:)
+    [[ -n "${GIT_CONFIG_VALUE_0:-}" ]] && printf '%s' "$GIT_CONFIG_VALUE_0" > "$AUTH_FILE"
+    echo 'From https://github.com/ZeroDot1/LLMWikiNG'
+    exit 0
+    ;;
+  show:origin/main:VERSION:) printf '3.3.0.5 Beta\n' ;;
+  *) exit 0 ;;
+esac
+""",
+    )
+
+    env = os.environ.copy()
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    env["GITHUB_TOKEN"] = "test-secret-token"
+    env["GIT_CALLS"] = str(git_calls)
+    env["AUTH_FILE"] = str(auth_value)
+    env["LLMWIKING_BACKUP_DIR"] = str(tmp_path / "backup")
+    (tmp_path / "VERSION").write_text("3.3.0.5 Beta\n", encoding="utf-8")
+
+    result = subprocess.run(
+        ["bash", str(update_script), "--check"],
+        cwd=tmp_path,
+        env=env,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "LLMWikiNG ist aktuell (3.3.0.5 Beta)" in output
+    assert "test-secret-token" not in output
+    assert auth_value.exists(), "Expected transient Git authorization header during fetch"
+    assert "remote set-url" not in git_calls.read_text(encoding="utf-8")

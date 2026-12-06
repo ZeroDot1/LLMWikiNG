@@ -2,7 +2,7 @@
 
 # LLMWikiNG (OKF Edition)
 
-**Current release: 3.3.0**
+**Current release: 3.3.0.5 Beta**
 
 This release fixes Matrix search filtering and cross-wiki registry collisions, hardens editor and backup access, improves cache freshness and performance, and expands automated regression coverage.
 
@@ -711,10 +711,10 @@ When importing the exported image into the UGreen Container Manager, the system 
 To run it via Docker Compose on your UGreen NAS, the default paths in `docker-compose.yml` are pre-configured to point directly to these directories.
 
 #### Importing a Versioned Container Archive (`.tar`)
-If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.3.0-<sha>-py315.tar`, based on `python:3.15-slim` with `PYTHONUTF8=1` and `/LLMWikiNG/login` healthcheck):
+If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.3.0.5-beta-<sha>-py315.tar`, based on `python:3.15-slim` with `PYTHONUTF8=1` and `/LLMWikiNG/login` healthcheck):
 ```bash
-sha256sum -c llmwiking-v3.3.0-<sha>-py315.tar.sha256
-docker load -i llmwiking-v3.3.0-<sha>-py315.tar
+sha256sum -c llmwiking-v3.3.0.5-beta-<sha>-py315.tar.sha256
+docker load -i llmwiking-v3.3.0.5-beta-<sha>-py315.tar
 docker compose up -d --no-build
 ```
 

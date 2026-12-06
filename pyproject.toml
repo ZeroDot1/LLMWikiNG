@@ -4,7 +4,7 @@
 
 [project]
 name = "llmwiking"
-version = "3.3.0"
+version = "3.3.0.5b0"
 description = "LLMWikiNG – Multi-Wiki Knowledge Base with MAGMA Multi-Graph, Matrix FTS5 & MCP"
 requires-python = ">=3.15"
 

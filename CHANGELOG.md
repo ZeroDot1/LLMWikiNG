@@ -19,6 +19,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
 
 ### Fixed
+- Removed authenticated navigation, wiki names, page titles, and search controls from anonymous login and registration pages. Anonymous template rendering no longer enumerates wiki metadata or pages, and inactive sessions are treated as unauthenticated.
 - Fixed Docker & Compose `HEALTHCHECK` endpoint from auth-protected `/LLMWikiNG/status` to `/LLMWikiNG/login`, and excluded local `.venv/`, `wikis/`, `backups/`, `docker-exports/`, `config.json`, and `.env` in `.dockerignore`.
 - Fixed async MCP unit tests (`tests/test_mcp.py`) and eliminated `starlette.testclient` cookie deprecation warnings.
 - Prevented `base_context()` from auto-creating dummy `wikis/all/` directories and filtered reserved `all`/`__all__` slugs in `list_wikis()`.

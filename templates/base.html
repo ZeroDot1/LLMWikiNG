@@ -17,6 +17,7 @@
     {% block head %}{% endblock %}
 </head>
 <body class="bg-bg text-text font-sans min-h-screen antialiased">
+{% if show_navigation %}
 <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:text-white">Skip to content</a>
 
 <!-- Mobile top bar -->
@@ -102,10 +103,12 @@
         </div>
     </div>
 </aside>
+{% endif %}
 
 <!-- Main -->
-<div class="md:ml-64 flex flex-col min-h-screen">
+<div class="{% if show_navigation %}md:ml-64 {% endif %}flex flex-col min-h-screen">
     <!-- Search bar -->
+    {% if show_navigation %}
     <div class="sticky top-0 md:top-0 z-20 bg-surface/95 backdrop-blur border-b border-border px-4 py-3 flex items-center justify-between gap-4">
         <form action="{{ base_path }}/search" method="get" class="flex-1 flex gap-2">
             <input type="hidden" name="wiki" value="{{ current_wiki|default('main') }}">
@@ -116,6 +119,7 @@
             💛 Donate
         </a>
     </div>
+    {% endif %}
 
     <main id="main-content" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
         {% block content %}{% endblock %}
@@ -126,7 +130,7 @@
     </footer>
 </div>
 
-<button id="backToTop" aria-label="Nach oben" class="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover flex items-center justify-center">↑</button>
+{% if show_navigation %}<button id="backToTop" aria-label="Nach oben" class="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover flex items-center justify-center">↑</button>{% endif %}
 
 <script type="module" src="{{ base_path }}/static/js/app.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/navigation.js?v={{ app_version }}"></script>

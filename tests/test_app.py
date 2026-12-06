@@ -48,6 +48,33 @@ class TestLoginPage:
         resp = client.get("/LLMWikiNG/login")
         assert resp.status_code == 200
 
+    def test_login_page_does_not_expose_wiki_navigation_or_page_names(self, client, sample_users, tmp_project):
+        private_title = "Private Wiki Sentinel 8f12c9"
+        (tmp_project / "wikis" / "main" / "private-sentinel.md").write_text(
+            f"---\ntype: Concept\ntitle: {private_title}\n---\nPrivate content\n",
+            encoding="utf-8",
+        )
+
+        response = client.get("/LLMWikiNG/login")
+
+        assert response.status_code == 200
+        assert 'id="loginForm"' in response.text
+        assert private_title not in response.text
+        assert "wiki-switcher" not in response.text
+        assert "WIKI PAGES" not in response.text
+        assert 'action="/LLMWikiNG/search"' not in response.text
+        assert 'data-menu-toggle' not in response.text
+
+    def test_login_page_honors_hide_nav_for_authenticated_users(self, client, auth_cookie):
+        client.cookies.update(auth_cookie)
+
+        response = client.get("/LLMWikiNG/login")
+
+        assert response.status_code == 200
+        assert 'id="loginForm"' in response.text
+        assert "wiki-switcher" not in response.text
+        assert 'data-menu-toggle' not in response.text
+
     def test_login_redirects_to_register_when_no_users(self, tmp_project):
         """Wenn keine User existieren, sollte /register aufgerufen werden."""
         from fastapi.testclient import TestClient

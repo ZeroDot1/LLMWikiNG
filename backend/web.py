@@ -55,6 +55,8 @@ def base_context(request: Request, wiki: str = "main") -> dict:
     from core.config import wiki_path
 
     current_user = get_current_user(request)
+    if current_user and not current_user.get("active", True):
+        current_user = None
     # Authenticated users always use their profile language. Cookies and the
     # global default are only fallbacks for anonymous pages.
     if current_user and current_user.get("language"):
@@ -70,23 +72,31 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         from core.security import create_csrf_token
         csrf_token = create_csrf_token(current_user["id"])
 
-    wikis = list_wikis()
-    is_all = wiki in ("all", "__all__")
-    if is_all:
-        aggregated_pages: list[dict] = []
-        for w in wikis:
-            w_slug = w["slug"]
-            for p in get_all_wiki_pages(w_slug):
-                item = dict(p)
-                item["wiki"] = w_slug
-                aggregated_pages.append(item)
-        all_pages = aggregated_pages
-        wiki_exists = True
-        sync_needed = any(is_sync_needed(w["slug"]) for w in wikis)
+    if current_user:
+        wikis = list_wikis()
+        is_all = wiki in ("all", "__all__")
+        if is_all:
+            aggregated_pages: list[dict] = []
+            for w in wikis:
+                w_slug = w["slug"]
+                for p in get_all_wiki_pages(w_slug):
+                    item = dict(p)
+                    item["wiki"] = w_slug
+                    aggregated_pages.append(item)
+            all_pages = aggregated_pages
+            wiki_exists = True
+            sync_needed = any(is_sync_needed(w["slug"]) for w in wikis)
+        else:
+            all_pages = get_all_wiki_pages(wiki)
+            wiki_exists = wiki_path(wiki, create=False).exists()
+            sync_needed = is_sync_needed(wiki)
     else:
-        all_pages = get_all_wiki_pages(wiki)
-        wiki_exists = wiki_path(wiki, create=False).exists()
-        sync_needed = is_sync_needed(wiki)
+        # Public auth pages must not enumerate or expose private wiki metadata.
+        is_all = False
+        wikis = []
+        all_pages = []
+        wiki_exists = False
+        sync_needed = False
 
     return {
         "request": request,
@@ -113,6 +123,7 @@ def base_context(request: Request, wiki: str = "main") -> dict:
 def render(request: Request, template: str, status_code: int = 200, wiki: str = "main", **ctx: object) -> object:
     context = base_context(request, wiki=wiki)
     context.update(ctx)
+    context["show_navigation"] = bool(context.get("current_user") and not context.get("hide_nav", False))
     response = templates.TemplateResponse(request, template, context, status_code=status_code)
     # Prevent browser caching of dynamic HTML pages across wiki/frontend updates.
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"

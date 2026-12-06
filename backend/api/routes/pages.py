@@ -1573,7 +1573,13 @@ async def admin_update_check(request: Request):
     github_token = "" if raw_token in ("ghp_xxxxxxxxxxxx", "ghp_...") else raw_token
 
     version_file = PROJECT_ROOT / "VERSION"
-    local_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+
+    def _read_local_version() -> str:
+        if not version_file.exists():
+            return "unbekannt"
+        return version_file.read_text(encoding="utf-8").strip()
+
+    local_version = await run_blocking(_read_local_version)
 
     # Stellt sicher, dass ein Git-Repository existiert
     git_dir_check = await run_blocking(

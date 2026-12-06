@@ -6,9 +6,10 @@
 import hashlib
 import json
 import re
-from collections import Counter
+from collections import Counter, OrderedDict
 from datetime import datetime, UTC
 from pathlib import Path
+import threading
 
 import yaml
 
@@ -17,6 +18,10 @@ from core.config import DATA_DIR, RAW_DIR, wiki_path, _atomic_write
 _SOURCE_RE = re.compile(r"\*\*Quelle:\*\*\s*`([^`]+)`", re.IGNORECASE)
 _WORD_RE = re.compile(r"[\wäöüß-]{3,}", re.IGNORECASE)
 _USAGE_FILE = DATA_DIR / "usage.json"
+_SIMILARITY_CACHE_MAX_BYTES = 64 * 1024 * 1024
+_SIMILARITY_CACHE: OrderedDict[str, tuple[int, int, int, int, int, int, str, frozenset[str]]] = OrderedDict()
+_SIMILARITY_CACHE_BYTES = 0
+_SIMILARITY_CACHE_LOCK = threading.Lock()
 
 
 def _sha256(path: Path) -> str:
@@ -73,9 +78,48 @@ def _tokens(value: str) -> set[str]:
     return set(_WORD_RE.findall(value.lower()))
 
 
+def _page_similarity_tokens(path: Path) -> tuple[str, frozenset[str]]:
+    """Return title and body tokens from a bounded metadata-aware cache."""
+    global _SIMILARITY_CACHE_BYTES
+    stat = path.stat()
+    key = str(path)
+    with _SIMILARITY_CACHE_LOCK:
+        cached = _SIMILARITY_CACHE.get(key)
+        if cached and cached[:5] == (
+            stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+        ):
+            _SIMILARITY_CACHE.move_to_end(key)
+            return cached[6], cached[7]
+
+    text = path.read_text(encoding="utf-8", errors="replace")
+    parsed = _frontmatter(text)
+    title = str(parsed[0].get("title") or path.stem) if parsed else path.stem
+    body = parsed[1] if parsed else text
+    tokens = frozenset(_tokens(title + "\n" + body))
+    # Approximate Python object overhead conservatively; the original body is
+    # not retained, and unusually large token sets bypass the cache.
+    weight = max(512, len(tokens) * 96 + len(title) * 4)
+    if weight <= _SIMILARITY_CACHE_MAX_BYTES:
+        with _SIMILARITY_CACHE_LOCK:
+            previous = _SIMILARITY_CACHE.pop(key, None)
+            if previous:
+                _SIMILARITY_CACHE_BYTES -= previous[5]
+            while _SIMILARITY_CACHE and _SIMILARITY_CACHE_BYTES + weight > _SIMILARITY_CACHE_MAX_BYTES:
+                _, evicted = _SIMILARITY_CACHE.popitem(last=False)
+                _SIMILARITY_CACHE_BYTES -= evicted[5]
+            _SIMILARITY_CACHE[key] = (
+                stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns,
+                stat.st_size, weight, title, tokens,
+            )
+            _SIMILARITY_CACHE_BYTES += weight
+    return title, tokens
+
+
 def find_similar_pages(wiki: str, title: str, content: str, exclude_slug: str = "") -> list[dict[str, object]]:
     """Find exact and high-overlap pages without an LLM or external service."""
-    incoming = _tokens(title + "\n" + re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL))
+    parsed_incoming = _frontmatter(content)
+    incoming_body = parsed_incoming[1] if parsed_incoming else content
+    incoming = _tokens(title + "\n" + incoming_body)
     if not incoming:
         return []
     matches: list[dict[str, object]] = []
@@ -85,10 +129,10 @@ def find_similar_pages(wiki: str, title: str, content: str, exclude_slug: str = 
     for page in root.glob("*.md"):
         if page.stem in {"index", "log", "ingestlater", exclude_slug}:
             continue
-        text = page.read_text(encoding="utf-8", errors="replace")
-        parsed = _frontmatter(text)
-        existing_title = str(parsed[0].get("title", page.stem)) if parsed else page.stem
-        existing = _tokens(existing_title + "\n" + re.sub(r"^---.*?---\s*", "", text, flags=re.DOTALL))
+        try:
+            existing_title, existing = _page_similarity_tokens(page)
+        except OSError:
+            continue
         union = incoming | existing
         score = len(incoming & existing) / len(union) if union else 0.0
         if score >= 0.72:

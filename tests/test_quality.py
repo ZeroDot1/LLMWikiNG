@@ -39,3 +39,21 @@ def test_duplicate_page_detection(tmp_project):
     )
     matches = find_similar_pages("main", "Search Index", "Matrix search index stores documents.")
     assert matches and matches[0]["slug"] == "existing"
+
+
+def test_similarity_token_cache_invalidates_on_edit_and_skips_removed_file(tmp_project):
+    from core.config import wiki_path
+    from services.quality import find_similar_pages
+
+    page = wiki_path("main") / "cached.md"
+    page.write_text("---\ntype: Concept\ntitle: Unrelated subject\n---\nA unique unrelated body.", encoding="utf-8")
+    first = find_similar_pages("main", "Unrelated subject", "A unique unrelated body.")
+    assert first and first[0]["slug"] == "cached"
+
+    page.write_text("---\ntype: Concept\ntitle: Completely changed\n---\nDifferent content entirely.", encoding="utf-8")
+    page.touch()
+    second = find_similar_pages("main", "Unrelated subject", "A unique unrelated body.")
+    assert not second
+
+    page.unlink()
+    assert not find_similar_pages("main", "Unrelated subject", "A unique unrelated body.")

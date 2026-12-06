@@ -20,6 +20,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from core.config import WIKIS_ROOT, load_app_config
+from core.paths import is_safe_bundle_file
 
 from services.matrix_indexer import MatrixIndexer
 from services.matrix_searcher import MatrixSearcher
@@ -86,6 +87,8 @@ async def _audit(action: str, details: str, actor: dict | None, request: Request
 async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Path) -> None:
     from services.tags import extract_tags, normalize_tag
 
+    if not is_safe_bundle_file(md_file, WIKIS_ROOT / wiki_id):
+        return
     try:
         content = await run_blocking(md_file.read_text, encoding="utf-8", errors="replace")
     except OSError:
@@ -144,6 +147,8 @@ async def _rebuild_index_async(wiki_id: str, app_state) -> None:
                 if not root.exists():
                     continue
                 for file_path in sorted(root.rglob("*.md")):
+                    if not is_safe_bundle_file(file_path, root):
+                        continue
                     rel = file_path.relative_to(root)
                     if any(part.startswith(".") for part in rel.parts):
                         continue

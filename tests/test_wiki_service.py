@@ -378,3 +378,17 @@ def test_catalog_discovers_only_markdown_concepts_by_default(tmp_project):
     assert {page["slug"] for page in lint_inventory} == {
         "valid", "plain", "missing-type", "empty-type"
     }
+
+
+def test_catalog_does_not_read_external_symlinked_concepts(tmp_project, tmp_path):
+    from services.wiki import scan_wiki_pages, wiki_path
+
+    outside = tmp_path / "outside.md"
+    outside.write_text(
+        "---\ntype: Concept\ntitle: Secret external page\n---\nPrivate content\n",
+        encoding="utf-8",
+    )
+    link = wiki_path("main") / "external.md"
+    link.symlink_to(outside)
+
+    assert "external" not in {page["slug"] for page in scan_wiki_pages("main")}

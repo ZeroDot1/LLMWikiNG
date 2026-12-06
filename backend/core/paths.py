@@ -17,6 +17,16 @@ class UnsafePathError(ValueError):
     pass
 
 
+def is_safe_bundle_file(path: Path, root: Path) -> bool:
+    """Reject symlinked files that resolve outside an OKF bundle root."""
+    try:
+        if not path.is_symlink():
+            return True
+        return path.resolve().is_relative_to(root.resolve())
+    except (OSError, RuntimeError):
+        return False
+
+
 def safe_wiki_root(wiki: str) -> Path:
     """Returns resolved wiki root directory, guaranteed to be inside WIKIS_ROOT."""
     from core.config import WIKIS_ROOT, wiki_path

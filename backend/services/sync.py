@@ -18,6 +18,7 @@ from pathlib import Path
 
 from core.config import wiki_path, DATA_DIR, invalidate_wiki_stats
 from core.config import slugify_wiki
+from core.paths import is_safe_bundle_file
 
 log = logging.getLogger("llmwiking.sync")
 
@@ -132,6 +133,8 @@ def _wiki_content_hash(wiki: str = "main") -> str:
             log.warning("rglob fehlgeschlagen für Wiki '%s': %s", wiki, e)
             files = []
         for f in files:
+            if not is_safe_bundle_file(f, root):
+                continue
             if f.stem in SYSTEM_STEMS:
                 continue
             try:
@@ -204,6 +207,8 @@ def _compute_file_fingerprints(
         except OSError:
             return fps, mtimes
         for f in files:
+            if not is_safe_bundle_file(f, root):
+                continue
             rel_path = f.relative_to(root)
             rel = str(rel_path).replace("\\", "/")
             if any(part.startswith(".") for part in rel_path.parts) or f.stem in SYSTEM_STEMS:
@@ -278,6 +283,8 @@ def is_sync_needed(wiki: str = "main") -> bool:
     current_mtimes = {}
     try:
         for f in root.rglob("*.md"):
+            if not is_safe_bundle_file(f, root):
+                continue
             rel_path = f.relative_to(root)
             if any(part.startswith(".") for part in rel_path.parts) or f.stem in SYSTEM_STEMS:
                 continue
@@ -444,6 +451,8 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
     updated_count = 0
     known_tags: set[str] = set()
     for f in root.rglob("*.md"):
+        if not is_safe_bundle_file(f, root):
+            continue
         if f.stem in SYSTEM_STEMS:
             continue
         try:
@@ -514,6 +523,8 @@ def _read_matrix_index_document(wiki: str, md_file: Path) -> dict | None:
         if md_file.suffix.lower() != ".md":
             return None
         if md_file.stem in SYSTEM_STEMS:
+            return None
+        if not is_safe_bundle_file(md_file, wiki_path(wiki)):
             return None
 
         content = md_file.read_text(encoding="utf-8", errors="replace")

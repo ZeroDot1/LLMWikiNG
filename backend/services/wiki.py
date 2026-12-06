@@ -430,7 +430,11 @@ def _get_all_wiki_pages_uncached(
     pages: list[dict] = []
     if not root.exists():
         return pages
+    from core.paths import is_safe_bundle_file
+
     for f in sorted(root.rglob("*.md")):
+        if not is_safe_bundle_file(f, root):
+            continue
         if f.stem in SYSTEM_PAGES:
             continue
         rel_path = f.relative_to(root)

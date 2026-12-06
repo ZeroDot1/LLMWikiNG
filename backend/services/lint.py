@@ -282,7 +282,11 @@ def run_lint(wiki: str = "main") -> dict:
     # Reserved bundle files are not concept documents, so validate their own
     # OKF v0.3 contracts. This also covers nested bundle indexes and logs.
     try:
+        from core.paths import is_safe_bundle_file
+
         for path in root.rglob("*.md"):
+            if not is_safe_bundle_file(path, root):
+                continue
             if path.stem not in {"index", "log"}:
                 continue
             try:

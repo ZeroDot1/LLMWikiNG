@@ -224,6 +224,18 @@ def test_matrix_sync_reader_requires_okf_concept_type(tmp_project):
     assert document["doc_type"] == "future-concept"
 
 
+def test_matrix_sync_reader_rejects_external_symlink(tmp_project, tmp_path):
+    from services.sync import _read_matrix_index_document
+    from services.wiki import wiki_path
+
+    outside = tmp_path / "private.md"
+    outside.write_text("---\ntype: Concept\n---\nPrivate\n", encoding="utf-8")
+    link = wiki_path("main") / "linked.md"
+    link.symlink_to(outside)
+
+    assert _read_matrix_index_document("main", link) is None
+
+
 def test_tag_sync_does_not_convert_plain_markdown_to_concept(tmp_project, monkeypatch):
     from services import tags
     from services.sync import sync_tags_for_wiki
@@ -238,6 +250,22 @@ def test_tag_sync_does_not_convert_plain_markdown_to_concept(tmp_project, monkey
 
     assert sync_tags_for_wiki("main") == 0
     assert plain.read_text(encoding="utf-8") == original
+
+
+def test_tag_sync_does_not_modify_external_symlink(tmp_project, tmp_path, monkeypatch):
+    from services import tags
+    from services.sync import sync_tags_for_wiki
+    from services.wiki import wiki_path
+
+    outside = tmp_path / "external.md"
+    original = "---\ntype: Concept\ntitle: External\n---\n" + ("Words. " * 100)
+    outside.write_text(original, encoding="utf-8")
+    (wiki_path("main") / "external.md").symlink_to(outside)
+    monkeypatch.setattr(tags, "auto_generate_tags_for_content", lambda **kwargs: ["generated"])
+    monkeypatch.setattr(tags, "build_tag_index", lambda *args, **kwargs: {})
+
+    assert sync_tags_for_wiki("main") == 0
+    assert outside.read_text(encoding="utf-8") == original
 
 
 def test_tagged_content_is_indexed_after_tag_sync(tmp_project, monkeypatch):

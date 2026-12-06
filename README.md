@@ -6,9 +6,9 @@
 
 This release fixes Matrix search filtering and cross-wiki registry collisions, hardens editor and backup access, improves cache freshness and performance, and expands automated regression coverage.
 
-The current release supports OKF v0.2 ingestion through the WebUI, REST API, and MCP, including EPUB and PDF source files.
+New wiki concepts use OKF v0.3 frontmatter through the shared WebUI, REST API, and MCP write paths. The current v0.3 compatibility audit and remaining semantic gaps are tracked in the `dev` wiki.
 
-A complete pattern for building and maintaining a personal knowledge base (wiki) following the standardized [Open Knowledge Format (OKF) v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf) (developed by Google Cloud), using local LLMs and agents. Inspired by Andrej Karpathy's LLM-Wiki pattern.
+A complete pattern for building and maintaining a personal knowledge base (wiki) using the standardized [Open Knowledge Format (OKF) v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), local LLMs, and agents. Inspired by Andrej Karpathy's LLM-Wiki pattern.
 
 **Author:** ZeroDot1
 
@@ -311,7 +311,7 @@ Once Funnel is active, configure your AI agent with your public Tailscale URL:
 
 ## 🤖 Model Context Protocol (MCP) & Open Knowledge Format (OKF)
 
-LLMWikiNG natively implements the **Open Knowledge Format (OKF v0.2)** for AI-assisted knowledge allocation. All pages are saved as open, portable Markdown files with standardized YAML frontmatter. This ensures complete human readability and prevents proprietary vendor lock-in.
+LLMWikiNG uses the **Open Knowledge Format (OKF v0.3)** for open, portable Markdown concepts with standardized YAML frontmatter. Concepts remain human-readable and interoperable. See the `dev` wiki's OKF v0.3 compatibility reference for the implementation audit and known gaps; format compatibility does not imply that every optional semantic feature is implemented by every application surface yet.
 
 > 📘 **Full MCP integration guide:** See the in-wiki page **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setups for Cursor, OpenCode, Claude Desktop, and Antigravity `agy`. The server currently registers 50 tools.
 
@@ -572,7 +572,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/update`, `/update-lwk`, `/updatelwk` | — | `okf_check_update()` + `okf_run_update()` |
 
 
-### 📄 OKF v0.2 Document Format
+### 📄 OKF v0.3 Document Format
 
 Every wiki page follows the Open Knowledge Format:
 
@@ -676,7 +676,7 @@ backend/
 │       ├── pages.py        # ALL HTML routes (under BASE_PATH)
 │       ├── auth.py         # /login, /logout, /users, /api-keys
 │       ├── api.py          # /api/v1/* (JSON, key-protected)
-│       └── mcp.py          # MCP server (OKF v0.2, HTTP + SSE, 50 tools)
+│       └── mcp.py          # MCP server (OKF v0.3 concepts, HTTP + SSE)
 └── services/               # wiki, markdown, search, sync, graph, lint,
                             #   analytics, editor, email_sender (all multi-wiki capable)
 templates/                  # Jinja2 templates (Tailwind v4, responsive, dark mode)

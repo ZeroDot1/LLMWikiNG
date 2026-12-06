@@ -203,3 +203,82 @@ def test_okf_log_keeps_newest_date_first(tmp_project, monkeypatch):
     content = log_path.read_text(encoding="utf-8")
     assert not content.startswith("---")
     assert content.index("## 2026-12-06") < content.index("## 2026-12-05")
+
+
+def test_matrix_sync_reader_requires_okf_concept_type(tmp_project):
+    from services.sync import _read_matrix_index_document
+    from services.wiki import wiki_path
+
+    root = wiki_path("main")
+    invalid = root / "plain.md"
+    invalid.write_text("# Plain markdown\nNot an OKF concept.\n", encoding="utf-8")
+    valid = root / "future-type.md"
+    valid.write_text(
+        "---\ntype: Future-Concept\ntitle: Future\n---\n# Body\n",
+        encoding="utf-8",
+    )
+
+    assert _read_matrix_index_document("main", invalid) is None
+    document = _read_matrix_index_document("main", valid)
+    assert document is not None
+    assert document["doc_type"] == "future-concept"
+
+
+def test_tag_sync_does_not_convert_plain_markdown_to_concept(tmp_project, monkeypatch):
+    from services import tags
+    from services.sync import sync_tags_for_wiki
+    from services.wiki import wiki_path
+
+    root = wiki_path("main")
+    plain = root / "plain.md"
+    original = "# Plain markdown\n\n" + ("Useful body words. " * 40)
+    plain.write_text(original, encoding="utf-8")
+    monkeypatch.setattr(tags, "auto_generate_tags_for_content", lambda **kwargs: ["useful"])
+    monkeypatch.setattr(tags, "build_tag_index", lambda *args, **kwargs: {})
+
+    assert sync_tags_for_wiki("main") == 0
+    assert plain.read_text(encoding="utf-8") == original
+
+
+def test_tagged_content_is_indexed_after_tag_sync(tmp_project, monkeypatch):
+    """The sync invokes tag generation before the Matrix indexing phase."""
+    import asyncio
+    from services import sync
+    from services.wiki import wiki_path
+
+    events = []
+    (wiki_path("main") / "concept.md").write_text(
+        "---\ntype: Concept\ntitle: Concept\ntags: [example]\n---\n# Concept\n",
+        encoding="utf-8",
+    )
+
+    def fake_tag_sync(wiki):
+        events.append("tags")
+        return 0
+
+    class FakeIndexer:
+        _registry_path = tmp_project / "registry.sqlite"
+
+        def __init__(self):
+            self._write_queue = asyncio.Queue()
+
+        async def index_document_async(self, **document):
+            events.append("index")
+            return True
+
+        async def remove_document_async(self, wiki, doc_id):
+            events.append("remove")
+
+    monkeypatch.setattr(sync, "sync_tags_for_wiki", fake_tag_sync)
+    monkeypatch.setattr(sync, "regenerate_index", lambda wiki: True)
+    monkeypatch.setattr(sync, "append_okf_log", lambda *args, **kwargs: None)
+    monkeypatch.setattr(sync, "set_last_sync", lambda *args, **kwargs: None)
+    monkeypatch.setattr(sync, "_matrix_registry_rows", lambda *args: [])
+    monkeypatch.setattr(sync, "_compute_file_fingerprints", lambda *args: ({}, {}))
+    monkeypatch.setattr(sync, "_save_sync_cache", lambda *args: None)
+    monkeypatch.setattr(sync, "_get_pages_count", lambda wiki: 0)
+
+    result = asyncio.run(sync.do_matrix_sync_async("main", force=True, matrix_indexer=FakeIndexer()))
+
+    assert result["matrix"] is True
+    assert events.index("tags") < events.index("index")

@@ -95,8 +95,18 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
     body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
     title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
     title = title_match.group(1).strip() if title_match else md_file.stem.title()
-    type_match = re.search(r"^type:\s*([^\n]+)", content, re.MULTILINE | re.IGNORECASE)
-    doc_type = type_match.group(1).strip().strip("'\"").lower() if type_match else "concept"
+    frontmatter_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
+    if not frontmatter_match:
+        return
+    from services.okf import _frontmatter
+
+    has_frontmatter, metadata, parse_error = _frontmatter(content)
+    if not has_frontmatter or parse_error or metadata is None:
+        return
+    concept_type = metadata.get("type")
+    if not isinstance(concept_type, str) or not concept_type.strip():
+        return
+    doc_type = concept_type.strip().lower()
     tag_list = [normalize_tag(t) for t in extract_tags(content)]
     md_path = str(md_file.relative_to(WIKIS_ROOT / wiki_id)).replace("\\", "/")
     doc_id = md_path[:-3] if md_path.endswith(".md") else md_path

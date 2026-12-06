@@ -205,3 +205,34 @@ def test_legacy_registry_migration_preserves_existing_rows(tmp_path):
     with sqlite3.connect(root / "registry.db") as conn:
         conn.execute("INSERT INTO doc_registry VALUES ('shared', 'second', 'shared.md', 'second.db', '2026')")
         assert conn.execute("SELECT wiki_id FROM doc_registry ORDER BY wiki_id").fetchall() == [("first",), ("second",)]
+import asyncio
+
+
+def test_matrix_api_rebuild_skips_markdown_without_okf_type(tmp_path, monkeypatch):
+    from api.routes import matrix
+
+    root = tmp_path / "wikis"
+    wiki_root = root / "main"
+    wiki_root.mkdir(parents=True)
+    plain = wiki_root / "readme.md"
+    plain.write_text("# Readme\nPlain markdown.\n", encoding="utf-8")
+    monkeypatch.setattr(matrix, "WIKIS_ROOT", root)
+
+    class Indexer:
+        calls = []
+
+        async def index_document_async(self, **document):
+            self.calls.append(document)
+
+    indexer = Indexer()
+    asyncio.run(matrix._index_markdown_file(indexer, "main", plain))
+    assert indexer.calls == []
+
+    concept = wiki_root / "future.md"
+    concept.write_text(
+        "---\ntype: Future-Type\ntitle: Future\n---\n# Content\n",
+        encoding="utf-8",
+    )
+    asyncio.run(matrix._index_markdown_file(indexer, "main", concept))
+    assert len(indexer.calls) == 1
+    assert indexer.calls[0]["doc_type"] == "future-type"

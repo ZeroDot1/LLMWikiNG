@@ -435,6 +435,7 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
         build_tag_index,
     )
     from services.editor import ensure_okf_frontmatter
+    from services.okf import _frontmatter
 
     root = wiki_path(wiki, create=False)
     if not root.exists():
@@ -447,6 +448,12 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
             continue
         try:
             content = f.read_text(encoding="utf-8", errors="replace")
+            has_frontmatter, metadata, parse_error = _frontmatter(content)
+            if not has_frontmatter or parse_error or metadata is None:
+                continue
+            concept_type = metadata.get("type")
+            if not isinstance(concept_type, str) or not concept_type.strip():
+                continue
             tags = extract_tags(content)
             known_tags.update(tags)
             if not tags:
@@ -518,14 +525,24 @@ def _read_matrix_index_document(wiki: str, md_file: Path) -> dict | None:
         md_path = str(rel).replace("\\", "/")
 
         fm = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
-        tags = ""
-        if fm:
-            from services.tags import parse_tags_from_fm
+        if not fm:
+            return None
+        from services.okf import _frontmatter
 
-            tags = ",".join(parse_tags_from_fm(fm.group(1)))
+        has_frontmatter, metadata, parse_error = _frontmatter(content)
+        if not has_frontmatter or parse_error or metadata is None:
+            return None
+        concept_type = metadata.get("type")
+        if not isinstance(concept_type, str) or not concept_type.strip():
+            return None
+        tags = ""
+        from services.tags import parse_tags_from_fm
+
+        tags = ",".join(parse_tags_from_fm(fm.group(1)))
 
         return {"wiki_id": wiki, "doc_id": doc_id, "title": title,
-                "content": content, "tags": tags, "md_path": md_path}
+                "content": content, "tags": tags, "md_path": md_path,
+                "doc_type": concept_type.strip().lower()}
     except Exception as e:
         log.warning("Matrix-Delta-Sync: Index für '%s' fehlgeschlagen: %s", md_file, e)
         return None
@@ -586,6 +603,20 @@ async def do_matrix_sync_async(
 
         root = wiki_path(wiki, create=False)
 
+        # Generate missing tags before reading changed documents into Matrix.
+        # Otherwise the fingerprint cache records post-tag files while search
+        # retains the pre-tag content until another edit occurs.
+        try:
+            updated_tags_count = await run_blocking(sync_tags_for_wiki, wiki)
+            if updated_tags_count > 0:
+                status.messages.append(
+                    f"Tags für {updated_tags_count} Seite(n) automatisch generiert und indiziert"
+                )
+            else:
+                status.messages.append("Tag-Index in data/tags.json aktualisiert")
+        except Exception as e:
+            status.messages.append(f"Tag-Sync Fehler: {e}")
+
         if force:
             # Vollständiger Neuaufbau: alle Dateien indexieren,
             # Registry-Einträge ohne Datei entfernen.
@@ -601,8 +632,9 @@ async def do_matrix_sync_async(
                     continue
                 if md_file.stem in SYSTEM_STEMS:
                     continue
-                current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
-                await _matrix_index_md_file(matrix_indexer, wiki, md_file)
+                indexed = await _matrix_index_md_file(matrix_indexer, wiki, md_file)
+                if indexed:
+                    current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
             registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
             for doc_id, _md_path in registry:
                 if doc_id not in current_ids:
@@ -629,7 +661,11 @@ async def do_matrix_sync_async(
                 rel_name = target_file.relative_to(root).as_posix()
                 if Path(rel_name).stem in SYSTEM_STEMS:
                     continue
-                await _matrix_index_md_file(matrix_indexer, wiki, target_file)
+                indexed = await _matrix_index_md_file(matrix_indexer, wiki, target_file)
+                if not indexed:
+                    await matrix_indexer.remove_document_async(
+                        wiki, str(Path(rel_name).with_suffix("")).replace("\\", "/")
+                    )
 
             if removed:
                 def _load_registry_if_wiki_exists():
@@ -655,15 +691,6 @@ async def do_matrix_sync_async(
             status.messages.append("index.md neu aufgebaut")
         except Exception as e:
             status.messages.append(f"index.md Fehler: {e}")
-
-        try:
-            updated_tags_count = await run_blocking(sync_tags_for_wiki, wiki)
-            if updated_tags_count > 0:
-                status.messages.append(f"Tags für {updated_tags_count} Seite(n) automatisch generiert und indiziert")
-            else:
-                status.messages.append("Tag-Index in data/tags.json aktualisiert")
-        except Exception as e:
-            status.messages.append(f"Tag-Sync Fehler: {e}")
 
         if status.matrix and status.index:
             from services.cache import invalidate_wiki_cache

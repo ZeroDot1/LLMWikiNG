@@ -71,3 +71,14 @@ A 1,000-page synthetic wiki (2.78 MB of Markdown; all pages orphaned and no cros
 A controlled local comparison ran both the uncached calculation and cached `get_wiki_stats` on Python 3.15.2 with the same synthetic 1,200-page, 147,600-word wiki. Seven uncached calls took 12.813, 11.065, 10.853, 10.687, 10.792, 10.739, and 10.718 ms (10.792 ms median). Seven cached-path calls (one cold, six warm) took 10.520, 0.014, 0.007, 0.005, 0.005, 0.005, and 0.005 ms; the warm median was 0.005 ms. Both paths returned 1,200 pages, 147,600 words, one raw file, and one export. After adding a page and raw file and explicitly invalidating, counts immediately changed to 1,201 pages and two raw files.
 
 An earlier exploratory before-run used system Python 3.14.10 and measured 11.02–12.41 ms; it is excluded from the controlled before/after comparison because the runtime differed. The cache is invalidated on the shared wiki mutation path and successful ingest, and expires after 30 seconds to tolerate direct external filesystem changes. This is a local synthetic warm-cache comparison; it does not demonstrate NAS or large-scale storage latency. The focused `TestGetWikiStats` pytest selection did not reach its assertions: the modified autouse fixture in `tests/conftest.py` tries to set the removed `services.markdown.WIKI_DIR` attribute.
+
+### Fallback search tag normalization: 2026-12-06
+
+The local Markdown fallback normalized every page's tags repeatedly for each query, even when many pages shared the same tag set. A per-search cache now normalizes each distinct tag tuple once. On Python 3.15.2, both code versions were run in the same process against the same 1,500-page fixture (eight tags per page); the page-file cache was warmed before collecting nine samples per version. The complete result objects were identical (10 returned hits).
+
+| Version | Nine wall-time samples (ms) | Median |
+| --- | --- | ---: |
+| Before | 20.756, 20.916, 20.761, 20.682, 20.539, 20.432, 20.393, 20.501, 20.661 | 20.661 |
+| After | 9.704, 9.414, 9.261, 9.317, 9.276, 9.195, 9.371, 9.360, 9.180 | 9.317 |
+
+The warm median decreased by 54.9%. This measures only local fallback search on a synthetic, filesystem-cache-warm fixture. It is not a cold-storage, multi-user, remote-server, or petabyte-scale result. The initial cache fill was excluded from both sets.

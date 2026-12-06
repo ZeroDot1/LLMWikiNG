@@ -89,6 +89,16 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
     query_lower = cleaned_query.lower()
     norm_search_tags = [normalize_tag(t) for t in search_tags if t]
     normalized_query_tag = normalize_tag(query_lower) if query_lower else ""
+    normalized_tag_cache: dict[tuple[str, ...], frozenset[str]] = {}
+
+    def normalized_page_tags(page_tags: list[str]) -> frozenset[str]:
+        """Normalize repeated tag sets once per search, not once per page."""
+        key = tuple(page_tags)
+        normalized = normalized_tag_cache.get(key)
+        if normalized is None:
+            normalized = frozenset(normalize_tag(tag) for tag in key)
+            normalized_tag_cache[key] = normalized
+        return normalized
 
     def snippet_of(content: str, q: str) -> str:
         if not q:
@@ -127,7 +137,7 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                     score = 0
 
                     if norm_search_tags:
-                        norm_page_tags = {normalize_tag(t) for t in page_tags}
+                        norm_page_tags = normalized_page_tags(page_tags)
                         if not all(tag in norm_page_tags for tag in norm_search_tags):
                             continue
                         if not query_lower:
@@ -143,8 +153,8 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                         # expensive than text matching. Only inspect tags when an
                         # exact query/tag match can affect this result or when a
                         # candidate is returned (for its response metadata).
-                        normalized_page_tags = {normalize_tag(tag) for tag in page_tags}
-                        if query_lower in normalized_page_tags or normalized_query_tag in normalized_page_tags:
+                        page_tag_set = normalized_page_tags(page_tags)
+                        if query_lower in page_tag_set or normalized_query_tag in page_tag_set:
                             score += 15
 
                     if score > 0:

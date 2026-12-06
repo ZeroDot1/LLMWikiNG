@@ -751,9 +751,6 @@ def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main
 
     if not log_path.exists():
         log_path.write_text(
-            f"---\n"
-            f'okf_version: "0.2"\n'
-            f"---\n"
             f"# Wiki-Aktivitätslogbuch\n\n"
             f"## {today_str}\n"
             f"{log_entry}\n",
@@ -762,15 +759,18 @@ def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main
         return
 
     content = log_path.read_text(encoding="utf-8")
-
-    if not content.startswith("---"):
-        content = (
-            f"---\n"
-            f'okf_version: "0.2"\n'
-            f"---\n"
-            f"# Wiki-Aktivitätslogbuch\n\n"
-            f"{content.strip()}\n"
+    # Older releases wrote OKF metadata into reserved log.md files. Remove
+    # that legacy block when appending so writes migrate existing logs too.
+    if content.startswith("---"):
+        legacy_frontmatter = re.match(
+            r"\A---[ \t]*\r?\n.*?^---[ \t]*\r?\n?",
+            content,
+            flags=re.DOTALL | re.MULTILINE,
         )
+        if legacy_frontmatter:
+            content = content[legacy_frontmatter.end():].lstrip("\r\n")
+    if not re.search(r"(?m)^# .+", content):
+        content = "# Wiki-Aktivitätslogbuch\n\n" + content.strip() + "\n"
 
     header = f"## {today_str}"
     if header in content:

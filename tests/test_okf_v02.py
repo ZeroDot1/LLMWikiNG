@@ -1,4 +1,4 @@
-from services.okf import validate_concept
+from services.okf import validate_concept, validate_index, validate_log
 
 
 def test_okf_v02_accepts_provenance_trust_and_extensions():
@@ -85,3 +85,29 @@ Knowledge
     errors = " ".join(validate_concept(document))
     assert "generated requires" in errors
     assert "stale_after" in errors
+
+
+def test_okf_v02_rejects_unrecognized_actor_and_unhashable_status():
+    document = """---
+type: Reference
+generated: {by: 'an agent', at: 2026-12-01T10:00:00Z}
+status: [stable]
+---
+Knowledge
+"""
+    errors = " ".join(validate_concept(document))
+    assert "generated requires" in errors
+    assert "status must be" in errors
+
+
+def test_okf_v02_reserved_index_and_log_rules():
+    assert validate_index("# Bundle\n") == []
+    assert validate_index('---\nokf_version: "0.2"\n---\n# Bundle\n') == []
+    assert validate_index('---\nokf_version: "0.1"\n---\n# Bundle\n')
+    assert validate_index('---\ntitle: Nested\n---\n# Nested\n', is_bundle_root=False)
+
+    valid_log = "# Updates\n\n## 2026-12-06\n* Updated.\n\n## 2026-12-05\n* Created.\n"
+    assert validate_log(valid_log) == []
+    assert validate_log('---\nokf_version: "0.2"\n---\n# Updates\n')
+    assert validate_log("# Updates\n\n## 2026-02-30\n")
+    assert validate_log("# Updates\n\n## 2026-12-05\n\n## 2026-12-06\n")

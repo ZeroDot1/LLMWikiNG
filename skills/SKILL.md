@@ -29,23 +29,26 @@ WIKI_NAME="main"
 
 ---
 
-## 📦 2. Open Knowledge Format (OKF v0.1) Richtlinien
+## 📦 2. Open Knowledge Format (OKF v0.2) Richtlinien
 
 Wenn du Seiten via API erstellst oder aktualisierst, muss der Inhalt folgende Struktur aufweisen:
 
-### YAML-Frontmatter (Pflicht):
+### YAML-Frontmatter für Konzeptseiten
 ```yaml
 ---
-type: Concept         # Typ: Concept, Playbook, Reference, Table, Dataset
-title: "Titel der Seite"
-description: "Kurze Beschreibung des Inhalts"
-resource: "file://raw/original_quelle.md" # Referenz auf Originaldatei
+type: Concept         # Einziges Pflichtfeld
+title: "Titel der Seite"  # Optional
+description: "Kurze Beschreibung des Inhalts"  # Optional
 tags: [tag1, tag2]
-timestamp: 2026-07-14T21:44:00Z
+generated:
+  by: agent/llmwiking
+  at: 2026-07-14T21:44:00Z
 ---
 # Titel der Seite
 Inhalt im Standard-Markdown...
 ```
+
+`tags` und Provenienzfelder sind optional. Zeitstempel in OKF-Feldern müssen ISO 8601 mit explizitem UTC-Offset verwenden. Die Bundle-Root-Datei `index.md` darf optional `okf_version: "0.2"` im Frontmatter haben; verschachtelte Indexdateien haben keines. `log.md` hat niemals Frontmatter und verwendet neueste Datumsüberschriften zuerst.
 
 *   **Verlinkungen:** Verwende nur native Markdown-Links: `[Link-Text](/concepts/ziel-seite.md)`. Obsidian-Wikilinks (`[[Ziel]]`) sind unzulässig.
 
@@ -127,7 +130,7 @@ curl -H "X-API-Key: $API_KEY" "$SERVER_URL/api/v1/wikis/$WIKI_NAME/pages/llm-wik
 curl -X POST \
   -H "X-API-Key: $API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"slug": "test-seite", "content": "---\ntype: Concept\ntitle: Test-Seite\ntimestamp: 2026-07-14T21:44:00Z\n---\n# Test-Seite\nInhalt hier."}' \
+  -d '{"slug": "test-seite", "content": "---\ntype: Concept\ntitle: Test-Seite\ngenerated:\n  by: llmwiking/api\n  at: 2026-07-14T21:44:00Z\n---\n# Test-Seite\nInhalt hier."}' \
   "$SERVER_URL/api/v1/wikis/$WIKI_NAME/pages"
 ```
 
@@ -372,9 +375,9 @@ curl -X DELETE \
 
 ---
 
-## 🤖 3.5. MCP-Server (Model Context Protocol) – OKF v0.1
+## 🤖 3.5. MCP-Server (Model Context Protocol) – OKF v0.2
 
-LLMWikiNG stellt einen nativen MCP-Server bereit, der KI-Agenten (Cursor, Windsurf, Claude Code) direkten Zugriff auf das Wiki im Open Knowledge Format (OKF v0.1) ermöglicht.
+LLMWikiNG stellt einen nativen MCP-Server bereit, der KI-Agenten (Cursor, Windsurf, Claude Code) direkten Zugriff auf das Wiki im Open Knowledge Format (OKF v0.2) ermöglicht.
 
 ### Konfiguration
 

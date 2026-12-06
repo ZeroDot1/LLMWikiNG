@@ -213,7 +213,7 @@ class TestWikiSettingsApi:
         assert response.status_code in (302, 303, 307)
         wiki_dir = tmp_project / "wikis" / "form-wiki"
         assert 'okf_version: "0.2"' in (wiki_dir / "index.md").read_text(encoding="utf-8")
-        assert 'okf_version: "0.2"' in (wiki_dir / "log.md").read_text(encoding="utf-8")
+        assert not (wiki_dir / "log.md").read_text(encoding="utf-8").startswith("---")
 
     def test_editor_preserves_selected_wiki(self, auth_cookie):
         from fastapi.testclient import TestClient

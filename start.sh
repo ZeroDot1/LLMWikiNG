@@ -145,7 +145,7 @@ reset_server() {
 
     cat > "$SCRIPT_DIR/wikis/main/index.md" <<-EOF
 ---
-okf_version: "0.1"
+okf_version: "0.2"
 ---
 # Wiki-Index
 
@@ -153,9 +153,6 @@ okf_version: "0.1"
 EOF
 
     cat > "$SCRIPT_DIR/wikis/main/log.md" <<-EOF
----
-okf_version: "0.1"
----
 # Wiki-Aktivitätslogbuch
 
 ## $(date +%Y-%m-%d)

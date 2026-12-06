@@ -1,7 +1,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""LLMWikiNG – MCP-Server Tests (OKF v0.1).
+"""LLMWikiNG – MCP-Server Tests (OKF v0.2).
 
 Testet alle 31 MCP-Tools, die API-Key-Validierung, OKF-konforme
 Ausgabe und die SSE/Message-Endpunkte.
@@ -173,7 +173,7 @@ class TestMcpToolsOkfCreateWiki:
         assert (wiki_dir / "index.md").exists()
         assert (wiki_dir / "log.md").exists()
         assert 'okf_version: "0.2"' in (wiki_dir / "index.md").read_text(encoding="utf-8")
-        assert 'okf_version: "0.2"' in (wiki_dir / "log.md").read_text(encoding="utf-8")
+        assert not (wiki_dir / "log.md").read_text(encoding="utf-8").startswith("---")
 
     def test_rejects_duplicate_slug(self, mcp_wiki: Path):
         """Sollte doppelten Slug ablehnen."""
@@ -531,7 +531,19 @@ class TestMcpToolsOkfSearch:
     @pytest.mark.asyncio
     async def test_finds_matching_pages(self, mcp_wiki: Path):
         """Sollte passende Seiten finden."""
+        from services.matrix_indexer import MatrixIndexer
         from api.routes.mcp import okf_search
+        indexer = MatrixIndexer()
+        await indexer.start()
+        try:
+            indexer.index_document(
+                "main", "python", "Python Programmiersprache",
+                "Python ist eine interpreted Sprache.",
+                tags="programmierung,sprache", md_path="python.md",
+            )
+            await indexer.join()
+        finally:
+            await indexer.stop()
         result = await okf_search("Python", "main")
         assert "Python" in result
         assert "Suchergebnisse" in result

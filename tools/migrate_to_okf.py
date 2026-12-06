@@ -2,157 +2,141 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""
-OKF v0.1-Migrationstool für LLMWikiNG.
-Konvertiert alle Wiki-Markdown-Dateien in das OKF-Format:
-- Fügt fehlendes YAML-Frontmatter mit type-Feld hinzu
-- Konvertiert [[WikiLinks]] in Standard-Markdown-Links
-- Normalisiert created → timestamp, source → resource
-- Überspringt reservierte Dateien (index.md, log.md)
-"""
+"""Migrate Markdown concepts and reserved files to OKF v0.2 conventions."""
+
+from __future__ import annotations
+
 import os
 import re
 import sys
-import yaml
-from datetime import date
+from datetime import date, datetime, time, timezone
 from pathlib import Path
+from urllib.parse import quote
 
-# Projektstamm ermitteln (relativ zum Skript oder aus Umgebungsvariable)
+import yaml
+
 SCRIPT_DIR = Path(__file__).resolve().parent.parent
 WIKI_DIR = Path(os.environ.get("LLMWIKI_WIKI_DIR", SCRIPT_DIR / "wiki"))
-RESERVED_FILES = {"index.md", "log.md"}
+RESERVED_NAMES = {"index.md", "log.md"}
+PRODUCER = "process:llmwiking-okf-migration"
 
 
 def convert_links(content: str, bundle_relative: bool = True) -> str:
-    """Konvertiert [[seite.md]] → Bundle-relative Markdown-Links [Titel](/seite.md)."""
-    def repl(match):
-        link = match.group(1).strip()
-        # Dateiendung normalisieren
-        if not link.endswith(".md"):
-            link += ".md"
-        display_name = link.replace(".md", "").replace("-", " ").title()
-        if bundle_relative:
-            return f"[{display_name}](/{link})"
-        return f"[{display_name}]({link})"
-    return re.sub(r"\[\[(.*?)\]\]", repl, content)
+    """Convert legacy ``[[page]]`` links to Markdown links."""
+    def replace(match: re.Match[str]) -> str:
+        target = match.group(1).strip()
+        if not target:
+            return match.group(0)
+        if not target.lower().endswith(".md"):
+            target += ".md"
+        target_path = Path(target)
+        label = target_path.stem.replace("-", " ").replace("_", " ").title()
+        path = "/" + quote(target.replace("\\", "/").lstrip("/"), safe="/-._~") if bundle_relative else quote(target.replace("\\", "/"), safe="/-._~")
+        return f"[{label}]({path})"
+
+    return re.sub(r"\[\[(.*?)\]\]", replace, content)
+
+
+def _frontmatter(text: str) -> tuple[dict, str]:
+    if not text.startswith("---"):
+        return {}, text
+    match = re.match(r"\A---[ \t]*\r?\n(.*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|\Z)", text, re.DOTALL)
+    if not match:
+        raise ValueError("opening frontmatter delimiter has no closing delimiter")
+    metadata = yaml.safe_load(match.group(1)) or {}
+    if not isinstance(metadata, dict):
+        raise ValueError("Frontmatter must be a YAML mapping")
+    return metadata, text[match.end():]
+
+
+def _iso_datetime(value: object) -> str:
+    """Convert legacy date/datetime values to timezone-explicit ISO 8601."""
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, date):
+        parsed = datetime.combine(value, time.min)
+    elif isinstance(value, str):
+        raw = value.strip()
+        try:
+            parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        except ValueError:
+            parsed = datetime.combine(date.fromisoformat(raw), time.min)
+    else:
+        raise ValueError("legacy created value must be an ISO date or datetime")
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.isoformat().replace("+00:00", "Z")
 
 
 def ensure_okf_frontmatter(text: str, filename: str) -> str:
-    """Stellt OKF-konformes Frontmatter mit type-Feld sicher.
-    Ergänzt fehlende Felder. Überspringt reservierte Dateien.
-    """
-    if filename in RESERVED_FILES:
+    """Ensure the required concept type and migrate recognized legacy fields."""
+    if Path(filename).name in RESERVED_NAMES:
         return text
 
-    lines = text.splitlines()
-    has_frontmatter = lines and lines[0].strip() == "---"
+    metadata, body = _frontmatter(text)
+    changed = not text.startswith("---")
+    if not isinstance(metadata.get("type"), str) or not metadata["type"].strip():
+        metadata["type"] = "Concept"
+        changed = True
 
-    if has_frontmatter:
+    # Convert known legacy provenance without discarding unrelated extensions.
+    if "created" in metadata and "generated" not in metadata:
         try:
-            end_idx = lines.index("---", 1)
+            metadata["generated"] = {"by": PRODUCER, "at": _iso_datetime(metadata["created"])}
+            del metadata["created"]
+            changed = True
         except ValueError:
-            has_frontmatter = False
-            body = text
-        else:
-            fm_text = "\n".join(lines[1:end_idx])
-            body = "\n".join(lines[end_idx + 1:])
-            try:
-                fm = yaml.safe_load(fm_text) or {}
-            except yaml.YAMLError:
-                fm = {}
-    else:
-        fm = {}
-        body = text
+            # Keep unparseable legacy data intact for manual repair.
+            pass
+    if "source" in metadata and "sources" not in metadata:
+        source = metadata["source"]
+        if isinstance(source, str) and source.strip():
+            resource = source.strip()
+            if not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", resource):
+                resource = "/references/" + quote(resource.lstrip("/"), safe="/-._~")
+            metadata["sources"] = [{"resource": resource}]
+            del metadata["source"]
+            changed = True
 
-    changed = False
+    converted_body = convert_links(body)
+    changed = changed or converted_body != body
+    if not changed:
+        return text
 
-    # type-Feld ergänzen (Pflicht)
-    if 'type' not in fm:
-        fm['type'] = 'Concept'
-        changed = True
-
-    # title ergänzen falls fehlend
-    if 'title' not in fm:
-        fm['title'] = filename.replace(".md", "").replace("-", " ").title()
-        changed = True
-
-    # description ergänzen
-    if 'description' not in fm:
-        fm['description'] = ""
-        changed = True
-
-    # created → timestamp normalisieren
-    if 'created' in fm and 'timestamp' not in fm:
-        fm['timestamp'] = f"{fm['created']}T00:00:00Z"
-        del fm['created']
-        changed = True
-
-    # source → resource normalisieren
-    if 'source' in fm and 'resource' not in fm:
-        fm['resource'] = f"file://raw/{fm['source']}"
-        del fm['source']
-        changed = True
-
-    # timestamp ergänzen falls ganz fehlend
-    if 'timestamp' not in fm:
-        today = date.today().isoformat()
-        fm['timestamp'] = f"{today}T00:00:00Z"
-        changed = True
-
-    # Links im Body konvertieren
-    new_body = convert_links(body, bundle_relative=True)
-    if new_body != body:
-        changed = True
-
-    if changed:
-        new_fm_text = yaml.safe_dump(fm, sort_keys=False, allow_unicode=True).strip()
-        return f"---\n{new_fm_text}\n---\n\n{new_body}"
-    return text
+    yaml_text = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True).rstrip()
+    return f"---\n{yaml_text}\n---\n\n{converted_body.lstrip(chr(10))}"
 
 
 def migrate_file(filepath: Path) -> bool:
-    """Migriert eine einzelne Datei ins OKF-Format. Gibt True zurück wenn geändert."""
-    filename = filepath.name
-    if filename in RESERVED_FILES:
+    """Migrate one Markdown file and report whether it changed."""
+    if filepath.name in RESERVED_NAMES:
         return False
-
     try:
-        text = filepath.read_text(encoding="utf-8")
-    except Exception as e:
-        print(f"Fehler beim Lesen von {filepath}: {e}")
+        original = filepath.read_text(encoding="utf-8")
+        updated = ensure_okf_frontmatter(original, filepath.name)
+        if updated == original:
+            return False
+        filepath.write_text(updated, encoding="utf-8")
+        print(f"Migrated: {filepath}")
+        return True
+    except (OSError, UnicodeError, yaml.YAMLError, ValueError) as exc:
+        print(f"Could not migrate {filepath}: {exc}", file=sys.stderr)
         return False
 
-    new_text = ensure_okf_frontmatter(text, filename)
-    if new_text != text:
-        filepath.write_text(new_text, encoding="utf-8")
-        print(f"✅ Migriert: {filepath}")
-        return True
 
-    return False
+def main() -> None:
+    print("OKF v0.2 migration — LLMWikiNG")
+    print(f"Wiki directory: {WIKI_DIR}")
+    if not WIKI_DIR.is_dir():
+        print(f"Wiki directory not found: {WIKI_DIR}", file=sys.stderr)
+        raise SystemExit(1)
 
-
-def main():
-    print("=" * 60)
-    print("  OKF v0.1 Migration – LLMWikiNG")
-    print("=" * 60)
-    print(f"  Wiki-Verzeichnis: {WIKI_DIR}")
-    print(f"  Übersprungene Dateien: {', '.join(sorted(RESERVED_FILES))}")
-    print()
-
-    if not WIKI_DIR.exists():
-        print(f"❌ Wiki-Verzeichnis nicht gefunden: {WIKI_DIR}")
-        sys.exit(1)
-
-    count = 0
-    for md_file in sorted(WIKI_DIR.glob("*.md")):
-        if migrate_file(md_file):
-            count += 1
-
-    print()
-    if count > 0:
-        print(f"✅ {count} Datei(en) migriert.")
-    else:
-        print("ℹ️  Alle Dateien bereits OKF-konform – keine Änderungen nötig.")
+    count = sum(
+        migrate_file(path)
+        for path in WIKI_DIR.rglob("*.md")
+        if not any(part.startswith(".") for part in path.relative_to(WIKI_DIR).parts)
+    )
+    print(f"Migrated {count} file(s)." if count else "All concept files already follow the migration rules.")
 
 
 if __name__ == "__main__":

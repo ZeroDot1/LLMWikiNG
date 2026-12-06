@@ -46,17 +46,14 @@ if [ -d "wikis" ]; then
         
         cat > wikis/main/index.md <<EOF
 ---
-okf_version: "0.1"
+okf_version: "0.2"
 ---
 # LLMWikiNG (OKF Edition)
 
-> Willkommen in deinem neuen Wiki! Dieses Wiki wurde nach dem Open Knowledge Format (OKF) v0.1 initialisiert.
+> Willkommen in deinem Wiki nach Open Knowledge Format (OKF) v0.2.
 EOF
 
         cat > wikis/main/log.md <<EOF
----
-okf_version: "0.1"
----
 # Wiki-Aktivitätslogbuch
 
 ## $(date +%Y-%m-%d)

@@ -85,7 +85,7 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
         encoding="utf-8",
     )
     await run_blocking((d / "log.md").write_text,
-        f'---\nokf_version: "0.2"\n---\n# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
+        f'# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
         f"- **Create**: Wiki '{name}' created via API\n",
         encoding="utf-8",
     )
@@ -819,8 +819,11 @@ def api_system_health(user: dict = Depends(get_api_user)):
                 wiki_info["sync_needed"] = True
             wiki_info["status"] = "ok" if not wiki_info["sync_needed"] else "sync_pending"
             lint = run_lint(w_slug)
+            okf_format_issue_count = sum(
+                len(item.get("errors", [])) for item in lint.get("okf_format_issues", [])
+            )
             wiki_info["readiness"] = {
-                "okf_issues": len(lint.get("missing_type", [])) + len(lint.get("no_tags", [])),
+                "okf_issues": len(lint.get("missing_type", [])) + okf_format_issue_count,
                 "changed_sources": len(lint.get("changed_sources", [])),
                 "broken_references": len(lint.get("missing", [])) + len(lint.get("broken_links", [])),
                 "ready": not wiki_info["sync_needed"] and lint.get("issue_count", 0) == 0,

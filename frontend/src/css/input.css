@@ -380,8 +380,68 @@ html { scroll-behavior: smooth; }
   .global-donate { margin-inline-start: auto; }
 }
 
+/* Lightweight motion and data visualizations shared across the WebUI. */
+@keyframes ui-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes meter-enter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+main#main-content > .rounded-xl,
+main#main-content > section.rounded-xl {
+  animation: ui-enter 260ms ease-out both;
+}
+main#main-content > .rounded-xl:nth-of-type(2),
+main#main-content > section.rounded-xl:nth-of-type(2) { animation-delay: 35ms; }
+main#main-content > .rounded-xl:nth-of-type(3),
+main#main-content > section.rounded-xl:nth-of-type(3) { animation-delay: 70ms; }
+:where(main#main-content) .rounded-xl,
+:where(main#main-content) .rounded-lg {
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+:where(main#main-content) a:focus-visible,
+:where(main#main-content) button:focus-visible,
+:where(main#main-content) input:focus-visible,
+:where(main#main-content) select:focus-visible,
+:where(main#main-content) textarea:focus-visible {
+  outline: 3px solid color-mix(in oklch, var(--color-primary) 65%, transparent);
+  outline-offset: 2px;
+}
+.analytics-meter {
+  height: 0.55rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: var(--color-bg-sunken);
+}
+.analytics-meter > span {
+  display: block;
+  width: clamp(0%, var(--meter-value, 0%), 100%);
+  height: 100%;
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-primary), color-mix(in oklch, var(--color-primary) 55%, var(--color-accent)));
+  animation: meter-enter 650ms cubic-bezier(.2,.7,.2,1) both;
+}
+.analytics-meter--accent > span {
+  background: linear-gradient(90deg, var(--color-accent), color-mix(in oklch, var(--color-accent) 50%, var(--color-primary)));
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :where(main#main-content) .rounded-xl:hover {
+    border-color: color-mix(in oklch, var(--color-primary) 38%, var(--color-border));
+    box-shadow: 0 8px 24px color-mix(in oklch, var(--color-primary) 8%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sync-spinner, .matrix-rebuild-progress-bar { animation: none !important; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 

@@ -6,6 +6,7 @@
 <div class="mb-6">
     <h1 class="text-2xl font-bold mb-1">{{ _('status.heading') }}</h1>
     <p class="text-text-secondary">{{ _('status.subtitle') }}</p>
+    <p class="mt-2 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-3 py-1 text-xs font-semibold text-primary"><span aria-hidden="true">◉</span>{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}</p>
 </div>
 
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
@@ -28,7 +29,9 @@
 </div>
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6">
-    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2">{{ _('status.readiness_heading') }}</h2>
+    <div class="mb-4 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
+    <div><h2 class="text-lg font-semibold">{{ _('status.readiness_heading') }}</h2><p class="mt-1 text-xs text-text-muted">{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}</p></div>
+    </div>
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
         <div><span class="text-text-secondary">{{ _('status.readiness_state') }}</span><br>
             {% if readiness.ready %}<strong class="text-success">✅ {{ _('status.readiness_ready') }}</strong>{% else %}<strong class="text-warning">⚠️ {{ _('status.readiness_attention') }}</strong>{% endif %}
@@ -42,7 +45,7 @@
 {% if mcp_stats %}
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6" id="mcp-usage-stats">
     <div class="flex flex-wrap items-center justify-between gap-2 mb-4 border-b border-border pb-2">
-        <h2 class="text-lg font-semibold text-primary">{{ _('status.mcp_heading') }}</h2>
+        <div><h2 class="text-lg font-semibold text-primary">{{ _('status.mcp_heading') }}</h2><p class="mt-1 text-xs text-text-muted">{{ _('status.scope_global') }}</p></div>
         <span class="text-xs font-mono text-text-muted">{{ _('status.mcp_keys_active') }} {{ mcp_stats.active_keys|default(0) }} / {{ mcp_stats.total_keys|default(0) }}</span>
     </div>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
@@ -65,7 +68,7 @@
     </div>
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-sm">
         <div>
-            <h3 class="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">{{ _('status.top_tools') }}</h3>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-text-muted mb-2">{{ _('status.top_tools') }} · {{ _('status.scope_all_time') }}</h3>
             {% if mcp_stats.top_tools %}
             <ul class="space-y-1.5">
                 {% for item in mcp_stats.top_tools[:8] %}
@@ -97,6 +100,36 @@
     </div>
 </div>
 {% endif %}
+
+<section class="mb-6 rounded-xl border border-border bg-surface p-6 shadow-sm" aria-labelledby="wiki-insights-heading">
+    <div class="mb-5 flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
+        <div><h2 id="wiki-insights-heading" class="text-lg font-semibold text-primary">{{ _('status.insights_heading') }}</h2><p class="mt-1 text-xs text-text-muted">{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}</p></div>
+        <span class="text-xs text-text-muted">{{ analytics.page_count|default(stats.page_count) }} {{ _('status.stat_wiki_pages') }}</span>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-primary">{{ analytics.tag_coverage|default(0) }}%</span><span class="text-xs text-text-secondary">{{ _('status.tag_coverage') }}</span><div class="analytics-meter mt-3" role="img" aria-label="{{ analytics.tag_coverage|default(0) }}% {{ _('status.tag_coverage') }}"><span style="--meter-value: {{ analytics.tag_coverage|default(0) }}%"></span></div></div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-accent">{{ analytics.unique_tags|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.unique_tags') }}</span></div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-success">{{ analytics.link_count|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.internal_links') }}</span></div>
+        <div class="rounded-lg border border-border bg-bg-sunken p-4"><span class="block text-2xl font-bold text-warning">{{ analytics.isolated_pages|default(0) }}</span><span class="text-xs text-text-secondary">{{ _('status.isolated_pages') }}</span></div>
+    </div>
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div>
+            <h3 class="mb-3 text-sm font-semibold">{{ _('status.type_distribution') }}</h3>
+            {% set type_total = analytics.page_count|default(0) %}
+            {% for type_name, type_count in analytics.type_counts|default([]) %}
+            {% set type_percent = (type_count * 100 / type_total) if type_total else 0 %}
+            <div class="mb-3"><div class="mb-1 flex justify-between gap-3 text-xs"><span class="font-medium">{{ type_name|title }}</span><span class="font-mono text-text-muted">{{ type_count }} · {{ type_percent|round(1) }}%</span></div><div class="analytics-meter" role="img" aria-label="{{ type_name|title }}: {{ type_count }} ({{ type_percent|round(1) }}%)"><span style="--meter-value: {{ type_percent }}%"></span></div></div>
+            {% else %}<p class="text-sm text-text-muted">{{ _('status.no_type_data') }}</p>{% endfor %}
+        </div>
+        <div>
+            <h3 class="mb-3 text-sm font-semibold">{{ _('status.top_tags') }}</h3>
+            {% for tag, count in analytics.top_tags %}
+            {% set tag_percent = [(count * 100 / analytics.page_count), 100]|min if analytics.page_count else 0 %}
+            <div class="mb-3"><div class="mb-1 flex justify-between gap-3 text-xs"><span>#{{ tag }}</span><span class="font-mono text-text-muted">{{ count }} {{ _('status.pages_count') }}</span></div><div class="analytics-meter analytics-meter--accent" role="img" aria-label="#{{ tag }}: {{ count }} {{ _('status.pages_count') }}"><span style="--meter-value: {{ tag_percent }}%"></span></div></div>
+            {% else %}<p class="text-sm text-text-muted">{{ _('status.tags_empty') }}</p>{% endfor %}
+        </div>
+    </div>
+</section>
 
 {% if magma_stats %}
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6" id="magma-graph-stats">

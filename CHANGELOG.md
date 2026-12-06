@@ -10,7 +10,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - Kept the application on Python **3.15+** and taught updates from Python 3.14 containers to bootstrap a Python 3.15 runtime before replacing application files.
 - Bounded Matrix indexing buffers and applied async backpressure to sync, watcher, MCP, and API producers; moved tag-autocomplete index scans off the event loop.
-- Expanded OKF v0.2 metadata validation, including explicit timezone offsets for timestamps, and kept update logs newest-first.
+- Improved OKF v0.3 compatibility across concept discovery, metadata parsing, lifecycle preservation, bundle indexes, and scalar/list field handling. The full semantic compatibility audit remains in progress.
+- Reduced large-page catalog reads by using bounded frontmatter previews, built automatic tag indexes during the existing sync scan, and cached/parallelized per-wiki API health checks.
+- Kept new concepts on OKF v0.3 metadata across WebUI, REST API, and MCP write paths.
 - Generated readable Markdown summaries for imported pages and grouped long wiki indexes to make large collections easier to browse.
 - Improved shared template accessibility with localized skip links, named search/navigation landmarks, labeled controls, a keyboard-operable mobile navigation drawer, and mobile-safe shared content styling.
 - Improved responsive layout and chart descriptions in the standalone traffic dashboard, and increased light-theme contrast for audit action badges.
@@ -26,6 +28,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
 
 ### Fixed
+- Excluded Markdown without valid OKF concept types from normal catalogs, Matrix indexing, and automatic tag mutation while retaining invalid files for lint diagnostics.
+- Prevented Matrix from retaining stale documents after a page becomes invalid and from deleting valid entries on transient read errors; ensured generated tags reach Matrix in the same sync.
+- Blocked external symlink targets from wiki catalog, lint, sync, tagging, and Matrix scans.
+- Preserved existing OKF bundle-root metadata during index regeneration and accepted unknown producer lifecycle values without downgrading them.
 - Removed authenticated navigation, wiki names, page titles, and search controls from anonymous login and registration pages. Anonymous template rendering no longer enumerates wiki metadata or pages, and inactive sessions are treated as unauthenticated.
 - Fixed Docker & Compose `HEALTHCHECK` endpoint from auth-protected `/LLMWikiNG/status` to `/LLMWikiNG/login`, and excluded local `.venv/`, `wikis/`, `backups/`, `docker-exports/`, `config.json`, and `.env` in `.dockerignore`.
 - Fixed async MCP unit tests (`tests/test_mcp.py`) and eliminated `starlette.testclient` cookie deprecation warnings.

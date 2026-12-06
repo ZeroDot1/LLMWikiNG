@@ -4,7 +4,7 @@
 
 **Current release: 3.3.0.5 Beta**
 
-This release fixes Matrix search filtering and cross-wiki registry collisions, hardens editor and backup access, improves cache freshness and performance, and expands automated regression coverage.
+Recent updates improve OKF v0.3 concept handling, keep automatic tags and Matrix search in sync, block external symlinks in wiki scans, and reduce catalog, synchronization, and health-check work. Local benchmark details and limitations are recorded in the `dev` wiki; these measurements do not establish petabyte-scale capacity.
 
 New wiki concepts use OKF v0.3 frontmatter through the shared WebUI, REST API, and MCP write paths. The current v0.3 compatibility audit and remaining semantic gaps are tracked in the `dev` wiki.
 

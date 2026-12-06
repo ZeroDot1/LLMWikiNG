@@ -849,7 +849,7 @@ def api_system_health(user: dict = Depends(get_api_user)):
 async def api_list_backups(admin: dict = Depends(require_api_admin)):
     """Listet alle auf dem Server gespeicherten Backup-Dateien auf."""
     from services.backup import list_server_backups
-    backups = list_server_backups()
+    backups = await run_blocking(list_server_backups)
     return {"backups": backups, "count": len(backups)}
 
 
@@ -858,7 +858,7 @@ async def api_create_backup(admin: dict = Depends(require_api_admin)):
     """Erstellt ein neues Backup auf dem Server."""
     from services.backup import create_backup_xz
     from services.audit import log_action
-    b_path = create_backup_xz()
+    b_path = await run_blocking(create_backup_xz)
     await log_action_async(action="api_backup_create", details=f"Backup via API erstellt: {b_path.name}", user_id=admin.get("id"), username=admin.get("username"))
     return {"ok": True, "filename": b_path.name, "path": str(b_path)}
 
@@ -870,7 +870,7 @@ async def api_restore_backup(filename: str, request: Request, admin: dict = Depe
     from services.audit import log_action
     from core.storage import list_users, save_users
     
-    b_path = get_backup_filepath(filename)
+    b_path = await run_blocking(get_backup_filepath, filename)
     if not b_path:
         raise HTTPException(status_code=404, detail="Backup-Datei nicht gefunden")
 
@@ -880,9 +880,9 @@ async def api_restore_backup(filename: str, request: Request, admin: dict = Depe
     current_role = admin.get("role", "admin")
 
     try:
-        restore_backup_xz(b_path)
+        await run_blocking(restore_backup_xz, b_path)
         if current_username and current_hash and current_uid:
-            users = list_users()
+            users = await run_blocking(list_users)
             user_exists = False
             for u in users:
                 if u.get("username") == current_username:
@@ -891,7 +891,7 @@ async def api_restore_backup(filename: str, request: Request, admin: dict = Depe
                     break
             if not user_exists:
                 users.append({"id": current_uid, "username": current_username, "password_hash": current_hash, "role": current_role, "active": True})
-            save_users(users)
+            await run_blocking(save_users, users)
 
         await log_action_async(action="api_backup_restore", details=f"Backup via API wiederhergestellt: {b_path.name}", user_id=current_uid, username=current_username, request=request)
         try:
@@ -909,7 +909,7 @@ async def api_delete_backup(filename: str, request: Request, admin: dict = Depen
     """Löscht eine Server-Backup-Datei."""
     from services.backup import delete_server_backup
     from services.audit import log_action
-    ok = delete_server_backup(filename)
+    ok = await run_blocking(delete_server_backup, filename)
     if not ok:
         raise HTTPException(status_code=404, detail="Backup-Datei nicht gefunden oder konnte nicht gelöscht werden")
     await log_action_async(action="api_backup_delete", details=f"Backup via API gelöscht: {filename}", user_id=admin.get("id"), username=admin.get("username"), request=request)

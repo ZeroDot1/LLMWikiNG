@@ -2641,7 +2641,7 @@ async def settings_backup_restore_server(
     from api.deps import get_current_user
     from services.audit import log_action
     
-    b_path = get_backup_filepath(filename)
+    b_path = await run_blocking(get_backup_filepath, filename)
     if not b_path:
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_error_msg={urlencode('Backup-Datei nicht gefunden')}")
 
@@ -2653,9 +2653,9 @@ async def settings_backup_restore_server(
     current_role = current_user.get("role", "admin") if current_user else "admin"
 
     try:
-        restore_backup_xz(b_path)
+        await run_blocking(restore_backup_xz, b_path)
         if current_username and current_hash and current_uid:
-            users = list_users()
+            users = await run_blocking(list_users)
             user_exists = False
             for u in users:
                 if u.get("username") == current_username:
@@ -2664,7 +2664,7 @@ async def settings_backup_restore_server(
                     break
             if not user_exists:
                 users.append({"id": current_uid, "username": current_username, "password_hash": current_hash, "role": current_role, "active": True})
-            save_users(users)
+            await run_blocking(save_users, users)
         
         await log_action_async(action="backup_restore", details=f"Server-Backup wiederhergestellt: {b_path.name}", username=current_username, user_id=current_uid, request=request)
         from services.sync import request_sync_background
@@ -2681,7 +2681,7 @@ async def settings_backup_delete(
     verify_request_csrf(request, admin, csrf_token)
     from services.backup import delete_server_backup
     from services.audit import log_action
-    ok = delete_server_backup(filename)
+    ok = await run_blocking(delete_server_backup, filename)
     if ok:
         await log_action_async(action="backup_delete", details=f"Server-Backup gelöscht: {filename}", username=admin.get("username"), user_id=admin.get("id"), request=request)
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Backup {filename} gelöscht.')}")

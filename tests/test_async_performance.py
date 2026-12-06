@@ -60,3 +60,22 @@ async def test_sync_reuses_server_matrix_indexer(monkeypatch):
         do_sync.assert_awaited_once_with("main", force=True, matrix_indexer=indexer)
     finally:
         sync.register_background_sync_runtime(None, None)
+
+
+@pytest.mark.asyncio
+async def test_api_backup_compression_does_not_block_event_loop(monkeypatch, tmp_path):
+    from unittest.mock import AsyncMock
+
+    import api.routes.api as api_routes
+    import services.backup as backup
+    from services.async_utils import run_blocking
+
+    monkeypatch.setattr(api_routes, "run_blocking", run_blocking)
+    monkeypatch.setattr(api_routes, "log_action_async", AsyncMock())
+    monkeypatch.setattr(backup, "create_backup_xz", lambda: (time.sleep(0.1), tmp_path / "sample.tar.xz")[1])
+
+    task = asyncio.create_task(api_routes.api_create_backup(admin={"id": "admin", "username": "admin"}))
+    await asyncio.sleep(0.01)
+    assert not task.done(), "backup route returned before its worker operation completed"
+    response = await task
+    assert response["filename"] == "sample.tar.xz"

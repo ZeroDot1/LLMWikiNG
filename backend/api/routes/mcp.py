@@ -2344,14 +2344,14 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_list_backups")
-    def okf_list_backups() -> str:
+    async def okf_list_backups() -> str:
         """Listet alle auf dem Server gespeicherten Backup-Dateien (tar.xz) auf.
 
         Returns:
             Formatierte Übersicht aller Server-Backups inklusive Dateiname, Groesse und Erstelldatum.
         """
         from services.backup import list_server_backups
-        backups = list_server_backups()
+        backups = await run_blocking(list_server_backups)
         if not backups:
             return "Keine Backups auf dem Server gefunden."
 
@@ -2362,7 +2362,7 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_create_backup")
-    def okf_create_backup() -> str:
+    async def okf_create_backup() -> str:
         """Erstellt ein neues Backup aller Wiki-Daten, Konfigurationen und Datenbanken auf dem Server.
 
         Returns:
@@ -2370,13 +2370,19 @@ okf_version: "0.2"
         """
         from services.backup import create_backup_xz
         from services.audit import log_action
-        b_path = create_backup_xz()
-        log_action(action="mcp_create_backup", details=f"MCP: Backup erstellt {b_path.name}", username="mcp-agent")
-        return f"Backup erfolgreich erstellt: {b_path.name} ({round(b_path.stat().st_size / (1024*1024), 2)} MB)"
+        b_path = await run_blocking(create_backup_xz)
+        size = await run_blocking(lambda: b_path.stat().st_size)
+        await run_blocking(
+            log_action,
+            action="mcp_create_backup",
+            details=f"MCP: Backup erstellt {b_path.name}",
+            username="mcp-agent",
+        )
+        return f"Backup erfolgreich erstellt: {b_path.name} ({round(size / (1024*1024), 2)} MB)"
 
     @mcp_server.tool()
     @_require_tool("okf_restore_backup")
-    def okf_restore_backup(filename: str) -> str:
+    async def okf_restore_backup(filename: str) -> str:
         """Stellt ein auf dem Server vorhandenes Backup (tar.xz) wieder her.
 
         Args:
@@ -2387,13 +2393,18 @@ okf_version: "0.2"
         """
         from services.backup import get_backup_filepath, restore_backup_xz
         from services.audit import log_action
-        b_path = get_backup_filepath(filename)
+        b_path = await run_blocking(get_backup_filepath, filename)
         if not b_path:
             return f"Fehler: Backup-Datei '{filename}' nicht auf dem Server gefunden."
 
         try:
-            restore_backup_xz(b_path)
-            log_action(action="mcp_restore_backup", details=f"MCP: Backup wiederhergestellt {b_path.name}", username="mcp-agent")
+            await run_blocking(restore_backup_xz, b_path)
+            await run_blocking(
+                log_action,
+                action="mcp_restore_backup",
+                details=f"MCP: Backup wiederhergestellt {b_path.name}",
+                username="mcp-agent",
+            )
             from services.sync import request_sync_background
             request_sync_background("main")
             return f"Backup '{b_path.name}' erfolgreich wiederhergestellt!"

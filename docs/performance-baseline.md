@@ -82,3 +82,9 @@ The local Markdown fallback normalized every page's tags repeatedly for each que
 | After | 9.704, 9.414, 9.261, 9.317, 9.276, 9.195, 9.371, 9.360, 9.180 | 9.317 |
 
 The warm median decreased by 54.9%. This measures only local fallback search on a synthetic, filesystem-cache-warm fixture. It is not a cold-storage, multi-user, remote-server, or petabyte-scale result. The initial cache fill was excluded from both sets.
+
+### Matrix delta-sync fingerprint reuse: 2026-12-06
+
+An unchanged Matrix delta-sync previously reread and hashed every Markdown body to determine that nothing changed. Fingerprints are now reused when device, inode, modification time, change time, and size all match the previously persisted metadata. The same snapshot is also passed to the post-sync cache refresh, so unchanged bodies are not hashed a second time. Old caches without the expanded signature are rehashed once and then upgraded naturally.
+
+On Python 3.15.2, a synthetic wiki with 3,000 pages (1,215,890 Markdown bytes) was seeded with a complete cache and measured with nine unchanged delta checks. Before: 25.466, 24.597, 25.238, 25.483, 24.878, 24.684, 24.569 ms (median 24.878 ms). After: 17.147, 17.213, 17.717, 18.429, 17.837, 17.277, 18.115, 17.245, 17.378 ms (median 17.378 ms), 30.1% lower. The initial after-run migrated old metadata and was excluded. Added and removed pages were detected; an edit whose original mtime was restored was also detected through ctime. This fixture uses local storage and does not model NAS, parallel user load, or petabyte catalogs.

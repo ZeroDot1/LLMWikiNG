@@ -176,8 +176,17 @@ def _compute_blake2b_fingerprint(file_path: Path) -> str | None:
         return None
 
 
-def _compute_file_fingerprints(wiki: str = "main") -> tuple[dict[str, str], dict[str, str]]:
-    """Gibt (fingerprints, mtimes) für alle relevanten .md Dateien zurück."""
+def _compute_file_fingerprints(
+    wiki: str = "main",
+    previous_fingerprints: dict[str, str] | None = None,
+    previous_mtimes: dict[str, str] | None = None,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return fingerprints and stat signatures for relevant Markdown files.
+
+    Reuse a digest only when file identity and change metadata all match. This
+    avoids rereading unchanged page bodies on every delta sync while detecting
+    normal in-place edits and atomic replacements.
+    """
     root = wiki_path(wiki, create=False)
     fps: dict[str, str] = {}
     mtimes: dict[str, str] = {}
@@ -193,26 +202,47 @@ def _compute_file_fingerprints(wiki: str = "main") -> tuple[dict[str, str], dict
                 continue
             try:
                 stat = f.stat()
-                mtimes[rel] = f"{stat.st_mtime_ns}:{stat.st_size}"
+                signature = (
+                    f"{stat.st_dev}:{stat.st_ino}:{stat.st_mtime_ns}:"
+                    f"{stat.st_ctime_ns}:{stat.st_size}"
+                )
+                mtimes[rel] = signature
             except OSError:
-                pass
+                continue
+            previous_digest = (previous_fingerprints or {}).get(rel)
+            if (
+                previous_digest
+                and (previous_mtimes or {}).get(rel) == signature
+            ):
+                fps[rel] = previous_digest
+                continue
             fp = _compute_blake2b_fingerprint(f)
             if fp:
                 fps[rel] = fp
     return fps, mtimes
 
 
-
-def _get_changed_files(wiki: str = "main") -> tuple[list[str], list[str], list[str]]:
-    """Returns (added, changed, removed) file lists since last sync."""
+def _get_changed_files_snapshot(
+    wiki: str = "main",
+) -> tuple[list[str], list[str], list[str], dict[str, str], dict[str, str]]:
+    """Return delta paths plus the fingerprint snapshot used to find them."""
     cache = _load_sync_cache(wiki)
     old_fps = cache.get("fingerprints", {})
-    new_fps, _ = _compute_file_fingerprints(wiki)
+    old_mtimes = cache.get("mtimes", {})
+    new_fps, new_mtimes = _compute_file_fingerprints(
+        wiki, old_fps, old_mtimes
+    )
 
     added = [f for f in new_fps if f not in old_fps]
     removed = [f for f in old_fps if f not in new_fps]
     changed = [f for f in new_fps if f in old_fps and new_fps[f] != old_fps[f]]
 
+    return added, changed, removed, new_fps, new_mtimes
+
+
+def _get_changed_files(wiki: str = "main") -> tuple[list[str], list[str], list[str]]:
+    """Returns (added, changed, removed) file lists since last sync."""
+    added, changed, removed, _, _ = _get_changed_files_snapshot(wiki)
     return added, changed, removed
 
 
@@ -544,6 +574,8 @@ async def do_matrix_sync_async(
             def _collect_markdown() -> list[Path]:
                 return sorted(root.rglob("*.md")) if root.exists() else []
             to_index = await run_blocking(_collect_markdown)
+            sync_fingerprints: dict[str, str] | None = None
+            sync_mtimes: dict[str, str] | None = None
             current_ids = set()
             for md_file in to_index:
                 rel = md_file.relative_to(root)
@@ -558,7 +590,13 @@ async def do_matrix_sync_async(
                 if doc_id not in current_ids:
                     await matrix_indexer.remove_document_async(wiki, doc_id)
         else:
-            added, changed, removed = await run_blocking(_get_changed_files, wiki)
+            (
+                added,
+                changed,
+                removed,
+                sync_fingerprints,
+                sync_mtimes,
+            ) = await run_blocking(_get_changed_files_snapshot, wiki)
             if added:
                 status.messages.append(f"Neue Seiten: {', '.join(added)}")
             if changed:

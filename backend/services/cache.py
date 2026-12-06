@@ -31,7 +31,10 @@ class WikiCache:
         if directory is None:
             return None
         try:
-            return directory.stat().st_mtime_ns if directory.exists() else None
+            # ``exists()`` performs its own stat syscall.  A direct stat also
+            # handles deleted paths via the same OSError path and halves the
+            # metadata lookups on every cache hit.
+            return directory.stat().st_mtime_ns
         except OSError:
             return None
 

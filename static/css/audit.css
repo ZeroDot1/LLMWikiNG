@@ -24,6 +24,10 @@
   color: var(--color-primary, #7aa2f7);
   transform: translateY(-1px);
 }
+.audit-page-btn:focus-visible {
+  outline: 2px solid var(--color-border-focus, var(--color-primary));
+  outline-offset: 2px;
+}
 .audit-page-btn:active {
   transform: translateY(1px);
 }
@@ -232,11 +236,11 @@
 
 /* ── Table Row Highlights ── */
 .audit-row[data-action="login_failed"] {
-  background: rgba(239, 68, 68, 0.03);
+  background: var(--color-error-subtle, rgba(239, 68, 68, 0.06));
 }
 .audit-row[data-action="system_secret_regenerate"],
 .audit-row[data-action="system_secret_reveal"] {
-  background: rgba(245, 158, 11, 0.04);
+  background: var(--color-warning-subtle, rgba(245, 158, 11, 0.08));
 }
 
 /* ── Hover Expand for Details ── */
@@ -248,11 +252,20 @@
   transition: box-shadow 0.15s;
 }
 .audit-row td span.ring-hover:hover {
-  box-shadow: 0 0 0 2px rgba(122, 162, 247, 0.3);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--color-primary, #4f46e5) 32%, transparent);
 }
 
 /* ── IP Address Styling ── */
 .audit-ip {
   font-family: 'Menlo', 'Consolas', monospace;
   font-size: 0.7rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-page-btn, .audit-row td span.ring-hover { transition-duration: 0.01ms; }
+}
+
+@media (forced-colors: active) {
+  .badge-action { border: 1px solid CanvasText; }
+  .audit-page-btn:focus-visible { outline-color: Highlight; }
 }

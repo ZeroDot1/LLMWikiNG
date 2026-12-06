@@ -1,29 +1,23 @@
-/* LLMWikiNG – Copyright (C) 2026 ZeroDot1
- * Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
- * SPDX-License-Identifier: AGPL-3.0-or-later
- */
-/* LLMWikiNG – Tailscale Integration Styles */
+/* LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Tailscale integration status badges */
 
 .ts-badge-online {
-    background-color: rgba(16, 185, 129, 0.15);
-    color: #10b981;
-    border-color: rgba(16, 185, 129, 0.3);
+  background-color: var(--color-success-subtle);
+  color: var(--color-success);
+  border-color: color-mix(in oklch, var(--color-success) 35%, transparent);
 }
-
 .ts-badge-offline {
-    background-color: rgba(239, 68, 68, 0.15);
-    color: #ef4444;
-    border-color: rgba(239, 68, 68, 0.3);
+  background-color: var(--color-error-subtle);
+  color: var(--color-error);
+  border-color: color-mix(in oklch, var(--color-error) 35%, transparent);
 }
-
 .ts-badge-needs-login {
-    background-color: rgba(245, 158, 11, 0.15);
-    color: #f59e0b;
-    border-color: rgba(245, 158, 11, 0.3);
+  background-color: var(--color-warning-subtle);
+  color: var(--color-warning);
+  border-color: color-mix(in oklch, var(--color-warning) 40%, transparent);
 }
-
 .ts-badge-funnel {
-    background-color: rgba(59, 130, 246, 0.15);
-    color: #3b82f6;
-    border-color: rgba(59, 130, 246, 0.3);
+  background-color: var(--color-info-subtle);
+  color: var(--color-info);
+  border-color: color-mix(in oklch, var(--color-info) 35%, transparent);
 }

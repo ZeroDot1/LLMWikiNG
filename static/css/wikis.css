@@ -24,12 +24,12 @@
 }
 
 .wiki-row-main {
-  background: rgba(122, 162, 247, 0.04);
+  background: color-mix(in oklch, var(--color-primary) 5%, var(--color-surface));
   border-left: 3px solid var(--color-primary, #7aa2f7);
 }
 
 .wiki-row-main:hover {
-  background: rgba(122, 162, 247, 0.08);
+  background: color-mix(in oklch, var(--color-primary) 9%, var(--color-surface));
 }
 
 /* ── Tabellen-Hilfs-Klassen ── */
@@ -85,13 +85,12 @@
 
 .wiki-btn-danger {
   background: transparent;
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.3);
+  color: var(--color-error);
+  border-color: color-mix(in oklch, var(--color-error) 35%, transparent);
 }
 .wiki-btn-danger:hover {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-  border-color: rgba(239, 68, 68, 0.5);
+  background: var(--color-error-subtle);
+  border-color: var(--color-error);
 }
 
 .wiki-btn-main-badge {
@@ -155,8 +154,8 @@
 
 .wiki-form-group input:focus,
 .wiki-form-group textarea:focus {
-  border-color: var(--color-primary, #7aa2f7);
-  box-shadow: 0 0 0 2px rgba(122, 162, 247, 0.2);
+  border-color: var(--color-border-focus);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 16%, transparent);
 }
 
 .wiki-form-group input::placeholder {
@@ -178,15 +177,15 @@
 }
 
 .wiki-msg-success {
-  color: #34d399;
-  background: rgba(16, 185, 129, 0.1);
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  color: var(--color-success);
+  background: var(--color-success-subtle);
+  border: 1px solid color-mix(in oklch, var(--color-success) 35%, transparent);
 }
 
 .wiki-msg-error {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  color: var(--color-error);
+  background: var(--color-error-subtle);
+  border: 1px solid color-mix(in oklch, var(--color-error) 35%, transparent);
 }
 
 /* ── Bearbeiten-Modal ── */
@@ -203,8 +202,9 @@
 }
 
 .wiki-edit-modal {
-  width: 100%;
-  max-width: 28rem;
+  width: min(100% - 2rem, 28rem);
+  max-height: min(90vh, 48rem);
+  overflow: auto;
   border-radius: 0.75rem;
   border: 1px solid var(--color-border, #2e3244);
   background: var(--color-surface, #1a1b26);
@@ -312,7 +312,7 @@
 
 /* ── Inline-Edit-Zustand ── */
 .wiki-row-editing {
-  background: rgba(122, 162, 247, 0.06);
+  background: color-mix(in oklch, var(--color-primary) 7%, var(--color-surface));
 }
 
 .wiki-inline-input {
@@ -346,7 +346,16 @@
   display: block;
   margin-top: 0.35rem;
   font-size: 0.7rem;
-  color: #f87171;
+  color: var(--color-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wiki-table tbody tr, .wiki-btn, .wiki-form-group input, .wiki-form-group textarea,
+  .wiki-inline-input, .wiki-edit-modal-overlay, .wiki-edit-modal, .wiki-spinner {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
 }
 
 /* ── Responsive: Tabelle auf Mobile ── */

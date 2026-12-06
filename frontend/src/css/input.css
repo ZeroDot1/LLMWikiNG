@@ -31,6 +31,8 @@
   --color-error-subtle: oklch(95% 0.03 25);
   --color-success-subtle: oklch(95% 0.03 145);
   --color-warning-subtle: oklch(96% 0.04 70);
+  --color-info: oklch(54% 0.16 245);
+  --color-info-subtle: oklch(95% 0.03 245);
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-card: 0.75rem;
 }
@@ -39,6 +41,7 @@
    kaskadieren. @variant dark {:root{...}} würde zu ".dark :root" kompilieren
    und nie matchen – daher hier ein normaler .dark-Block. */
 .dark {
+  color-scheme: dark;
   --color-bg: oklch(15% 0.018 250);
   --color-surface: oklch(19% 0.025 250);
   --color-bg-sunken: oklch(12% 0.014 250);
@@ -55,12 +58,17 @@
   --color-success-subtle: oklch(22% 0.05 145);
   --color-warning-subtle: oklch(24% 0.05 70);
   --color-error-subtle: oklch(24% 0.05 25);
+  --color-info: oklch(70% 0.14 245);
+  --color-info-subtle: oklch(24% 0.05 245);
 }
+
+html:not(.dark) { color-scheme: light; }
 
 /* System-Präferenz als Fallback nur, wenn weder .dark noch .light gesetzt ist
    (Server setzt immer eine der beiden Klassen aus config.json – FOUC-frei). */
 @media (prefers-color-scheme: dark) {
   html:not(.light):not(.dark) {
+    color-scheme: dark;
     --color-bg: oklch(15% 0.018 250);
     --color-surface: oklch(19% 0.025 250);
     --color-bg-sunken: oklch(12% 0.014 250);
@@ -77,6 +85,8 @@
     --color-success-subtle: oklch(22% 0.05 145);
     --color-warning-subtle: oklch(24% 0.05 70);
     --color-error-subtle: oklch(24% 0.05 25);
+    --color-info: oklch(70% 0.14 245);
+    --color-info-subtle: oklch(24% 0.05 245);
   }
 }
 
@@ -145,7 +155,7 @@
 
 /* Global accessibility & smooth scrolling */
 html { scroll-behavior: smooth; }
-a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
@@ -169,7 +179,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+  .sync-spinner, .wiki-spinner { forced-color-adjust: none; border-color: GrayText; border-top-color: Highlight; }
 }
 
 /* Custom Scrollbars für das gesamte Web-Interface (inkl. Pre-Blöcken) */

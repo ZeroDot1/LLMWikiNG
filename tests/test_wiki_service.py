@@ -357,3 +357,24 @@ def test_page_scan_callback_receives_matching_page_bodies(tmp_project):
     assert {page["slug"] for page in pages} == {"one", "nested/two"}
     assert contents["one"].endswith("Body one")
     assert contents["nested/two"].endswith("Body two")
+
+
+def test_catalog_discovers_only_markdown_concepts_by_default(tmp_project):
+    from services.wiki import scan_wiki_pages, wiki_path
+
+    root = wiki_path("main")
+    (root / "valid.md").write_text(
+        "---\ntype: Vendor-Specific\ntitle: Valid concept\n---\n# Valid\n",
+        encoding="utf-8",
+    )
+    (root / "plain.md").write_text("# Plain markdown\nNo type metadata.\n", encoding="utf-8")
+    (root / "missing-type.md").write_text("---\ntitle: Missing type\n---\nBody\n", encoding="utf-8")
+    (root / "empty-type.md").write_text("---\ntype: ''\n---\nBody\n", encoding="utf-8")
+
+    concepts = scan_wiki_pages("main")
+    lint_inventory = scan_wiki_pages("main", include_non_concepts=True)
+
+    assert {page["slug"] for page in concepts} == {"valid"}
+    assert {page["slug"] for page in lint_inventory} == {
+        "valid", "plain", "missing-type", "empty-type"
+    }

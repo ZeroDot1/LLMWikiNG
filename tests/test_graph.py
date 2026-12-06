@@ -175,9 +175,9 @@ class TestGraphTDAAndWikiLinks:
         from services.graph import build_graph_data
 
         root = wiki_path("main")
-        (root / "alpha.md").write_text("---\ntitle: Alpha\n---\nSiehe [[beta]] und [[gamma|Gamma-Text]].\n", encoding="utf-8")
-        (root / "beta.md").write_text("---\ntitle: Beta\n---\nText.\n", encoding="utf-8")
-        (root / "gamma.md").write_text("---\ntitle: Gamma\n---\nText.\n", encoding="utf-8")
+        (root / "alpha.md").write_text("---\ntype: Concept\ntitle: Alpha\n---\nSiehe [[beta]] und [[gamma|Gamma-Text]].\n", encoding="utf-8")
+        (root / "beta.md").write_text("---\ntype: Concept\ntitle: Beta\n---\nText.\n", encoding="utf-8")
+        (root / "gamma.md").write_text("---\ntype: Concept\ntitle: Gamma\n---\nText.\n", encoding="utf-8")
 
         data = build_graph_data("main")
         pairs = {(e["from"], e["to"]) for e in data["edges"]}

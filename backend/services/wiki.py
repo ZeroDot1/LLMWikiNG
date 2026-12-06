@@ -382,15 +382,48 @@ def scan_wiki_pages(
     wiki: str = "main",
     *,
     on_page_content: Callable[[dict, str], None] | None = None,
+    include_non_concepts: bool = False,
 ) -> list[dict]:
-    """Scan pages once, optionally processing each body without retaining it."""
-    return _get_all_wiki_pages_uncached(wiki, on_page_content=on_page_content)
+    """Scan OKF concepts, optionally including invalid Markdown for linting."""
+    return _get_all_wiki_pages_uncached(
+        wiki,
+        on_page_content=on_page_content,
+        include_non_concepts=include_non_concepts,
+    )
+
+
+def _read_frontmatter_preview(path: Path, preview_chars: int = 16_384) -> tuple[dict, str]:
+    """Read only concept metadata and a bounded body preview for page catalogs."""
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        first_line = stream.readline()
+        if first_line.rstrip("\r\n") != "---":
+            return {}, first_line + stream.read(max(0, preview_chars - len(first_line)))
+
+        frontmatter_lines = [first_line]
+        for line in stream:
+            frontmatter_lines.append(line)
+            if line.rstrip("\r\n") == "---":
+                break
+        metadata_text = "".join(frontmatter_lines)
+        metadata_match = re.match(r"\A---\s*\n(.*?)\n---", metadata_text, re.DOTALL)
+        metadata = _yaml_minimal(metadata_match.group(1)) if metadata_match else {}
+        description = metadata.get("description", "") if isinstance(metadata, dict) else ""
+        needs_body_preview = (
+            not metadata.get("title")
+            or not description
+            or _is_import_boilerplate(str(description))
+        ) if isinstance(metadata, dict) else True
+        preview = metadata_text
+        if needs_body_preview:
+            preview += stream.read(preview_chars)
+        return metadata, preview
 
 
 def _get_all_wiki_pages_uncached(
     wiki: str = "main",
     *,
     on_page_content: Callable[[dict, str], None] | None = None,
+    include_non_concepts: bool = False,
 ) -> list[dict]:
     """Interne Funktion – liest alle Wiki-Seiten ohne Cache."""
     root = wiki_path(wiki)
@@ -405,30 +438,41 @@ def _get_all_wiki_pages_uncached(
             continue
         slug = str(rel_path.with_suffix("")).lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
 
-        content = f.read_text(encoding="utf-8", errors="replace")
+        content = (
+            f.read_text(encoding="utf-8", errors="replace")
+            if on_page_content is not None
+            else None
+        )
         try:
             mtime = f.stat().st_mtime
         except OSError:
             mtime = 0.0
-        title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
-        title = title_match.group(1) if title_match else f.stem.replace("-", " ").title()
+        if content is None:
+            fm, content_preview = _read_frontmatter_preview(f)
+            content_for_summary = content_preview
+        else:
+            fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
+            fm = _yaml_minimal(fm_match.group(1)) if fm_match else {}
+            content_for_summary = content
 
+        if not isinstance(fm, dict):
+            fm = {}
+        raw_type = fm.get("type")
+        is_concept = isinstance(raw_type, str) and bool(raw_type.strip())
+        if not is_concept and not include_non_concepts:
+            continue
+
+        title_match = re.search(r"^#\s+(.+)$", content_for_summary, re.MULTILINE)
+        title = title_match.group(1) if title_match else f.stem.replace("-", " ").title()
         desc = ""
         page_type = "concept"
-
-        fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
-        if fm_match:
-            try:
-                fm = _yaml_minimal(fm_match.group(1)) or {}
-                if isinstance(fm, dict):
-                    page_type = str(fm.get("type", "concept")).lower()
-                    desc = fm.get("description", "")
-                    title = fm.get("title", title)
-            except Exception:
-                pass
+        if is_concept:
+            page_type = raw_type.lower()
+            desc = fm.get("description", "")
+            title = fm.get("title", title)
 
         if not desc or _is_import_boilerplate(str(desc)):
-            desc = _markdown_summary(content, title)
+            desc = _markdown_summary(content_for_summary, title)
 
         page = {
             "slug": slug,
@@ -443,6 +487,7 @@ def _get_all_wiki_pages_uncached(
         }
         pages.append(page)
         if on_page_content is not None:
+            assert content is not None
             on_page_content(page, content)
     return pages
 

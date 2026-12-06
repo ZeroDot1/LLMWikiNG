@@ -244,7 +244,9 @@ def run_lint(wiki: str = "main") -> dict:
         if words_count < 100:
             short_pages.append({"title": page["title"], "slug": slug, "words": words_count})
 
-    pages = scan_wiki_pages(wiki, on_page_content=inspect_page)
+    pages = scan_wiki_pages(
+        wiki, on_page_content=inspect_page, include_non_concepts=True
+    )
 
     # Resolve links after the scan has collected the complete slug set.
     missing_map: dict[str, dict] = {}

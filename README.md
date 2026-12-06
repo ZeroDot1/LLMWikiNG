@@ -715,8 +715,10 @@ If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.
 ```bash
 sha256sum -c llmwiking-v3.3.0-<sha>-py315.tar.sha256
 docker load -i llmwiking-v3.3.0-<sha>-py315.tar
-docker compose up -d
+docker compose up -d --no-build
 ```
+
+The compose service keeps the existing host-mounted `data/`, `wikis/`, `raw/`, `output_docs/`, `config.json`, and Tailscale state directories, and stores new backups in the host-mounted `backups/` directory. Recreating the container with this compose file reuses those same paths; do not remove the host directories when replacing the container. If an older container has backups only in its writable layer, copy `/app/backups` to the host before removing that old container.
 
 ### Local Development / Alternative Host Setup
 If you want to build and run the Docker container locally on another host system, you can use the configurable environment variable `DOCKER_VOLUME_BASE` in the `docker-compose.yml`.

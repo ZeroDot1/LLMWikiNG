@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 services:
   llmwiking:
+    image: llmwiking:3.3.0-d44ff7d-py315
     build: .
     container_name: llmwiking_app
     ports:
@@ -34,6 +35,7 @@ services:
       - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/raw:/app/raw
       - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/output_docs:/app/output_docs
       - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/config.json:/app/config.json
+      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/backups:/app/backups
       - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/ts-data:/var/lib/tailscale
       - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/ts-config:/config/tailscale
       - /dev/net/tun:/dev/net/tun

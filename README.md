@@ -606,7 +606,7 @@ This is where the free-form, human-readable Markdown body begins.
 ### 1. Install Prerequisites
 Make sure the following tools are installed on your system:
 *   `bash`, `ripgrep` (`rg`), `jq`
-*   **Python 3.15+** (`requires-python = ">=3.15"` in `pyproject.toml`) with `aiosqlite` (Matrix full-text search, no external search binary required)
+*   **Python 3.15+** (`requires-python = ">=3.15"` in `pyproject.toml`) with `aiosqlite` (Matrix full-text search, no external search binary required). Updates from Python 3.14 containers bootstrap Python 3.15 into `.runtime/` before replacing application files.
 *   [Ollama](https://ollama.com/) (for local summaries, by default with `llama3.2:3b`)
 
 ### 2. Initialize the Wiki

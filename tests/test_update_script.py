@@ -42,13 +42,53 @@ esac
     _write_executable(
         bin_dir / "python3.15",
         """#!/bin/bash
+if [[ "$1" == "-c" ]]; then exit 1; fi
+exit 1
+""",
+    )
+    _write_executable(
+        bin_dir / "python3.14",
+        """#!/bin/bash
 if [[ "$1" == "-c" ]]; then exit 0; fi
 if [[ "$1:$2:$3" == "-m:pip:--version" ]]; then exit 0; fi
 if [[ "$1:$2:$3" == "-m:pip:install" ]]; then
+  if [[ "$*" == *--user* ]]; then
+    touch "$USER_INSTALL_MARKER"
+    exit 24
+  fi
   touch "$INSTALL_MARKER"
   exit 23
 fi
 exit 0
+""",
+    )
+    _write_executable(
+        bin_dir / "uv",
+        """#!/bin/bash
+case "$1:$2" in
+  python:install) exit 0 ;;
+  venv:*)
+    target="${@: -1}"
+    mkdir -p "$target/bin"
+    cat > "$target/bin/python" <<'PYTHON'
+#!/bin/bash
+if [[ "$1" == "-c" ]]; then exit 0; fi
+if [[ "$1:$2:$3" == "-m:pip:--version" ]]; then exit 0; fi
+if [[ "$1:$2:$3" == "-m:pip:install" ]]; then
+  if [[ "$*" == *--user* ]]; then
+    touch "$USER_INSTALL_MARKER"
+    exit 24
+  fi
+  touch "$INSTALL_MARKER"
+  exit 23
+fi
+exit 0
+PYTHON
+    chmod +x "$target/bin/python"
+    exit 0
+    ;;
+esac
+exit 1
 """,
     )
 
@@ -56,6 +96,8 @@ exit 0
     env["PATH"] = f"{bin_dir}:{env['PATH']}"
     env["RESET_MARKER"] = str(reset_marker)
     env["INSTALL_MARKER"] = str(install_marker)
+    user_install_marker = tmp_path / "user-install-called"
+    env["USER_INSTALL_MARKER"] = str(user_install_marker)
     env["LLMWIKING_BACKUP_DIR"] = str(tmp_path / "backup")
 
     result = subprocess.run(
@@ -69,6 +111,7 @@ exit 0
 
     assert result.returncode != 0
     assert install_marker.exists(), result.stdout + result.stderr
+    assert not user_install_marker.exists(), "isolated .runtime venv must not use pip --user"
     assert not reset_marker.exists(), "git reset ran despite failed dependency installation"
     assert "bisheriger Quellcode bleibt aktiv" in result.stdout + result.stderr
 

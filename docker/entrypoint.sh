@@ -38,9 +38,17 @@ if [ -n "$TS_AUTHKEY" ]; then
   "${TS_UP_CMD[@]}" || true
 fi
 
+APP_PYTHON="/app/.runtime/venv315/bin/python"
+if [ ! -x "$APP_PYTHON" ]; then
+  APP_PYTHON="$(command -v python3.15 || command -v python)"
+fi
+
 # Execute application if passed as arguments, or default entry point
 if [ "$#" -gt 0 ]; then
+  if [ "$1" = "python" ] || [ "$1" = "python3" ]; then
+    set -- "$APP_PYTHON" "${@:2}"
+  fi
   exec "$@"
 else
-  exec python run.py --port "$APP_PORT" --host "$APP_HOST"
+  exec "$APP_PYTHON" run.py --port "$APP_PORT" --host "$APP_HOST"
 fi

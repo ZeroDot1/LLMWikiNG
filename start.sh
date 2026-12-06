@@ -180,7 +180,7 @@ if [[ -n "$RESET_MODE" ]]; then
 fi
 
 PYTHON=""
-for candidate in "$SCRIPT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+for candidate in "$SCRIPT_DIR/.runtime/venv315/bin/python" "$SCRIPT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
     [[ -x "$candidate" ]] || continue
     if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
         PYTHON="$candidate"
@@ -190,7 +190,7 @@ done
 
 if [[ -z "$PYTHON" ]]; then
     echo "❌ Python 3.15 oder neuer nicht gefunden (Projektanforderung aus pyproject.toml)."
-    echo "   Installiere Abhängigkeiten in .venv oder stelle python3.15 bereit."
+    echo "   Nutze ./update.sh für die automatische Python-3.15-Laufzeitinstallation."
     exit 1
 fi
 

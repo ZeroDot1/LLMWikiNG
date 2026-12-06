@@ -216,14 +216,45 @@ NEW_VERSION=$(git show origin/main:VERSION 2>/dev/null || echo "unbekannt")
 # und pruefen. So bleibt der bisherige Quellcode aktiv, falls Installation
 # oder Importpruefung scheitern.
 PYTHON=""
-for candidate in "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+for candidate in "$PROJECT_DIR/.runtime/venv315/bin/python" "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
     [ -x "$candidate" ] || continue
     if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
         PYTHON="$candidate"
         break
     fi
 done
-[ -n "$PYTHON" ] || die "Python 3.15+ fehlt; Update abgebrochen, Quellcode bleibt unveraendert."
+[ -n "$PYTHON" ] || {
+    BOOTSTRAP_PYTHON=""
+    for candidate in "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.14 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+        [ -x "$candidate" ] || continue
+        if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 14))' 2>/dev/null; then
+            BOOTSTRAP_PYTHON="$candidate"
+            break
+        fi
+    done
+    [ -n "$BOOTSTRAP_PYTHON" ] || die "Python 3.15+ fehlt und kein Python-3.14-Bootstrap ist verfuegbar."
+
+    RUNTIME_DIR="$PROJECT_DIR/.runtime"
+    UV_BOOTSTRAP="$RUNTIME_DIR/uv-bootstrap"
+    UV_BIN="$UV_BOOTSTRAP/bin/uv"
+    mkdir -p "$RUNTIME_DIR"
+    if ! command -v uv &>/dev/null && [ ! -x "$UV_BIN" ]; then
+        echo -e "  Python 3.15 fehlt; installiere den UV-Bootstrap mit $BOOTSTRAP_PYTHON..."
+        "$BOOTSTRAP_PYTHON" -m venv "$UV_BOOTSTRAP" || die "Python-3.15-Bootstrap-Umgebung konnte nicht erstellt werden."
+        "$UV_BOOTSTRAP/bin/python" -m pip install --no-cache-dir uv || die "UV konnte nicht installiert werden."
+    fi
+    if command -v uv &>/dev/null; then
+        UV_BIN="$(command -v uv)"
+    fi
+    [ -x "$UV_BIN" ] || die "UV-Bootstrap wurde nicht installiert."
+
+    export UV_PYTHON_INSTALL_DIR="$RUNTIME_DIR/python"
+    export UV_CACHE_DIR="$RUNTIME_DIR/cache"
+    echo -e "  Installiere Python 3.15 in $RUNTIME_DIR..."
+    "$UV_BIN" python install 3.15 || die "Python 3.15 konnte nicht installiert werden; Quellcode bleibt unveraendert."
+    "$UV_BIN" venv --clear --seed --python 3.15 "$RUNTIME_DIR/venv315" || die "Python-3.15-Laufzeitumgebung konnte nicht erstellt werden."
+    PYTHON="$RUNTIME_DIR/venv315/bin/python"
+}
 "$PYTHON" -m pip --version >/dev/null 2>&1 || die "pip fehlt fuer $PYTHON; Update abgebrochen."
 
 CANDIDATE_REQUIREMENTS="$(mktemp)"
@@ -233,11 +264,14 @@ if ! git show origin/main:requirements.txt > "$CANDIDATE_REQUIREMENTS"; then
 fi
 
 echo -e "  Pruefe Abhaengigkeiten der Zielversion vor dem Dateiaustausch..."
+if [[ "$PYTHON" == "$PROJECT_DIR/.runtime/venv315/"* ]]; then
+    echo -e "  Installiere Abhaengigkeiten in der Python-3.15-Laufzeit..."
+fi
 if [ "$IN_CONTAINER" -eq 1 ]; then
     if ! "$PYTHON" -m pip install --no-cache-dir -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
         die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
     fi
-elif [[ "$PYTHON" == "$PROJECT_DIR/.venv/"* ]]; then
+elif [[ "$PYTHON" == "$PROJECT_DIR/.venv/"* || "$PYTHON" == "$PROJECT_DIR/.runtime/venv315/"* ]]; then
     if ! "$PYTHON" -m pip install -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
         die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
     fi

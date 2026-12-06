@@ -11,6 +11,7 @@ dist/
 build/
 *.egg
 .venv/
+.runtime/
 venv/
 
 # ─── IDEs und Editoren ───────────────────────────────────────

@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Kept the application on Python **3.15+** and taught updates from Python 3.14 containers to bootstrap a Python 3.15 runtime before replacing application files.
 - Improved shared template accessibility with localized skip links, named search/navigation landmarks, labeled controls, a keyboard-operable mobile navigation drawer, and mobile-safe shared content styling.
 - Improved responsive layout and chart descriptions in the standalone traffic dashboard, and increased light-theme contrast for audit action badges.
 - Reduced Matrix search fan-out to shards belonging to the requested wikis, reused one FTS query plan per search, and replaced per-shard task batches with a fixed worker pool. SQLite reads run in the shared bounded blocking-I/O pool.

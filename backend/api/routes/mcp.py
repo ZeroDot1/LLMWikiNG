@@ -1068,9 +1068,11 @@ okf_version: "0.2"
         """Ingest a local Markdown, text, PDF, or EPUB file into a wiki."""
         slug = slugify_wiki(wiki)
         root = wiki_path(slug, create=False)
-        if not root.exists():
+        if not await run_blocking(root.exists):
             return f"Wiki '{wiki}' nicht gefunden."
-        source = Path(filepath).expanduser().resolve()
+        source = await run_blocking(
+            lambda: Path(filepath).expanduser().resolve()
+        )
         if not await run_blocking(source.is_file):
             return f"Quelldatei nicht gefunden: {filepath}"
         if source.suffix.lower() not in {".md", ".markdown", ".txt", ".pdf", ".epub"}:

@@ -41,6 +41,7 @@ from services.graph import analyze_graph_tda, build_graph_data, build_graph_data
 from services.lint import run_lint
 from services.tags import list_all_tags, get_pages_by_tag, get_all_tags_aggregated
 from services.editor import ensure_okf_frontmatter
+from services.okf import build_bundle_index_frontmatter
 from services.sync import append_okf_log, request_sync_background
 from services.audit import log_action, log_action_async
 from services.quality import find_similar_pages, record_usage, usage_summary
@@ -81,7 +82,7 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
         raise HTTPException(status_code=409, detail="Wiki existiert bereits")
     await run_blocking(d.mkdir, parents=True)
     await run_blocking((d / "index.md").write_text,
-        f'---\nokf_version: "0.2"\n---\n# {name}\n\n> Wiki index for **{name}**.\n',
+        f'{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki index for **{name}**.\n',
         encoding="utf-8",
     )
     await run_blocking((d / "log.md").write_text,

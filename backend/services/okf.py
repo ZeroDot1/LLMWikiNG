@@ -10,12 +10,22 @@ import re
 from typing import Any
 
 import frontmatter
+import yaml
 
 OKF_VERSION = "0.3"
 _RFC3339_DATETIME_RE = re.compile(
     r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\Z"
 )
 _RFC3339_DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+
+
+def build_bundle_index_frontmatter(title: str, description: str = "") -> str:
+    """Build current bundle metadata for a newly created wiki index."""
+    metadata = {"okf_version": OKF_VERSION, "title": title}
+    if description:
+        metadata["description"] = description
+    serialized = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True).rstrip()
+    return f"---\n{serialized}\n---"
 
 
 @lru_cache(maxsize=4096)

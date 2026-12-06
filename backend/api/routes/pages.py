@@ -66,6 +66,7 @@ from services.graph import build_graph_data, build_graph_data_paginated, build_g
 from services.lint import run_lint
 from services.status import get_all_wikis_readiness, get_status_snapshot
 from services.editor import ensure_okf_frontmatter, detect_conflict
+from services.okf import build_bundle_index_frontmatter
 from services.email_sender import load_smtp_config, save_smtp_config, send_real_email
 
 router = APIRouter(prefix=BASE_PATH, dependencies=[Depends(require_login)])
@@ -248,7 +249,7 @@ async def settings_wikis_create(request: Request):
 
     await run_blocking(root.mkdir, parents=True, exist_ok=True)
     await run_blocking((root / "index.md").write_text,
-        f"---\nokf_version: \"0.2\"\n---\n# {name}\n\n> Wiki-Index von **{name}**.\n",
+        f"{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki-Index von **{name}**.\n",
         encoding="utf-8",
     )
     await run_blocking((root / "log.md").write_text,
@@ -369,7 +370,7 @@ async def wiki_new_create(request: Request):
     root = wiki_path(safe)
     if not await run_blocking((root / "index.md").exists):
         await run_blocking((root / "index.md").write_text,
-            f"---\nokf_version: \"0.2\"\n---\n# {name}\n\n> Wiki-Index von **{name}**.\n",
+            f"{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki-Index von **{name}**.\n",
             encoding="utf-8",
         )
         await run_blocking((root / "log.md").write_text,

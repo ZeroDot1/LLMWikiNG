@@ -88,6 +88,24 @@ class TestRegenerateIndex:
         content = (wiki_root / "index.md").read_text(encoding="utf-8")
         assert "Noch keine Seiten" in content
 
+    def test_regeneration_preserves_bundle_frontmatter_exactly(self, tmp_project):
+        from services.sync import regenerate_index
+
+        wiki_root = tmp_project / "wikis" / "main"
+        metadata = (
+            '---\nokf_version: "0.2"\ntitle: Existing bundle\n'
+            'description: Keep this bundle description.\nlicense: CC-BY-4.0\n'
+            'x-owner: docs-team\n---'
+        )
+        (wiki_root / "index.md").write_text(f"{metadata}\n# Old contents\n", encoding="utf-8")
+
+        assert regenerate_index("main") is True
+
+        result = (wiki_root / "index.md").read_text(encoding="utf-8")
+        assert result.startswith(metadata + "\n\n")
+        assert "# Wiki-Index" in result
+        assert "okf_version: \"0.3\"" not in result
+
 
 class TestAppendOwfLog:
     """Tests für append_okf_log()."""

@@ -176,6 +176,7 @@ class TestMcpToolsOkfCreateWiki:
 
     def test_creates_wiki(self, mcp_wiki: Path):
         """Sollte ein neues Wiki erstellen oder bereits vorhanden melden."""
+        import frontmatter
         from api.routes.mcp import okf_create_wiki
         result = okf_create_wiki("Mein Test-Wiki", "mein-test", "Ein Test")
         # wiki_path() auto-creates dirs, daher kann "existiert bereits" kommen
@@ -184,7 +185,10 @@ class TestMcpToolsOkfCreateWiki:
         wiki_dir = mcp_wiki / "wikis" / "mein-test"
         assert (wiki_dir / "index.md").exists()
         assert (wiki_dir / "log.md").exists()
-        assert 'okf_version: "0.2"' in (wiki_dir / "index.md").read_text(encoding="utf-8")
+        index_metadata = frontmatter.loads((wiki_dir / "index.md").read_text(encoding="utf-8")).metadata
+        assert index_metadata["okf_version"] == "0.3"
+        assert index_metadata["title"] == "Mein Test-Wiki"
+        assert index_metadata["description"] == "Ein Test"
         assert not (wiki_dir / "log.md").read_text(encoding="utf-8").startswith("---")
 
     def test_rejects_duplicate_slug(self, mcp_wiki: Path):

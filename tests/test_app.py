@@ -193,7 +193,8 @@ class TestWikiSettingsApi:
         assert response.status_code == 201
         assert response.json() == {"ok": True, "slug": "webui-wiki"}
         index = tmp_project / "wikis" / "webui-wiki" / "index.md"
-        assert 'okf_version: "0.2"' in index.read_text(encoding="utf-8")
+        import frontmatter
+        assert frontmatter.loads(index.read_text(encoding="utf-8"))["okf_version"] == "0.3"
 
     def test_new_wiki_form_creates_okf_wiki(self, sample_users, tmp_project):
         from fastapi.testclient import TestClient
@@ -212,7 +213,8 @@ class TestWikiSettingsApi:
         )
         assert response.status_code in (302, 303, 307)
         wiki_dir = tmp_project / "wikis" / "form-wiki"
-        assert 'okf_version: "0.2"' in (wiki_dir / "index.md").read_text(encoding="utf-8")
+        import frontmatter
+        assert frontmatter.loads((wiki_dir / "index.md").read_text(encoding="utf-8"))["okf_version"] == "0.3"
         assert not (wiki_dir / "log.md").read_text(encoding="utf-8").startswith("---")
 
     def test_editor_preserves_selected_wiki(self, auth_cookie):

@@ -102,7 +102,7 @@ from services.sync import append_okf_log, request_sync_background
 from services.lint import run_lint
 from services.graph import analyze_graph_tda, build_graph_data
 from services.tags import list_all_tags
-from services.okf import OKF_VERSION, validate_concept
+from services.okf import OKF_VERSION, build_bundle_index_frontmatter, validate_concept
 from services.quality import find_similar_pages, record_usage, stamp_source_fingerprints
 from services.audit import log_action_async
 
@@ -380,9 +380,7 @@ if _MCP_AVAILABLE:
         try:
             root.mkdir(parents=True, exist_ok=True)
             save_wiki_meta(slug, name, description)
-            index_content = f"""---
-okf_version: "0.2"
----
+            index_content = f"""{build_bundle_index_frontmatter(name, description)}
 # {name}
 
 Willkommen im Wiki **{name}**.

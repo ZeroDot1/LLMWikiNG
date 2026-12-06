@@ -348,10 +348,20 @@ def regenerate_index(wiki: str = "main") -> bool:
     idx_path = wiki_path(wiki) / "index.md"
     pages = _get_all_wiki_pages_uncached(wiki)
 
+    existing_frontmatter = ""
+    try:
+        current_index = idx_path.read_text(encoding="utf-8")
+        match = re.match(
+            r"\A---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)",
+            current_index,
+            re.DOTALL,
+        )
+        if match:
+            existing_frontmatter = match.group(0).rstrip()
+    except OSError:
+        pass
+
     lines = [
-        "---",
-        'okf_version: "0.2"',
-        "---",
         "# Wiki-Index",
         "",
         "> Automatisch gepflegtes Inhaltsverzeichnis.",
@@ -410,7 +420,10 @@ def regenerate_index(wiki: str = "main") -> bool:
         "",
     ]
 
-    idx_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    body = "\n".join(lines) + "\n"
+    if existing_frontmatter:
+        body = f"{existing_frontmatter}\n\n{body}"
+    idx_path.write_text(body, encoding="utf-8")
     return True
 
 

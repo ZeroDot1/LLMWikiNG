@@ -160,7 +160,11 @@ class TestWikiManagement:
         wiki_dir = tmp_path / "wikis" / "neues-wiki"
         assert (wiki_dir / "index.md").exists()
         assert (wiki_dir / "log.md").exists()
-        assert 'okf_version: "0.2"' in (wiki_dir / "index.md").read_text(encoding="utf-8")
+        import frontmatter
+        index_metadata = frontmatter.loads((wiki_dir / "index.md").read_text(encoding="utf-8")).metadata
+        assert index_metadata["okf_version"] == "0.3"
+        assert index_metadata["title"] == "Neues Wiki"
+        assert index_metadata["description"] == "Test"
         assert not (wiki_dir / "log.md").read_text(encoding="utf-8").startswith("---")
 
     def test_create_wiki_duplicate_returns_409(self, api_env):

@@ -58,6 +58,33 @@ async def test_registry_keeps_same_document_id_in_different_wikis(tmp_path):
         await indexer.stop()
 
 
+@pytest.mark.asyncio
+async def test_matrix_search_only_opens_requested_wikis_shards(tmp_path):
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher
+
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix")
+    indexer.shards = 2
+    await indexer.start()
+    try:
+        indexer.index_document("first", "first-page", "First page", "needle for first")
+        indexer.index_document("second", "second-page", "Second page", "needle for second")
+        await indexer.join()
+
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        first = await searcher.search(["first"], "needle")
+        both = await searcher.search(["first", "second"], "needle")
+
+        assert first["shards_available"] == 1
+        assert first["shards_queried"] == 1
+        assert {item["wiki"] for item in first["results"]} == {"first"}
+        assert both["shards_available"] == 2
+        assert both["shards_queried"] == 2
+        assert {item["wiki"] for item in both["results"]} == {"first", "second"}
+    finally:
+        await indexer.stop()
+
+
 def test_legacy_registry_migration_preserves_existing_rows(tmp_path):
     import sqlite3
     from services.matrix_indexer import MatrixIndexer

@@ -11,6 +11,7 @@ Verbindungen ist über ein asyncio.Semaphore begrenzt.
 import asyncio
 import logging
 import re
+import sqlite3
 import threading
 import time
 from pathlib import Path
@@ -20,11 +21,6 @@ from core.config import BASE_PATH, MATRIX_DATA_ROOT, MATRIX_MAX_CONCURRENT_READS
 from services.async_utils import run_blocking
 
 log = logging.getLogger("llmwiking.matrix.searcher")
-
-try:
-    import aiosqlite
-except ImportError:  # pragma: no cover
-    aiosqlite = None
 
 # Pro-Shard-Limit: nur die besten Treffer je Shard holen und global sortieren.
 _PER_SHARD_LIMIT = 10
@@ -61,6 +57,37 @@ WHERE fts MATCH ?
 ORDER BY rank
 LIMIT ?
 """
+
+
+def _read_shard_rows(shard_path: Path, sql: str, parameters: tuple) -> list[dict]:
+    """Run one bounded, synchronous SQLite read in the shared worker pool."""
+    conn = sqlite3.connect(str(shard_path), timeout=_QUERY_TIMEOUT)
+    conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA query_only=ON")
+        return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
+    finally:
+        conn.close()
+
+
+def _build_query_plan(
+    query: str, tag_filters: list[str], wikis: list[str], limit: int
+) -> tuple[str, tuple] | None:
+    """Build the invariant FTS SQL once per search, not once per shard."""
+    words = re.findall(r"\w+", query)
+    if not words or not wikis:
+        return None
+    fts_query = " OR ".join(f'"{word}"' for word in words)
+    filters = ["d.wiki_id IN (" + ",".join("?" for _ in wikis) + ")"]
+    parameters: list[object] = [fts_query, *wikis]
+    for tag in tag_filters:
+        filters.append("instr(',' || d.tags || ',', ?) > 0")
+        parameters.append(f",{tag},")
+    parameters.append(limit)
+    sql = _QUERY_SQL.replace(
+        "WHERE fts MATCH ?", "WHERE fts MATCH ? AND " + " AND ".join(filters)
+    )
+    return sql, tuple(parameters)
 
 
 class MatrixSearcher:
@@ -105,39 +132,54 @@ class MatrixSearcher:
         wikis = await run_blocking(self._resolve_wikis, wiki_ids)
         query_text = query.strip()
 
-        shard_paths = await run_blocking(self._shard_paths)
+        query_plan = _build_query_plan(query_text, tag_filters, wikis, limit)
+        if query_plan is None:
+            elapsed_ms = int((time.perf_counter() - start) * 1000)
+            return {
+                "results": [], "total": 0, "search_time_ms": elapsed_ms,
+                "shards_queried": 0, "shards_available": 0, "shards_failed": 0,
+            }
+
+        shard_paths = await run_blocking(self._shard_paths, wikis)
         shards_queried = 0
         shards_failed = 0
         results: list[dict] = []
+        shard_iterator = iter(shard_paths)
 
-        chunk_size = max(self.max_concurrent, 8)
-        for i in range(0, len(shard_paths), chunk_size):
-            chunk = shard_paths[i : i + chunk_size]
-            # Keep task creation bounded per request. Creating tasks for every
-            # shard up front multiplies memory and scheduling overhead by the
-            # number of concurrent agents, even though only a small number of
-            # SQLite queries may run at once.
-            tasks = [
-                asyncio.create_task(self._query_shard(path, query_text, tag_filters, wikis, limit))
-                for path in chunk
-            ]
-            try:
-                batch = await asyncio.gather(*tasks, return_exceptions=True)
-            except BaseException:
-                for task in tasks:
-                    task.cancel()
-                await asyncio.gather(*tasks, return_exceptions=True)
-                raise
-
-            for outcome in batch:
-                if isinstance(outcome, Exception):
+        async def worker() -> None:
+            nonlocal shards_queried, shards_failed
+            while True:
+                shard_path = next(shard_iterator, None)
+                if shard_path is None:
+                    return
+                try:
+                    outcome = await self._query_shard(
+                        shard_path,
+                        query_text,
+                        tag_filters,
+                        wikis,
+                        limit,
+                        query_plan=query_plan,
+                    )
+                except Exception as exc:
                     shards_failed += 1
-                    log.warning("MatrixSearcher: Shard-Fehler übersprungen: %s", outcome)
+                    log.warning("MatrixSearcher: Shard-Fehler übersprungen: %s", exc)
                     continue
-                if outcome is None:
-                    continue
-                shards_queried += 1
-                results.extend(outcome)
+                if outcome is not None:
+                    shards_queried += 1
+                    results.extend(outcome)
+
+        workers = [
+            asyncio.create_task(worker())
+            for _ in range(min(self.max_concurrent, len(shard_paths)))
+        ]
+        try:
+            await asyncio.gather(*workers)
+        except BaseException:
+            for task in workers:
+                task.cancel()
+            await asyncio.gather(*workers, return_exceptions=True)
+            raise
 
         results.sort(key=lambda r: r.get("score", 0), reverse=True)
         results = results[:limit]
@@ -152,18 +194,24 @@ class MatrixSearcher:
             "shards_failed": shards_failed,
         }
 
-    def _shard_paths(self) -> list[Path]:
-        """Liefert Shards gecacht; neue Shards ändern die Verzeichnis-mtime."""
+    def _shard_paths(self, wikis: list[str] | None = None) -> list[Path]:
+        """Return cached shards for requested wikis only (all if omitted)."""
         try:
             directory_mtime = self.data_root.stat().st_mtime_ns
         except OSError:
             return []
         cached = _SHARD_PATH_CACHE.get(self.data_root)
         if cached and cached[0] == directory_mtime:
-            return cached[1]
-        paths = sorted(self.data_root.glob("*_shard_*.db"))
-        _SHARD_PATH_CACHE[self.data_root] = (directory_mtime, paths)
-        return paths
+            paths = cached[1]
+        else:
+            paths = sorted(self.data_root.glob("*_shard_*.db"))
+            _SHARD_PATH_CACHE[self.data_root] = (directory_mtime, paths)
+        if wikis is None:
+            return paths
+        prefixes = tuple(f"{wiki}_shard_" for wiki in wikis)
+        if not prefixes:
+            return []
+        return [path for path in paths if path.name.startswith(prefixes)]
 
     def _resolve_wikis(self, wiki_ids: list[str]) -> list[str]:
         from core.config import list_wikis
@@ -180,35 +228,15 @@ class MatrixSearcher:
         tag_filters: list[str],
         wikis: list[str],
         limit: int = _PER_SHARD_LIMIT,
+        *,
+        query_plan: tuple[str, tuple] | None = None,
     ) -> list[dict] | None:
         async with self._sem, _global_query_semaphore():
-            # FTS5 Sonderzeichen & reservierte Operatoren (AND/OR/NOT/NEAR) sicher quoten
-            words = re.findall(r"\w+", query)
-            if not words:
-                return None
-            fts_query = " OR ".join(f'"{w}"' for w in words)
-            if not wikis:
+            query_plan = query_plan or _build_query_plan(query, tag_filters, wikis, limit)
+            if query_plan is None:
                 return []
-            filters = ["d.wiki_id IN (" + ",".join("?" for _ in wikis) + ")"]
-            parameters = [fts_query, *wikis]
-            for tag in tag_filters:
-                filters.append("instr(',' || d.tags || ',', ?) > 0")
-                parameters.append(f",{tag},")
-            parameters.append(limit)
-            sql = _QUERY_SQL.replace(
-                "WHERE fts MATCH ?", "WHERE fts MATCH ? AND " + " AND ".join(filters)
-            )
-
-            try:
-                async with aiosqlite.connect(str(shard_path), timeout=_QUERY_TIMEOUT) as conn:
-                    conn.row_factory = aiosqlite.Row
-                    await conn.execute("PRAGMA query_only=ON")
-                    async with conn.execute(
-                        sql, parameters
-                    ) as cur:
-                        rows = await cur.fetchall()
-            except Exception:
-                raise
+            sql, parameters = query_plan
+            rows = await run_blocking(_read_shard_rows, shard_path, sql, parameters)
 
         out: list[dict] = []
         for row in rows:

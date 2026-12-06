@@ -39,3 +39,9 @@ Each operation was called three times sequentially through the configured MCP co
 | `okf_matrix_search` | `wikis=llmwiking-source`, query `authentication login navigation`, `limit=5` | 1,411, 1,407, 1,448 ms | 1,411 ms | 1,422.0 ms |
 
 To compare after an update, repeat the same operations with the same MCP client, arguments, server, and network path. Keep cold and warm runs separate, and record server version, number of repetitions, and whether searches used the same index contents. These samples are a baseline, not a performance guarantee or a controlled load test.
+
+### Local Matrix search comparison: 2026-12-06
+
+Before changing the searcher, a synthetic local fixture with 512 empty SQLite FTS5 shard databases (128 for the requested wiki and 384 unrelated) took a **116.8 ms median** over four searches. The updated implementation queried only the requested wiki's 128 shards. Seven runs took 22.33, 22.47, 22.73, 22.74, 22.84, 22.86, and 72.73 ms (**22.74 ms median**). This is an 80.5% lower median wall time in this fixture, with zero failed shards. It is an isolated fan-out comparison, not a live-server or content-heavy benchmark. The local code has not been deployed to the live instance, so the remote MCP measurements above are still pre-change.
+
+Reproduce the scenario by creating 128 shard files named `target_shard_<n>.db` and 384 named `other_shard_<n>.db`, each with the Matrix `docs` table and FTS5 table, then run seven `MatrixSearcher.search(["target"], "needle")` calls. Check that `shards_available` and `shards_queried` are both 128 and `shards_failed` is zero.

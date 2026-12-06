@@ -168,6 +168,19 @@ class TestMcpAndMagmaStats:
         ]
         assert stats["top_tools_scope"] == "all_time"
 
+    def test_recent_mcp_stats_do_not_count_entire_audit_table(self, tmp_project, monkeypatch):
+        from services.audit import log_action
+        from services.analytics import get_mcp_usage_stats
+
+        for index in range(25):
+            log_action(action="mcp_tool_call", details=f"MCP-Tool 'tool_{index}' called", username="agent")
+        import services.audit as audit
+        monkeypatch.setattr(audit, "get_logs", lambda **kwargs: (_ for _ in ()).throw(AssertionError("full log count used")))
+
+        stats = get_mcp_usage_stats("main")
+        assert len(stats["recent_calls"]) == 10
+        assert stats["recent_calls"][0]["tool"] == "tool_24"
+
     def test_status_snapshot_marks_all_time_mcp_ranking(self, wiki_with_pages):
         from services.status import get_status_snapshot
 

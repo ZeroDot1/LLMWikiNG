@@ -106,24 +106,21 @@ def get_mcp_usage_stats(wiki: str = "") -> dict:
     top_tools: list[dict[str, object]] = []
 
     try:
-        from services.audit import get_logs, get_mcp_tool_usage_stats
+        from services.audit import get_mcp_tool_usage_stats, get_recent_mcp_tool_logs
         total_calls, top_tools = get_mcp_tool_usage_stats()
-        logs, total = get_logs(limit=500, offset=0, category="mcp")
+        logs = get_recent_mcp_tool_logs(limit=10)
         for entry in logs:
-            if entry.get("action") == "mcp_write_concept":
-                continue
             details = entry.get("details", "") or ""
             tool_name = entry.get("action", "mcp")
             marker = "MCP-Tool '"
             if marker in details:
                 tool_name = details.split(marker, 1)[1].split("'", 1)[0] or tool_name
-            if len(recent_calls) < 10:
-                recent_calls.append({
-                    "timestamp": entry.get("timestamp", ""),
-                    "tool": tool_name,
-                    "username": entry.get("username", "mcp-agent"),
-                    "details": details[:120],
-                })
+            recent_calls.append({
+                "timestamp": entry.get("timestamp", ""),
+                "tool": tool_name,
+                "username": entry.get("username", "mcp-agent"),
+                "details": details[:120],
+            })
     except Exception:
         pass
 

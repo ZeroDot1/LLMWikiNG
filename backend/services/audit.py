@@ -198,6 +198,7 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_action ON audit_logs(action)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_username ON audit_logs(username)")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_category ON audit_logs(category)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_category_timestamp ON audit_logs(category, timestamp DESC)")
     _db_initialized = True
 
 
@@ -369,6 +370,29 @@ def get_mcp_tool_usage_stats() -> tuple[int, list[dict[str, object]]]:
     except Exception as e:
         print(f"[AUDIT ERROR] MCP statistics: {e}")
         return 0, []
+
+
+def get_recent_mcp_tool_logs(limit: int = 10) -> list[dict[str, object]]:
+    """Fetch only recent MCP calls without counting the entire audit table."""
+    try:
+        init_db()
+        conn = sqlite3.connect(AUDIT_DB)
+        conn.row_factory = sqlite3.Row
+        try:
+            rows = conn.execute(
+                """SELECT timestamp, action, details, username
+                   FROM audit_logs
+                   WHERE category = 'mcp' AND action != 'mcp_write_concept'
+                   ORDER BY timestamp DESC, id DESC
+                   LIMIT ?""",
+                (max(0, min(int(limit), 100)),),
+            ).fetchall()
+            return [dict(row) for row in rows]
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[AUDIT ERROR] Recent MCP statistics: {e}")
+        return []
 
 
 def get_all_logs(

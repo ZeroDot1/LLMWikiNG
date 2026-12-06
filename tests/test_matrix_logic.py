@@ -37,6 +37,36 @@ def test_unknown_wiki_validation_does_not_create_directory(tmp_project):
     assert not (tmp_project / "wikis" / "missing-wiki").exists()
 
 
+def test_search_shard_discovery_is_wiki_scoped_and_refreshes(tmp_path, monkeypatch):
+    from pathlib import Path
+    from services.matrix_searcher import MatrixSearcher
+
+    data_root = tmp_path / "matrix"
+    data_root.mkdir()
+    target_zero = data_root / "target_shard_000.db"
+    target_two = data_root / "target_shard_002.db"
+    target_zero.touch()
+    target_two.touch()
+    (data_root / "unrelated_shard_000.db").touch()
+
+    def reject_global_glob(self, pattern):
+        if pattern == "*_shard_*.db":
+            raise AssertionError("wiki-scoped discovery must not walk every shard")
+        return original_glob(self, pattern)
+
+    original_glob = Path.glob
+    monkeypatch.setattr(Path, "glob", reject_global_glob)
+    searcher = MatrixSearcher(data_root=data_root)
+    searcher.shards = 3
+
+    assert searcher._shard_paths(["target"]) == [target_zero, target_two]
+
+    target_two.unlink()
+    target_one = data_root / "target_shard_001.db"
+    target_one.touch()
+    assert searcher._shard_paths(["target"]) == [target_zero, target_one]
+
+
 @pytest.mark.asyncio
 async def test_registry_keeps_same_document_id_in_different_wikis(tmp_path):
     import sqlite3

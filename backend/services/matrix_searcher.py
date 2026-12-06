@@ -5,9 +5,10 @@
 
 Der Searcher öffnet jeden vorhandenen Shard kurzzeitig, führt eine BM25-
 Abfrage aus und aggregiert die Ergebnisse. Die Anzahl gleichzeitiger
-Verbindungen ist über ein asyncio.Semaphore begrenzt.
+Verbindungen ist über ein prozessweit geteiltes Slot-Limit begrenzt.
 """
 
+from collections import OrderedDict
 import asyncio
 from contextlib import asynccontextmanager
 import logging
@@ -18,7 +19,13 @@ import time
 from pathlib import Path
 
 
-from core.config import BASE_PATH, MATRIX_DATA_ROOT, MATRIX_MAX_CONCURRENT_READS, MATRIX_SHARDS
+from core.config import (
+    BASE_PATH,
+    MATRIX_DATA_ROOT,
+    MATRIX_MAX_CONCURRENT_READS,
+    MATRIX_SHARDS,
+    slugify_wiki,
+)
 from services.async_utils import run_blocking
 
 log = logging.getLogger("llmwiking.matrix.searcher")
@@ -26,7 +33,9 @@ log = logging.getLogger("llmwiking.matrix.searcher")
 # Pro-Shard-Limit: nur die besten Treffer je Shard holen und global sortieren.
 _PER_SHARD_LIMIT = 10
 _QUERY_TIMEOUT = 10.0
-_SHARD_PATH_CACHE: dict[Path, tuple[int, list[Path]]] = {}
+_SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[int, tuple[Path, ...]]] = OrderedDict()
+_SHARD_PATH_CACHE_MAX = 512
+_SHARD_PATH_CACHE_LOCK = threading.Lock()
 _GLOBAL_QUERY_SLOTS = threading.BoundedSemaphore(max(1, MATRIX_MAX_CONCURRENT_READS))
 
 
@@ -195,23 +204,39 @@ class MatrixSearcher:
         }
 
     def _shard_paths(self, wikis: list[str] | None = None) -> list[Path]:
-        """Return cached shards for requested wikis only (all if omitted)."""
+        """Return only requested wiki shards, without walking the global catalog."""
+        if wikis is None:
+            try:
+                return sorted(self.data_root.glob("*_shard_*.db"))
+            except OSError:
+                return []
         try:
             directory_mtime = self.data_root.stat().st_mtime_ns
         except OSError:
             return []
-        cached = _SHARD_PATH_CACHE.get(self.data_root)
-        if cached and cached[0] == directory_mtime:
-            paths = cached[1]
-        else:
-            paths = sorted(self.data_root.glob("*_shard_*.db"))
-            _SHARD_PATH_CACHE[self.data_root] = (directory_mtime, paths)
-        if wikis is None:
-            return paths
-        prefixes = tuple(f"{wiki}_shard_" for wiki in wikis)
-        if not prefixes:
-            return []
-        return [path for path in paths if path.name.startswith(prefixes)]
+        requested = sorted({slugify_wiki(wiki) for wiki in wikis if wiki})
+        paths: list[Path] = []
+        for wiki in requested:
+            cache_key = (self.data_root, wiki)
+            with _SHARD_PATH_CACHE_LOCK:
+                cached = _SHARD_PATH_CACHE.get(cache_key)
+                if cached and cached[0] == directory_mtime:
+                    _SHARD_PATH_CACHE.move_to_end(cache_key)
+                    paths.extend(cached[1])
+                    continue
+
+            wiki_paths = tuple(
+                shard_path
+                for shard_number in range(self.shards)
+                if (shard_path := self.data_root / f"{wiki}_shard_{shard_number:03d}.db").is_file()
+            )
+            with _SHARD_PATH_CACHE_LOCK:
+                _SHARD_PATH_CACHE[cache_key] = (directory_mtime, wiki_paths)
+                _SHARD_PATH_CACHE.move_to_end(cache_key)
+                while len(_SHARD_PATH_CACHE) > _SHARD_PATH_CACHE_MAX:
+                    _SHARD_PATH_CACHE.popitem(last=False)
+            paths.extend(wiki_paths)
+        return paths
 
     def _resolve_wikis(self, wiki_ids: list[str]) -> list[str]:
         from core.config import list_wikis

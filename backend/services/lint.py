@@ -8,6 +8,7 @@ eine strukturierte Ergebnismenge, die sowohl in /lint als auch in /settings
 angezeigt wird.
 """
 
+from collections import deque
 import re
 
 from core.config import WIKI_DIR, RAW_DIR, wiki_path
@@ -17,6 +18,9 @@ from services.wiki import (
     extract_links_from_content,
     SYSTEM_PAGES,
 )
+from services.okf import validate_concept, validate_index, validate_log
+
+_MAX_LINK_SUGGESTIONS = 5000
 
 
 def _strip_code_blocks(text: str, strip_inline: bool = True) -> str:
@@ -25,6 +29,95 @@ def _strip_code_blocks(text: str, strip_inline: bool = True) -> str:
     if strip_inline:
         cleaned = re.sub(r"`[^`\n]+`", "", cleaned)
     return cleaned
+
+
+def _find_link_suggestions(orphans: list[dict], pages: list[dict], contents: dict[str, str]) -> tuple[list[dict], bool]:
+    """Find orphan-title mentions in one corpus pass with bounded output.
+
+    The previous nested loop searched every page body once per orphan page,
+    making lint work proportional to pages squared. Aho-Corasick matching
+    scans the corpus once and stores only a bounded number of suggestions.
+    """
+    nodes: list[dict] = [{"next": {}, "fail": 0, "outputs": [], "output_link": 0}]
+    orphan_by_index: list[dict] = []
+    for orphan in orphans:
+        needle = orphan["title"].lower()
+        if not needle:
+            continue
+        state = 0
+        for char in needle:
+            next_state = nodes[state]["next"].get(char)
+            if next_state is None:
+                next_state = len(nodes)
+                nodes[state]["next"][char] = next_state
+                nodes.append({"next": {}, "fail": 0, "outputs": [], "output_link": 0})
+            state = next_state
+        orphan_index = len(orphan_by_index)
+        orphan_by_index.append(orphan)
+        nodes[state]["outputs"].append(orphan_index)
+
+    queue: deque[int] = deque()
+    for child in nodes[0]["next"].values():
+        queue.append(child)
+
+    while queue:
+        parent = queue.popleft()
+        for char, child in nodes[parent]["next"].items():
+            failure = nodes[parent]["fail"]
+            while failure and char not in nodes[failure]["next"]:
+                failure = nodes[failure]["fail"]
+            failure = nodes[failure]["next"].get(char, 0)
+            nodes[child]["fail"] = failure
+            nodes[child]["output_link"] = (
+                failure if nodes[failure]["outputs"] else nodes[failure]["output_link"]
+            )
+            queue.append(child)
+
+    page_order = {page["slug"]: index for index, page in enumerate(pages)}
+    found: set[tuple[int, int]] = set()
+    truncated = False
+    for page in pages:
+        if page["slug"] in SYSTEM_PAGES:
+            continue
+        content = contents.get(page["slug"], "")
+        body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL).lower()
+        state = 0
+        page_matches: set[int] = set()
+        for char in body:
+            while state and char not in nodes[state]["next"]:
+                state = nodes[state]["fail"]
+            state = nodes[state]["next"].get(char, 0)
+            output_state = state
+            while output_state:
+                for orphan_index in nodes[output_state]["outputs"]:
+                    orphan = orphan_by_index[orphan_index]
+                    if orphan["slug"] != page["slug"] and orphan_index not in page_matches:
+                        if len(found) >= _MAX_LINK_SUGGESTIONS:
+                            truncated = True
+                            break
+                        found.add((orphan_index, page_order[page["slug"]]))
+                        page_matches.add(orphan_index)
+                if truncated:
+                    break
+                output_state = nodes[output_state]["output_link"]
+            if truncated:
+                break
+        if truncated:
+            break
+
+    ordered = sorted(found)
+    suggestions = []
+    for orphan_index, page_index in ordered:
+        orphan = orphan_by_index[orphan_index]
+        page = pages[page_index]
+        suggestions.append({
+            "from_title": page["title"],
+            "from_slug": page["slug"],
+            "to_title": orphan["title"],
+            "to_slug": orphan["slug"],
+            "keyword": orphan["title"],
+        })
+    return suggestions, truncated
 
 
 def run_lint(wiki: str = "main") -> dict:
@@ -36,6 +129,7 @@ def run_lint(wiki: str = "main") -> dict:
     missing_type: list[dict] = []
     broken_links: list[dict] = []
     no_tags: list[dict] = []
+    okf_format_issues: list[dict] = []
     short_pages: list[dict] = []
     link_suggestions: list[dict] = []
     issue_count = 0
@@ -51,6 +145,7 @@ def run_lint(wiki: str = "main") -> dict:
             "missing_type": missing_type,
             "broken_links": broken_links,
             "no_tags": no_tags,
+            "okf_format_issues": okf_format_issues,
             "short_pages": short_pages,
             "link_suggestions": link_suggestions,
             "issue_count": issue_count,
@@ -163,27 +258,50 @@ def run_lint(wiki: str = "main") -> dict:
         except OSError:
             pass
 
-    # 5. OKF-Pflichtfeld `type` und `tags`
+    # 5. OKF concepts require a type; tags are optional in v0.2.
     for p in pages:
         if p["slug"] in SYSTEM_PAGES:
             continue
         try:
             content = contents[p["slug"]]
-            fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
-            has_type = False
-            has_tags = bool(extract_tags(content))
-            if fm_match:
-                for line in fm_match.group(1).splitlines():
-                    if line.strip().startswith("type:"):
-                        has_type = True
-            if not has_type:
+            validation_errors = validate_concept(content)
+            missing_type_error = "missing required frontmatter field: type"
+            has_missing_type = missing_type_error in validation_errors
+            if has_missing_type:
                 missing_type.append(p)
                 issue_count += 1
+                validation_errors.remove(missing_type_error)
+            has_tags = bool(extract_tags(content))
             if not has_tags:
                 no_tags.append(p)
-                issue_count += 1
+            if validation_errors:
+                okf_format_issues.append({
+                    "file": p.get("path", p["filename"]),
+                    "slug": p["slug"],
+                    "title": p["title"],
+                    "errors": validation_errors,
+                })
+                issue_count += len(validation_errors)
         except KeyError:
             continue
+
+    # Reserved bundle files are not concept documents, so validate them with
+    # their own OKF v0.2 contracts. The app creates system files at the root;
+    # walking nested indexes/logs also catches manually authored bundles.
+    try:
+        reserved_files = (path for path in root.rglob("*.md") if path.stem in {"index", "log"})
+        for path in reserved_files:
+            try:
+                content = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            errors = validate_index(content, is_bundle_root=path.parent == root) if path.stem == "index" else validate_log(content)
+            if errors:
+                rel_path = path.relative_to(root).as_posix()
+                okf_format_issues.append({"file": rel_path, "slug": path.stem, "title": path.stem, "errors": errors})
+                issue_count += len(errors)
+    except OSError:
+        pass
 
     # 6. Defekte absolute/relative Markdown-Links und Wortanzahl-Check
     for p in pages:
@@ -218,25 +336,11 @@ def run_lint(wiki: str = "main") -> dict:
         except KeyError:
             continue
 
-    # 7. Querverlinkungen vorschlagen (für verwaiste Seiten)
-    for o in orphans:
-        o_title_lower = o["title"].lower()
-        for p in pages:
-            if p["slug"] == o["slug"] or p["slug"] in SYSTEM_PAGES:
-                continue
-            try:
-                p_content = contents[p["slug"]].lower()
-                p_body = re.sub(r"^---.*?---\s*", "", p_content, flags=re.DOTALL)
-                if o_title_lower in p_body:
-                    link_suggestions.append({
-                        "from_title": p["title"],
-                        "from_slug": p["slug"],
-                        "to_title": o["title"],
-                        "to_slug": o["slug"],
-                        "keyword": o["title"]
-                    })
-            except KeyError:
-                continue
+    # 7. Querverlinkungen vorschlagen (für verwaiste Seiten). Match all
+    # orphan titles in one pass rather than rescanning every page per orphan.
+    link_suggestions, link_suggestions_truncated = _find_link_suggestions(
+        orphans, pages, contents
+    )
 
     return {
         "orphans": orphans,
@@ -247,7 +351,9 @@ def run_lint(wiki: str = "main") -> dict:
         "missing_type": missing_type,
         "broken_links": broken_links,
         "no_tags": no_tags,
+        "okf_format_issues": okf_format_issues,
         "short_pages": short_pages,
         "link_suggestions": link_suggestions,
+        "link_suggestions_truncated": link_suggestions_truncated,
         "issue_count": issue_count,
     }

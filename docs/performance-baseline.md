@@ -61,3 +61,7 @@ A synthetic wiki with 1,500 Markdown files (333,060 bytes total) was searched us
 ### Markdown rendering link lookup: 2026-12-06
 
 On Python 3.14.10, a synthetic wiki with 1,200 Markdown files was rendered 35 times using the same short Markdown input. Before the change, each render recursively enumerated all Markdown files: the first render took 24.64 ms and the 34 warm renders had a 5.84 ms median (6.27 ms p95). The page renderer already loads the cached page catalogue before rendering, so link resolution now reuses that catalogue. With it warm, rendering measured 0.37 ms median (0.62 ms p95), about 93.7% lower warm median latency. This measures only the local rendering function with warm page-catalogue state; it is not an end-to-end HTTP measurement or a large-dataset scalability claim.
+
+### Lint cross-link suggestion pass: 2026-12-06
+
+A 1,000-page synthetic wiki (2.78 MB of Markdown; all pages orphaned and no cross-title mentions) was used to compare the prior nested title-by-page search with the new single-pass Aho-Corasick matcher. Three focused runs of the old search measured 9,908.0, 9,658.6, and 9,654.5 ms (9,658.6 ms median); the new matcher measured 115.3, 116.3, and 115.1 ms (115.3 ms median), a 98.8% lower median. Full lint on the same fixture measured 1,690.4 ms before and 543.9 ms after the change in separate single runs. Output is bounded at 5,000 link suggestions and reports when results were truncated. This synthetic CPU benchmark does not include NAS I/O, concurrent load, or large-scale storage.

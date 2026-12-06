@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Built the raw-source lookup index once per pending-ingest scan instead of rescanning every wiki page for each raw file; a synthetic 250-raw/1,000-page fixture measured 5.631 ms median after versus 998.539 ms before (about 177× faster).
 - Cached OKF page similarity tokens with bounded memory and filesystem-signature invalidation; a 1,500-page local fixture measured 14.854 ms warm median versus 445.260 ms before, with higher bounded resident memory.
 - Calculated OKF v0.3 trust, lifecycle, freshness, and supersession signals consistently in WebUI, REST page reads, and MCP concept reads.
 - Kept the application on Python **3.15+** and taught updates from Python 3.14 containers to bootstrap a Python 3.15 runtime before replacing application files.

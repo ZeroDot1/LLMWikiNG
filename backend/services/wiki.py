@@ -659,10 +659,12 @@ def is_text_file(filename: str) -> bool:
     )
 
 
-def find_wiki_slug_for_raw(filename: str, wiki: str = "main") -> str | None:
+def _build_raw_source_index(wiki: str = "main") -> dict[str, str]:
+    """Index source filenames declared by top-level wiki pages in one pass."""
     root = wiki_path(wiki, create=False)
     if not root.exists():
-        return None
+        return {}
+    sources: dict[str, str] = {}
     for f in root.iterdir():
         if f.suffix == ".md":
             try:
@@ -672,11 +674,15 @@ def find_wiki_slug_for_raw(filename: str, wiki: str = "main") -> str | None:
                     for line in fm_match.group(1).split("\n"):
                         if line.startswith("source:"):
                             src = line.split(":", 1)[1].strip().strip('"').strip("'")
-                            if src == filename:
-                                return f.stem
+                            if src:
+                                sources.setdefault(src, f.stem)
             except Exception:
                 pass
-    return None
+    return sources
+
+
+def find_wiki_slug_for_raw(filename: str, wiki: str = "main") -> str | None:
+    return _build_raw_source_index(wiki).get(filename)
 
 
 def get_pending_files() -> list[dict]:
@@ -684,10 +690,10 @@ def get_pending_files() -> list[dict]:
     from datetime import UTC
     files: list[dict] = []
     if RAW_DIR.exists():
+        source_index = _build_raw_source_index()
         for f in sorted(RAW_DIR.iterdir()):
             if f.is_file() and f.name != ".gitkeep":
-                wiki_slug = find_wiki_slug_for_raw(f.name)
-                if not wiki_slug:
+                if f.name not in source_index:
                     stat = f.stat()
                     size_kb = stat.st_size / 1024
                     size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"

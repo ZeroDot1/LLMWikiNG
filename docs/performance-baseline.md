@@ -1,5 +1,9 @@
 # Performance Baseline
 
+### Pending-ingest raw-source lookup: 2026-12-06
+
+`get_pending_files()` previously called `find_wiki_slug_for_raw()` for every raw file; each call reopened and scanned every top-level Markdown page. On Python 3.15.2, a synthetic fixture with 250 raw files and 1,000 wiki pages (none referenced as pending) measured 1,000.891, 999.513, 998.539, 997.088, and 997.762 ms before (998.539 ms median). Building one source-to-slug index per scan returned the identical pending result in 6.575, 5.860, 5.631, 5.444, and 5.398 ms (5.631 ms median), a 99.44% reduction or about 177× faster for this fixture. A regression check confirms the wiki root is resolved only once per scan, and tests verify a referenced raw source remains excluded. This remains O(P + R) work and O(S) index memory for P wiki pages, R raw files, and S declared source values; it does not demonstrate NAS, multi-user, production, or petabyte-scale performance. The source parser preserves the previous top-level `source:` matching semantics.
+
 This file records reproducible response-time samples before a deployment so later measurements can be compared against the same server and operations. Measurements are end-to-end wall time and include client/network overhead; they are not isolated server CPU timings.
 
 ## Baseline: 2026-12-06

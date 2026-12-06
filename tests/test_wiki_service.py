@@ -265,6 +265,35 @@ class TestGetPendingFiles:
             assert "size_formatted" in f
             assert "mtime_formatted" in f
 
+    def test_excludes_raw_file_referenced_by_a_wiki_page(self, raw_files):
+        from pathlib import Path
+        from services.wiki import find_wiki_slug_for_raw, get_pending_files
+
+        wiki_root = Path(raw_files) / "wikis" / "main"
+        (wiki_root / "ingested-source.md").write_text(
+            "---\ntype: Concept\nsource: test_doc.txt\n---\n# Imported source\n",
+            encoding="utf-8",
+        )
+
+        assert find_wiki_slug_for_raw("test_doc.txt") == "ingested-source"
+        assert [item["name"] for item in get_pending_files()] == ["another_file.md"]
+
+    def test_indexes_wiki_sources_once_per_pending_scan(self, raw_files, monkeypatch):
+        import services.wiki as wiki_service
+
+        original_wiki_path = wiki_service.wiki_path
+        calls = 0
+
+        def count_wiki_path(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            return original_wiki_path(*args, **kwargs)
+
+        monkeypatch.setattr(wiki_service, "wiki_path", count_wiki_path)
+        wiki_service.get_pending_files()
+
+        assert calls == 1
+
 
 class TestGetRecentLogs:
     """Tests für get_recent_logs()."""

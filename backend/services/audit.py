@@ -339,6 +339,38 @@ def get_logs(
         return [], 0
 
 
+def get_mcp_tool_usage_stats() -> tuple[int, list[dict[str, object]]]:
+    """Return all-time MCP call count and tool ranking from indexed audit rows."""
+    try:
+        init_db()
+        conn = sqlite3.connect(AUDIT_DB)
+        try:
+            total = conn.execute(
+                "SELECT COUNT(*) FROM audit_logs WHERE category = 'mcp' AND action != 'mcp_write_concept'"
+            ).fetchone()[0]
+            rows = conn.execute(
+                """SELECT
+                       CASE
+                           WHEN instr(details, 'MCP-Tool ''') > 0 THEN
+                               substr(details, instr(details, 'MCP-Tool ''') + 10,
+                                   instr(substr(details, instr(details, 'MCP-Tool ''') + 10), '''') - 1)
+                           ELSE action
+                       END AS tool,
+                       COUNT(*) AS count
+                   FROM audit_logs
+                   WHERE category = 'mcp' AND action != 'mcp_write_concept'
+                   GROUP BY tool
+                   ORDER BY count DESC, tool ASC
+                   LIMIT 10"""
+            ).fetchall()
+            return total, [{"tool": str(tool or "mcp"), "count": count} for tool, count in rows]
+        finally:
+            conn.close()
+    except Exception as e:
+        print(f"[AUDIT ERROR] MCP statistics: {e}")
+        return 0, []
+
+
 def get_all_logs(
     action: str | None = None,
     category: str | None = None,

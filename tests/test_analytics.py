@@ -12,8 +12,24 @@ class TestGetWikiAnalytics:
     def test_returns_all_keys(self, wiki_with_pages):
         from services.analytics import get_wiki_analytics
         result = get_wiki_analytics("main")
-        expected_keys = {"hubs", "dead_ends", "top_tags", "bridges"}
+        expected_keys = {
+            "page_count", "tagged_pages", "tag_coverage", "unique_tags",
+            "link_count", "linked_pages", "isolated_pages", "type_counts",
+            "hubs", "dead_ends", "top_tags", "bridges",
+        }
         assert set(result.keys()) == expected_keys
+
+    def test_reports_coverage_and_link_totals(self, wiki_with_pages):
+        from services.analytics import get_wiki_analytics
+
+        result = get_wiki_analytics("main")
+        assert result["page_count"] == 4
+        assert result["tagged_pages"] == 2
+        assert result["tag_coverage"] == 50.0
+        assert result["link_count"] == 4
+        assert result["linked_pages"] == 3
+        assert result["isolated_pages"] == 1
+        assert sum(count for _, count in result["type_counts"]) == 4
 
     def test_finds_hubs(self, wiki_with_pages):
         """Seiten die von vielen anderen verlinkt werden."""
@@ -134,3 +150,27 @@ class TestMcpAndMagmaStats:
         stats = get_mcp_usage_stats("main")
         assert stats["total_calls"] == 1
         assert stats["top_tools"] == [{"tool": "okf_write_concept", "count": 1}]
+
+    def test_mcp_tool_ranking_aggregates_beyond_recent_log_window(self, tmp_project):
+        from services.audit import log_action
+        from services.analytics import get_mcp_usage_stats
+
+        for _ in range(501):
+            log_action(action="mcp_tool_call", details="MCP-Tool 'okf_search' called", username="agent")
+        log_action(action="mcp_tool_call", details="MCP-Tool 'okf_read_concept' called", username="agent")
+        log_action(action="mcp_write_concept", details="Concept saved", username="agent")
+
+        stats = get_mcp_usage_stats("main")
+        assert stats["total_calls"] == 502
+        assert stats["top_tools"] == [
+            {"tool": "okf_search", "count": 501},
+            {"tool": "okf_read_concept", "count": 1},
+        ]
+        assert stats["top_tools_scope"] == "all_time"
+
+    def test_status_snapshot_marks_all_time_mcp_ranking(self, wiki_with_pages):
+        from services.status import get_status_snapshot
+
+        snapshot = get_status_snapshot("main")
+        assert "total_calls" in snapshot["mcp_stats"]
+        assert snapshot["mcp_stats"]["top_tools_scope"] == "all_time"

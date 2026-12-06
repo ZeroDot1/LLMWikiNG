@@ -6,7 +6,7 @@
 Portiert aus llmWikiNG (get_wiki_analytics).
 """
 
-import re
+from collections import Counter
 
 from core.config import WIKI_DIR, wiki_path
 from services.cache import get_cache
@@ -25,26 +25,31 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
 
     inbound_links = {page["slug"]: 0 for page in wiki_pages}
     outbound_count = {page["slug"]: 0 for page in wiki_pages}
+    outgoing_links: dict[str, list[str]] = {}
     tag_counts: dict[str, int] = {}
     slug_tags: dict[str, set] = {}
+    tagged_pages = 0
+    type_counts: Counter[str] = Counter()
 
     for page in wiki_pages:
         slug = page["slug"]
         slug_tags[slug] = set()
+        type_counts[str(page.get("type") or "concept").lower()] += 1
         filepath = root / f"{slug}.md"
         if filepath.exists():
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
                 page_tags = extract_tags(content)
                 slug_tags[slug] = set(page_tags)
+                tagged_pages += bool(page_tags)
                 for tag in page_tags:
                     tag_counts[tag] = tag_counts.get(tag, 0) + 1
 
-                matches = extract_links_from_content(content)
-                for t_slug in matches:
-                    if t_slug in inbound_links:
-                        inbound_links[t_slug] += 1
-                        outbound_count[slug] += 1
+                links = [target for target in extract_links_from_content(content) if target in inbound_links]
+                outgoing_links[slug] = links
+                outbound_count[slug] = len(links)
+                for target in links:
+                    inbound_links[target] += 1
             except OSError:
                 continue
 
@@ -62,27 +67,27 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
     bridges = []
     for page in wiki_pages:
         slug = page["slug"]
-        filepath = root / f"{slug}.md"
-        if filepath.exists():
-            try:
-                content = filepath.read_text(encoding="utf-8", errors="replace")
-                matches = extract_links_from_content(content)
-                seen_tags: set = set()
-                for t_slug in matches:
-                    if t_slug in slug_tags:
-                        seen_tags.update(slug_tags[t_slug])
-                if len(seen_tags) > 1:
-                    bridges.append({
-                        "slug": slug,
-                        "title": page["title"],
-                        "tags_count": len(seen_tags),
-                        "connected_tags": sorted(list(seen_tags)),
-                    })
-            except OSError:
-                continue
+        seen_tags: set = set()
+        for target in outgoing_links.get(slug, ()):
+            seen_tags.update(slug_tags.get(target, ()))
+        if len(seen_tags) > 1:
+            bridges.append({
+                "slug": slug,
+                "title": page["title"],
+                "tags_count": len(seen_tags),
+                "connected_tags": sorted(seen_tags),
+            })
     bridges.sort(key=lambda x: x["tags_count"], reverse=True)
 
     result = {
+        "page_count": len(wiki_pages),
+        "tagged_pages": tagged_pages,
+        "tag_coverage": round(tagged_pages / len(wiki_pages) * 100, 1) if wiki_pages else 0.0,
+        "unique_tags": len(tag_counts),
+        "link_count": sum(outbound_count.values()),
+        "linked_pages": sum(bool(inbound_links[slug] or outbound_count[slug]) for slug in inbound_links),
+        "isolated_pages": sum(not inbound_links[slug] and not outbound_count[slug] for slug in inbound_links),
+        "type_counts": sorted(type_counts.items(), key=lambda item: (-item[1], item[0])),
         "hubs": hubs[:8],
         "dead_ends": dead_ends[:8],
         "top_tags": top_tags,
@@ -94,27 +99,24 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
 
 def get_mcp_usage_stats(wiki: str = "") -> dict:
     """Aggregiert MCP-Nutzungsstatistiken aus Audit-Logs, MCP-Keys und Usage-Tracking."""
-    from collections import Counter
-    import re
     from services.quality import usage_summary
 
-    tool_counts: Counter[str] = Counter()
     recent_calls: list[dict] = []
     total_calls = 0
+    top_tools: list[dict[str, object]] = []
 
     try:
-        from services.audit import get_logs
+        from services.audit import get_logs, get_mcp_tool_usage_stats
+        total_calls, top_tools = get_mcp_tool_usage_stats()
         logs, total = get_logs(limit=500, offset=0, category="mcp")
-        skipped_sub_events = 0
         for entry in logs:
             if entry.get("action") == "mcp_write_concept":
-                # Avoid double-counting: okf_write_concept already logs mcp_tool_call.
-                skipped_sub_events += 1
                 continue
             details = entry.get("details", "") or ""
-            m = re.search(r"MCP-Tool '([^']+)'", details)
-            tool_name = m.group(1) if m else entry.get("action", "mcp")
-            tool_counts[tool_name] += 1
+            tool_name = entry.get("action", "mcp")
+            marker = "MCP-Tool '"
+            if marker in details:
+                tool_name = details.split(marker, 1)[1].split("'", 1)[0] or tool_name
             if len(recent_calls) < 10:
                 recent_calls.append({
                     "timestamp": entry.get("timestamp", ""),
@@ -122,7 +124,6 @@ def get_mcp_usage_stats(wiki: str = "") -> dict:
                     "username": entry.get("username", "mcp-agent"),
                     "details": details[:120],
                 })
-        total_calls = max(0, total - skipped_sub_events)
     except Exception:
         pass
 
@@ -151,7 +152,8 @@ def get_mcp_usage_stats(wiki: str = "") -> dict:
     channels = usage.get("channels", {}) if isinstance(usage.get("channels"), dict) else {}
     return {
         "total_calls": total_calls,
-        "top_tools": [{"tool": t, "count": c} for t, c in tool_counts.most_common(10)],
+        "top_tools": top_tools,
+        "top_tools_scope": "all_time",
         "recent_calls": recent_calls,
         "active_keys": active_keys,
         "total_keys": total_keys,

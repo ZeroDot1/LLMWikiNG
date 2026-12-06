@@ -10,6 +10,8 @@ asyncio.Queue-Worker, damit SQLite auf NAS-freundlichen Pragma-Einstellungen
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import hashlib
 import logging
 import sys
@@ -94,7 +96,7 @@ class MatrixIndexer:
         self.data_root.mkdir(parents=True, exist_ok=True)
         self._running = True
         self._worker_task = asyncio.create_task(self._write_worker())
-        await asyncio.to_thread(self._init_registry)
+        await run_blocking(self._init_registry)
         log.info("MatrixIndexer gestartet: root=%s shards=%d", self.data_root, self.shards)
 
     async def stop(self) -> None:
@@ -371,7 +373,7 @@ class MatrixIndexer:
             finally:
                 conn.close()
 
-        await asyncio.to_thread(_write)
+        await run_blocking(_write)
 
     async def _remove_registry(self, wiki_id: str, doc_id: str) -> None:
         import sqlite3
@@ -384,4 +386,4 @@ class MatrixIndexer:
             finally:
                 conn.close()
 
-        await asyncio.to_thread(_write)
+        await run_blocking(_write)

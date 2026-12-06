@@ -9,6 +9,7 @@ Extends HTML export with PDF generation via weasyprint.
 from pathlib import Path
 
 from core.config import EXPORT_DIR
+from services.async_utils import run_blocking
 
 
 async def export_html(wiki: str, slug: str) -> Path:
@@ -17,19 +18,19 @@ async def export_html(wiki: str, slug: str) -> Path:
     from api.routes.pages import templates
     from fastapi import Request
 
-    page_data = get_wiki_page(wiki, slug)
+    page_data = await run_blocking(get_wiki_page, wiki, slug)
     if not page_data:
         raise FileNotFoundError(f"Page '{slug}' not found in wiki '{wiki}'")
 
-    html = templates.get_template("wiki/page.html").render(
+    html = await run_blocking(templates.get_template("wiki/page.html").render,
         request=Request(scope={"type": "http"}),
         wiki=wiki,
         page=page_data,
     )
 
     out = EXPORT_DIR / wiki / f"{slug}.html"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
+    await run_blocking(out.parent.mkdir, parents=True, exist_ok=True)
+    await run_blocking(out.write_text, html, encoding="utf-8")
     return out
 
 
@@ -43,10 +44,15 @@ async def export_pdf(wiki: str, slug: str) -> Path:
     pdf_path = html_path.with_suffix(".pdf")
 
     try:
-        from weasyprint import HTML
-        HTML(filename=str(html_path)).write_pdf(str(pdf_path))
+        await run_blocking(_render_pdf, html_path, pdf_path)
         return pdf_path
     except ImportError:
         raise ImportError(
             "weasyprint is required for PDF export. Install: pip install weasyprint>=62.0"
         )
+
+
+def _render_pdf(html_path: Path, pdf_path: Path) -> None:
+    from weasyprint import HTML
+
+    HTML(filename=str(html_path)).write_pdf(str(pdf_path))

@@ -9,6 +9,8 @@ bzw. `api_password` (Anforderung 4).
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 from datetime import datetime, UTC
 import json
 import os
@@ -33,14 +35,14 @@ from core.storage import (
     delete_mcp_key,
 )
 from services.wiki import get_all_wiki_pages, get_wiki_stats, read_wiki_file, get_pending_files, slugify_german, run_ingest_async, run_sync_async
-from services.search import local_search, matrix_search
+from services.search import matrix_search
 
 from services.graph import analyze_graph_tda, build_graph_data, build_graph_data_paginated, build_multi_graph
 from services.lint import run_lint
 from services.tags import list_all_tags, get_pages_by_tag, get_all_tags_aggregated
 from services.editor import ensure_okf_frontmatter
 from services.sync import append_okf_log, request_sync_background
-from services.audit import log_action
+from services.audit import log_action, log_action_async
 from services.quality import find_similar_pages, record_usage, usage_summary
 
 router = APIRouter(prefix=f"{BASE_PATH}/api/v1")
@@ -75,14 +77,14 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
     slug = slugify_wiki(slug)
     
     d = WIKIS_ROOT / slug
-    if d.exists():
+    if await run_blocking(d.exists):
         raise HTTPException(status_code=409, detail="Wiki existiert bereits")
-    d.mkdir(parents=True)
-    (d / "index.md").write_text(
+    await run_blocking(d.mkdir, parents=True)
+    await run_blocking((d / "index.md").write_text,
         f'---\nokf_version: "0.2"\n---\n# {name}\n\n> Wiki index for **{name}**.\n',
         encoding="utf-8",
     )
-    (d / "log.md").write_text(
+    await run_blocking((d / "log.md").write_text,
         f'---\nokf_version: "0.2"\n---\n# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
         f"- **Create**: Wiki '{name}' created via API\n",
         encoding="utf-8",
@@ -139,7 +141,7 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
             wikis_file = DATA_DIR / "wikis.json"
             if wikis_file.exists():
                 try:
-                    wikis_data = json.loads(wikis_file.read_text(encoding="utf-8"))
+                    wikis_data = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
                     wikis_data = [w for w in wikis_data if w.get("slug") != wiki]
                     wikis_data.append({
                         "slug": new_slug,
@@ -214,7 +216,7 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
             save_version(wiki, slug, old_content)
         except Exception:
             pass
-    filepath.write_text(ensure_okf_frontmatter(content, title=slug, tags=tags), encoding="utf-8")
+    await run_blocking(filepath.write_text, ensure_okf_frontmatter(content, title=slug, tags=tags), encoding="utf-8")
     try:
         append_okf_log("api-create", f"{slug}.md", "Über API erstellt", wiki)
         request_sync_background(wiki)
@@ -350,10 +352,10 @@ async def api_tags(wiki: str, tag: str = "", user: dict = Depends(get_api_user))
     _wiki_or_404(wiki)
     import asyncio
     if tag:
-        pages = await asyncio.to_thread(get_pages_by_tag, tag, wiki)
+        pages = await run_blocking(get_pages_by_tag, tag, wiki)
         return {"wiki": wiki, "tag": tag, "pages": pages, "count": len(pages)}
-    tags = await asyncio.to_thread(list_all_tags, wiki)
-    stats = await asyncio.to_thread(get_all_tags_aggregated, wiki)
+    tags = await run_blocking(list_all_tags, wiki)
+    stats = await run_blocking(get_all_tags_aggregated, wiki)
     return {"wiki": wiki, "tags": tags, "stats": stats}
 
 
@@ -362,7 +364,7 @@ async def api_search(
     request: Request,
     q: str = "",
     wiki: str = "main",
-    magma: bool = True,
+    magma: bool = False,
     user: dict = Depends(get_api_user),
 ):
     if wiki != "all":
@@ -370,15 +372,21 @@ async def api_search(
     if not q:
         return {"query": q, "results": [], "local": []}
     result = await matrix_search(q, wiki)
-    local = await asyncio.to_thread(local_search, q, wiki)
-    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    # matrix_search already uses the local implementation when no Matrix
+    # shards exist. Scanning every Markdown file again on every request
+    # doubled disk work and saturated the default thread pool under load.
+    local = result.get("results", []) if result.get("source") != "matrix" else []
+    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local}
+    if result.get("error"):
+        payload["error"] = result["error"]
     if magma:
         from services.magma_retrieval import adaptive_hybrid_retrieve
         payload["magma"] = await adaptive_hybrid_retrieve(q, wiki)
     try:
         from services.audit import log_action
 
-        log_action(
+        await run_blocking(
+            log_action,
             action="search",
             details=f"API-Suche '{q}' in '{wiki}' – {len(result.get('results', []))} Treffer",
             username=user.get("username"),
@@ -395,7 +403,7 @@ async def api_wiki_search(
     request: Request,
     wiki: str,
     q: str = "",
-    magma: bool = True,
+    magma: bool = False,
     user: dict = Depends(get_api_user),
 ):
     """Wiki-spezifische Suche (Alias für GET /search?wiki=…)."""
@@ -403,15 +411,18 @@ async def api_wiki_search(
     if not q:
         return {"query": q, "wiki": wiki, "results": [], "local": []}
     result = await matrix_search(q, wiki)
-    local = local_search(q, wiki)
-    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local.get("results", [])}
+    local = result.get("results", []) if result.get("source") != "matrix" else []
+    payload: dict = {"query": q, "wiki": wiki, "results": result.get("results", []), "local": local}
+    if result.get("error"):
+        payload["error"] = result["error"]
     if magma:
         from services.magma_retrieval import adaptive_hybrid_retrieve
         payload["magma"] = await adaptive_hybrid_retrieve(q, wiki)
     try:
         from services.audit import log_action
 
-        log_action(
+        await run_blocking(
+            log_action,
             action="search",
             details=f"API-Suche '{q}' in '{wiki}' – {len(result.get('results', []))} Treffer",
             username=user.get("username"),
@@ -432,7 +443,7 @@ async def api_wiki_sync(request: Request, wiki: str, user: dict = Depends(get_ap
         try:
             from services.audit import log_action
 
-            log_action(
+            await log_action_async(
                 action="matrix_sync",
                 details=f"Sync für Wiki '{wiki}' abgeschlossen",
                 username=user.get("username"),
@@ -630,10 +641,10 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
     for upload in files:
         if hasattr(upload, "filename") and upload.filename:
             dest = RAW_DIR / Path(upload.filename).name
-            dest.write_bytes(await upload.read())
+            await run_blocking(dest.write_bytes, await upload.read())
             saved.append(upload.filename)
     if saved:
-        log_action(action="api_ingest_upload", details=f"{len(saved)} Datei(en) via API nach raw/ hochgeladen: {', '.join(saved)} (Wiki: {wiki})", user_id=user.get("id"), username=user.get("username"), request=request)
+        await log_action_async(action="api_ingest_upload", details=f"{len(saved)} Datei(en) via API nach raw/ hochgeladen: {', '.join(saved)} (Wiki: {wiki})", user_id=user.get("id"), username=user.get("username"), request=request)
     return {"ok": True, "wiki": wiki, "saved": saved}
 
 
@@ -690,7 +701,8 @@ def api_export_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
         raise HTTPException(status_code=404, detail="Seite nicht gefunden")
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     dest = EXPORT_DIR / f"{wiki}__{slug}.md"
-    dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    content = src.read_text(encoding="utf-8")
+    dest.write_text(content, encoding="utf-8")
     return {"ok": True, "wiki": wiki, "slug": slug, "exported_to": str(dest.relative_to(PROJECT_ROOT))}
 
 
@@ -725,7 +737,7 @@ async def api_system_sync(request: Request, user: dict = Depends(get_api_user)):
     try:
         from services.audit import log_action
 
-        log_action(
+        await log_action_async(
             action="matrix_sync",
             details=f"Sync aller Wikis: {results}",
             username=user.get("username"),
@@ -846,7 +858,7 @@ async def api_create_backup(admin: dict = Depends(require_api_admin)):
     from services.backup import create_backup_xz
     from services.audit import log_action
     b_path = create_backup_xz()
-    log_action(action="api_backup_create", details=f"Backup via API erstellt: {b_path.name}", user_id=admin.get("id"), username=admin.get("username"))
+    await log_action_async(action="api_backup_create", details=f"Backup via API erstellt: {b_path.name}", user_id=admin.get("id"), username=admin.get("username"))
     return {"ok": True, "filename": b_path.name, "path": str(b_path)}
 
 
@@ -880,7 +892,7 @@ async def api_restore_backup(filename: str, request: Request, admin: dict = Depe
                 users.append({"id": current_uid, "username": current_username, "password_hash": current_hash, "role": current_role, "active": True})
             save_users(users)
 
-        log_action(action="api_backup_restore", details=f"Backup via API wiederhergestellt: {b_path.name}", user_id=current_uid, username=current_username, request=request)
+        await log_action_async(action="api_backup_restore", details=f"Backup via API wiederhergestellt: {b_path.name}", user_id=current_uid, username=current_username, request=request)
         try:
             from services.sync import request_sync_background
             request_sync_background("main")
@@ -899,7 +911,7 @@ async def api_delete_backup(filename: str, request: Request, admin: dict = Depen
     ok = delete_server_backup(filename)
     if not ok:
         raise HTTPException(status_code=404, detail="Backup-Datei nicht gefunden oder konnte nicht gelöscht werden")
-    log_action(action="api_backup_delete", details=f"Backup via API gelöscht: {filename}", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async(action="api_backup_delete", details=f"Backup via API gelöscht: {filename}", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return {"ok": True, "deleted": filename}
 
 
@@ -913,21 +925,21 @@ async def api_update_check(admin: dict = Depends(require_api_admin)):
     um die VERSION-Datei auszulesen.
     """
     version_file = PROJECT_ROOT / "VERSION"
-    local_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+    local_version = (await run_blocking(version_file.read_text, encoding="utf-8")).strip() if await run_blocking(version_file.exists) else "unbekannt"
 
     # Stellt sicher, dass ein Git-Repository existiert
-    git_dir_check = await asyncio.to_thread(
+    git_dir_check = await run_blocking(
         subprocess.run,
         ["git", "rev-parse", "--git-dir"],
         capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
     )
     if git_dir_check.returncode != 0:
-        await asyncio.to_thread(
+        await run_blocking(
             subprocess.run,
             ["git", "init"],
             capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
         )
-        await asyncio.to_thread(
+        await run_blocking(
             subprocess.run,
             ["git", "remote", "add", "origin", "https://github.com/ZeroDot1/LLMWikiNG.git"],
             capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
@@ -936,7 +948,7 @@ async def api_update_check(admin: dict = Depends(require_api_admin)):
     remote_version = None
     try:
         # 1. Read-only Hash-Vergleich
-        ls_proc = await asyncio.to_thread(
+        ls_proc = await run_blocking(
             subprocess.run,
             ["git", "ls-remote", "origin", "main"],
             capture_output=True, text=True, timeout=15,
@@ -944,7 +956,7 @@ async def api_update_check(admin: dict = Depends(require_api_admin)):
         )
         if ls_proc.returncode == 0 and ls_proc.stdout.strip():
             remote_hash = ls_proc.stdout.strip().split()[0]
-            local_hash_proc = await asyncio.to_thread(
+            local_hash_proc = await run_blocking(
                 subprocess.run,
                 ["git", "rev-parse", "HEAD"],
                 capture_output=True, text=True, timeout=5,
@@ -962,13 +974,13 @@ async def api_update_check(admin: dict = Depends(require_api_admin)):
                 }
 
             # 2. Hash-Differenz -> fetch noetig um VERSION zu lesen
-            await asyncio.to_thread(
+            await run_blocking(
                 subprocess.run,
                 ["git", "fetch", "origin"],
                 capture_output=True, text=True, timeout=30,
                 cwd=str(PROJECT_ROOT),
             )
-            proc = await asyncio.to_thread(
+            proc = await run_blocking(
                 subprocess.run,
                 ["git", "show", "origin/main:VERSION"],
                 capture_output=True, text=True, timeout=15,
@@ -1021,10 +1033,10 @@ async def api_update_run(admin: dict = Depends(require_api_admin)):
         raise HTTPException(status_code=404, detail="update.sh nicht gefunden.")
 
     version_file = PROJECT_ROOT / "VERSION"
-    old_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+    old_version = (await run_blocking(version_file.read_text, encoding="utf-8")).strip() if await run_blocking(version_file.exists) else "unbekannt"
 
     try:
-        proc = await asyncio.to_thread(
+        proc = await run_blocking(
             subprocess.run,
             [str(update_script)],
             capture_output=True, text=True, timeout=300,
@@ -1033,9 +1045,9 @@ async def api_update_run(admin: dict = Depends(require_api_admin)):
         raw_output = proc.stdout + proc.stderr
         clean_output = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", raw_output)
 
-        new_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+        new_version = (await run_blocking(version_file.read_text, encoding="utf-8")).strip() if await run_blocking(version_file.exists) else "unbekannt"
 
-        log_action(
+        await log_action_async(
             action="system_update",
             details=f"Update von {old_version} nach {new_version} ausgeführt",
             username=admin.get("username"),
@@ -1151,7 +1163,7 @@ async def api_direct_ingest(
                 md_content = f"# {title or url}\n\nDownloaded from {url}\n\n{_text[:5000]}"
                 
             temp_filepath = temp_dir / "downloaded_url.md"
-            temp_filepath.write_text(md_content, encoding="utf-8")
+            await run_blocking(temp_filepath.write_text, md_content, encoding="utf-8")
             
             cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
             if title:
@@ -1175,7 +1187,7 @@ async def api_direct_ingest(
             temp_filepath = temp_dir / "paste_text.md"
             if not text.startswith("#"):
                 text = f"# {safe_title}\n\n{text}"
-            temp_filepath.write_text(text, encoding="utf-8")
+            await run_blocking(temp_filepath.write_text, text, encoding="utf-8")
             
             cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
             if title:
@@ -1196,7 +1208,7 @@ async def api_direct_ingest(
         for upload in files:
             if hasattr(upload, "filename") and upload.filename:
                 temp_filepath = temp_dir / Path(upload.filename).name
-                temp_filepath.write_bytes(await upload.read())
+                await run_blocking(temp_filepath.write_bytes, await upload.read())
 
                 try:
                     result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
@@ -1231,7 +1243,7 @@ async def api_direct_sync(request: Request, wiki_name: str, user: dict = Depends
         try:
             from services.audit import log_action
 
-            log_action(
+            await log_action_async(
                 action="matrix_sync",
                 details=f"Sync für Wiki '{slug}' abgeschlossen",
                 username=user.get("username"),
@@ -1376,7 +1388,7 @@ async def api_save_tailscale_config(request: Request, admin: dict = Depends(requ
         cfg["auth_key_hint"] = f"{hint_start}…{hint_end}"
 
     save_config(cfg)
-    log_action("tailscale_save", details=f"Tailscale-Konfiguration gespeichert (Hostname: {cfg['hostname']})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_save", details=f"Tailscale-Konfiguration gespeichert (Hostname: {cfg['hostname']})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return {"ok": True, "message": "Tailscale-Konfiguration gespeichert."}
 
 
@@ -1400,7 +1412,7 @@ async def api_setup_tailscale(request: Request, admin: dict = Depends(require_ap
         extra_args=data.get("extra_args", ""),
         actor=admin.get("username") or "admin",
     )
-    log_action("tailscale_setup", details=f"Tailscale One-Click Setup ausgeführt (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_setup", details=f"Tailscale One-Click Setup ausgeführt (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1410,7 +1422,7 @@ async def api_tailscale_up(request: Request, admin: dict = Depends(require_api_a
     from services.tailscale import load_config, up
     cfg = load_config()
     res = await up(cfg)
-    log_action("tailscale_up", details=f"tailscale up (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_up", details=f"tailscale up (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1419,7 +1431,7 @@ async def api_tailscale_down(request: Request, admin: dict = Depends(require_api
     """Executes tailscale down."""
     from services.tailscale import down
     res = await down()
-    log_action("tailscale_down", details=f"tailscale down (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_down", details=f"tailscale down (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1429,7 +1441,7 @@ async def api_tailscale_apply(request: Request, admin: dict = Depends(require_ap
     from services.tailscale import load_config, apply_serve_funnel
     cfg = load_config()
     res = await apply_serve_funnel(cfg)
-    log_action("tailscale_apply", details=f"tailscale serve/funnel angewendet (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_apply", details=f"tailscale serve/funnel angewendet (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1438,7 +1450,7 @@ async def api_tailscale_cert(request: Request, admin: dict = Depends(require_api
     """Executes tailscale cert to provision Let's Encrypt SSL/TLS certificate."""
     from services.tailscale import fetch_cert
     res = await fetch_cert()
-    log_action("tailscale_cert", details=f"tailscale cert ausgeführt (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_cert", details=f"tailscale cert ausgeführt (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1447,7 +1459,7 @@ async def api_tailscale_reset(request: Request, admin: dict = Depends(require_ap
     """Resets tailscale funnel and serve settings."""
     from services.tailscale import reset_funnel_serve
     res = await reset_funnel_serve()
-    log_action("tailscale_reset", details="tailscale funnel & serve zurückgesetzt", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_reset", details="tailscale funnel & serve zurückgesetzt", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1456,7 +1468,7 @@ async def api_tailscale_restart(request: Request, admin: dict = Depends(require_
     """Restarts Tailscale daemon independently from the main web server."""
     from services.tailscale import restart_tailscale
     res = await restart_tailscale()
-    log_action("tailscale_restart", details=f"Tailscale Daemon neugestartet (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_restart", details=f"Tailscale Daemon neugestartet (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
 
 
@@ -1484,5 +1496,5 @@ async def api_tailscale_reveal(request: Request, admin: dict = Depends(require_a
     if not raw_key:
         raise HTTPException(status_code=403, detail="Ungültiges Passwort oder kein Key konfiguriert")
 
-    log_action("tailscale_reveal", details="Tailscale Auth-Key entschlüsselt und angezeigt", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await log_action_async("tailscale_reveal", details="Tailscale Auth-Key entschlüsselt und angezeigt", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return {"raw_key": raw_key}

@@ -13,6 +13,8 @@ Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 from datetime import datetime, timedelta, UTC
 import re
 
@@ -395,14 +397,14 @@ async def adaptive_hybrid_retrieve(
 
     matrix_res, local_res = await asyncio.gather(
         matrix_search(query, wiki, num_results=max(limit, 10)),
-        asyncio.to_thread(_anchor_fallback_search, query, wiki, limit),
+        run_blocking(_anchor_fallback_search, query, wiki, limit),
     )
     matrix_hits = matrix_res.get("results", [])
 
     if not matrix_hits and not local_res:
         return {"intent": intent, "weights": weights, "temporal_window": temporal_window, "results": [], "neighbors": []}
 
-    graph, is_cross_wiki = await asyncio.to_thread(_load_graph_for_wiki, wiki)
+    graph, is_cross_wiki = await run_blocking(_load_graph_for_wiki, wiki)
     anchor_ids = {
         nid for r in (matrix_hits + local_res)
         if (nid := _to_node_id(r, default_wiki, is_cross_wiki))

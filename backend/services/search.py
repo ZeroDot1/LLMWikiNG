@@ -7,6 +7,8 @@ Portiert aus llmWiki.py.
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import re
 
 from core.config import (
@@ -189,13 +191,15 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
 async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -> dict:
     """Projekt-Matrix-Suche: persistente SQLite-Shards (Hauptsuchsystem).
 
-    Nutzt den ``MatrixSearcher``. Fällt bei Fehlern auf den lokalen Python-Index
-    zurück, sodass die Suche niemals ausfällt.
+    Nutzt den ``MatrixSearcher``. Der dateibasierte Fallback bleibt für
+    Installationen ohne Matrix-Shards verfügbar; bei defekten Shards wird
+    stattdessen ein klarer Fehler geliefert, damit kein paralleler Vollscan
+    die Anwendung zusätzlich belastet.
     """
     try:
         from services.matrix_searcher import MatrixSearcher
-    except ImportError, Exception:
-        return await asyncio.to_thread(local_search, query, wiki, num_results)
+    except ImportError:
+        return await run_blocking(local_search, query, wiki, num_results)
 
     cleaned_query, search_tags = parse_search_tags(query)
     effective_query = cleaned_query or query
@@ -208,10 +212,10 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -
         data = await searcher.search(
             wiki_ids=wiki_ids, query=effective_query, limit=num_results, tags=search_tags
         )
-    except (ImportError, Exception) as exc:
+    except Exception as exc:
         log = __import__("logging").getLogger("llmwiking.matrix")
         log.warning("matrix_search fällt auf lokale Suche zurück: %s", exc)
-        return await asyncio.to_thread(local_search, query, wiki, num_results)
+        return {"results": [], "error": f"Matrix search failed: {exc}", "source": "matrix"}
 
     results = []
     for item in data.get("results", []):
@@ -234,8 +238,20 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -
         results[-1]["search_time_ms"] = data.get("search_time_ms", 0)
         results[-1]["shards_queried"] = data.get("shards_queried", 0)
 
-    if not results:
-        return await asyncio.to_thread(local_search, query, wiki, num_results)
+    # An empty result from a successfully queried Matrix index is authoritative.
+    # Falling back to a recursive Markdown scan on every miss caused severe
+    # latency and disk contention under concurrent agent traffic.
+    if data.get("shards_available", 0) and data.get("shards_failed", 0) == data["shards_available"]:
+        return {
+            "results": [],
+            "error": "All Matrix shards failed to answer the search.",
+            "source": "matrix",
+            "shards_queried": 0,
+            "shards_available": data["shards_available"],
+        }
+
+    if not results and data.get("shards_available", 0) == 0:
+        return await run_blocking(local_search, query, wiki, num_results)
 
     return {
         "results": results,

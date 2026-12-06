@@ -159,6 +159,7 @@
     <div id="all-pages-list" class="space-y-2.5">
         {% for p in aggregated_pages %}
         <div class="all-page-card rounded-lg border border-border bg-bg-sunken p-3.5 hover:border-primary transition-colors"
+             style="content-visibility: auto; contain-intrinsic-size: auto 7rem;"
              data-wiki="{{ p.wiki }}"
              data-type="{{ p.type|default('concept')|lower }}"
              data-search="{{ (p.title ~ ' ' ~ p.slug ~ ' ' ~ (p.desc or '') ~ ' ' ~ (p.tags|join(' ')))|lower }}"

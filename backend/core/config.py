@@ -11,6 +11,7 @@ bereit, die in allen Templates und Routen genutzt werden.
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -38,6 +39,57 @@ LANG_DIR = PROJECT_ROOT / "lang"
 SCRATCH_DIR = PROJECT_ROOT / "scratch"
 CONFIG_FILE = PROJECT_ROOT / "config.json"
 DATA_DIR = PROJECT_ROOT / "data"
+
+_WIKI_STATS_TTL_SECONDS = 60.0
+_wiki_stats_lock = threading.RLock()
+_wiki_stats_cache: dict[str, tuple[float, dict[str, int | str]]] = {}
+
+
+def invalidate_wiki_stats(slug: str | None = None) -> None:
+    """Invalidate cached recursive wiki counts after content or metadata changes."""
+    with _wiki_stats_lock:
+        if slug is None:
+            _wiki_stats_cache.clear()
+        else:
+            _wiki_stats_cache.pop(slug, None)
+
+
+def _get_wiki_stats(slug: str, root: Path) -> dict[str, int | str]:
+    now = time.monotonic()
+    with _wiki_stats_lock:
+        cached = _wiki_stats_cache.get(slug)
+        if cached and now - cached[0] < _WIKI_STATS_TTL_SECONDS:
+            return dict(cached[1])
+
+        # Serialize cache refreshes. Without this guard, the first concurrent
+        # requests after expiry each walk the full wiki tree independently.
+        page_count = 0
+        file_count = 0
+        size = 0
+        latest_mtime = 0.0
+        for path in root.rglob("*"):
+            try:
+                if path.is_symlink() or not path.is_file():
+                    continue
+                stat = path.stat()
+                rel_parts = path.relative_to(root).parts
+                file_count += 1
+                size += stat.st_size
+                latest_mtime = max(latest_mtime, stat.st_mtime)
+                if path.suffix == ".md" and path.stem not in ("index", "log", "ingestlater") and not any(part.startswith(".") for part in rel_parts):
+                    page_count += 1
+            except OSError:
+                continue
+
+        from datetime import UTC, datetime
+        stats: dict[str, int | str] = {
+            "page_count": page_count,
+            "file_count": file_count,
+            "size": size,
+            "last_modified": datetime.fromtimestamp(latest_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M") if latest_mtime else "",
+        }
+        _wiki_stats_cache[slug] = (time.monotonic(), stats)
+        return dict(stats)
 
 
 def rotate_update_log(log_file: Path, data_dir: Path | None = None) -> None:
@@ -205,31 +257,7 @@ def list_wikis() -> list[dict]:
             continue
         d = WIKIS_ROOT / slug
         if d.exists() and d.is_dir():
-            # Seiten-Zähler (exkl. Systemseiten + .history)
-            page_count = sum(
-                1 for _ in d.rglob("*.md")
-                if _.stem not in ("index", "log", "ingestlater")
-                and not any(p.startswith(".") for p in _.relative_to(d).parts)
-            )
-            # Gesamtzahl aller Dateien im Wiki-Verzeichnis
-            file_count = sum(1 for _ in d.rglob("*") if _.is_file())
-            # Datum der letzten Änderung
-            last_modified = ""
-            try:
-                latest_mtime = 0
-                for fp in d.rglob("*"):
-                    if fp.is_file():
-                        mt = fp.stat().st_mtime
-                        if mt > latest_mtime:
-                            latest_mtime = mt
-                if latest_mtime > 0:
-                    last_modified = datetime.fromtimestamp(latest_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M")
-            except Exception:
-                pass
-            w["page_count"] = page_count
-            w["file_count"] = file_count
-            w["size"] = get_directory_size(d)
-            w["last_modified"] = last_modified
+            w.update(_get_wiki_stats(slug, d))
             w["status"] = "online"
             result.append(w)
 
@@ -267,6 +295,7 @@ def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
         w.pop("status", None)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+    invalidate_wiki_stats(name)
     
     # Also save to old wiki.json for backwards compatibility if needed
     meta = wiki_path(name) / "wiki.json"
@@ -293,6 +322,7 @@ def delete_wiki(slug: str) -> bool:
     existed = d.exists()
     if existed:
         shutil.rmtree(d)
+    invalidate_wiki_stats(slug)
     wikis_file = DATA_DIR / "wikis.json"
     in_json = False
     if wikis_file.exists():

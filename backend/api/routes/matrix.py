@@ -9,6 +9,8 @@ sequentiellen Queue-Worker des ``MatrixIndexer``.
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import logging
 import sqlite3
 from contextlib import closing
@@ -55,12 +57,13 @@ def _get_indexer(request: Request) -> MatrixIndexer:
     return indexer
 
 
-def _audit(action: str, details: str, actor: dict | None, request: Request) -> None:
+async def _audit(action: str, details: str, actor: dict | None, request: Request) -> None:
     """Zeichnet Matrix-Operationen im Audit-Log auf (fehlerresistent)."""
     try:
         from services.audit import log_action
 
-        log_action(
+        await run_blocking(
+            log_action,
             action=action,
             details=details,
             username=(actor or {}).get("username"),
@@ -75,7 +78,7 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
     from services.tags import extract_tags, normalize_tag
 
     try:
-        content = await asyncio.to_thread(md_file.read_text, encoding="utf-8", errors="replace")
+        content = await run_blocking(md_file.read_text, encoding="utf-8", errors="replace")
     except OSError:
         return
     import re
@@ -114,7 +117,7 @@ async def _rebuild_index_async(wiki_id: str, app_state) -> None:
         }
         app_state.matrix_rebuild = rebuild
 
-        wikis = [wiki_id] if wiki_id != "all" else _wiki_slugs()
+        wikis = [wiki_id] if wiki_id != "all" else await run_blocking(_wiki_slugs)
         def collect_files() -> list[tuple[str, Path]]:
             files: list[tuple[str, Path]] = []
             for slug in wikis:
@@ -129,7 +132,7 @@ async def _rebuild_index_async(wiki_id: str, app_state) -> None:
                         files.append((slug, file_path))
             return files
 
-        files = await asyncio.to_thread(collect_files)
+        files = await run_blocking(collect_files)
         rebuild["total"] = len(files)
         rebuild["wiki_id"] = wiki_id
 
@@ -179,14 +182,14 @@ async def matrix_search_get(
         from services.magma_retrieval import adaptive_graph_retrieve
         hits = data.get("results", [])
         if hits:
-            magma = await asyncio.to_thread(
+            magma = await run_blocking(
                 adaptive_graph_retrieve, cleaned or q, wikis, limit, 2, hits
             )
             data["magma_intent"] = magma.get("intent")
             data["magma_neighbors"] = magma.get("neighbors", [])
     except Exception:
         pass
-    _audit(
+    await _audit(
         "matrix_search",
         f"Matrix-Suche '{cleaned or q}' in '{wikis}' – {len(data.get('results', []))} Treffer",
         user,
@@ -216,14 +219,14 @@ async def matrix_search_post(
         hits = data.get("results", [])
         if hits:
             wiki_scope = "all" if "all" in payload.wikis else ",".join(payload.wikis)
-            magma = await asyncio.to_thread(
+            magma = await run_blocking(
                 adaptive_graph_retrieve, payload.query, wiki_scope, payload.limit, 2, hits
             )
             data["magma_intent"] = magma.get("intent")
             data["magma_neighbors"] = magma.get("neighbors", [])
     except Exception:
         pass
-    _audit(
+    await _audit(
         "matrix_search",
         f"Matrix-Suche '{payload.query}' in '{','.join(payload.wikis)}' – {len(data.get('results', []))} Treffer",
         user,
@@ -252,7 +255,7 @@ async def matrix_ingest(
     )
     if not accepted:
         raise HTTPException(status_code=503, detail="Matrix-Index nicht aktiv")
-    _audit(
+    await _audit(
         "matrix_ingest",
         f"Matrix-Ingest '{payload.doc_id}' in Wiki '{payload.wiki_id}'",
         user,
@@ -284,7 +287,7 @@ async def matrix_ingest_bulk(
             doc_type=payload.doc_type,
         ):
             accepted += 1
-    _audit(
+    await _audit(
         "matrix_bulk_ingest",
         f"Matrix-Bulk-Ingest: {accepted}/{len(payloads)} Dokumente angenommen",
         user,
@@ -302,7 +305,7 @@ async def matrix_delete_document(
 ) -> dict:
     indexer = _get_indexer(request)
     indexer.remove_document(wiki_id, doc_id)
-    _audit(
+    await _audit(
         "matrix_document_delete",
         f"Matrix-Dokument '{doc_id}' in Wiki '{wiki_id}' entfernt",
         admin,
@@ -317,18 +320,20 @@ async def matrix_stats(
     user: dict = Depends(get_api_user),
 ) -> dict:
     indexer = getattr(request.app.state, "matrix_indexer", None)
-    indexer_stats = indexer.get_stats() if indexer is not None else {}
+    indexer_stats = await run_blocking(indexer.get_stats) if indexer is not None else {}
     searcher = MatrixSearcher()
-    searcher_stats = searcher.get_stats()
+    searcher_stats = await run_blocking(searcher.get_stats)
 
     # Zähle alle indizierten Dokumente aus der Registry
     indexed_doc_count = 0
     try:
         reg_path = searcher.data_root / "registry.db"
         if reg_path.exists():
-            with closing(sqlite3.connect(str(reg_path), timeout=5)) as conn:
-                cur = conn.execute("SELECT COUNT(*) FROM doc_registry")
-                indexed_doc_count = cur.fetchone()[0]
+            def _count_indexed_docs() -> int:
+                with closing(sqlite3.connect(str(reg_path), timeout=5)) as conn:
+                    cur = conn.execute("SELECT COUNT(*) FROM doc_registry")
+                    return cur.fetchone()[0]
+            indexed_doc_count = await run_blocking(_count_indexed_docs)
     except Exception as exc:
         log.debug("Registry-Count fehlgeschlagen: %s", exc)
 
@@ -365,25 +370,21 @@ async def matrix_health(
     shard_readable = False
     try:
         if indexer is not None:
-            registry_path = indexer._registry_path
-            if registry_path.exists():
-                conn = sqlite3.connect(str(registry_path), timeout=5)
-                try:
-                    registry_rows = conn.execute(
-                        "SELECT COUNT(*) FROM doc_registry"
-                    ).fetchone()[0]
-                finally:
-                    conn.close()
+            def _probe_matrix() -> tuple[int, bool, bool]:
+                registry_path = indexer._registry_path
+                if not registry_path.exists():
+                    return 0, False, False
+                with closing(sqlite3.connect(str(registry_path), timeout=5)) as conn:
+                    row_count = conn.execute("SELECT COUNT(*) FROM doc_registry").fetchone()[0]
                 shards = list(indexer.data_root.glob("*_shard_*.db"))
+                readable = False
                 if shards:
-                    probe = shards[0]
-                    conn = sqlite3.connect(str(probe), timeout=5)
-                    try:
+                    with closing(sqlite3.connect(str(shards[0]), timeout=5)) as conn:
                         conn.execute("SELECT COUNT(*) FROM docs").fetchone()
-                        shard_readable = True
-                    finally:
-                        conn.close()
-                healthy = registry_rows >= 0 and (not shards or shard_readable)
+                    readable = True
+                return row_count, readable, row_count >= 0 and (not shards or readable)
+
+            registry_rows, shard_readable, healthy = await run_blocking(_probe_matrix)
     except Exception as exc:
         log.warning("Matrix-Health-Check Fehler: %s", exc)
     return {
@@ -406,7 +407,7 @@ async def matrix_rebuild(
     if indexer is None:
         raise HTTPException(status_code=503, detail="Matrix-Index nicht aktiv")
     background_tasks.add_task(_rebuild_index_async, wiki_id, request.app.state)
-    _audit(
+    await _audit(
         "matrix_rebuild",
         f"Matrix-Index-Rebuild für Wiki '{wiki_id}' gestartet",
         admin,
@@ -423,30 +424,32 @@ async def matrix_prune(
     indexer = getattr(request.app.state, "matrix_indexer", None)
     if indexer is None:
         raise HTTPException(status_code=503, detail="Matrix-Index nicht aktiv")
-    removed = 0
     registry_path = indexer._registry_path
     if not registry_path.exists():
         return {"removed": 0, "reason": "registry fehlt"}
+    removed = 0
     try:
-        conn = sqlite3.connect(str(registry_path), timeout=10)
-        try:
-            rows = conn.execute(
-                "SELECT doc_id, wiki_id, md_path FROM doc_registry"
-            ).fetchall()
-            for doc_id, wiki_id, md_path in rows:
-                target = WIKIS_ROOT / wiki_id / md_path
-                if not target.exists():
-                    conn.execute("DELETE FROM doc_registry WHERE wiki_id = ? AND doc_id = ?", (wiki_id, doc_id))
-                    indexer.remove_document(wiki_id, doc_id)
-                    removed += 1
-            conn.commit()
-        finally:
-            conn.close()
+        def _prune_registry() -> tuple[int, list[tuple[str, str]]]:
+            removed_rows: list[tuple[str, str]] = []
+            with closing(sqlite3.connect(str(registry_path), timeout=10)) as conn:
+                rows = conn.execute(
+                    "SELECT doc_id, wiki_id, md_path FROM doc_registry"
+                ).fetchall()
+                for doc_id, wiki_id, md_path in rows:
+                    if not (WIKIS_ROOT / wiki_id / md_path).exists():
+                        conn.execute("DELETE FROM doc_registry WHERE wiki_id = ? AND doc_id = ?", (wiki_id, doc_id))
+                        removed_rows.append((wiki_id, doc_id))
+                conn.commit()
+            return len(removed_rows), removed_rows
+
+        removed, removed_rows = await run_blocking(_prune_registry)
+        for wiki_id, doc_id in removed_rows:
+            indexer.remove_document(wiki_id, doc_id)
         if removed:
             await indexer._write_queue.join()
     except Exception as exc:
         log.warning("Prune Fehler: %s", exc)
-    _audit(
+    await _audit(
         "matrix_prune",
         f"Matrix-Prune: {removed} verwaiste Einträge entfernt",
         admin,

@@ -7,6 +7,8 @@ Multi-Wiki-fähig, unter BASE_PATH gemountet und durch require_login geschützt.
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import os
 import json
 import re
@@ -38,7 +40,7 @@ from core.config import (
 )
 from web import render, abort, redirect, urlencode
 from api.deps import require_login, require_admin, get_current_user, verify_request_csrf
-from services.audit import log_action, get_recent_audit_logs, ALL_CATEGORIES
+from services.audit import log_action, log_action_async, get_recent_audit_logs, ALL_CATEGORIES
 from core.storage import list_users, list_keys, list_mcp_keys
 from services.wiki import (
     get_all_wiki_pages,
@@ -241,7 +243,7 @@ async def settings_wikis_create(request: Request):
     )
 
     save_wiki_meta(slug, name, description)
-    log_action(action="wiki_create", details=f"Wiki '{name}' ({slug}) erstellt",
+    await log_action_async(action="wiki_create", details=f"Wiki '{name}' ({slug}) erstellt",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(status_code=201, content={"ok": True, "slug": slug})
 
@@ -286,7 +288,7 @@ async def settings_wikis_update(slug: str, request: Request):
             _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
         else:
             save_wiki_meta(new_slug, new_name, description)
-        log_action(action="wiki_rename", details=f"Wiki '{slug}' → '{new_slug}' umbenannt",
+        await log_action_async(action="wiki_rename", details=f"Wiki '{slug}' → '{new_slug}' umbenannt",
                    username=user.get("username"), user_id=user.get("id"), request=request)
     else:
         # Nur Name/Description aktualisieren
@@ -300,7 +302,7 @@ async def settings_wikis_update(slug: str, request: Request):
                     w["description"] = description
                     break
             _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
-        log_action(action="wiki_update", details=f"Wiki '{slug}' aktualisiert",
+        await log_action_async(action="wiki_update", details=f"Wiki '{slug}' aktualisiert",
                    username=user.get("username"), user_id=user.get("id"), request=request)
 
     return JSONResponse(content={"ok": True, "slug": new_slug})
@@ -330,7 +332,7 @@ async def settings_wikis_delete(slug: str, request: Request):
                 break
 
     delete_wiki(slug)
-    log_action(action="wiki_delete", details=f"Wiki '{name}' ({slug}) gelöscht",
+    await log_action_async(action="wiki_delete", details=f"Wiki '{name}' ({slug}) gelöscht",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(content={"ok": True})
 
@@ -361,7 +363,7 @@ async def wiki_new_create(request: Request):
             encoding="utf-8",
         )
     save_wiki_meta(safe, name, description)
-    log_action(action="wiki_create", details=f"Neues Wiki '{name}' (Slug: {safe}) angelegt", user_id=user["id"], username=user["username"], request=request)
+    await log_action_async(action="wiki_create", details=f"Neues Wiki '{name}' (Slug: {safe}) angelegt", user_id=user["id"], username=user["username"], request=request)
     return redirect(f"{BASE_PATH}/wiki/{safe}/")
 
 
@@ -389,7 +391,7 @@ async def _render_all_wikis_page(request: Request):
     aggregated_pages: list[dict] = []
     total_raw = get_global_storage_counts()["raw_count"]
 
-    mg = await asyncio.to_thread(build_multi_graph, "__all__")
+    mg = await run_blocking(build_multi_graph, "__all__")
     views = mg.get("views", {})
     magma_summary = {
         "total_nodes": len(mg.get("nodes", [])),
@@ -752,7 +754,7 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
         src_file.unlink()
         try:
             append_okf_log("delete", page_name, "Seite gelöscht", wiki_name)
-            log_action(action="page_delete", details=f"Seite '{page_name}' (Wiki: {wiki_name}) gelöscht", user_id=user["id"], username=user["username"], request=request)
+            await log_action_async(action="page_delete", details=f"Seite '{page_name}' (Wiki: {wiki_name}) gelöscht", user_id=user["id"], username=user["username"], request=request)
         except Exception:
             pass
         await run_sync_async(wiki_name)
@@ -999,8 +1001,8 @@ async def graph_data(request: Request):
 
     wiki = request.query_params.get("wiki") or _default_wiki()
     if wiki == "__all__":
-        return JSONResponse(await asyncio.to_thread(build_graph_data_all))
-    return JSONResponse(await asyncio.to_thread(build_graph_data, wiki))
+        return JSONResponse(await run_blocking(build_graph_data_all))
+    return JSONResponse(await run_blocking(build_graph_data, wiki))
 
 
 @router.get("/graph/data/paginated")
@@ -1026,7 +1028,7 @@ async def graph_data_paginated(request: Request):
         page_size = 200
     tag = request.query_params.get("tag", "") or None
     return JSONResponse(
-        await asyncio.to_thread(
+        await run_blocking(
             build_graph_data_paginated,
             wiki, page=page, page_size=page_size, tag_filter=tag,
         )
@@ -1072,7 +1074,7 @@ async def ingest_post(request: Request):
             if not url:
                 raise ValueError("URL darf nicht leer sein.")
             save_to_ingestlater("url", title, url, wiki)
-            log_action(action="ingest_save_later", details=f"URL zur späteren Verarbeitung gespeichert: '{title}' → {url} (Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
+            await log_action_async(action="ingest_save_later", details=f"URL zur späteren Verarbeitung gespeichert: '{title}' → {url} (Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
             success_msg = "URL erfolgreich in ingestlater.md gespeichert!"
             is_later = True
 
@@ -1082,7 +1084,7 @@ async def ingest_post(request: Request):
             if not title or not content:
                 raise ValueError("Titel und Inhalt dürfen nicht leer sein.")
             save_to_ingestlater("text", title, content, wiki)
-            log_action(action="ingest_save_later", details=f"Text zur späteren Verarbeitung gespeichert: '{title}' ({len(content)} Zeichen, Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
+            await log_action_async(action="ingest_save_later", details=f"Text zur späteren Verarbeitung gespeichert: '{title}' ({len(content)} Zeichen, Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
             success_msg = "Text erfolgreich in ingestlater.md gespeichert!"
             is_later = True
 
@@ -1175,7 +1177,7 @@ async def ingest_post(request: Request):
             new_slug = slugify_german(title_to_slug)
 
             slug_list = ", ".join(created_slugs)
-            log_action(
+            await log_action_async(
                 action="ingest",
                 details=f"Ingest: {slug_list} aus '{orig_filename}' ({len(chunks)} Chunk(s), Typ: {ingest_type}, Backend: {backend}, Wiki: {wiki})",
                 username=user.get("username"),
@@ -1234,6 +1236,7 @@ async def search(request: Request):
     query = request.query_params.get("q", "").strip()
     tag_filter = request.query_params.get("tag", "").strip()
     include_raw = request.query_params.get("raw") == "1"
+    include_magma = request.query_params.get("magma") == "1"
     results = []
     error = None
     sync_hint = False
@@ -1254,12 +1257,13 @@ async def search(request: Request):
     # Für Rückwärtskompatibilität: tag_filter auf ersten aktiven Filter setzen
     tag_filter = active_tag_filters[0] if active_tag_filters else ""
 
-    if wiki == "all":
-        page_count = sum(len(get_all_wiki_pages(w["slug"])) for w in list_wikis())
-        sync_needed_flag = any(is_sync_needed(w["slug"]) for w in list_wikis())
-    else:
-        page_count = len(get_all_wiki_pages(wiki))
-        sync_needed_flag = is_sync_needed(wiki)
+    wiki_items = await run_blocking(list_wikis)
+    wiki_slugs = [w["slug"] for w in wiki_items] if wiki == "all" else [wiki]
+    page_lists = await asyncio.gather(*(run_blocking(get_all_wiki_pages, slug) for slug in wiki_slugs))
+    pages_by_wiki = dict(zip(wiki_slugs, page_lists))
+    page_count = sum(len(pages) for pages in page_lists)
+    sync_states = await asyncio.gather(*(run_blocking(is_sync_needed, slug) for slug in wiki_slugs))
+    sync_needed_flag = any(sync_states)
 
     if query:
         if page_count > 0 and sync_needed_flag:
@@ -1270,7 +1274,7 @@ async def search(request: Request):
         if active_tag_filters:
             from services.tags import get_pages_by_tag as _get_by_tag
             for _tag in active_tag_filters:
-                _tag_pages = _get_by_tag(_tag, wiki if wiki != "all" else "main")
+                _tag_pages = await run_blocking(_get_by_tag, _tag, wiki if wiki != "all" else "main")
                 _tag_slugs = {p["slug"] for p in _tag_pages}
                 if candidate_slugs is None:
                     candidate_slugs = _tag_slugs
@@ -1286,11 +1290,11 @@ async def search(request: Request):
                 error = None
                 # direkt zu render springen
                 from services.tags import list_all_tags as _list_tags
-                available_tags = _list_tags(wiki) if wiki != "all" else []
+                available_tags = await run_blocking(_list_tags, wiki) if wiki != "all" else []
                 _tag_filter = tag_filter or ""
                 return render(
                     request, "search.html",
-                    active_page="search", wiki=wiki, wikis=list_wikis(),
+                    active_page="search", wiki=wiki, wikis=wiki_items,
                     query=query, results=results, error=error, sync_hint=sync_hint,
                     page_count=page_count,
                     raw_mentions_count=0,
@@ -1304,7 +1308,7 @@ async def search(request: Request):
         if search_result.get("error"):
             if "not found" in search_result.get("error", "").lower() or "timeout" in search_result.get("error", "").lower():
                 if wiki == "all":
-                    for w in list_wikis():
+                    for w in wiki_items:
                         await run_sync_async(w["slug"])
                 else:
                     await run_sync_async(wiki)
@@ -1314,18 +1318,8 @@ async def search(request: Request):
                 error = search_result["error"]
 
 
-        magma_fallback: dict | None = None
         if not error:
             raw_hits = search_result.get("results", [])
-            if not raw_hits:
-                try:
-                    from services.magma_retrieval import adaptive_graph_retrieve
-                    magma_fallback = await asyncio.to_thread(
-                        adaptive_graph_retrieve, query, wiki, 30, 2
-                    )
-                    raw_hits = magma_fallback.get("results", [])
-                except Exception:
-                    raw_hits = []
             for r in raw_hits:
                 # Tag-Filter anwenden (Kandidaten-Set aus Pre-Filter oder per Lookup)
                 if candidate_slugs is not None:
@@ -1333,7 +1327,7 @@ async def search(request: Request):
                         continue
                 elif active_tag_filters:
                     from services.tags import get_page_tags
-                    r_tags = get_page_tags(r.get("wiki", wiki), r["slug"])
+                    r_tags = await run_blocking(get_page_tags, r.get("wiki", wiki), r["slug"])
                     norm_r_tags = [_norm_tag(t) for t in r_tags]
                     if not all(ft in norm_r_tags for ft in active_tag_filters):
                         continue
@@ -1346,31 +1340,34 @@ async def search(request: Request):
 
         raw_mentions_count = 0
         if include_raw and RAW_DIR.exists():
-            scanned_bytes = 0
-            for f in sorted(RAW_DIR.iterdir())[:100]:
-                if f.is_file() and f.suffix in (".md", ".txt"):
-                    try:
-                        size = f.stat().st_size
-                        if scanned_bytes + size > 2_000_000:
-                            break
-                        content = f.read_text(encoding="utf-8", errors="replace").lower()
-                        scanned_bytes += size
-                        if query.lower() in content:
-                            raw_mentions_count += 1
-                    except OSError:
-                        continue
+            def _count_raw_mentions() -> int:
+                scanned_bytes = 0
+                count = 0
+                for f in sorted(RAW_DIR.iterdir())[:100]:
+                    if f.is_file() and f.suffix in (".md", ".txt"):
+                        try:
+                            size = f.stat().st_size
+                            if scanned_bytes + size > 2_000_000:
+                                break
+                            content = f.read_text(encoding="utf-8", errors="replace").lower()
+                            scanned_bytes += size
+                            if query.lower() in content:
+                                count += 1
+                        except OSError:
+                            continue
+                return count
+            raw_mentions_count = await run_blocking(_count_raw_mentions)
 
         target_slug = slugify_german(query)
         if wiki == "all":
-            all_slugs = set()
-            for w in list_wikis():
-                all_slugs.update(p["slug"] for p in get_all_wiki_pages(w["slug"]))
+            all_slugs = {p["slug"] for pages in page_lists for p in pages}
             slug_exists = target_slug in all_slugs
         else:
-            slug_exists = target_slug in {p["slug"] for p in get_all_wiki_pages(wiki)}
+            slug_exists = target_slug in {p["slug"] for p in pages_by_wiki.get(wiki, [])}
             
         _u = get_current_user(request) or {}
-        log_action(
+        await run_blocking(
+            log_action,
             action="search",
             details=f"Suche '{query}' in '{wiki}' – {len(results)} Treffer",
             username=(_u or {}).get("username"),
@@ -1382,32 +1379,27 @@ async def search(request: Request):
         slug_exists = False
 
     from services.tags import list_all_tags as _list_tags
-    available_tags = _list_tags(wiki) if wiki != "all" else []
+    available_tags = await run_blocking(_list_tags, wiki) if wiki != "all" else []
     _tag_filter = tag_filter or ""
 
     magma_intent = None
     magma_neighbors: list[dict] = []
     magma_weights: dict[str, float] = {}
-    if query and results:
-        if magma_fallback is not None:
-            magma_intent = magma_fallback.get("intent")
-            magma_neighbors = magma_fallback.get("neighbors", [])
-            magma_weights = magma_fallback.get("weights", {})
-        else:
-            try:
-                from services.magma_retrieval import adaptive_graph_retrieve
-                magma_data = await asyncio.to_thread(
-                    adaptive_graph_retrieve, query, wiki, 10, 2, results
-                )
-                magma_intent = magma_data.get("intent")
-                magma_neighbors = magma_data.get("neighbors", [])
-                magma_weights = magma_data.get("weights", {})
-            except Exception:
-                pass
+    if query and results and include_magma:
+        try:
+            from services.magma_retrieval import adaptive_graph_retrieve
+            magma_data = await run_blocking(
+                adaptive_graph_retrieve, query, wiki, 10, 2, results
+            )
+            magma_intent = magma_data.get("intent")
+            magma_neighbors = magma_data.get("neighbors", [])
+            magma_weights = magma_data.get("weights", {})
+        except Exception:
+            pass
 
     return render(
         request, "search.html",
-        active_page="search", wiki=wiki, wikis=list_wikis(),
+        active_page="search", wiki=wiki, wikis=wiki_items,
         query=query, results=results, error=error, sync_hint=sync_hint,
         page_count=page_count,
         raw_mentions_count=raw_mentions_count if query else 0,
@@ -1534,7 +1526,7 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
         results = {"matrix": all_ok_matrix, "index": all_ok_index, "messages": agg_msgs}
     else:
         results = await run_sync_async(wiki, force=True)
-    log_action(action="wiki_sync", details=f"Wiki '{wiki}' manuell synchronisiert", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="wiki_sync", details=f"Wiki '{wiki}' manuell synchronisiert", user_id=admin["id"], username=admin["username"], request=request)
     fmt = request.query_params.get("format", "html")
     if fmt == "json":
         return JSONResponse({
@@ -1576,18 +1568,18 @@ async def admin_update_check(request: Request):
     local_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
 
     # Stellt sicher, dass ein Git-Repository existiert
-    git_dir_check = await asyncio.to_thread(
+    git_dir_check = await run_blocking(
         subprocess.run,
         ["git", "rev-parse", "--git-dir"],
         capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
     )
     if git_dir_check.returncode != 0:
-        await asyncio.to_thread(
+        await run_blocking(
             subprocess.run,
             ["git", "init"],
             capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
         )
-        await asyncio.to_thread(
+        await run_blocking(
             subprocess.run,
             ["git", "remote", "add", "origin", "https://github.com/ZeroDot1/LLMWikiNG.git"],
             capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
@@ -1598,7 +1590,7 @@ async def admin_update_check(request: Request):
     try:
         if github_token:
             # Origin-URL merken, um spaeter wieder herzustellen
-            orig = (await asyncio.to_thread(
+            orig = (await run_blocking(
                 subprocess.run,
                 ["git", "remote", "get-url", "origin"],
                 capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
@@ -1606,7 +1598,7 @@ async def admin_update_check(request: Request):
             import re as _re
             clean_url = _re.sub(r"https://[^@]+@", "https://", orig)
             auth_url = clean_url.replace("https://", f"https://{github_token}@")
-            await asyncio.to_thread(
+            await run_blocking(
                 subprocess.run,
                 ["git", "remote", "set-url", "origin", auth_url],
                 timeout=5, cwd=str(PROJECT_ROOT),
@@ -1614,7 +1606,7 @@ async def admin_update_check(request: Request):
             original_url = orig
 
         # git ls-remote ist read-only – prueft ob Remote-Ref auf neuerem Commit liegt
-        ls_proc = await asyncio.to_thread(
+        ls_proc = await run_blocking(
             subprocess.run,
             ["git", "ls-remote", "origin", "main"],
             capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT),
@@ -1622,12 +1614,12 @@ async def admin_update_check(request: Request):
 
         # Fallback: Falls Token angegeben war aber mit Auth-Fehler scheiterte, ohne Token versuchen
         if (ls_proc.returncode != 0 or not ls_proc.stdout.strip()) and original_url:
-            await asyncio.to_thread(
+            await run_blocking(
                 subprocess.run,
                 ["git", "remote", "set-url", "origin", original_url],
                 timeout=5, cwd=str(PROJECT_ROOT),
             )
-            ls_proc = await asyncio.to_thread(
+            ls_proc = await run_blocking(
                 subprocess.run,
                 ["git", "ls-remote", "origin", "main"],
                 capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT),
@@ -1635,7 +1627,7 @@ async def admin_update_check(request: Request):
 
         if ls_proc.returncode == 0 and ls_proc.stdout.strip():
             remote_hash = ls_proc.stdout.strip().split()[0]
-            local_hash_proc = await asyncio.to_thread(
+            local_hash_proc = await run_blocking(
                 subprocess.run,
                 ["git", "rev-parse", "HEAD"],
                 capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
@@ -1651,12 +1643,12 @@ async def admin_update_check(request: Request):
                     "up_to_date": True,
                 })
 
-            await asyncio.to_thread(
+            await run_blocking(
                 subprocess.run,
                 ["git", "fetch", "origin"],
                 capture_output=True, text=True, timeout=30, cwd=str(PROJECT_ROOT),
             )
-            show_proc = await asyncio.to_thread(
+            show_proc = await run_blocking(
                 subprocess.run,
                 ["git", "show", "origin/main:VERSION"],
                 capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT),
@@ -1682,7 +1674,7 @@ async def admin_update_check(request: Request):
         # GitHub-Token aus remote URL entfernen (Sicherheit!)
         if original_url:
             try:
-                await asyncio.to_thread(
+                await run_blocking(
                     subprocess.run,
                     ["git", "remote", "set-url", "origin", original_url],
                     timeout=5, cwd=str(PROJECT_ROOT),
@@ -2023,7 +2015,7 @@ async def settings_post(request: Request):
 
                 # ACHTUNG: async-Route -> blockierenden Subprozess via to_thread
                 # auslagern, sonst friert die Event-Loop (Hänger) ein.
-                proc = await asyncio.to_thread(
+                proc = await run_blocking(
                     subprocess.run,
                     [str(update_script)],
                     capture_output=True,
@@ -2069,7 +2061,7 @@ async def settings_post(request: Request):
         save_app_config({"audit_enabled": audit_enabled, "audit_disabled_categories": disabled})
         
         user = get_current_user(request) or {}
-        log_action(action="settings_change", details=f"Audit-Konfiguration gespeichert: enabled={audit_enabled}, disabled={disabled}", username=user.get("username"), user_id=user.get("id"), request=request)
+        await log_action_async(action="settings_change", details=f"Audit-Konfiguration gespeichert: enabled={audit_enabled}, disabled={disabled}", username=user.get("username"), user_id=user.get("id"), request=request)
         config_success_msg = "Audit-Konfiguration gespeichert!"
     elif action == "generate_mcp_keys":
         from core.config import save_app_config
@@ -2105,7 +2097,7 @@ async def settings_post(request: Request):
             "enable_mcp_server": True,
         })
         
-        log_action(
+        await log_action_async(
             action="settings_change",
             details=f"Sicherer Per-User MCP-Key und passender API-Key generiert (User: {user.get('username', 'unknown')})",
             username=user.get("username"),
@@ -2125,7 +2117,7 @@ async def settings_post(request: Request):
         })
         
         user = get_current_user(request) or {}
-        log_action(
+        await log_action_async(
             action="settings_change",
             details=f"MCP-Konfiguration gespeichert: enabled={enable_mcp_server}",
             username=user.get("username"),
@@ -2138,7 +2130,7 @@ async def settings_post(request: Request):
         registration_enabled = form.get("registration_enabled") == "1"
         save_app_config({"registration_enabled": registration_enabled})
         user = get_current_user(request) or {}
-        log_action(
+        await log_action_async(
             action="settings_change",
             details=f"Registrierung {'aktiviert' if registration_enabled else 'deaktiviert'}",
             username=user.get("username"),
@@ -2498,7 +2490,7 @@ async def edit_save(request: Request):
         try:
             append_okf_log(action_type, filename, f"Datei im Browser-Editor bearbeitet ({folder})", wiki)
             request_sync_background(wiki)
-            log_action(action="page_save", details=f"Datei '{filename}' in '{folder}' (Wiki: {wiki}) als {action_type} gespeichert", user_id=user["id"], username=user["username"], request=request)
+            await log_action_async(action="page_save", details=f"Datei '{filename}' in '{folder}' (Wiki: {wiki}) als {action_type} gespeichert", user_id=user["id"], username=user["username"], request=request)
         except Exception:
             pass
 
@@ -2597,7 +2589,7 @@ async def settings_restore(
         if temp_archive.exists():
             temp_archive.unlink()
             
-        log_action(action="backup_restore", details="Backup aus Upload-Datei wiederhergestellt", username=current_username, user_id=current_uid, request=request)
+        await log_action_async(action="backup_restore", details="Backup aus Upload-Datei wiederhergestellt", username=current_username, user_id=current_uid, request=request)
         from services.sync import request_sync_background
         request_sync_background("main")
             
@@ -2617,7 +2609,7 @@ async def settings_backup_create(
     from services.audit import log_action
     
     b_path = create_backup_xz()
-    log_action(action="backup_create", details=f"Server-Backup erstellt: {b_path.name}", username=admin.get("username"), user_id=admin.get("id"), request=request)
+    await log_action_async(action="backup_create", details=f"Server-Backup erstellt: {b_path.name}", username=admin.get("username"), user_id=admin.get("id"), request=request)
     return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Server-Backup {b_path.name} erfolgreich erstellt!')}")
 
 @router.get("/settings/backup/download/{filename}")
@@ -2664,7 +2656,7 @@ async def settings_backup_restore_server(
                 users.append({"id": current_uid, "username": current_username, "password_hash": current_hash, "role": current_role, "active": True})
             save_users(users)
         
-        log_action(action="backup_restore", details=f"Server-Backup wiederhergestellt: {b_path.name}", username=current_username, user_id=current_uid, request=request)
+        await log_action_async(action="backup_restore", details=f"Server-Backup wiederhergestellt: {b_path.name}", username=current_username, user_id=current_uid, request=request)
         from services.sync import request_sync_background
         request_sync_background("main")
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Server-Backup {b_path.name} erfolgreich wiederhergestellt!')}")
@@ -2681,7 +2673,7 @@ async def settings_backup_delete(
     from services.audit import log_action
     ok = delete_server_backup(filename)
     if ok:
-        log_action(action="backup_delete", details=f"Server-Backup gelöscht: {filename}", username=admin.get("username"), user_id=admin.get("id"), request=request)
+        await log_action_async(action="backup_delete", details=f"Server-Backup gelöscht: {filename}", username=admin.get("username"), user_id=admin.get("id"), request=request)
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Backup {filename} gelöscht.')}")
     return redirect(f"{BASE_PATH}/settings?tab=backup&config_error_msg={urlencode('Fehler beim Löschen des Backups.')}")
 
@@ -2745,7 +2737,7 @@ async def audit_prune(request: Request, admin: dict = Depends(require_admin)):
         
         deleted = prune_logs(year, month)
         details = f"Logs gelöscht vor {month_str + '/' if month_str else ''}{year}"
-        log_action(action="audit_prune", details=details, user_id=admin["id"], username=admin["username"], request=request)
+        await log_action_async(action="audit_prune", details=details, user_id=admin["id"], username=admin["username"], request=request)
         return redirect(f"{BASE_PATH}/audit?success_msg={urlencode(f'{deleted} Log-Einträge erfolgreich gelöscht.')}")
     except Exception as e:
         return redirect(f"{BASE_PATH}/audit?error_msg={urlencode(f'Fehler beim Löschen: {e}')}")

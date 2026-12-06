@@ -8,6 +8,8 @@ Portiert aus llmWiki.py. Alle Funktionen akzeptieren einen optionalen `wiki`-Nam
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import os
 import re
 import subprocess
@@ -249,7 +251,7 @@ async def run_ingest_async(
         cmd += ["--title", safe_title]
     run_env = env if env is not None else os.environ.copy()
     run_env["PROJECT_ROOT"] = str(PROJECT_ROOT)
-    return await asyncio.to_thread(
+    return await run_blocking(
         subprocess.run,
         cmd,
         capture_output=True,

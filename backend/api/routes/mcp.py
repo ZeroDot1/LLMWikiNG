@@ -61,6 +61,8 @@ Verfuegbare MCP-Prompts (48 Slash-Commands):
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import contextvars
 import datetime
 import functools
@@ -95,13 +97,14 @@ from services.wiki import (
     slugify_german,
     suggest_tags_from_content,
 )
-from services.search import local_search, matrix_search
-from services.sync import do_sync, append_okf_log, request_sync_background
+from services.search import matrix_search
+from services.sync import append_okf_log, request_sync_background
 from services.lint import run_lint
 from services.graph import analyze_graph_tda, build_graph_data
 from services.tags import list_all_tags
 from services.okf import OKF_VERSION, validate_concept
 from services.quality import find_similar_pages, record_usage, stamp_source_fingerprints
+from services.audit import log_action_async
 
 import frontmatter
 
@@ -192,7 +195,10 @@ def _require_tool(tool_name: str):
             err = _check_tool_permission(tool_name)
             if err:
                 return err
-            _log_mcp_call(tool_name)
+            # Audit logging performs synchronous SQLite I/O. Never run it on
+            # the ASGI/MCP event loop, where a busy database would stall every
+            # in-flight client (including unrelated users and agents).
+            await run_blocking(_log_mcp_call, tool_name)
             return await func(*args, **kwargs)
 
         if inspect.iscoroutinefunction(func):
@@ -1018,7 +1024,7 @@ okf_version: "0.2"
             temp_file.write_text(text, encoding="utf-8")
             return suggest_tags_from_content(text, wiki)
 
-        suggested_tags = await asyncio.to_thread(_stage_and_tags)
+        suggested_tags = await run_blocking(_stage_and_tags)
         env = os.environ.copy()
         env["WIKI_DIR"] = str(root)
         env["RAW_DIR"] = str(RAW_DIR)
@@ -1075,7 +1081,7 @@ okf_version: "0.2"
             upload_dir.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, temp_path)
 
-        await asyncio.to_thread(_copy_stage)
+        await run_blocking(_copy_stage)
         env = os.environ.copy()
         env.update({"WIKI_DIR": str(root), "RAW_DIR": str(RAW_DIR), "PROJECT_ROOT": str(PROJECT_ROOT)})
         try:
@@ -1100,7 +1106,7 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_search")
-    def okf_search(query: str, wiki: str = "main") -> str:
+    async def okf_search(query: str, wiki: str = "main") -> str:
         """Durchsucht das Wiki nach Begriffen (Volltextsuche).
 
         Args:
@@ -1112,10 +1118,19 @@ okf_version: "0.2"
         """
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
-        result = local_search(query.strip(), wiki)
+        # Use the persistent FTS index for the normal MCP search path. The
+        # previous fallback scanned every Markdown file and built MAGMA graph
+        # context for each query, turning ordinary searches into long-running
+        # filesystem/CPU jobs that competed with all other clients.
+        result = await matrix_search(query.strip(), wiki=wiki, num_results=30)
+        if result.get("error"):
+            return f"Fehler bei der Volltextsuche: {result['error']}"
         results = result.get("results", [])
-        for match in results[:20]:
-            record_usage(match.get("wiki", wiki), match["slug"], "mcp-search")
+        if results:
+            def _record_search_usage() -> None:
+                for match in results[:20]:
+                    record_usage(match.get("wiki", wiki), match["slug"], "mcp-search")
+            await run_blocking(_record_search_usage)
         if not results:
             return f"Keine Ergebnisse fuer '{query}' in Wiki '{wiki}'."
         lines = [f"# Suchergebnisse fuer '{query}' (Wiki: {wiki})\n"]
@@ -1125,20 +1140,6 @@ okf_version: "0.2"
                 f"(Wiki: {r.get('wiki', wiki)})\n"
                 f"   {r.get('snippet', '')[:150]}...\n"
             )
-        try:
-            from services.magma_retrieval import adaptive_graph_retrieve
-            magma = adaptive_graph_retrieve(query.strip(), wiki, limit=10, hops=2, anchor_results=results)
-            neighbors = magma.get("neighbors", [])
-            if neighbors:
-                lines.append(f"\n## MAGMA-Kontext (Intent: {magma['intent']})\n")
-                for nb in neighbors[:5]:
-                    paths = ", ".join(nb.get("relation_paths", [])[:2])
-                    lines.append(
-                        f"- [{nb['title']}](./{nb['slug']}.md) "
-                        f"(Score: {nb.get('graph_score', 0)}, Pfad: `{paths}`)"
-                    )
-        except Exception:
-            pass
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -1157,18 +1158,6 @@ okf_version: "0.2"
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
         result = await matrix_search(query.strip(), wiki=wikis, num_results=limit)
-        try:
-            from services.magma_retrieval import adaptive_graph_retrieve
-            hits = result.get("results", [])
-            if hits:
-                magma = await asyncio.to_thread(
-                    adaptive_graph_retrieve, query.strip(), wikis, limit, 2, hits
-                )
-                result = dict(result)
-                result["magma_intent"] = magma.get("intent")
-                result["magma_neighbors"] = magma.get("neighbors", [])
-        except Exception:
-            pass
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()
@@ -1569,7 +1558,7 @@ okf_version: "0.2"
 
     @mcp_server.tool()
     @_require_tool("okf_system_sync")
-    def okf_system_sync(wiki: str = "") -> str:
+    async def okf_system_sync(wiki: str = "") -> str:
         """Synchronisiert ein Wiki oder alle Wikis (Matrix-Index-Update).
 
         Args:
@@ -1584,31 +1573,30 @@ okf_version: "0.2"
             if err:
                 return err
             try:
-                result = do_sync(slug, force=True)
+                from services.wiki import run_sync_async
+                result = await run_sync_async(slug, force=True)
                 if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
                     return "Fehler bei der Synchronisation: " + "; ".join(result.get("messages", []))
                 return f"Wiki '{wiki}' erfolgreich synchronisiert."
             except Exception as e:
                 return f"Fehler bei der Synchronisation: {e}"
         else:
-            from concurrent.futures import ThreadPoolExecutor, as_completed
             results = {}
             all_wikis = list_wikis()
-
-            def _sync_one(w):
+            from services.wiki import run_sync_async
+            # Keep indexing work out of the MCP/ASGI event loop and avoid
+            # launching one full sync worker per wiki at once. The shared
+            # background sync coordinator coalesces duplicate requests.
+            for item in all_wikis:
+                slug_name = item["slug"]
                 try:
-                    result = do_sync(w["slug"], force=True)
+                    result = await run_sync_async(slug_name, force=True)
                     if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
-                        return w["slug"], "fehler: " + "; ".join(result.get("messages", []))
-                    return w["slug"], "ok"
-                except Exception as e:
-                    return w["slug"], f"fehler: {e}"
-
-            with ThreadPoolExecutor(max_workers=min(len(all_wikis) or 1, 8)) as executor:
-                futures = {executor.submit(_sync_one, w): w for w in all_wikis}
-                for future in as_completed(futures):
-                    slug_name, status = future.result()
-                    results[slug_name] = status
+                        results[slug_name] = "fehler: " + "; ".join(result.get("messages", []))
+                    else:
+                        results[slug_name] = "ok"
+                except Exception as exc:
+                    results[slug_name] = f"fehler: {exc}"
 
             lines = ["# Synchronisation aller Wikis\n"]
             for slug_name, status in sorted(results.items()):
@@ -1848,7 +1836,7 @@ okf_version: "0.2"
         )
         try:
             from services.audit import log_action
-            log_action(action="tailscale_setup", details=f"MCP: Tailscale One-Click Setup ausgefuehrt (ok={res.get('ok')})", username=actor)
+            await log_action_async(action="tailscale_setup", details=f"MCP: Tailscale One-Click Setup ausgefuehrt (ok={res.get('ok')})", username=actor)
         except Exception:
             pass
         lines = ["# Tailscale Setup-Ergebnis\n"]
@@ -1879,7 +1867,7 @@ okf_version: "0.2"
         res = await apply_serve_funnel(cfg)
         try:
             from services.audit import log_action
-            log_action(action="tailscale_apply", details=f"MCP: tailscale serve/funnel angewendet (ok={res.get('ok')})", username=actor)
+            await log_action_async(action="tailscale_apply", details=f"MCP: tailscale serve/funnel angewendet (ok={res.get('ok')})", username=actor)
         except Exception:
             pass
         if res.get("ok"):
@@ -1895,7 +1883,7 @@ okf_version: "0.2"
         res = await fetch_cert()
         try:
             from services.audit import log_action
-            log_action(action="tailscale_cert", details=f"MCP: tailscale cert ausgefuehrt (ok={res.get('ok')})", username=actor)
+            await log_action_async(action="tailscale_cert", details=f"MCP: tailscale cert ausgefuehrt (ok={res.get('ok')})", username=actor)
         except Exception:
             pass
         if res.get("ok"):
@@ -1911,7 +1899,7 @@ okf_version: "0.2"
         res = await reset_funnel_serve()
         try:
             from services.audit import log_action
-            log_action(action="tailscale_reset", details="MCP: tailscale funnel & serve zurueckgesetzt", username=actor)
+            await log_action_async(action="tailscale_reset", details="MCP: tailscale funnel & serve zurueckgesetzt", username=actor)
         except Exception:
             pass
         if res.get("ok"):
@@ -2455,7 +2443,7 @@ okf_version: "0.2"
             changed = (old_version != new_version) or (bool(old_commit and new_commit) and old_commit != new_commit)
 
             from services.audit import log_action
-            log_action(
+            await log_action_async(
                 action="mcp_update",
                 details=f"MCP: Update von {old_version} ({old_commit or '?'}) nach {new_version} ({new_commit or '?'})",
                 username="mcp-agent"
@@ -2520,7 +2508,7 @@ okf_version: "0.2"
             new_version = version_file_stream.read_text(encoding="utf-8").strip() if version_file_stream.exists() else "unbekannt"
 
             from services.audit import log_action
-            log_action(
+            await log_action_async(
                 action="mcp_update_stream",
                 details=f"MCP Stream: Update von {old_version} nach {new_version}",
                 username="mcp-agent"

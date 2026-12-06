@@ -10,6 +10,8 @@ into the persistent search shards before the full sync runs.
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import concurrent.futures
 import logging
 import re
@@ -127,7 +129,7 @@ class WikiChangeHandler(FileSystemEventHandler):
         await asyncio.sleep(2.0)
         log.info("Watcher: change in wiki '%s' -> sync", self.wiki)
         if event_type in ("created", "modified"):
-            await asyncio.to_thread(_index_changed_file, self.wiki, changed_path, self.matrix_indexer)
+            await run_blocking(_index_changed_file, self.wiki, changed_path, self.matrix_indexer)
         max_retries = 3
         for attempt in range(1, max_retries + 1):
             try:

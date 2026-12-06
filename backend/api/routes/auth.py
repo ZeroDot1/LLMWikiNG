@@ -12,7 +12,7 @@ import os
 from core.config import BASE_PATH, CONFIG_FILE, load_app_config, APP_VERSION, PROJECT_ROOT, _atomic_write
 from web import render, redirect, urlencode
 from api.deps import require_login, require_admin, verify_request_csrf
-from services.audit import log_action, ALL_CATEGORIES
+from services.audit import log_action, log_action_async, ALL_CATEGORIES
 from core.security import verify_password, create_session
 from core.storage import (
     list_users,
@@ -53,7 +53,7 @@ async def login_post(request: Request):
     from services.rate_limit import is_rate_limited, record_failure, clear_failures
     client_ip = request.client.host if request.client else "unknown"
     if is_rate_limited(client_ip):
-        log_action(action="login_rate_limited", details=f"IP {client_ip}", request=request)
+        await log_action_async(action="login_rate_limited", details=f"IP {client_ip}", request=request)
         return redirect(f"{BASE_PATH}/login?error=Zu+viele+Fehlversuche.+Bitte+warten.")
 
     form = await request.form()
@@ -70,18 +70,18 @@ async def login_post(request: Request):
         # Nach Erstanlage: Registrierung automatisch deaktivieren
         from core.config import save_app_config
         save_app_config({"registration_enabled": False})
-        log_action(action="setup_admin", details=f"Erstes Administrator-Konto erstellt: {username}", user_id=user["id"], username=user["username"], request=request)
+        await log_action_async(action="setup_admin", details=f"Erstes Administrator-Konto erstellt: {username}", user_id=user["id"], username=user["username"], request=request)
         clear_failures(client_ip)
         return _set_session_and_redirect(user)
 
     user = get_user_by_name(username)
     if not user or not user.get("active", True) or not verify_password(password, user["password_hash"]):
         record_failure(client_ip)
-        log_action(action="login_failed", details=f"Fehlgeschlagener Login-Versuch für Benutzer: {username}", request=request)
+        await log_action_async(action="login_failed", details=f"Fehlgeschlagener Login-Versuch für Benutzer: {username}", request=request)
         return redirect(f"{BASE_PATH}/login?error=Login+fehlgeschlagen")
 
     clear_failures(client_ip)
-    log_action(action="login", details=f"Benutzer erfolgreich angemeldet", user_id=user["id"], username=user["username"], request=request)
+    await log_action_async(action="login", details=f"Benutzer erfolgreich angemeldet", user_id=user["id"], username=user["username"], request=request)
     return _set_session_and_redirect(user, request)
 
 
@@ -120,7 +120,7 @@ async def user_create(request: Request, admin: dict = Depends(require_admin)):
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzername+und+Passwort+erforderlich")
     try:
         create_user(username, password, role=role)
-        log_action(action="user_create", details=f"Benutzer '{username}' mit Rolle '{role}' angelegt", user_id=admin["id"], username=admin["username"], request=request)
+        await log_action_async(action="user_create", details=f"Benutzer '{username}' mit Rolle '{role}' angelegt", user_id=admin["id"], username=admin["username"], request=request)
     except ValueError as e:
         return redirect(f"{BASE_PATH}/settings?tab=users&error={urlencode(str(e))}")
     return redirect(f"{BASE_PATH}/settings?tab=users&success=Benutzer+angelegt")
@@ -139,7 +139,7 @@ async def user_delete(user_id: str, request: Request, admin: dict = Depends(requ
         if admin_count <= 1:
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Der+letzte+Administrator+kann+nicht+gelöscht+werden")
     delete_user(user_id)
-    log_action(action="user_delete", details=f"Benutzer '{target_username}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="user_delete", details=f"Benutzer '{target_username}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=users&success=Benutzer+gelöscht")
 
 
@@ -181,7 +181,7 @@ async def user_edit(user_id: str, request: Request, admin: dict = Depends(requir
     updated = update_user(user_id, **changes)
     if not updated:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzer+nicht+gefunden")
-    log_action(
+    await log_action_async(
         action="user_update",
         details=f"Benutzer '{username}' aktualisiert (Rolle: {role}, aktiv: {'ja' if active else 'nein'})",
         user_id=admin["id"],
@@ -221,7 +221,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
         require_password=require_password,
         scopes=scopes,
     )
-    log_action(action="api_key_create", details=f"API-Key '{name}' für Benutzer-ID '{target_user_id}' erzeugt", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="api_key_create", details=f"API-Key '{name}' für Benutzer-ID '{target_user_id}' erzeugt", user_id=admin["id"], username=admin["username"], request=request)
     from core.config import MCP_TOOL_GROUPS
     from core.storage import list_mcp_keys
     from services.ai_config import load_ai_config
@@ -266,7 +266,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
 @router.post("/api-keys/{key_id}/delete")
 async def api_key_delete(key_id: str, request: Request, admin: dict = Depends(require_admin)):
     delete_key(key_id)
-    log_action(action="api_key_delete", details=f"API-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="api_key_delete", details=f"API-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=API-Key+gelöscht")
 
 
@@ -284,7 +284,7 @@ async def api_keys_delete_all(request: Request, admin: dict = Depends(require_ad
 
     from core.storage import delete_all_keys
     count = delete_all_keys()
-    log_action(action="api_key_delete_all", details=f"Alle API-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="api_key_delete_all", details=f"Alle API-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=Alle+{count}+API-Keys+erfolgreich+gelöscht")
 
 
@@ -324,7 +324,7 @@ async def api_key_reveal(request: Request, admin: dict = Depends(require_admin))
     if not raw_key:
         return JSONResponse({"error": "Entschlüsselung fehlgeschlagen. Das kryptografische System-Secret (secret_key in config.json) unterscheidet sich vom Secret zum Zeitpunkt der Erstellung dieses Schlüssels."}, status_code=400)
 
-    log_action(action="api_key_reveal", details=f"API-Key '{key_obj.get('name')}' (ID: {key_id}) entschlüsselt und angezeigt", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="api_key_reveal", details=f"API-Key '{key_obj.get('name')}' (ID: {key_id}) entschlüsselt und angezeigt", user_id=admin["id"], username=admin["username"], request=request)
     return JSONResponse({"raw_key": raw_key})
 
 
@@ -345,7 +345,7 @@ async def system_secret_reveal(request: Request, admin: dict = Depends(require_a
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
     from core.security import SECRET
-    log_action(action="system_secret_reveal", details="System-Secret angezeigt", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="system_secret_reveal", details="System-Secret angezeigt", user_id=admin["id"], username=admin["username"], request=request)
     return JSONResponse({"secret": SECRET})
 
 
@@ -383,7 +383,7 @@ async def system_secret_regenerate(request: Request, admin: dict = Depends(requi
     core.security._key_cipher = URLSafeTimedSerializer(new_secret, salt="llmwikingapikey")
     core.security._key_cipher_mcp = URLSafeTimedSerializer(new_secret, salt="llmwikingmcpkey")
 
-    log_action(action="system_secret_regenerate", details="System-Secret neu generiert", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="system_secret_regenerate", details="System-Secret neu generiert", user_id=admin["id"], username=admin["username"], request=request)
     return JSONResponse({"secret": new_secret, "message": "Geheimnis erfolgreich neu generiert. Hinweis: Zuvor erstellte API-Keys und MCP-Keys sind nicht mehr entschlüsselbar und müssen neu angelegt werden."})
 
 
@@ -415,14 +415,14 @@ async def mcp_key_create(request: Request, admin: dict = Depends(require_admin))
         name=name,
         allowed_tools=allowed_tools,
     )
-    log_action(action="mcp_key_create", details=f"MCP-Key '{name}' für Benutzer-ID '{target_user_id}' erzeugt ({len(allowed_tools)} Tools)", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="mcp_key_create", details=f"MCP-Key '{name}' für Benutzer-ID '{target_user_id}' erzeugt ({len(allowed_tools)} Tools)", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=MCP-Schlüssel+erzeugt&mcp_new_key={raw}")
 
 
 @router.post("/mcp-keys/{key_id}/delete")
 async def mcp_key_delete(key_id: str, request: Request, admin: dict = Depends(require_admin)):
     delete_mcp_key(key_id)
-    log_action(action="mcp_key_delete", details=f"MCP-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="mcp_key_delete", details=f"MCP-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=MCP-Schlüssel+gelöscht")
 
 
@@ -440,7 +440,7 @@ async def mcp_keys_delete_all(request: Request, admin: dict = Depends(require_ad
 
     from core.storage import delete_all_mcp_keys
     count = delete_all_mcp_keys()
-    log_action(action="mcp_key_delete_all", details=f"Alle MCP-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="mcp_key_delete_all", details=f"Alle MCP-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=Alle+{count}+MCP-Schlüssel+erfolgreich+gelöscht")
 
 
@@ -478,7 +478,7 @@ async def mcp_key_edit(key_id: str, request: Request, admin: dict = Depends(requ
         active=active
     )
     if updated:
-        log_action(action="settings_change", details=f"MCP-Key '{name}' (ID: {key_id[:8]}) aktualisiert ({len(allowed_tools)} Tools)", user_id=admin["id"], username=admin["username"], request=request)
+        await log_action_async(action="settings_change", details=f"MCP-Key '{name}' (ID: {key_id[:8]}) aktualisiert ({len(allowed_tools)} Tools)", user_id=admin["id"], username=admin["username"], request=request)
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=MCP-Schlüssel+erfolgreich+aktualisiert")
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=MCP-Schlüssel+nicht+gefunden")
 
@@ -518,7 +518,7 @@ async def mcp_key_reveal(request: Request, admin: dict = Depends(require_admin))
     if not raw_key:
         return JSONResponse({"error": "Entschlüsselung fehlgeschlagen. Das System-Secret (secret_key in config.json) unterscheidet sich vom Erstellungszeitpunkt."}, status_code=400)
 
-    log_action(action="mcp_key_reveal", details=f"MCP-Key '{key_obj.get('name')}' (ID: {key_id}) entschlüsselt und angezeigt", user_id=admin["id"], username=admin["username"], request=request)
+    await log_action_async(action="mcp_key_reveal", details=f"MCP-Key '{key_obj.get('name')}' (ID: {key_id}) entschlüsselt und angezeigt", user_id=admin["id"], username=admin["username"], request=request)
     return JSONResponse({"raw_key": raw_key})
 
 
@@ -535,7 +535,7 @@ async def theme_set(request: Request, user: dict = Depends(require_login)):
     data = load_app_config()
     data["theme"] = value
     _atomic_write(CONFIG_FILE, json.dumps(data, indent=2, ensure_ascii=False))
-    log_action(action="theme_change", details=f"Theme auf '{value}' geändert", user_id=user["id"], username=user["username"], request=request)
+    await log_action_async(action="theme_change", details=f"Theme auf '{value}' geändert", user_id=user["id"], username=user["username"], request=request)
     if request.method == "POST":
         return redirect(f"{BASE_PATH}/settings?tab=theme")
     return JSONResponse({"theme": value})

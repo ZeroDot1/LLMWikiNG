@@ -219,8 +219,9 @@ def log_action(
         
         ip_address, user_agent = _request_ip(request)
 
-        conn = sqlite3.connect(AUDIT_DB)
-        conn.execute("PRAGMA journal_mode=WAL;")
+        # WAL mode is configured once during init_db(). Reapplying this PRAGMA
+        # on every audit row can wait on SQLite locks and serialize MCP calls.
+        conn = sqlite3.connect(AUDIT_DB, timeout=5)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -250,6 +251,26 @@ def log_action(
             append_error("audit", f"Audit-Eintrag fehlgeschlagen (action={action})", exc=e)
         except Exception:
             pass
+
+
+async def log_action_async(
+    action: str,
+    details: str | None = None,
+    user_id: str | None = None,
+    username: str | None = None,
+    request: Request | None = None,
+) -> None:
+    """Persist an audit row without blocking an async request or MCP loop."""
+    from services.async_utils import run_blocking
+
+    await run_blocking(
+        log_action,
+        action=action,
+        details=details,
+        user_id=user_id,
+        username=username,
+        request=request,
+    )
 
 
 def get_logs(

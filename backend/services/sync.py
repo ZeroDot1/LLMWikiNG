@@ -7,6 +7,8 @@ Portiert aus llmWiki.py.
 """
 
 import asyncio
+
+from services.async_utils import run_blocking
 import logging
 import re
 import threading
@@ -14,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from pathlib import Path
 
-from core.config import wiki_path, DATA_DIR
+from core.config import wiki_path, DATA_DIR, invalidate_wiki_stats
 from core.config import slugify_wiki
 
 log = logging.getLogger("llmwiking.sync")
@@ -285,7 +287,7 @@ def is_sync_needed(wiki: str = "main") -> bool:
 
 async def is_sync_needed_async(wiki: str = "main") -> bool:
     """Async-Variante von :func:`is_sync_needed`."""
-    return await asyncio.to_thread(is_sync_needed, wiki)
+    return await run_blocking(is_sync_needed, wiki)
 
 def set_last_sync(value: datetime | None = None, wiki: str = "main") -> None:
     times = _load_sync_times()
@@ -466,7 +468,7 @@ async def do_matrix_sync_async(
 
     wiki = slugify_wiki(wiki)
     _start = _time.monotonic()
-    status = SyncStatus.load(wiki)
+    status = await run_blocking(SyncStatus.load, wiki)
     status.wiki = wiki
     status.messages = []
     status.last_attempt = datetime.now(UTC).isoformat()
@@ -480,7 +482,7 @@ async def do_matrix_sync_async(
             status.error = "Matrix-Indexer nicht aktiv"
             status.messages.append("Matrix-Indexer nicht aktiv")
             status.duration_ms = int((_time.monotonic() - _start) * 1000)
-            await asyncio.to_thread(status.save)
+            await run_blocking(status.save)
             return {"matrix": False, "index": False, "messages": status.messages,
                     "skipped": False, "duration_ms": status.duration_ms, "_status": status}
 
@@ -489,7 +491,9 @@ async def do_matrix_sync_async(
         if force:
             # Vollständiger Neuaufbau: alle Dateien indexieren,
             # Registry-Einträge ohne Datei entfernen.
-            to_index = sorted(root.rglob("*.md")) if root.exists() else []
+            def _collect_markdown() -> list[Path]:
+                return sorted(root.rglob("*.md")) if root.exists() else []
+            to_index = await run_blocking(_collect_markdown)
             current_ids = set()
             for md_file in to_index:
                 rel = md_file.relative_to(root)
@@ -498,13 +502,13 @@ async def do_matrix_sync_async(
                 if md_file.stem in SYSTEM_STEMS:
                     continue
                 current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
-                await asyncio.to_thread(_matrix_index_md_file, matrix_indexer, wiki, md_file)
-            registry = await asyncio.to_thread(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
+                await run_blocking(_matrix_index_md_file, matrix_indexer, wiki, md_file)
+            registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
             for doc_id, _md_path in registry:
                 if doc_id not in current_ids:
                     matrix_indexer.remove_document(wiki, doc_id)
         else:
-            added, changed, removed = await asyncio.to_thread(_get_changed_files, wiki)
+            added, changed, removed = await run_blocking(_get_changed_files, wiki)
             if added:
                 status.messages.append(f"Neue Seiten: {', '.join(added)}")
             if changed:
@@ -518,10 +522,10 @@ async def do_matrix_sync_async(
                 if root.exists():
                     target_file = root / rel_name
                     if target_file.is_file():
-                        await asyncio.to_thread(_matrix_index_md_file, matrix_indexer, wiki, target_file)
+                        await run_blocking(_matrix_index_md_file, matrix_indexer, wiki, target_file)
 
             if removed and root.exists():
-                registry = await asyncio.to_thread(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
+                registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
                 for doc_id, md_path in registry:
                     if md_path in removed or Path(md_path).name in removed:
                         matrix_indexer.remove_document(wiki, doc_id)
@@ -532,14 +536,14 @@ async def do_matrix_sync_async(
         status.messages.append("Matrix-Index aktualisiert")
 
         try:
-            await asyncio.to_thread(regenerate_index, wiki)
+            await run_blocking(regenerate_index, wiki)
             status.index = True
             status.messages.append("index.md neu aufgebaut")
         except Exception as e:
             status.messages.append(f"index.md Fehler: {e}")
 
         try:
-            updated_tags_count = await asyncio.to_thread(sync_tags_for_wiki, wiki)
+            updated_tags_count = await run_blocking(sync_tags_for_wiki, wiki)
             if updated_tags_count > 0:
                 status.messages.append(f"Tags für {updated_tags_count} Seite(n) automatisch generiert und indiziert")
             else:
@@ -550,10 +554,11 @@ async def do_matrix_sync_async(
         if status.matrix and status.index:
             from services.cache import invalidate_wiki_cache
             invalidate_wiki_cache(wiki)
+            invalidate_wiki_stats(wiki)
 
         try:
             log_msg = f"matrix: {'ok' if status.matrix else 'err'} | index: {'ok' if status.index else 'err'}"
-            await asyncio.to_thread(
+            await run_blocking(
                 append_okf_log,
                 "sync",
                 "Webserver-Sync (Matrix)",
@@ -563,10 +568,10 @@ async def do_matrix_sync_async(
         except Exception as exc:
             log.warning("Could not append sync audit entry for %s: %s", wiki, exc)
 
-        await asyncio.to_thread(set_last_sync, datetime.now(UTC), wiki)
+        await run_blocking(set_last_sync, datetime.now(UTC), wiki)
 
-        fps, mtimes = await asyncio.to_thread(_compute_file_fingerprints, wiki)
-        await asyncio.to_thread(_save_sync_cache, {
+        fps, mtimes = await run_blocking(_compute_file_fingerprints, wiki)
+        await run_blocking(_save_sync_cache, {
             "version": 1,
             "fingerprints": fps,
             "mtimes": mtimes,
@@ -575,8 +580,8 @@ async def do_matrix_sync_async(
 
         status.duration_ms = int((_time.monotonic() - _start) * 1000)
         status.last_success = datetime.now(UTC).isoformat()
-        status.pages_count = await asyncio.to_thread(_get_pages_count, wiki)
-        await asyncio.to_thread(status.save)
+        status.pages_count = await run_blocking(_get_pages_count, wiki)
+        await run_blocking(status.save)
 
         return {
             "matrix": status.matrix,
@@ -593,7 +598,7 @@ async def do_sync_async(wiki: str = "main", force: bool = False) -> dict:
     Delegiert die eigentliche Arbeit an :func:`do_matrix_sync_async`, das das
     per-Wiki-``asyncio.Lock`` intern verwaltet (kein Doppel-Lock → kein Deadlock).
     """
-    status = SyncStatus.load(wiki)
+    status = await run_blocking(SyncStatus.load, wiki)
     status.wiki = wiki
     status.messages = []
     status.last_attempt = datetime.now(UTC).isoformat()
@@ -605,8 +610,8 @@ async def do_sync_async(wiki: str = "main", force: bool = False) -> dict:
         status.skipped = True
         status.messages.append("Sync not needed (no changes)")
         status.duration_ms = 0
-        status.pages_count = await asyncio.to_thread(_get_pages_count, wiki)
-        await asyncio.to_thread(status.save)
+        status.pages_count = await run_blocking(_get_pages_count, wiki)
+        await run_blocking(status.save)
         return {
             "matrix": status.matrix,
             "index": status.index,
@@ -793,6 +798,7 @@ def request_sync_background(wiki: str = "main", force: bool = False) -> None:
     from services.cache import invalidate_wiki_cache
 
     invalidate_wiki_cache(wiki)
+    invalidate_wiki_stats(wiki)
     try:
         running_loop = asyncio.get_running_loop()
     except RuntimeError:

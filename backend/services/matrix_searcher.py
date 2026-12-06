@@ -11,11 +11,13 @@ Verbindungen ist über ein asyncio.Semaphore begrenzt.
 import asyncio
 import logging
 import re
+import threading
 import time
 from pathlib import Path
 
 
 from core.config import BASE_PATH, MATRIX_DATA_ROOT, MATRIX_MAX_CONCURRENT_READS, MATRIX_SHARDS
+from services.async_utils import run_blocking
 
 log = logging.getLogger("llmwiking.matrix.searcher")
 
@@ -28,6 +30,19 @@ except ImportError:  # pragma: no cover
 _PER_SHARD_LIMIT = 10
 _QUERY_TIMEOUT = 10.0
 _SHARD_PATH_CACHE: dict[Path, tuple[int, list[Path]]] = {}
+_GLOBAL_QUERY_SEMAPHORES: dict[asyncio.AbstractEventLoop, asyncio.Semaphore] = {}
+_GLOBAL_QUERY_SEMAPHORES_LOCK = threading.Lock()
+
+
+def _global_query_semaphore() -> asyncio.Semaphore:
+    """Share one SQLite fan-out budget across all searches in this process."""
+    loop = asyncio.get_running_loop()
+    with _GLOBAL_QUERY_SEMAPHORES_LOCK:
+        semaphore = _GLOBAL_QUERY_SEMAPHORES.get(loop)
+        if semaphore is None:
+            semaphore = asyncio.Semaphore(max(1, MATRIX_MAX_CONCURRENT_READS))
+            _GLOBAL_QUERY_SEMAPHORES[loop] = semaphore
+        return semaphore
 
 _QUERY_SQL = """
 SELECT
@@ -58,7 +73,8 @@ class MatrixSearcher:
     ) -> None:
         self.data_root = Path(data_root or MATRIX_DATA_ROOT)
         self.shards = MATRIX_SHARDS
-        self.max_concurrent = max_concurrent or MATRIX_MAX_CONCURRENT_READS
+        configured_limit = max_concurrent or MATRIX_MAX_CONCURRENT_READS
+        self.max_concurrent = max(1, min(configured_limit, MATRIX_MAX_CONCURRENT_READS))
         self._sem = asyncio.Semaphore(self.max_concurrent)
 
     async def search(
@@ -84,40 +100,44 @@ class MatrixSearcher:
             tag_filters = [normalize_tag(t) for t in (tags or []) if t]
         except ImportError, Exception:
             tag_filters = [t.lower() for t in (tags or []) if t]
-        wikis = self._resolve_wikis(wiki_ids)
+        # Wiki metadata and shard discovery involve filesystem walks; keep
+        # them off the event loop just like the SQLite queries themselves.
+        wikis = await run_blocking(self._resolve_wikis, wiki_ids)
         query_text = query.strip()
 
-        shard_paths = self._shard_paths()
-        # Keep concrete Task objects so cancellation can be completed before
-        # the request loop shuts down.  Leaving aiosqlite work behind here can
-        # otherwise make its worker thread try to notify an already closed
-        # event loop.
-        tasks = [
-            asyncio.create_task(self._query_shard(path, query_text, tag_filters, wikis, limit))
-            for path in shard_paths
-        ]
+        shard_paths = await run_blocking(self._shard_paths)
         shards_queried = 0
+        shards_failed = 0
         results: list[dict] = []
 
-        chunk_size = max(self.max_concurrent // 2, 8)
-        try:
-            for i in range(0, len(tasks), chunk_size):
-                chunk = tasks[i : i + chunk_size]
-                batch = await asyncio.gather(*chunk, return_exceptions=True)
-                for outcome in batch:
-                    if isinstance(outcome, Exception):
-                        log.warning("MatrixSearcher: Shard-Fehler übersprungen: %s", outcome)
-                        continue
-                    if not outcome:
-                        continue
-                    shards_queried += 1
-                    results.extend(outcome)
-        finally:
-            pending = [task for task in tasks if not task.done()]
-            for task in pending:
-                task.cancel()
-            if pending:
-                await asyncio.gather(*pending, return_exceptions=True)
+        chunk_size = max(self.max_concurrent, 8)
+        for i in range(0, len(shard_paths), chunk_size):
+            chunk = shard_paths[i : i + chunk_size]
+            # Keep task creation bounded per request. Creating tasks for every
+            # shard up front multiplies memory and scheduling overhead by the
+            # number of concurrent agents, even though only a small number of
+            # SQLite queries may run at once.
+            tasks = [
+                asyncio.create_task(self._query_shard(path, query_text, tag_filters, wikis, limit))
+                for path in chunk
+            ]
+            try:
+                batch = await asyncio.gather(*tasks, return_exceptions=True)
+            except BaseException:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+                raise
+
+            for outcome in batch:
+                if isinstance(outcome, Exception):
+                    shards_failed += 1
+                    log.warning("MatrixSearcher: Shard-Fehler übersprungen: %s", outcome)
+                    continue
+                if outcome is None:
+                    continue
+                shards_queried += 1
+                results.extend(outcome)
 
         results.sort(key=lambda r: r.get("score", 0), reverse=True)
         results = results[:limit]
@@ -128,6 +148,8 @@ class MatrixSearcher:
             "total": len(results),
             "search_time_ms": elapsed_ms,
             "shards_queried": shards_queried,
+            "shards_available": len(shard_paths),
+            "shards_failed": shards_failed,
         }
 
     def _shard_paths(self) -> list[Path]:
@@ -159,7 +181,7 @@ class MatrixSearcher:
         wikis: list[str],
         limit: int = _PER_SHARD_LIMIT,
     ) -> list[dict] | None:
-        async with self._sem:
+        async with self._sem, _global_query_semaphore():
             # FTS5 Sonderzeichen & reservierte Operatoren (AND/OR/NOT/NEAR) sicher quoten
             words = re.findall(r"\w+", query)
             if not words:

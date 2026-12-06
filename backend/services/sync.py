@@ -176,6 +176,14 @@ def _compute_blake2b_fingerprint(file_path: Path) -> str | None:
         return None
 
 
+def _file_stat_signature(stat_result) -> str:
+    """Use one stable signature format for delta-sync cache and fast checks."""
+    return (
+        f"{stat_result.st_dev}:{stat_result.st_ino}:{stat_result.st_mtime_ns}:"
+        f"{stat_result.st_ctime_ns}:{stat_result.st_size}"
+    )
+
+
 def _compute_file_fingerprints(
     wiki: str = "main",
     previous_fingerprints: dict[str, str] | None = None,
@@ -202,10 +210,7 @@ def _compute_file_fingerprints(
                 continue
             try:
                 stat = f.stat()
-                signature = (
-                    f"{stat.st_dev}:{stat.st_ino}:{stat.st_mtime_ns}:"
-                    f"{stat.st_ctime_ns}:{stat.st_size}"
-                )
+                signature = _file_stat_signature(stat)
                 mtimes[rel] = signature
             except OSError:
                 continue
@@ -279,7 +284,7 @@ def is_sync_needed(wiki: str = "main") -> bool:
             rel = str(rel_path).replace("\\", "/")
             try:
                 stat = f.stat()
-                current_mtimes[rel] = f"{stat.st_mtime_ns}:{stat.st_size}"
+                current_mtimes[rel] = _file_stat_signature(stat)
             except OSError:
                 pass
     except OSError:

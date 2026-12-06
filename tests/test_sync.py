@@ -20,6 +20,31 @@ class TestIsSyncNeeded:
         set_last_sync(datetime.now() + timedelta(seconds=10), "main")
         assert is_sync_needed("main") is False
 
+    def test_clean_delta_cache_skips_page_content_hashing(self, tmp_project, monkeypatch):
+        from services import sync
+
+        wiki_root = tmp_project / "wikis" / "main"
+        for number in range(120):
+            (wiki_root / f"page-{number:03}.md").write_text(
+                f"# Page {number}\n\n" + ("content " * 100), encoding="utf-8"
+            )
+        fingerprints, signatures = sync._compute_file_fingerprints("main")
+        sync._save_sync_cache(
+            {"fingerprints": fingerprints, "mtimes": signatures}, "main"
+        )
+        calls = 0
+        original = sync._compute_blake2b_fingerprint
+
+        def count_hashes(path):
+            nonlocal calls
+            calls += 1
+            return original(path)
+
+        monkeypatch.setattr(sync, "_compute_blake2b_fingerprint", count_hashes)
+
+        assert sync.is_sync_needed("main") is False
+        assert calls == 0
+
     def test_sync_needed_after_file_change(self, tmp_project):
         from services.sync import set_last_sync
         from datetime import datetime

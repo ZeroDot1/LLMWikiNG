@@ -29,6 +29,18 @@ class TestLocalSearch:
         assert len(result["results"]) > 0
         assert result["results"][0]["slug"] == "python"
 
+    def test_search_cache_invalidates_when_page_changes(self, wiki_with_pages):
+        from services.search import local_search
+
+        page = wiki_with_pages / "wikis" / "main" / "python.md"
+        assert local_search("interpreted", "main")["results"]
+        page.write_text(
+            "---\ntype: Concept\ntitle: Python Programmiersprache\ntags: [programmierung]\n---\n# Python Programmiersprache\n\nFreshness sentinel.\n",
+            encoding="utf-8",
+        )
+
+        assert local_search("freshness sentinel", "main")["results"]
+
     def test_finds_page_by_title(self, wiki_with_pages):
         from services.search import local_search
         result = local_search("Rust Programmiersprache", "main")

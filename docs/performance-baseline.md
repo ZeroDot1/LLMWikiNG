@@ -53,3 +53,7 @@ A local synthetic enqueue benchmark attempted 5,000 distinct 20 KB documents wit
 ### Tag backfill store reads: 2026-12-06
 
 With a 78,901-byte `tags.json` containing 5,000 tags, 2,000 calls to `auto_generate_tags_for_content` took 883.5 ms when each call reloaded and parsed the store. A wiki backfill now passes one in-memory set of existing tags through the full scan; the same 2,000 operations took 14.9 ms (98.3% lower wall time). This isolates tag generation and does not include Markdown disk writes or index rebuilding.
+
+### Local file-search fallback cache: 2026-12-06
+
+A synthetic wiki with 1,500 Markdown files (333,060 bytes total) was searched using the same local fallback implementation before and after the cache change. The old implementation had medians of 154.98 ms for a selective query returning one page and 158.42 ms for a common query returning 20 pages. The new implementation returned the same result counts; repeated warm searches measured 7.61 ms and 8.94 ms respectively (about 95.1% and 94.4% lower wall time). The cache is invalidated by file modification time and size and capped at a conservative, approximate 16 MiB accounting budget. This is a local synthetic warm-cache comparison, not a live-server, cold-storage, or petabyte-scale benchmark.

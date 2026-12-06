@@ -7,6 +7,8 @@ Portiert aus llmWiki.py.
 """
 
 import asyncio
+from collections import OrderedDict
+import threading
 
 from services.async_utils import run_blocking
 import re
@@ -20,6 +22,45 @@ from core.config import (
 from services.wiki import is_text_file
 
 TAG_SYNTAX_RE = re.compile(r'(?:^|\s)(?:tag:([\w-]+)|#([\w-]+))')
+_PAGE_CACHE_MAX_BYTES = 16 * 1024 * 1024
+_PAGE_CACHE: OrderedDict[str, tuple[int, int, int, str, str, str, list[str]]] = OrderedDict()
+_PAGE_CACHE_BYTES = 0
+_PAGE_CACHE_LOCK = threading.Lock()
+
+
+def _search_document(path) -> tuple[str, str, str, list[str]]:
+    """Return parsed page data from a small, invalidation-safe LRU cache."""
+    global _PAGE_CACHE_BYTES
+    from services.tags import extract_tags
+
+    stat = path.stat()
+    key = str(path)
+    with _PAGE_CACHE_LOCK:
+        cached = _PAGE_CACHE.get(key)
+        if cached and cached[0] == stat.st_mtime_ns and cached[1] == stat.st_size:
+            _PAGE_CACHE.move_to_end(key)
+            return cached[3], cached[4], cached[5], cached[6]
+
+    content = path.read_text(encoding="utf-8", errors="replace")
+    clean = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
+    title_match = re.search(r"^#\s+(.+)$", clean, re.MULTILINE)
+    title = title_match.group(1) if title_match else path.stem.replace("-", " ").title()
+    tags = extract_tags(content)
+    # Account conservatively for Python string/list overhead without retaining
+    # the original body. Very large pages are parsed normally but never cached.
+    weight = len(content.encode("utf-8", errors="replace")) * 3 + 1024
+    if weight <= _PAGE_CACHE_MAX_BYTES:
+        item = (stat.st_mtime_ns, stat.st_size, weight, clean, clean.lower(), title, tags)
+        with _PAGE_CACHE_LOCK:
+            previous = _PAGE_CACHE.pop(key, None)
+            if previous:
+                _PAGE_CACHE_BYTES -= previous[2]
+            while _PAGE_CACHE and _PAGE_CACHE_BYTES + weight > _PAGE_CACHE_MAX_BYTES:
+                _, evicted = _PAGE_CACHE.popitem(last=False)
+                _PAGE_CACHE_BYTES -= evicted[2]
+            _PAGE_CACHE[key] = item
+            _PAGE_CACHE_BYTES += weight
+    return clean, clean.lower(), title, tags
 
 
 def parse_search_tags(query: str) -> tuple[str, list[str]]:
@@ -40,12 +81,13 @@ def parse_search_tags(query: str) -> tuple[str, list[str]]:
 def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
 
     """Fallback Volltextsuche. Unterstützt 'all' für Cross-Wiki-Suche und Tag-Suche."""
-    from services.tags import extract_tags, normalize_tag
+    from services.tags import normalize_tag
 
     results: list[dict] = []
     cleaned_query, search_tags = parse_search_tags(query)
     query_lower = cleaned_query.lower()
     norm_search_tags = [normalize_tag(t) for t in search_tags if t]
+    normalized_query_tag = normalize_tag(query_lower) if query_lower else ""
 
     def snippet_of(content: str, q: str) -> str:
         if not q:
@@ -79,39 +121,29 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
                 if f.suffix != ".md" or f.stem in ("index", "log", "ingestlater"):
                     continue
                 try:
-                    content = f.read_text(encoding="utf-8", errors="replace")
-                    clean_content = re.sub(
-                        r"^---.*?---\s*", "", content, flags=re.DOTALL
-                    )
-                    clean_content_lower = clean_content.lower()
-                    title_match = re.search(
-                        r"^#\s+(.+)$", clean_content, re.MULTILINE
-                    )
-                    title = (
-                        title_match.group(1)
-                        if title_match
-                        else f.stem.replace("-", " ").title()
-                    )
-
-                    page_tags = extract_tags(content)
-                    norm_page_tags = [normalize_tag(t) for t in page_tags]
-
+                    clean_content, clean_content_lower, title, page_tags = _search_document(f)
                     score = 0
 
-                    # Tag-Match Prüfung
                     if norm_search_tags:
+                        norm_page_tags = {normalize_tag(t) for t in page_tags}
                         if not all(tag in norm_page_tags for tag in norm_search_tags):
                             continue
                         if not query_lower:
                             score = 20
-                    elif query_lower in norm_page_tags or normalize_tag(query_lower) in norm_page_tags:
-                        score += 15
 
                     if query_lower:
                         if query_lower in title.lower():
                             score += 10
-                        if query_lower in clean_content_lower:
-                            score += clean_content_lower.count(query_lower)
+                        occurrence_count = clean_content_lower.count(query_lower)
+                        score += occurrence_count
+
+                        # YAML parsing and hashtag extraction are materially more
+                        # expensive than text matching. Only inspect tags when an
+                        # exact query/tag match can affect this result or when a
+                        # candidate is returned (for its response metadata).
+                        normalized_page_tags = {normalize_tag(tag) for tag in page_tags}
+                        if query_lower in normalized_page_tags or normalized_query_tag in normalized_page_tags:
+                            score += 15
 
                     if score > 0:
                         results.append(

@@ -25,6 +25,17 @@ CHUNK_THRESHOLD = 6000
 CHUNK_MIN = 2000
 
 
+def _resolve_ingest_path(filepath: str | Path) -> Path:
+    """Resolve an ingest source and keep it within the project directory."""
+    path = Path(filepath).resolve()
+    project_root = PROJECT_ROOT.resolve()
+    if not path.is_relative_to(project_root):
+        raise ValueError("Ingest-Pfad außerhalb des Projekt-Verzeichnisses verboten")
+    if not path.is_file():
+        raise FileNotFoundError(f"Ingest-Datei nicht gefunden: {path}")
+    return path
+
+
 def chunk_content(
     text: str,
     title: str,
@@ -224,7 +235,7 @@ async def run_ingest_async(
 ) -> subprocess.CompletedProcess[str]:
     """Führt `wiki.sh ingest` asynchron aus, ohne den Event-Loop zu blockieren.
 
-    Der blockierende ``subprocess.run``-Aufruf wird via ``asyncio.to_thread``
+    Blockierende Dateisystem- und Prozessaufrufe laufen via ``run_blocking``
     in einen Worker-Thread ausgelagert, sodass die asyncio-Event-Loop während
     des (potenziell langsamen) Ingest-Prozesses frei bleibt und weitere
     Requests bedienen kann.
@@ -238,12 +249,7 @@ async def run_ingest_async(
     Returns:
         Das ``subprocess.CompletedProcess``-Ergebnis.
     """
-    path = Path(filepath).resolve()
-    base_proj = PROJECT_ROOT.resolve()
-    if not str(path).startswith(str(base_proj)):
-        raise ValueError("Ingest-Pfad außerhalb des Projekt-Verzeichnisses verboten")
-    if not path.is_file():
-        raise FileNotFoundError(f"Ingest-Datei nicht gefunden: {path}")
+    path = await run_blocking(_resolve_ingest_path, filepath)
 
     cmd = ["./wiki.sh", "ingest", str(path)]
     if title:

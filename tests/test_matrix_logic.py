@@ -18,6 +18,27 @@ async def test_matrix_connection_configuration_applies_all_pragmas(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_reindex_updates_one_docs_row_and_replaces_fts_content(tmp_path):
+    import sqlite3
+    from services.matrix_indexer import MatrixIndexer
+
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "same-page", "Old title", "oldtoken")
+        await indexer.join()
+        await indexer.index_document_async("main", "same-page", "New title", "newtoken")
+        await indexer.join()
+    finally:
+        await indexer.stop()
+
+    with sqlite3.connect(indexer._get_shard_path("main", "same-page")) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM docs WHERE doc_id = ?", ("same-page",)).fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM fts WHERE fts MATCH 'oldtoken'").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM fts WHERE fts MATCH 'newtoken'").fetchone()[0] == 1
+
+
+@pytest.mark.asyncio
 async def test_filters_are_applied_before_shard_limit(tmp_path):
     from services.matrix_indexer import MatrixIndexer
     from services.matrix_searcher import MatrixSearcher

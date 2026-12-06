@@ -322,25 +322,21 @@ class MatrixIndexer:
             await self._configure_connection(conn)
             await conn.executescript(_SCHEMA_SQL)
 
-            # Altbestand in docs suchen; bei erneuter Indexierung den FTS-Row
-            # samt Inhalt löschen (UPSERT-Semantik).
-            old_rowid = None
-            async with conn.execute(
-                "SELECT rowid FROM docs WHERE doc_id = ?", (doc_id,)
-            ) as cur:
-                row = await cur.fetchone()
-                old_rowid = row[0] if row else None
-
-            if old_rowid is not None:
-                await conn.execute("DELETE FROM fts WHERE rowid = ?", (old_rowid,))
-
+            # Remove any prior FTS row, then update the docs row in place.
+            # This avoids a separate SELECT and delete/insert round trips.
             await conn.execute(
-                "DELETE FROM docs WHERE doc_id = ?", (doc_id,)
+                "DELETE FROM fts WHERE rowid IN (SELECT rowid FROM docs WHERE doc_id = ?)",
+                (doc_id,),
             )
-            await conn.execute(
+            async with conn.execute(
                 "INSERT INTO docs "
                 "(doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(doc_id) DO UPDATE SET "
+                "wiki_id=excluded.wiki_id, title=excluded.title, tags=excluded.tags, "
+                "md_path=excluded.md_path, doc_type=excluded.doc_type, "
+                "content_length=excluded.content_length, updated_at=excluded.updated_at "
+                "RETURNING rowid",
                 (
                     doc_id,
                     wiki_id,
@@ -351,9 +347,6 @@ class MatrixIndexer:
                     len(content.encode("utf-8")),
                     updated_at,
                 ),
-            )
-            async with conn.execute(
-                "SELECT rowid FROM docs WHERE doc_id = ?", (doc_id,)
             ) as cur:
                 row = await cur.fetchone()
                 new_rowid = row[0] if row else None

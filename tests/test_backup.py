@@ -12,6 +12,27 @@ import pytest
 class TestBackupRestore:
     """Tests für create_backup_xz und restore_backup_xz."""
 
+    def test_backup_uses_fast_xz_and_publishes_complete_archive(self, wiki_with_pages, monkeypatch):
+        import services.backup as backup
+
+        output = wiki_with_pages / "fast_backup.tar.xz"
+        original_open = backup.tarfile.open
+        observed = {}
+
+        def checked_open(path, mode, **kwargs):
+            observed["path"] = Path(path)
+            observed["preset"] = kwargs.get("preset")
+            return original_open(path, mode, **kwargs)
+
+        monkeypatch.setattr(backup.tarfile, "open", checked_open)
+        backup.create_backup_xz(output)
+
+        assert observed["path"] != output
+        assert observed["path"].name.endswith(".tmp")
+        assert observed["preset"] == 1
+        assert output.is_file()
+        assert not observed["path"].exists()
+
     def test_create_backup(self, wiki_with_pages):
         from services.backup import create_backup_xz
         output = wiki_with_pages / "test_backup.tar.xz"

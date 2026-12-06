@@ -1,6 +1,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import os
 import shutil
 import tarfile
 from datetime import UTC, datetime
@@ -26,21 +27,28 @@ def create_backup_xz(output_path: Path | None = None) -> Path:
 
     if output_path is None:
         b_dir = get_backup_dir()
-        filename = f"llmwiki_backup_{datetime.now().strftime('%Y%m%d_%H%M%S')}.tar.xz"
+        filename = f"llmwiki_backup_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}.tar.xz"
         output_path = b_dir / filename
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = output_path.with_name(f".{output_path.name}.tmp")
+    try:
+        # Preset 1 is substantially faster than tarfile's default preset 6,
+        # especially for SQLite shards which have little additional compressibility.
+        with tarfile.open(temp_path, "w:xz", preset=1) as tar:
+            for d in dirs_to_backup:
+                dir_path = PROJECT_ROOT / d
+                if dir_path.exists():
+                    tar.add(dir_path, arcname=d)
 
-    with tarfile.open(output_path, "w:xz") as tar:
-        for d in dirs_to_backup:
-            dir_path = PROJECT_ROOT / d
-            if dir_path.exists():
-                tar.add(dir_path, arcname=d)
-
-        for f in files_to_backup:
-            file_path = PROJECT_ROOT / f
-            if file_path.exists():
-                tar.add(file_path, arcname=f)
+            for f in files_to_backup:
+                file_path = PROJECT_ROOT / f
+                if file_path.exists():
+                    tar.add(file_path, arcname=f)
+        os.replace(temp_path, output_path)
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
 
     return output_path
 

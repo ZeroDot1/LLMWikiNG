@@ -1347,7 +1347,7 @@ async def search(request: Request):
             sync_hint = True
 
         raw_mentions_count = 0
-        if include_raw and RAW_DIR.exists():
+        if include_raw and await run_blocking(RAW_DIR.exists):
             def _count_raw_mentions() -> int:
                 scanned_bytes = 0
                 count = 0
@@ -1465,8 +1465,8 @@ async def about(request: Request):
     matrix_ver = f"Matrix {APP_VERSION}"
     try:
         from core.config import MATRIX_DATA_ROOT
-        if MATRIX_DATA_ROOT.exists():
-            shards = list(MATRIX_DATA_ROOT.glob("*_shard_*.db"))
+        if await run_blocking(MATRIX_DATA_ROOT.exists):
+            shards = await run_blocking(lambda: list(MATRIX_DATA_ROOT.glob("*_shard_*.db")))
             matrix_ver = f"Matrix {APP_VERSION} · {len(shards)} Shards"
     except Exception:
         pass
@@ -1992,8 +1992,8 @@ async def settings_post(request: Request):
     form = await request.form()
     action = form.get("action", "")
 
-    app_version_text = _read_version()
-    update_available_flag = (PROJECT_ROOT / "update.sh").exists()
+    app_version_text = await run_blocking(_read_version)
+    update_available_flag = await run_blocking((PROJECT_ROOT / "update.sh").exists)
     update_log_output = None
     config_success_msg = None
     config_error_msg = None
@@ -2010,16 +2010,16 @@ async def settings_post(request: Request):
             env["GITHUB_TOKEN"] = github_token
 
         log_file = DATA_DIR / "update.log"
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        await run_blocking(DATA_DIR.mkdir, parents=True, exist_ok=True)
         # Vorheriges Log als Historie erhalten (update.log wird nie geloescht).
         from core.config import rotate_update_log
-        rotate_update_log(log_file, DATA_DIR)
-        if not update_script.exists():
+        await run_blocking(rotate_update_log, log_file, DATA_DIR)
+        if not await run_blocking(update_script.exists):
             update_log_output = "FEHLER: update.sh nicht gefunden."
-            log_file.write_text(update_log_output + "\n", encoding="utf-8")
+            await run_blocking(log_file.write_text, update_log_output + "\n", encoding="utf-8")
         else:
             try:
-                log_file.write_text("", encoding="utf-8")
+                await run_blocking(log_file.write_text, "", encoding="utf-8")
 
                 # ACHTUNG: async-Route -> blockierenden Subprozess via to_thread
                 # auslagern, sonst friert die Event-Loop (Hänger) ein.
@@ -2049,13 +2049,13 @@ async def settings_post(request: Request):
                         "pip install -r requirements.txt"
                     )
 
-                log_file.write_text(update_log_output, encoding="utf-8")
+                await run_blocking(log_file.write_text, update_log_output, encoding="utf-8")
             except subprocess.TimeoutExpired:
                 update_log_output = "FEHLER: Update-Skript hat 300 Sekunden ueberschritten."
-                log_file.write_text(update_log_output + "\n", encoding="utf-8")
+                await run_blocking(log_file.write_text, update_log_output + "\n", encoding="utf-8")
             except Exception as e:
                 update_log_output = f"FEHLER: {e}"
-                log_file.write_text(update_log_output + "\n", encoding="utf-8")
+                await run_blocking(log_file.write_text, update_log_output + "\n", encoding="utf-8")
     elif action == "restart_server":
         # Startet den Server neu, indem der Hauptprozess beendet wird.
         # Im Docker-Container (restart: always) oder via Systemd wird der Prozess sofort neu gestartet.
@@ -2066,7 +2066,7 @@ async def settings_post(request: Request):
         audit_enabled = form.get("audit_enabled") == "1"
         enabled_cats = [c.strip() for c in form.getlist("audit_categories") if c.strip()]
         disabled = [c for c in ALL_CATEGORIES if c not in enabled_cats]
-        save_app_config({"audit_enabled": audit_enabled, "audit_disabled_categories": disabled})
+        await run_blocking(save_app_config, {"audit_enabled": audit_enabled, "audit_disabled_categories": disabled})
         
         user = get_current_user(request) or {}
         await log_action_async(action="settings_change", details=f"Audit-Konfiguration gespeichert: enabled={audit_enabled}, disabled={disabled}", username=user.get("username"), user_id=user.get("id"), request=request)
@@ -2078,7 +2078,7 @@ async def settings_post(request: Request):
         user = get_current_user(request) or {}
         user_id = user.get("id")
         if not user_id:
-            admins = [u for u in list_users() if u.get("role") == "admin"]
+            admins = [u for u in await run_blocking(list_users) if u.get("role") == "admin"]
             user_id = admins[0]["id"] if admins else "admin"
         
         # Per-User MCP-Key mit vollem Tool-Zugriff erstellen
@@ -2087,13 +2087,13 @@ async def settings_post(request: Request):
             all_tool_names.extend(group.get("tools", []))
         all_tool_names = sorted(set(all_tool_names))
         
-        mcp_key_obj, raw_mcp_key = create_mcp_key(
+        mcp_key_obj, raw_mcp_key = await run_blocking(create_mcp_key,
             user_id=user_id,
             name="MCP-Agent-Key-Auto",
             allowed_tools=[],  # Leer = alle Tools erlaubt
         )
         
-        key_obj, raw_api_key = create_key(
+        key_obj, raw_api_key = await run_blocking(create_key,
             user_id=user_id,
             name="MCP-Agent-API-Key",
             require_password=False,
@@ -2101,7 +2101,7 @@ async def settings_post(request: Request):
         )
         
         # MCP-Server aktivieren (Legacy-Key bleibt gesetzt für Rückwärtskompatibilität)
-        save_app_config({
+        await run_blocking(save_app_config, {
             "enable_mcp_server": True,
         })
         
@@ -2119,7 +2119,7 @@ async def settings_post(request: Request):
         from core.config import save_app_config
         enable_mcp_server = form.get("enable_mcp_server") == "1"
         llmwiking_mcp_key = (form.get("llmwiking_mcp_key") or "").strip()
-        save_app_config({
+        await run_blocking(save_app_config, {
             "enable_mcp_server": enable_mcp_server,
             "llmwiking_mcp_key": llmwiking_mcp_key,
         })
@@ -2136,7 +2136,7 @@ async def settings_post(request: Request):
     elif action == "save_registration":
         from core.config import save_app_config
         registration_enabled = form.get("registration_enabled") == "1"
-        save_app_config({"registration_enabled": registration_enabled})
+        await run_blocking(save_app_config, {"registration_enabled": registration_enabled})
         user = get_current_user(request) or {}
         await log_action_async(
             action="settings_change",
@@ -2577,15 +2577,15 @@ async def settings_restore(
     current_role = current_user.get("role", "admin") if current_user else "admin"
 
     temp_archive = PROJECT_ROOT / "data" / "temp_restore.tar.xz"
-    temp_archive.parent.mkdir(parents=True, exist_ok=True)
+    await run_blocking(temp_archive.parent.mkdir, parents=True, exist_ok=True)
     
-    with open(temp_archive, "wb") as f:
-        f.write(await backup_file.read())
+    archive_content = await backup_file.read()
+    await run_blocking(temp_archive.write_bytes, archive_content)
         
     try:
-        restore_backup_xz(temp_archive)
+        await run_blocking(restore_backup_xz, temp_archive)
         if current_username and current_hash and current_uid:
-            users = list_users()
+            users = await run_blocking(list_users)
             user_exists = False
             for u in users:
                 if u.get("username") == current_username:
@@ -2594,10 +2594,10 @@ async def settings_restore(
                     break
             if not user_exists:
                 users.append({"id": current_uid, "username": current_username, "password_hash": current_hash, "role": current_role, "active": True})
-            save_users(users)
+            await run_blocking(save_users, users)
             
-        if temp_archive.exists():
-            temp_archive.unlink()
+        if await run_blocking(temp_archive.exists):
+            await run_blocking(temp_archive.unlink)
             
         await log_action_async(action="backup_restore", details="Backup aus Upload-Datei wiederhergestellt", username=current_username, user_id=current_uid, request=request)
         from services.sync import request_sync_background
@@ -2605,8 +2605,8 @@ async def settings_restore(
             
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode('Backup erfolgreich wiederhergestellt!')}")
     except Exception as e:
-        if temp_archive.exists():
-            temp_archive.unlink()
+        if await run_blocking(temp_archive.exists):
+            await run_blocking(temp_archive.unlink)
         return redirect(f"{BASE_PATH}/settings?tab=backup&config_error_msg={urlencode(f'Restore fehlgeschlagen: {e}')}")
 
 @router.post("/settings/backup/create")
@@ -2618,7 +2618,7 @@ async def settings_backup_create(
     from services.backup import create_backup_xz
     from services.audit import log_action
     
-    b_path = create_backup_xz()
+    b_path = await run_blocking(create_backup_xz)
     await log_action_async(action="backup_create", details=f"Server-Backup erstellt: {b_path.name}", username=admin.get("username"), user_id=admin.get("id"), request=request)
     return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Server-Backup {b_path.name} erfolgreich erstellt!')}")
 

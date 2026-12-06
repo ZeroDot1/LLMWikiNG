@@ -328,7 +328,7 @@ async def matrix_stats(
     indexed_doc_count = 0
     try:
         reg_path = searcher.data_root / "registry.db"
-        if reg_path.exists():
+        if await run_blocking(reg_path.exists):
             def _count_indexed_docs() -> int:
                 with closing(sqlite3.connect(str(reg_path), timeout=5)) as conn:
                     cur = conn.execute("SELECT COUNT(*) FROM doc_registry")
@@ -339,7 +339,7 @@ async def matrix_stats(
 
     indexer_stats["indexed"] = indexed_doc_count
 
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
     matrix_cfg = cfg.get("matrix", {})
     matrix_cfg["enable_matrix"] = cfg.get("enable_matrix", True)
 
@@ -390,7 +390,7 @@ async def matrix_health(
     return {
         "status": "ok" if healthy else "degraded",
         "healthy": healthy,
-        "registry_exists": indexer is not None and indexer._registry_path.exists(),
+        "registry_exists": indexer is not None and await run_blocking(indexer._registry_path.exists),
         "registry_rows": registry_rows,
         "shard_readable": shard_readable,
     }
@@ -425,7 +425,7 @@ async def matrix_prune(
     if indexer is None:
         raise HTTPException(status_code=503, detail="Matrix-Index nicht aktiv")
     registry_path = indexer._registry_path
-    if not registry_path.exists():
+    if not await run_blocking(registry_path.exists):
         return {"removed": 0, "reason": "registry fehlt"}
     removed = 0
     try:

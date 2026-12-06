@@ -89,7 +89,7 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
         f"- **Create**: Wiki '{name}' created via API\n",
         encoding="utf-8",
     )
-    save_wiki_meta(slug, name, description)
+    await run_blocking(save_wiki_meta, slug, name, description)
     return {"ok": True, "slug": slug}
 
 
@@ -663,7 +663,7 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
     errors = []
     backend = os.environ.get("LLM_BACKEND", "ollama")
     from core.config import load_app_config
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
     env = os.environ.copy()
     env["LLM_BACKEND"] = backend
     env["OLLAMA_HOST"] = cfg.get("ollama_host", "http://localhost:11434")
@@ -1133,7 +1133,7 @@ async def api_direct_ingest(
     
     backend = os.environ.get("LLM_BACKEND", "ollama")
     from core.config import load_app_config
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
     env = os.environ.copy()
     env["LLM_BACKEND"] = backend
     env["OLLAMA_HOST"] = cfg.get("ollama_host", "http://localhost:11434")

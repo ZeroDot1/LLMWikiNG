@@ -621,6 +621,10 @@ async def do_sync_async(wiki: str = "main", force: bool = False) -> dict:
             "_status": status,
         }
 
+    shared_indexer = get_runtime_matrix_indexer()
+    if shared_indexer is not None:
+        return await do_matrix_sync_async(wiki, force=force, matrix_indexer=shared_indexer)
+
     from services.matrix_indexer import MatrixIndexer
     indexer = MatrixIndexer()
     await indexer.start()
@@ -729,6 +733,23 @@ def register_background_sync_runtime(
     with _runtime_guard:
         _runtime_loop = loop
         _runtime_matrix_indexer = matrix_indexer
+
+
+def get_runtime_matrix_indexer():
+    """Return the shared indexer only to callers on its owning event loop."""
+    try:
+        current_loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+    with _runtime_guard:
+        if (
+            _runtime_loop is current_loop
+            and _runtime_loop.is_running()
+            and _runtime_matrix_indexer is not None
+            and getattr(_runtime_matrix_indexer, "_running", False)
+        ):
+            return _runtime_matrix_indexer
+    return None
 
 
 def _get_sync_state_lock() -> asyncio.Lock:

@@ -38,3 +38,25 @@ async def test_matrix_query_semaphore_bounds_concurrent_work():
     await asyncio.gather(*(query() for _ in range(80)))
     assert peak <= 32
     assert peak > 1
+
+
+@pytest.mark.asyncio
+async def test_sync_reuses_server_matrix_indexer(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    import core.config as config
+    import services.sync as sync
+    from services.wiki import run_sync_async
+
+    indexer = SimpleNamespace(_running=True)
+    sync.register_background_sync_runtime(asyncio.get_running_loop(), indexer)
+    monkeypatch.setattr(config, "load_app_config", lambda: {"enable_matrix": True})
+    do_sync = AsyncMock(return_value={"matrix": True, "index": True})
+    monkeypatch.setattr(sync, "do_matrix_sync_async", do_sync)
+    try:
+        result = await run_sync_async("main", force=True)
+        assert result["matrix"] and result["index"]
+        do_sync.assert_awaited_once_with("main", force=True, matrix_indexer=indexer)
+    finally:
+        sync.register_background_sync_runtime(None, None)

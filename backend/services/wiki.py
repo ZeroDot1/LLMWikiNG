@@ -268,10 +268,13 @@ async def run_sync_async(wiki: str, force: bool = False) -> dict:
     Prüft ob enable_matrix aktiv ist und nutzt dann bevorzugt `do_matrix_sync_async`.
     """
     from core.config import load_app_config
-    from services.sync import do_matrix_sync_async, do_sync_async
+    from services.sync import do_matrix_sync_async, do_sync_async, get_runtime_matrix_indexer
 
     cfg = load_app_config()
     if cfg.get("enable_matrix", True):
+        shared_indexer = get_runtime_matrix_indexer()
+        if shared_indexer is not None:
+            return await do_matrix_sync_async(wiki, force=force, matrix_indexer=shared_indexer)
         try:
             from services.matrix_indexer import MatrixIndexer
             indexer = MatrixIndexer()

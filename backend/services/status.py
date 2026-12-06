@@ -12,7 +12,7 @@ from services.analytics import get_magma_graph_stats, get_mcp_usage_stats, get_w
 from services.lint import run_lint
 from services.quality import usage_summary
 from services.sync import is_sync_needed
-from services.wiki import get_all_wiki_pages, get_wiki_stats
+from services.wiki import get_wiki_stats
 
 _TTL_SECONDS = 30
 _snapshots: dict[str, tuple[float, dict]] = {}
@@ -43,13 +43,13 @@ def get_wiki_health_snapshot(wiki: str) -> dict:
                 _health_snapshots.move_to_end(wiki)
                 return dict(cached[1])
         try:
-            lint = run_lint(wiki)
+            lint = run_lint(wiki, include_summary=True)
             sync_needed = is_sync_needed(wiki)
             okf_format_issue_count = sum(
                 len(item.get("errors", [])) for item in lint.get("okf_format_issues", [])
             )
             result = {
-                "page_count": len(get_all_wiki_pages(wiki)),
+                "page_count": int(lint.get("concept_count", 0)),
                 "sync_needed": sync_needed,
                 "okf_issues": len(lint.get("missing_type", [])) + okf_format_issue_count,
                 "changed_sources": len(lint.get("changed_sources", [])),

@@ -872,7 +872,8 @@ class TestSystemApi:
         )
         status._health_snapshots.clear()
         lint_calls = []
-        monkeypatch.setattr(status, "run_lint", lambda wiki: lint_calls.append(wiki) or {
+        monkeypatch.setattr(status, "run_lint", lambda wiki, **kwargs: lint_calls.append(wiki) or {
+            "concept_count": 1,
             "issue_count": 0,
             "okf_format_issues": [],
             "missing_type": [],

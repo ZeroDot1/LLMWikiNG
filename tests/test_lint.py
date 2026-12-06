@@ -18,6 +18,14 @@ class TestRunLint:
                          "link_suggestions_truncated", "okf_format_issues", "issue_count"}
         assert set(result.keys()) == expected_keys
 
+    def test_summary_mode_reports_concept_count_without_changing_default_schema(self, wiki_with_pages):
+        from services.lint import run_lint
+        from services.wiki import get_all_wiki_pages
+
+        assert "concept_count" not in run_lint("main")
+        summary = run_lint("main", include_summary=True)
+        assert summary["concept_count"] == len(get_all_wiki_pages("main"))
+
     def test_finds_missing_pages(self, wiki_with_pages):
         """index.md verlinkt 'nonexistent' – sollte als fehlend erkannt werden."""
         from services.lint import run_lint

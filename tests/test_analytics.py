@@ -262,7 +262,7 @@ def test_health_snapshot_caches_lint_summary_and_can_be_invalidated(monkeypatch)
 
     status._health_snapshots.clear()
     calls = []
-    monkeypatch.setattr(status, "run_lint", lambda wiki: calls.append(wiki) or {
+    monkeypatch.setattr(status, "run_lint", lambda wiki, **kwargs: calls.append(wiki) or {
         "concept_count": 14,
         "okf_format_issues": [{"errors": ["bad field"]}],
         "missing_type": [{}],
@@ -272,7 +272,6 @@ def test_health_snapshot_caches_lint_summary_and_can_be_invalidated(monkeypatch)
         "issue_count": 3,
     })
     monkeypatch.setattr(status, "is_sync_needed", lambda wiki: False)
-    monkeypatch.setattr(status, "get_all_wiki_pages", lambda wiki: [{} for _ in range(14)])
 
     first = status.get_wiki_health_snapshot("main")
     second = status.get_wiki_health_snapshot("main")

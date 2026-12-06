@@ -136,7 +136,7 @@ def _find_link_suggestions(
     return suggestions, truncated
 
 
-def run_lint(wiki: str = "main") -> dict:
+def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     orphans: list[dict] = []
     missing_pages: list[dict] = []
     stale_pages: list[dict] = []
@@ -149,6 +149,7 @@ def run_lint(wiki: str = "main") -> dict:
     short_pages: list[dict] = []
     link_suggestions: list[dict] = []
     issue_count = 0
+    concept_count = 0
 
     root = wiki_path(wiki)
     empty_result = {
@@ -167,6 +168,8 @@ def run_lint(wiki: str = "main") -> dict:
         "issue_count": issue_count,
     }
     if not root.exists():
+        if include_summary:
+            empty_result["concept_count"] = 0
         return empty_result
 
     # Keep only catalog metadata and findings in memory. The former lint path
@@ -179,7 +182,7 @@ def run_lint(wiki: str = "main") -> dict:
     from services.quality import stale_sources
 
     def inspect_page(page: dict, content: str) -> None:
-        nonlocal issue_count
+        nonlocal issue_count, concept_count
         slug = page["slug"]
         all_slugs.add(slug)
         if slug in SYSTEM_PAGES:
@@ -225,6 +228,10 @@ def run_lint(wiki: str = "main") -> dict:
 
         validation_errors = validate_concept(content)
         missing_type_error = "missing required frontmatter field: type"
+        if missing_type_error not in validation_errors and not any(
+            error.startswith("invalid YAML frontmatter:") for error in validation_errors
+        ):
+            concept_count += 1
         if missing_type_error in validation_errors:
             missing_type.append(page)
             issue_count += 1
@@ -307,7 +314,7 @@ def run_lint(wiki: str = "main") -> dict:
         orphans, pages, root=root
     )
 
-    return {
+    result = {
         "orphans": orphans,
         "missing": missing_pages,
         "stale": stale_pages,
@@ -322,3 +329,6 @@ def run_lint(wiki: str = "main") -> dict:
         "link_suggestions_truncated": link_suggestions_truncated,
         "issue_count": issue_count,
     }
+    if include_summary:
+        result["concept_count"] = concept_count
+    return result

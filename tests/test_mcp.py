@@ -361,7 +361,7 @@ class TestMcpToolsOkfWriteConcept:
             agent_name="TestAgent",
         )
         assert "erfolgreich erstellt" in result
-        assert "OKF v0.3 conformant: Yes" in result
+        assert "OKF v0.3 concept validation: passed" in result
 
         # Datei existiert
         page_file = mcp_wiki / "wikis" / "main" / "neues-konzept.md"
@@ -434,11 +434,29 @@ class TestMcpToolsOkfWriteConcept:
                 "custom_extension": {"owner": "team:research", "revision": 4},
             },
         )
-        assert "OKF v0.3 conformant: Yes" in result
+        assert "OKF v0.3 concept validation: passed" in result
         post = frontmatter.loads((mcp_wiki / "wikis" / "main" / "extended-okf.md").read_text(encoding="utf-8"))
         assert post["resource"] == "https://example.com/dataset/42"
         assert post["author"] == "team:research"
         assert post["custom_extension"] == {"owner": "team:research", "revision": 4}
+
+    def test_writer_preserves_unknown_okf_v03_status(self, mcp_wiki: Path):
+        import frontmatter
+        from api.routes.mcp import okf_write_concept
+
+        result = okf_write_concept(
+            slug="unknown-status",
+            title="Unknown status",
+            content="Keep forward-compatible lifecycle values.",
+            wiki="main",
+            status="experimental",
+        )
+
+        assert "OKF v0.3 concept validation: passed" in result
+        page = frontmatter.loads(
+            (mcp_wiki / "wikis" / "main" / "unknown-status.md").read_text(encoding="utf-8")
+        )
+        assert page["status"] == "experimental"
 
     def test_writes_to_nonexistent_wiki(self, mcp_wiki: Path):
         """Sollte Fehler fuer Wiki das nicht registriert ist.

@@ -696,8 +696,10 @@ Willkommen im Wiki **{name}**.
                     f"Use force=True to overwrite."
                 )
 
-        if status not in {"draft", "stable", "deprecated"}:
-            return "ERROR: status must be draft, stable, or deprecated."
+        if not isinstance(status, str):
+            return "ERROR: status must be a string."
+        if not status:
+            status = "stable"
         if concept_type == "Attested Computation" and not runtime:
             return "ERROR: Attested Computation requires runtime."
 
@@ -799,7 +801,7 @@ Willkommen im Wiki **{name}**.
             f"OKF-Concept '{title}' erfolgreich {status}.\n"
             f"Pfad: wikis/{wiki_slug}/{raw_slug}.md\n"
             f"Typ: {concept_type}\n"
-            f"OKF v{OKF_VERSION} conformant: Yes"
+            f"OKF v{OKF_VERSION} concept validation: passed"
         )
 
     @mcp_server.tool()

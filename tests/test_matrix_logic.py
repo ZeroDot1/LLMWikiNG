@@ -67,6 +67,29 @@ def test_search_shard_discovery_is_wiki_scoped_and_refreshes(tmp_path, monkeypat
     assert searcher._shard_paths(["target"]) == [target_zero, target_one]
 
 
+def test_indexer_stats_can_skip_duplicate_shard_scan(tmp_path, monkeypatch):
+    from pathlib import Path
+    from services.matrix_indexer import MatrixIndexer
+
+    data_root = tmp_path / "matrix"
+    data_root.mkdir()
+    (data_root / "wiki_shard_000.db").touch()
+    indexer = MatrixIndexer(data_root=data_root)
+
+    original_glob = Path.glob
+
+    def reject_shard_glob(self, pattern):
+        if pattern == "*_shard_*.db":
+            raise AssertionError("duplicate shard scan should be skipped")
+        return original_glob(self, pattern)
+
+    monkeypatch.setattr(Path, "glob", reject_shard_glob)
+    stats = indexer.get_stats(include_shards=False)
+
+    assert stats["shard_count"] == 0
+    assert stats["queue_size"] == 0
+
+
 @pytest.mark.asyncio
 async def test_registry_keeps_same_document_id_in_different_wikis(tmp_path):
     import sqlite3

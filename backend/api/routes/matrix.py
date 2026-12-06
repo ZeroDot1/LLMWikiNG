@@ -320,9 +320,17 @@ async def matrix_stats(
     user: dict = Depends(get_api_user),
 ) -> dict:
     indexer = getattr(request.app.state, "matrix_indexer", None)
-    indexer_stats = await run_blocking(indexer.get_stats) if indexer is not None else {}
+    # The searcher stats below already scan every shard. Skip the duplicate
+    # filesystem walk here while retaining queue and registry statistics.
+    indexer_stats = (
+        await run_blocking(indexer.get_stats, include_shards=False)
+        if indexer is not None else {}
+    )
     searcher = MatrixSearcher()
     searcher_stats = await run_blocking(searcher.get_stats)
+    if indexer is not None:
+        indexer_stats["shard_count"] = searcher_stats["shard_count"]
+        indexer_stats["total_size_bytes"] = searcher_stats["total_size_bytes"]
 
     # Zähle alle indizierten Dokumente aus der Registry
     indexed_doc_count = 0

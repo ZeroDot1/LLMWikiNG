@@ -191,18 +191,19 @@ class MatrixIndexer:
         await self._write_queue.put({"_action": "delete", "wiki_id": wiki_id, "doc_id": doc_id})
         return True
 
-    def get_stats(self) -> dict:
+    def get_stats(self, *, include_shards: bool = True) -> dict:
         """Liefert Kennzahlen des Indexes (Shard-Anzahl, Größen, Queue)."""
         shard_count = 0
         total_size = 0
         registry_size = 0
         try:
-            for f in self.data_root.glob("*_shard_*.db"):
-                shard_count += 1
-                try:
-                    total_size += f.stat().st_size
-                except OSError:
-                    pass
+            if include_shards:
+                for f in self.data_root.glob("*_shard_*.db"):
+                    shard_count += 1
+                    try:
+                        total_size += f.stat().st_size
+                    except OSError:
+                        pass
             try:
                 registry_size = self._registry_path.stat().st_size
             except OSError:

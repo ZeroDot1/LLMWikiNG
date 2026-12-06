@@ -182,7 +182,16 @@ def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
     if not data:
         raise HTTPException(status_code=404, detail="Seite nicht gefunden")
     record_usage(wiki, slug, "api")
-    return {"wiki": wiki, "slug": slug, "content": data["content"], "frontmatter": data.get("frontmatter", {})}
+    import frontmatter
+    from services.okf import assess_concept
+    parsed = frontmatter.loads(data["content"])
+    return {
+        "wiki": wiki,
+        "slug": slug,
+        "content": data["content"],
+        "frontmatter": dict(parsed.metadata),
+        "okf_assessment": assess_concept(data["content"]),
+    }
 
 
 @router.post("/wikis/{wiki}/pages")

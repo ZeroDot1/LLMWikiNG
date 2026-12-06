@@ -316,6 +316,8 @@ class TestMcpToolsOkfReadConcept:
         assert "OKF-Concept" in result
         assert "Metadaten" in result
         assert "Inhalt" in result
+        assert "OKF v0.3 Assessment" in result
+        assert "Trust tier:" in result
 
     def test_shows_frontmatter_metadata(self, mcp_wiki: Path):
         """Sollte YAML-Frontmatter Metadaten anzeigen."""

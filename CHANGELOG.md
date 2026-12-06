@@ -8,6 +8,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Cached OKF page similarity tokens with bounded memory and filesystem-signature invalidation; a 1,500-page local fixture measured 14.854 ms warm median versus 445.260 ms before, with higher bounded resident memory.
+- Calculated OKF v0.3 trust, lifecycle, freshness, and supersession signals consistently in WebUI, REST page reads, and MCP concept reads.
 - Kept the application on Python **3.15+** and taught updates from Python 3.14 containers to bootstrap a Python 3.15 runtime before replacing application files.
 - Bounded Matrix indexing buffers and applied async backpressure to sync, watcher, MCP, and API producers; moved tag-autocomplete index scans off the event loop.
 - Improved OKF v0.3 compatibility across concept discovery, metadata parsing, lifecycle preservation, bundle indexes, and scalar/list field handling. The full semantic compatibility audit remains in progress.
@@ -21,6 +23,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Modernized Python codebase for Python 3.15 (PEP 649/749 native deferred annotations, PEP 758 parentless `except A, B:`, `datetime.UTC`, `pathlib.Path.walk()`, `contextlib.closing` for `sqlite3`, `tarfile.extractall(..., filter="data")`, `asyncio.get_running_loop()`).
 
 ### Added
+- Added a human-readable OKF v0.3 knowledge-signals panel and machine-readable assessment fields in REST and MCP reads.
 - Aggregated `/wiki/all/` (and `/wiki/all/<slug>`) in Web UI with vanilla JS live filtering, MAGMA multi-graph statistics, and Matrix live health card (`templates/all_wikis.html`, `backend/api/routes/pages.py`).
 - Added light/dark syntax highlighting CSS for Pygments (`.codehilite`) and vanilla fallback (`.hl-*`), plus copy buttons and YAML/Dockerfile/Markdown support (`frontend/src/css/input.css`, `static/js/highlighter.js`).
 - Added MAGMA query-guided subgraph traversal bar & legend on `/graph` (`templates/graph.html`, `static/js/graph.js`, `static/js/graph-engine.js`), latent entity links in `backend/services/graph.py`, `GET /api/v1/wikis/{wiki}/graph/magma`, and optional `query` parameter on MCP `okf_graph`.

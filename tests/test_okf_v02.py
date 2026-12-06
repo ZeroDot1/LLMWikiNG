@@ -1,4 +1,6 @@
-from services.okf import validate_concept, validate_index, validate_log
+from datetime import datetime, UTC
+
+from services.okf import assess_concept, validate_concept, validate_index, validate_log
 
 
 def test_okf_v02_accepts_provenance_trust_and_extensions():
@@ -146,6 +148,37 @@ tags: []
 Knowledge
 """
     assert validate_concept(document) == []
+
+
+def test_okf_v03_trust_uses_only_verifications_current_with_generated_content():
+    document = """---
+type: Reference
+generated: {by: agent/editor, at: '2026-12-05T00:00:00Z'}
+verified:
+  - {by: 'human:old-reviewer', at: '2026-12-04T00:00:00Z'}
+  - {by: 'process:nightly', at: '2026-12-05T00:00:00Z'}
+status: deprecated
+superseded_by: /new-reference.md
+stale_after: '2026-12-06T00:00:00Z'
+---
+Knowledge
+"""
+    result = assess_concept(document, now=datetime(2026, 12, 6, tzinfo=UTC))
+    assert result["trust_tier"] == "machine-confirmed"
+    assert result["current_verifications"] == 1
+    assert result["current"] is False
+    assert result["status"] == "deprecated"
+    assert result["superseded_by"] == "/new-reference.md"
+    assert result["stale"] is True
+
+
+def test_okf_v03_malformed_freshness_is_not_reported_fresh_and_unknown_status_survives():
+    document = "---\ntype: Reference\nstatus: review-needed\nstale_after: someday\n---\nKnowledge"
+    result = assess_concept(document, now=datetime(2026, 12, 6, tzinfo=UTC))
+    assert result["status"] == "review-needed"
+    assert result["current"] is False
+    assert result["stale"] is True
+    assert result["malformed_stale_after"] is True
 
 
 def test_okf_v03_preserves_bundle_index_metadata_and_unknown_version():

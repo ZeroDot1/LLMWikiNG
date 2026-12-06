@@ -601,6 +601,18 @@ Willkommen im Wiki **{name}**.
         lines.append(metadata)
         lines.append("```")
         lines.append("")
+        from services.okf import assess_concept
+        assessment = assess_concept(content)
+        lines.append("## OKF v0.3 Assessment\n")
+        lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
+        lines.append(f"- Lifecycle status: `{assessment['status']}`")
+        lines.append(f"- Current: `{str(assessment['current']).lower()}`")
+        lines.append(f"- Stale: `{str(assessment['stale']).lower()}`")
+        if assessment.get("superseded_by"):
+            lines.append(f"- Superseded by: `{assessment['superseded_by']}`")
+        if assessment.get("malformed_stale_after"):
+            lines.append("- Warning: `stale_after` is malformed; content is not considered fresh.")
+        lines.append("")
         lines.append("## Inhalt (Markdown)\n")
         lines.append(post.content.strip())
         links = extract_links_from_content(content)

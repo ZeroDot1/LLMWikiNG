@@ -150,7 +150,13 @@
     "delete_confirm": "Do you really want to permanently delete this wiki page?",
     "link_copied": "✅ Link copied!",
     "link_copy_error": "❌ Error",
-    "link_share_default": "🔗 Share Link"
+    "link_share_default": "🔗 Share Link",
+    "okf_assessment": "Knowledge signals (OKF v0.3)",
+    "okf_trust": "Trust",
+    "okf_status": "Status",
+    "okf_stale": "Review needed",
+    "okf_superseded": "Replaced by",
+    "okf_malformed_freshness": "Invalid freshness date; review this concept."
   },
   "search": {
     "page_title": "Full Text Search",

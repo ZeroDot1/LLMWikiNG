@@ -332,6 +332,9 @@ class TestPageManagement:
         data = resp.json()
         assert "content" in data
         assert "Lese mich" in data["content"]
+        assert data["frontmatter"]["type"] == "Concept"
+        assert data["okf_assessment"]["trust_tier"] == "unverified"
+        assert data["okf_assessment"]["status"] == "stable"
 
         usage = client.get(
             f"/LLMWikiNG/api/v1/wikis/{slug}/usage",

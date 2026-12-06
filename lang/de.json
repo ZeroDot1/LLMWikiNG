@@ -150,7 +150,13 @@
     "delete_confirm": "Möchtest du diese Wiki-Seite wirklich unwiderruflich löschen?",
     "link_copied": "✅ Link kopiert!",
     "link_copy_error": "❌ Fehler",
-    "link_share_default": "🔗 Link teilen"
+    "link_share_default": "🔗 Link teilen",
+    "okf_assessment": "Wissenssignale (OKF v0.3)",
+    "okf_trust": "Vertrauen",
+    "okf_status": "Status",
+    "okf_stale": "Überprüfung fällig",
+    "okf_superseded": "Ersetzt durch",
+    "okf_malformed_freshness": "Ungültiges Aktualitätsdatum; bitte Inhalt prüfen."
   },
   "search": {
     "page_title": "Volltextsuche",

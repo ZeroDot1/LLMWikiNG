@@ -25,6 +25,23 @@
 <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm"><strong>{{ _('page.error_prefix') }}</strong> {{ error_msg }}</div>
 {% endif %}
 
+{% if okf_assessment %}
+<section class="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-xs" aria-label="{{ _('page.okf_assessment') }}">
+    <span class="font-semibold text-text">{{ _('page.okf_assessment') }}</span>
+    <span class="rounded-full bg-primary-subtle px-2.5 py-1 text-primary">{{ _('page.okf_trust') }}: {{ okf_assessment.trust_tier }}</span>
+    <span class="rounded-full bg-bg-sunken px-2.5 py-1 text-text">{{ _('page.okf_status') }}: {{ okf_assessment.status }}</span>
+    {% if okf_assessment.stale %}
+    <span class="rounded-full bg-warning-subtle px-2.5 py-1 text-warning">{{ _('page.okf_stale') }}</span>
+    {% endif %}
+    {% if okf_assessment.superseded_by %}
+    <span class="text-text-muted">{{ _('page.okf_superseded') }}: <code>{{ okf_assessment.superseded_by }}</code></span>
+    {% endif %}
+    {% if okf_assessment.malformed_stale_after %}
+    <span class="text-error">{{ _('page.okf_malformed_freshness') }}</span>
+    {% endif %}
+</section>
+{% endif %}
+
 {% if wikilinks_missing %}
 <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm">
     <strong>{{ _('page.orphaned_links_title') }}</strong>

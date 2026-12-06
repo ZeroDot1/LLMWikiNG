@@ -524,6 +524,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     is_log = page_name == "log"
 
     raw_content = data["content"]
+    from services.okf import assess_concept
+    okf_assessment = await run_blocking(assess_concept, raw_content)
     if is_log:
         first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
         if first_h2:
@@ -617,6 +619,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         error_msg=request.query_params.get("error_msg"),
         trail_info=trail_info,
         page_tags=page_tags,
+        okf_assessment=okf_assessment,
     )
 
 

@@ -4,7 +4,7 @@ The implementation deliberately validates only the structural contract from
 the specification. Producer-defined frontmatter extensions are preserved.
 """
 
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timezone, UTC
 from functools import lru_cache
 import re
 from typing import Any
@@ -62,6 +62,67 @@ def _parse_timestamp(value: Any) -> datetime | None:
 
 def _is_iso8601(value: Any) -> bool:
     return _parse_timestamp(value) is not None
+
+
+def assess_concept(text: str, *, now: datetime | None = None) -> dict[str, Any]:
+    """Calculate OKF v0.3 trust and lifecycle signals without rejecting data.
+
+    Unknown producer fields and lifecycle values remain untouched. Malformed
+    timestamps are explicitly reported and never interpreted as fresh.
+    """
+    try:
+        post = frontmatter.loads(text)
+    except Exception:
+        return {"trust_tier": "unverified", "current": False, "stale": None,
+                "status": None, "current_status": False, "superseded_by": None,
+                "malformed_stale_after": False}
+    metadata = post.metadata if isinstance(post.metadata, dict) else {}
+    generated = metadata.get("generated")
+    generated_at = _parse_timestamp(generated.get("at")) if isinstance(generated, dict) else None
+    verifications = metadata.get("verified")
+    if isinstance(verifications, dict):
+        verifications = [verifications]
+    if not isinstance(verifications, list):
+        verifications = []
+
+    current_verifiers: list[str] = []
+    for event in verifications:
+        if not isinstance(event, dict):
+            continue
+        event_at = _parse_timestamp(event.get("at"))
+        actor = event.get("by")
+        if event_at is None or not isinstance(actor, str):
+            continue
+        if generated_at is None or event_at >= generated_at:
+            current_verifiers.append(actor)
+    if any(actor.startswith("human:") for actor in current_verifiers):
+        trust_tier = "human-reviewed"
+    elif current_verifiers:
+        trust_tier = "machine-confirmed"
+    else:
+        trust_tier = "unverified"
+
+    status_value = metadata.get("status")
+    status = status_value if isinstance(status_value, str) else ("stable" if status_value is None else str(status_value))
+    current = status == "stable"
+    stale_value = metadata.get("stale_after")
+    stale_at = _parse_timestamp(stale_value)
+    malformed_stale = stale_value not in (None, "") and stale_at is None
+    reference_time = now or datetime.now(UTC)
+    if reference_time.tzinfo is None or reference_time.utcoffset() is None:
+        reference_time = reference_time.replace(tzinfo=UTC)
+    stale = True if malformed_stale else (reference_time >= stale_at if stale_at else False)
+    superseded_by = metadata.get("superseded_by")
+    return {
+        "trust_tier": trust_tier,
+        "current": current,
+        "stale": stale,
+        "status": status,
+        "current_status": current,
+        "superseded_by": superseded_by,
+        "malformed_stale_after": malformed_stale,
+        "current_verifications": len(current_verifiers),
+    }
 
 
 def validate_concept(text: str) -> list[str]:

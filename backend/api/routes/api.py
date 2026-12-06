@@ -116,7 +116,7 @@ def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
 async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(require_api_admin)):
     """Bearbeitet die Metadaten eines bestehenden Wikis (Name, Beschreibung, Slug)."""
     d = WIKIS_ROOT / wiki
-    if not d.exists():
+    if not await run_blocking(d.exists):
         raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
     try:
         body = await request.json()
@@ -135,11 +135,11 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
             pass
         else:
             new_d = WIKIS_ROOT / new_slug
-            if new_d.exists():
+            if await run_blocking(new_d.exists):
                 raise HTTPException(status_code=409, detail="Ein Wiki mit diesem Slug existiert bereits")
-            d.rename(new_d)
+            await run_blocking(d.rename, new_d)
             wikis_file = DATA_DIR / "wikis.json"
-            if wikis_file.exists():
+            if await run_blocking(wikis_file.exists):
                 try:
                     wikis_data = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
                     wikis_data = [w for w in wikis_data if w.get("slug") != wiki]
@@ -149,12 +149,12 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
                         "description": description,
                         "created_at": datetime.now(UTC).isoformat(),
                     })
-                    _atomic_write(wikis_file, json.dumps(wikis_data, indent=2, ensure_ascii=False))
+                    await run_blocking(_atomic_write, wikis_file, json.dumps(wikis_data, indent=2, ensure_ascii=False))
                 except Exception:
                     pass
             meta = new_d / "wiki.json"
             try:
-                _atomic_write(
+                await run_blocking(_atomic_write,
                     meta,
                     json.dumps({"name": name, "description": description}, indent=2, ensure_ascii=False),
                 )
@@ -162,7 +162,7 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
                 pass
             return {"ok": True, "slug": new_slug}
 
-    save_wiki_meta(wiki, name, description)
+    await run_blocking(save_wiki_meta, wiki, name, description)
     return {"ok": True, "slug": wiki}
 
 
@@ -202,18 +202,19 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
         filepath = safe_page_path(wiki, slug)
     except UnsafePathError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    if not filepath.exists() and not allow_duplicate:
+    filepath_exists = await run_blocking(filepath.exists)
+    if not filepath_exists and not allow_duplicate:
         similar = find_similar_pages(wiki, slug, content, exclude_slug=slug)
         if similar:
             raise HTTPException(
                 status_code=409,
                 detail={"message": "Potential duplicate page detected", "matches": similar, "resolution": "Use allow_duplicate=true to create it anyway."},
             )
-    if filepath.exists():
+    if filepath_exists:
         try:
             from services.history import save_version
-            old_content = filepath.read_text(encoding="utf-8", errors="replace")
-            save_version(wiki, slug, old_content)
+            old_content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+            await run_blocking(save_version, wiki, slug, old_content)
         except Exception:
             pass
     await run_blocking(filepath.write_text, ensure_okf_frontmatter(content, title=slug, tags=tags), encoding="utf-8")
@@ -637,7 +638,7 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
         f = form.get("file")
         if f:
             files = [f]
-    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    await run_blocking(RAW_DIR.mkdir, parents=True, exist_ok=True)
     for upload in files:
         if hasattr(upload, "filename") and upload.filename:
             dest = RAW_DIR / Path(upload.filename).name
@@ -657,7 +658,7 @@ def api_pending(wiki: str, user: dict = Depends(get_api_user)):
 @router.post("/wikis/{wiki}/ingest/process")
 async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
-    pending = get_pending_files()
+    pending = await run_blocking(get_pending_files)
     processed = []
     errors = []
     backend = os.environ.get("LLM_BACKEND", "ollama")
@@ -670,15 +671,15 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
 
     for item in pending:
         filepath = RAW_DIR / item["name"]
-        if not filepath.exists():
+        if not await run_blocking(filepath.exists):
             continue
         try:
             result = await run_ingest_async(filepath, timeout=120, env=env)
             if result.returncode == 0:
                 processed.append(item["name"])
                 try:
-                    if filepath.exists() and filepath.is_file():
-                        filepath.unlink()
+                    if await run_blocking(filepath.exists) and await run_blocking(filepath.is_file):
+                        await run_blocking(filepath.unlink)
                 except Exception:
                     pass
             else:
@@ -994,9 +995,10 @@ async def api_update_check(admin: dict = Depends(require_api_admin)):
             try:
                 raw_url = "https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/VERSION"
                 req = urllib.request.Request(raw_url, headers={"User-Agent": "LLMWikiNG-UpdateCheck/2.15"})
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    if resp.status == 200:
-                        remote_version = resp.read().decode("utf-8").strip()
+                def _fetch_remote_version():
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        return resp.read().decode("utf-8").strip() if resp.status == 200 else None
+                remote_version = await run_blocking(_fetch_remote_version)
             except Exception:
                 remote_version = None
 
@@ -1029,7 +1031,7 @@ async def api_update_run(admin: dict = Depends(require_api_admin)):
     (ANSI-Farbcodes entfernt) zurückgegeben.
     """
     update_script = PROJECT_ROOT / "update.sh"
-    if not update_script.exists():
+    if not await run_blocking(update_script.exists):
         raise HTTPException(status_code=404, detail="update.sh nicht gefunden.")
 
     version_file = PROJECT_ROOT / "VERSION"
@@ -1108,7 +1110,7 @@ async def api_direct_ingest(
     """Direkter Ingest von Dateien, URLs oder reinem Text für ein spezifisches Wiki."""
     slug = slugify_wiki(wiki_name)
     root = wiki_path(slug)
-    if not root.exists():
+    if not await run_blocking(root.exists):
         raise HTTPException(status_code=404, detail=f"Wiki '{wiki_name}' nicht gefunden")
         
     try:
@@ -1127,7 +1129,7 @@ async def api_direct_ingest(
             files = [f]
 
     temp_dir = SCRATCH_DIR
-    temp_dir.mkdir(parents=True, exist_ok=True)
+    await run_blocking(temp_dir.mkdir, parents=True, exist_ok=True)
     
     backend = os.environ.get("LLM_BACKEND", "ollama")
     from core.config import load_app_config
@@ -1149,8 +1151,10 @@ async def api_direct_ingest(
         try:
             import urllib.request
             req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-            with urllib.request.urlopen(req, timeout=15) as response:
-                html = response.read().decode('utf-8', errors='replace')
+            def _download_page() -> str:
+                with urllib.request.urlopen(req, timeout=15) as response:
+                    return response.read().decode('utf-8', errors='replace')
+            html = await run_blocking(_download_page)
             try:
                 import html2text
                 h = html2text.HTML2Text()
@@ -1175,8 +1179,8 @@ async def api_direct_ingest(
                 new_slugs.append(ns)
             else:
                 errors.append(f"{url}: {result.stderr.strip()}")
-            if temp_filepath.exists():
-                temp_filepath.unlink()
+            if await run_blocking(temp_filepath.exists):
+                await run_blocking(temp_filepath.unlink)
         except Exception as e:
             errors.append(f"{url}: {str(e)}")
 
@@ -1198,8 +1202,8 @@ async def api_direct_ingest(
                 new_slugs.append(slugify_german(safe_title))
             else:
                 errors.append(f"{safe_title}: {result.stderr.strip()}")
-            if temp_filepath.exists():
-                temp_filepath.unlink()
+            if await run_blocking(temp_filepath.exists):
+                await run_blocking(temp_filepath.unlink)
         except Exception as e:
             errors.append(f"Text Ingest: {str(e)}")
 
@@ -1220,8 +1224,8 @@ async def api_direct_ingest(
                 except Exception as e:
                     errors.append(f"{upload.filename}: {str(e)}")
                 finally:
-                    if temp_filepath.exists():
-                        temp_filepath.unlink()
+                    if await run_blocking(temp_filepath.exists):
+                        await run_blocking(temp_filepath.unlink)
                         
     if processed:
         try:

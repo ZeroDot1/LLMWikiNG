@@ -228,21 +228,21 @@ async def settings_wikis_create(request: Request):
 
     slug = slugify_wiki(slug)
     root = wiki_path(slug, create=False)
-    if root.exists():
+    if await run_blocking(root.exists):
         return JSONResponse(status_code=409, content={"ok": False, "detail": f"Wiki '{slug}' existiert bereits"})
 
-    root.mkdir(parents=True, exist_ok=True)
-    (root / "index.md").write_text(
+    await run_blocking(root.mkdir, parents=True, exist_ok=True)
+    await run_blocking((root / "index.md").write_text,
         f"---\nokf_version: \"0.2\"\n---\n# {name}\n\n> Wiki-Index von **{name}**.\n",
         encoding="utf-8",
     )
-    (root / "log.md").write_text(
+    await run_blocking((root / "log.md").write_text,
         f"---\nokf_version: \"0.2\"\n---\n# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
         f"- **Create**: Wiki '{name}' angelegt\n",
         encoding="utf-8",
     )
 
-    save_wiki_meta(slug, name, description)
+    await run_blocking(save_wiki_meta, slug, name, description)
     await log_action_async(action="wiki_create", details=f"Wiki '{name}' ({slug}) erstellt",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(status_code=201, content={"ok": True, "slug": slug})
@@ -268,40 +268,40 @@ async def settings_wikis_update(slug: str, request: Request):
     new_slug = slugify_wiki(new_slug)
     old_root = wiki_path(slug)
 
-    if not old_root.exists():
+    if not await run_blocking(old_root.exists):
         return JSONResponse(status_code=404, content={"ok": False, "detail": f"Wiki '{slug}' nicht gefunden"})
 
     # Slug-Änderung → Verzeichnis umbenennen
     if new_slug != slug:
         new_root = wiki_path(new_slug)
-        if new_root.exists():
+        if await run_blocking(new_root.exists):
             return JSONResponse(status_code=409, content={"ok": False, "detail": f"Slug '{new_slug}' bereits vergeben"})
         import shutil
-        shutil.move(str(old_root), str(new_root))
+        await run_blocking(shutil.move, str(old_root), str(new_root))
         # Alten slug aus wikis.json entfernen + neuen eintragen
         from core.config import DATA_DIR, _atomic_write
         wikis_file = DATA_DIR / "wikis.json"
-        if wikis_file.exists():
-            wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
+        if await run_blocking(wikis_file.exists):
+            wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
             wikis = [w for w in wikis if w.get("slug") != slug]
             wikis.append({"slug": new_slug, "name": new_name, "description": description})
-            _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+            await run_blocking(_atomic_write, wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
         else:
-            save_wiki_meta(new_slug, new_name, description)
+            await run_blocking(save_wiki_meta, new_slug, new_name, description)
         await log_action_async(action="wiki_rename", details=f"Wiki '{slug}' → '{new_slug}' umbenannt",
                    username=user.get("username"), user_id=user.get("id"), request=request)
     else:
         # Nur Name/Description aktualisieren
         from core.config import DATA_DIR, _atomic_write
         wikis_file = DATA_DIR / "wikis.json"
-        if wikis_file.exists():
-            wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
+        if await run_blocking(wikis_file.exists):
+            wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
             for w in wikis:
                 if w.get("slug") == slug:
                     w["name"] = new_name
                     w["description"] = description
                     break
-            _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+            await run_blocking(_atomic_write, wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
         await log_action_async(action="wiki_update", details=f"Wiki '{slug}' aktualisiert",
                    username=user.get("username"), user_id=user.get("id"), request=request)
 
@@ -318,20 +318,20 @@ async def settings_wikis_delete(slug: str, request: Request):
         return JSONResponse(status_code=400, content={"ok": False, "detail": "Das Hauptwiki kann nicht gelöscht werden"})
 
     root = wiki_path(slug)
-    if not root.exists():
+    if not await run_blocking(root.exists):
         return JSONResponse(status_code=404, content={"ok": False, "detail": f"Wiki '{slug}' nicht gefunden"})
 
     name = slug
     from core.config import DATA_DIR
     wikis_file = DATA_DIR / "wikis.json"
-    if wikis_file.exists():
-        wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
+    if await run_blocking(wikis_file.exists):
+        wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
         for w in wikis:
             if w.get("slug") == slug:
                 name = w.get("name", slug)
                 break
 
-    delete_wiki(slug)
+    await run_blocking(delete_wiki, slug)
     await log_action_async(action="wiki_delete", details=f"Wiki '{name}' ({slug}) gelöscht",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(content={"ok": True})
@@ -352,17 +352,17 @@ async def wiki_new_create(request: Request):
         return redirect(f"{BASE_PATH}/wikis/new?error=Name+ist+erforderlich")
     safe = slugify_wiki(name)
     root = wiki_path(safe)
-    if not (root / "index.md").exists():
-        (root / "index.md").write_text(
+    if not await run_blocking((root / "index.md").exists):
+        await run_blocking((root / "index.md").write_text,
             f"---\nokf_version: \"0.2\"\n---\n# {name}\n\n> Wiki-Index von **{name}**.\n",
             encoding="utf-8",
         )
-        (root / "log.md").write_text(
+        await run_blocking((root / "log.md").write_text,
             f"---\nokf_version: \"0.2\"\n---\n# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
             f"- **Create**: Wiki '{name}' angelegt\n",
             encoding="utf-8",
         )
-    save_wiki_meta(safe, name, description)
+    await run_blocking(save_wiki_meta, safe, name, description)
     await log_action_async(action="wiki_create", details=f"Neues Wiki '{name}' (Slug: {safe}) angelegt", user_id=user["id"], username=user["username"], request=request)
     return redirect(f"{BASE_PATH}/wiki/{safe}/")
 
@@ -1236,7 +1236,9 @@ async def search(request: Request):
     query = request.query_params.get("q", "").strip()
     tag_filter = request.query_params.get("tag", "").strip()
     include_raw = request.query_params.get("raw") == "1"
-    include_magma = request.query_params.get("magma") == "1"
+    # Keep MAGMA's established search context enabled by default. Callers can
+    # opt out for latency-sensitive requests with ``?magma=0``.
+    include_magma = request.query_params.get("magma", "1") != "0"
     results = []
     error = None
     sync_hint = False
@@ -1318,8 +1320,16 @@ async def search(request: Request):
                 error = search_result["error"]
 
 
+        magma_fallback = None
         if not error:
             raw_hits = search_result.get("results", [])
+            if not raw_hits and include_magma:
+                try:
+                    from services.magma_retrieval import adaptive_graph_retrieve
+                    magma_fallback = await run_blocking(adaptive_graph_retrieve, query, wiki, 30, 2)
+                    raw_hits = magma_fallback.get("results", [])
+                except Exception:
+                    raw_hits = []
             for r in raw_hits:
                 # Tag-Filter anwenden (Kandidaten-Set aus Pre-Filter oder per Lookup)
                 if candidate_slugs is not None:
@@ -1388,7 +1398,7 @@ async def search(request: Request):
     if query and results and include_magma:
         try:
             from services.magma_retrieval import adaptive_graph_retrieve
-            magma_data = await run_blocking(
+            magma_data = magma_fallback or await run_blocking(
                 adaptive_graph_retrieve, query, wiki, 10, 2, results
             )
             magma_intent = magma_data.get("intent")

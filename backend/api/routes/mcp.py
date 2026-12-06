@@ -930,7 +930,7 @@ okf_version: "0.2"
         if error:
             return error
         from services.wiki import get_pending_files
-        pending = get_pending_files()
+        pending = await run_blocking(get_pending_files)
         if not pending:
             return "Keine ausstehenden Dateien zum Verarbeiten."
 
@@ -948,7 +948,7 @@ okf_version: "0.2"
 
         for item in pending:
             filepath = RAW_DIR / item["name"]
-            if not filepath.exists():
+            if not await run_blocking(filepath.exists):
                 continue
             try:
                 proc = await asyncio.create_subprocess_exec(
@@ -1006,7 +1006,7 @@ okf_version: "0.2"
         """
         slug = slugify_wiki(wiki)
         root = wiki_path(slug, create=False)
-        if not root.exists():
+        if not await run_blocking(root.exists):
             return f"Wiki '{wiki}' nicht gefunden."
 
         if not title:
@@ -1055,7 +1055,7 @@ okf_version: "0.2"
             return f"Fehler beim Ingest: {e}"
         finally:
             try:
-                temp_file.unlink(missing_ok=True)
+                await run_blocking(temp_file.unlink, missing_ok=True)
             except OSError:
                 pass
 
@@ -1068,7 +1068,7 @@ okf_version: "0.2"
         if not root.exists():
             return f"Wiki '{wiki}' nicht gefunden."
         source = Path(filepath).expanduser().resolve()
-        if not source.is_file():
+        if not await run_blocking(source.is_file):
             return f"Quelldatei nicht gefunden: {filepath}"
         if source.suffix.lower() not in {".md", ".markdown", ".txt", ".pdf", ".epub"}:
             return "Nicht unterstütztes Format. Erlaubt sind Markdown, TXT, PDF und EPUB."
@@ -1102,7 +1102,7 @@ okf_version: "0.2"
         except Exception as exc:
             return f"Fehler beim Datei-Ingest: {exc}"
         finally:
-            temp_path.unlink(missing_ok=True)
+            await run_blocking(temp_path.unlink, missing_ok=True)
 
     @mcp_server.tool()
     @_require_tool("okf_search")
@@ -2294,7 +2294,10 @@ okf_version: "0.2"
             Versionsinformationen und Update-Status.
         """
         version_file = PROJECT_ROOT / "VERSION"
-        local_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+        local_version = (
+            (await run_blocking(version_file.read_text, encoding="utf-8")).strip()
+            if await run_blocking(version_file.exists) else "unbekannt"
+        )
 
         local_commit = None
         remote_commit = None
@@ -2402,11 +2405,14 @@ okf_version: "0.2"
     async def okf_run_update() -> str:
         """Fuehrt das System-Update aus (via update.sh)."""
         update_script = PROJECT_ROOT / "update.sh"
-        if not update_script.exists():
+        if not await run_blocking(update_script.exists):
             return "update.sh nicht gefunden. Manuelles Update erforderlich."
 
         version_file = PROJECT_ROOT / "VERSION"
-        old_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+        old_version = (
+            (await run_blocking(version_file.read_text, encoding="utf-8")).strip()
+            if await run_blocking(version_file.exists) else "unbekannt"
+        )
         old_commit = ""
         try:
             rc_c, out_c, _ = await _run_subprocess(["git", "rev-parse", "--short", "HEAD"], timeout=10.0)
@@ -2420,18 +2426,21 @@ okf_version: "0.2"
         log_file = DATA_DIR / "update.log"
 
         try:
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            await run_blocking(DATA_DIR.mkdir, parents=True, exist_ok=True)
             # Vorheriges Log als Historie erhalten (update.log wird nie geloescht).
-            rotate_update_log(log_file, DATA_DIR)
-            log_file.write_text("", encoding="utf-8")
+            await run_blocking(rotate_update_log, log_file, DATA_DIR)
+            await run_blocking(log_file.write_text, "", encoding="utf-8")
 
             rc, stdout, stderr = await _run_subprocess([str(update_script)], timeout=300.0)
             raw_output = stdout + stderr
             clean_output = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", raw_output)
 
-            log_file.write_text(clean_output, encoding="utf-8")
+            await run_blocking(log_file.write_text, clean_output, encoding="utf-8")
 
-            new_version = version_file.read_text(encoding="utf-8").strip() if version_file.exists() else "unbekannt"
+            new_version = (
+                (await run_blocking(version_file.read_text, encoding="utf-8")).strip()
+                if await run_blocking(version_file.exists) else "unbekannt"
+            )
             new_commit = ""
             try:
                 rc_nc, out_nc, _ = await _run_subprocess(["git", "rev-parse", "--short", "HEAD"], timeout=10.0)
@@ -2458,10 +2467,10 @@ okf_version: "0.2"
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")
             return "\n".join(lines)
         except subprocess.TimeoutExpired:
-            log_file.write_text("FEHLER: Update-Skript hat 300 Sekunden ueberschritten.\n", encoding="utf-8")
+            await run_blocking(log_file.write_text, "FEHLER: Update-Skript hat 300 Sekunden ueberschritten.\n", encoding="utf-8")
             return "Update-Skript hat 300 Sekunden ueberschritten."
         except Exception as e:
-            log_file.write_text(f"FEHLER: {e}\n", encoding="utf-8")
+            await run_blocking(log_file.write_text, f"FEHLER: {e}\n", encoding="utf-8")
             return f"Update fehlgeschlagen: {e}"
 
     @mcp_server.tool(
@@ -2472,17 +2481,20 @@ okf_version: "0.2"
     async def okf_run_update_stream():
         """Streaming-Variante fuer okf_run_update mit Live-Fortschrittsmeldungen."""
         update_script = PROJECT_ROOT / "update.sh"
-        if not update_script.exists():
+        if not await run_blocking(update_script.exists):
             return "FEHLER: update.sh nicht im Projekt-Stammverzeichnis gefunden."
 
         from core.config import DATA_DIR as _DATA_DIR
         from core.config import rotate_update_log
         version_file_stream = PROJECT_ROOT / "VERSION"
-        old_version = version_file_stream.read_text(encoding="utf-8").strip() if version_file_stream.exists() else "unbekannt"
+        old_version = (
+            (await run_blocking(version_file_stream.read_text, encoding="utf-8")).strip()
+            if await run_blocking(version_file_stream.exists) else "unbekannt"
+        )
         log_file = _DATA_DIR / "update.log"
         # Vorheriges Log als Historie erhalten (update.log wird nie geloescht).
-        rotate_update_log(log_file, _DATA_DIR)
-        log_file.write_text("Starte Update via MCP Stream...\n", encoding="utf-8")
+        await run_blocking(rotate_update_log, log_file, _DATA_DIR)
+        await run_blocking(log_file.write_text, "Starte Update via MCP Stream...\n", encoding="utf-8")
 
         try:
             process = await asyncio.create_subprocess_exec(
@@ -2503,9 +2515,12 @@ okf_version: "0.2"
 
             await process.wait()
             clean_output = "".join(output_chunks)
-            log_file.write_text(clean_output, encoding="utf-8")
+            await run_blocking(log_file.write_text, clean_output, encoding="utf-8")
 
-            new_version = version_file_stream.read_text(encoding="utf-8").strip() if version_file_stream.exists() else "unbekannt"
+            new_version = (
+                (await run_blocking(version_file_stream.read_text, encoding="utf-8")).strip()
+                if await run_blocking(version_file_stream.exists) else "unbekannt"
+            )
 
             from services.audit import log_action
             await log_action_async(
@@ -2523,7 +2538,7 @@ okf_version: "0.2"
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")
             return "\n".join(lines)
         except Exception as e:
-            log_file.write_text(f"FEHLER: {e}\n", encoding="utf-8")
+            await run_blocking(log_file.write_text, f"FEHLER: {e}\n", encoding="utf-8")
             return f"Streaming Update fehlgeschlagen: {e}"
 
 

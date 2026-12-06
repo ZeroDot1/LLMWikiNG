@@ -133,12 +133,15 @@ def test_every_registered_tool_has_a_permission_group():
 
 @pytest.mark.parametrize("wiki", ["main", ""])
 def test_sync_reports_failed_index_instead_of_success(rpc_client, monkeypatch, wiki):
+    from unittest.mock import AsyncMock
+
     import api.routes.mcp as mcp_mod
+    import services.wiki as wiki_svc
 
     monkeypatch.setattr(mcp_mod, "list_wikis", lambda: [{"slug": "main"}])
-    monkeypatch.setattr(mcp_mod, "do_sync", lambda *a, **k: {
+    monkeypatch.setattr(wiki_svc, "run_sync_async", AsyncMock(return_value={
         "matrix": True, "index": False, "messages": ["index rebuild failed"],
-    })
+    }))
     result = rpc(rpc_client, "tools/call", {"name": "okf_system_sync", "arguments": {"wiki": wiki}})
     assert "index rebuild failed" in str(result)
     assert "erfolgreich" not in str(result)
@@ -230,10 +233,11 @@ def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, t
     from unittest.mock import AsyncMock
 
     import api.routes.mcp as mcp_mod
+    import services.wiki as wiki_svc
     import services.tailscale as tailscale
 
     monkeypatch.setattr(mcp_mod, "request_sync_background", lambda *a, **k: None)
-    monkeypatch.setattr(mcp_mod, "do_sync", lambda *a, **k: {"matrix": True, "index": True})
+    monkeypatch.setattr(wiki_svc, "run_sync_async", AsyncMock(return_value={"matrix": True, "index": True}))
     monkeypatch.setattr(tailscale, "load_config", lambda: dict(tailscale.DEFAULTS))
     monkeypatch.setattr(tailscale, "save_config", lambda cfg: None)
     for operation in ("get_status", "setup_all", "apply_serve_funnel", "fetch_cert", "reset_funnel_serve"):

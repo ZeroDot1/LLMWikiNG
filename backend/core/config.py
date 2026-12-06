@@ -42,7 +42,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 
 _WIKI_STATS_TTL_SECONDS = 60.0
 _wiki_stats_lock = threading.RLock()
-_wiki_stats_cache: dict[str, tuple[float, dict[str, int | str]]] = {}
+_wiki_stats_cache: dict[tuple[str, Path], tuple[float, dict[str, int | str]]] = {}
 
 
 def invalidate_wiki_stats(slug: str | None = None) -> None:
@@ -51,13 +51,15 @@ def invalidate_wiki_stats(slug: str | None = None) -> None:
         if slug is None:
             _wiki_stats_cache.clear()
         else:
-            _wiki_stats_cache.pop(slug, None)
+            for key in [key for key in _wiki_stats_cache if key[0] == slug]:
+                _wiki_stats_cache.pop(key, None)
 
 
 def _get_wiki_stats(slug: str, root: Path) -> dict[str, int | str]:
     now = time.monotonic()
+    cache_key = (slug, root.resolve())
     with _wiki_stats_lock:
-        cached = _wiki_stats_cache.get(slug)
+        cached = _wiki_stats_cache.get(cache_key)
         if cached and now - cached[0] < _WIKI_STATS_TTL_SECONDS:
             return dict(cached[1])
 
@@ -88,7 +90,7 @@ def _get_wiki_stats(slug: str, root: Path) -> dict[str, int | str]:
             "size": size,
             "last_modified": datetime.fromtimestamp(latest_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M") if latest_mtime else "",
         }
-        _wiki_stats_cache[slug] = (time.monotonic(), stats)
+        _wiki_stats_cache[cache_key] = (time.monotonic(), stats)
         return dict(stats)
 
 

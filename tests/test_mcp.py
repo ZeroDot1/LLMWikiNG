@@ -528,29 +528,33 @@ class TestMcpToolsOkfIngestText:
 class TestMcpToolsOkfSearch:
     """Tests fuer das okf_search Tool."""
 
-    def test_finds_matching_pages(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_finds_matching_pages(self, mcp_wiki: Path):
         """Sollte passende Seiten finden."""
         from api.routes.mcp import okf_search
-        result = okf_search("Python", "main")
+        result = await okf_search("Python", "main")
         assert "Python" in result
         assert "Suchergebnisse" in result
 
-    def test_finds_rust(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_finds_rust(self, mcp_wiki: Path):
         """Sollte Rust-Seite finden."""
         from api.routes.mcp import okf_search
-        result = okf_search("Rust", "main")
+        result = await okf_search("Rust", "main")
         assert "Rust" in result
 
-    def test_returns_no_results(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_returns_no_results(self, mcp_wiki: Path):
         """Sollte Keine-Ergebnisse-Meldung geben."""
         from api.routes.mcp import okf_search
-        result = okf_search("zzzznonexistentzzzz", "main")
+        result = await okf_search("zzzznonexistentzzzz", "main")
         assert "Keine Ergebnisse" in result
 
-    def test_empty_query(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_empty_query(self, mcp_wiki: Path):
         """Sollte Fehler bei leerer Anfrage geben."""
         from api.routes.mcp import okf_search
-        result = okf_search("", "main")
+        result = await okf_search("", "main")
         assert "Suchbegriff" in result
 
 
@@ -671,16 +675,18 @@ class TestMcpToolsOkfSystemStatus:
 class TestMcpToolsOkfSystemSync:
     """Tests fuer das okf_system_sync Tool."""
 
-    def test_syncs_single_wiki(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_syncs_single_wiki(self, mcp_wiki: Path):
         """Sollte ein einzelnes Wiki synchronisieren."""
         from api.routes.mcp import okf_system_sync
-        result = okf_system_sync("main")
+        result = await okf_system_sync("main")
         assert "erfolgreich synchronisiert" in result
 
-    def test_syncs_all_wikis(self, mcp_wiki: Path):
+    @pytest.mark.asyncio
+    async def test_syncs_all_wikis(self, mcp_wiki: Path):
         """Sollte alle Wikis synchronisieren."""
         from api.routes.mcp import okf_system_sync
-        result = okf_system_sync("")
+        result = await okf_system_sync("")
         assert "Synchronisation" in result
 
 

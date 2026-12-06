@@ -266,6 +266,36 @@ class TestListWikis:
         assert test_wiki is not None
         assert test_wiki["page_count"] == 1  # page.md counts, index.md doesn't
 
+    def test_stats_cache_is_invalidated_after_content_changes(self, tmp_project):
+        from core.config import DATA_DIR, invalidate_wiki_stats, list_wikis
+
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "first.md").write_text("# First", encoding="utf-8")
+        wikis_file = DATA_DIR / "wikis.json"
+        wikis_file.write_text('[{"slug":"main","name":"Main"}]', encoding="utf-8")
+
+        assert next(w for w in list_wikis() if w["slug"] == "main")["page_count"] == 1
+        (wiki_root / "second.md").write_text("# Second", encoding="utf-8")
+        assert next(w for w in list_wikis() if w["slug"] == "main")["page_count"] == 1
+
+        invalidate_wiki_stats("main")
+        assert next(w for w in list_wikis() if w["slug"] == "main")["page_count"] == 2
+
+    def test_stats_cache_is_scoped_to_root_path(self, tmp_path):
+        from core.config import _get_wiki_stats, invalidate_wiki_stats
+
+        first_root = tmp_path / "first" / "main"
+        second_root = tmp_path / "second" / "main"
+        first_root.mkdir(parents=True)
+        second_root.mkdir(parents=True)
+        (first_root / "one.md").write_text("# One", encoding="utf-8")
+        (second_root / "one.md").write_text("# One", encoding="utf-8")
+        (second_root / "two.md").write_text("# Two", encoding="utf-8")
+        invalidate_wiki_stats("main")
+
+        assert _get_wiki_stats("main", first_root)["page_count"] == 1
+        assert _get_wiki_stats("main", second_root)["page_count"] == 2
+
 
 class TestSaveWikiMeta:
     """Tests für save_wiki_meta()."""

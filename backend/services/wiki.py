@@ -378,6 +378,15 @@ def get_all_wiki_pages(wiki: str = "main") -> list[dict]:
     return result
 
 
+def scan_wiki_pages(
+    wiki: str = "main",
+    *,
+    on_page_content: Callable[[dict, str], None] | None = None,
+) -> list[dict]:
+    """Scan pages once, optionally processing each body without retaining it."""
+    return _get_all_wiki_pages_uncached(wiki, on_page_content=on_page_content)
+
+
 def _get_all_wiki_pages_uncached(
     wiki: str = "main",
     *,

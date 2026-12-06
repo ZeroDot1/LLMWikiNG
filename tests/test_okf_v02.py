@@ -30,6 +30,11 @@ def test_okf_v02_accepts_minimal_concept():
     assert validate_concept("---\ntype: Concept\n---\nKnowledge") == []
 
 
+def test_okf_v02_tolerates_unknown_concept_types_and_extension_fields():
+    document = "---\ntype: Producer-Specific Asset\ncustom_field: {arbitrary: true}\n---\nKnowledge"
+    assert validate_concept(document) == []
+
+
 def test_okf_v02_accepts_usage_provenance_and_computation_contract():
     document = """---
 type: Attested Computation

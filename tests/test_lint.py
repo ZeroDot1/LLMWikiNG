@@ -42,6 +42,25 @@ class TestRunLint:
         result = run_lint("main")
         assert {item["slug"] for item in result["okf_format_issues"]} == {"index", "log"}
 
+    def test_nested_reserved_files_are_checked_at_their_bundle_scope(self, tmp_project):
+        nested = tmp_project / "wikis" / "main" / "nested"
+        nested.mkdir()
+        (nested / "index.md").write_text(
+            "---\ntitle: Nested index\n---\n# Nested\n", encoding="utf-8"
+        )
+        (nested / "log.md").write_text(
+            "# Nested log\n\n## 2026-02-30\n* Invalid date.\n", encoding="utf-8"
+        )
+
+        from services.lint import run_lint
+        result = run_lint("main")
+
+        by_file = {item["file"]: item["errors"] for item in result["okf_format_issues"]}
+        assert "nested/index.md" in by_file
+        assert "index.md below the bundle root must not contain frontmatter" in by_file["nested/index.md"]
+        assert "nested/log.md" in by_file
+        assert "log date headings must use YYYY-MM-DD" in by_file["nested/log.md"]
+
     def test_missing_optional_tags_are_advisory(self, tmp_project):
         wiki_root = tmp_project / "wikis" / "main"
         (wiki_root / "minimal.md").write_text(

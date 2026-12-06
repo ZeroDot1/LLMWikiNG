@@ -9,12 +9,13 @@ angezeigt wird.
 """
 
 from collections import deque
+from pathlib import Path
 import re
 
 from core.config import WIKI_DIR, RAW_DIR, wiki_path
 from services.tags import extract_tags
 from services.wiki import (
-    get_all_wiki_pages,
+    scan_wiki_pages,
     extract_links_from_content,
     SYSTEM_PAGES,
 )
@@ -31,7 +32,12 @@ def _strip_code_blocks(text: str, strip_inline: bool = True) -> str:
     return cleaned
 
 
-def _find_link_suggestions(orphans: list[dict], pages: list[dict], contents: dict[str, str]) -> tuple[list[dict], bool]:
+def _find_link_suggestions(
+    orphans: list[dict],
+    pages: list[dict],
+    contents: dict[str, str] | None = None,
+    root: Path | None = None,
+) -> tuple[list[dict], bool]:
     """Find orphan-title mentions in one corpus pass with bounded output.
 
     The previous nested loop searched every page body once per orphan page,
@@ -79,7 +85,17 @@ def _find_link_suggestions(orphans: list[dict], pages: list[dict], contents: dic
     for page in pages:
         if page["slug"] in SYSTEM_PAGES:
             continue
-        content = contents.get(page["slug"], "")
+        if contents is None:
+            if root is None:
+                raise ValueError("root is required when page contents are streamed")
+            try:
+                content = (root / f"{page['slug']}.md").read_text(
+                    encoding="utf-8", errors="replace"
+                )
+            except OSError:
+                continue
+        else:
+            content = contents.get(page["slug"], "")
         body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL).lower()
         state = 0
         page_matches: set[int] = set()
@@ -135,162 +151,138 @@ def run_lint(wiki: str = "main") -> dict:
     issue_count = 0
 
     root = wiki_path(wiki)
+    empty_result = {
+        "orphans": orphans,
+        "missing": missing_pages,
+        "stale": stale_pages,
+        "missing_raw": missing_raw_files,
+        "changed_sources": changed_raw_sources,
+        "missing_type": missing_type,
+        "broken_links": broken_links,
+        "no_tags": no_tags,
+        "okf_format_issues": okf_format_issues,
+        "short_pages": short_pages,
+        "link_suggestions": link_suggestions,
+        "link_suggestions_truncated": False,
+        "issue_count": issue_count,
+    }
     if not root.exists():
-        return {
-            "orphans": orphans,
-            "missing": missing_pages,
-            "stale": stale_pages,
-            "missing_raw": missing_raw_files,
-            "changed_sources": changed_raw_sources,
-            "missing_type": missing_type,
-            "broken_links": broken_links,
-            "no_tags": no_tags,
-            "okf_format_issues": okf_format_issues,
-            "short_pages": short_pages,
-            "link_suggestions": link_suggestions,
-            "issue_count": issue_count,
-        }
+        return empty_result
 
-    pages = get_all_wiki_pages(wiki)
-    all_slugs = {p["slug"] for p in pages}
-    contents: dict[str, str] = {}
-    for page in pages:
-        try:
-            contents[page["slug"]] = (root / f"{page['slug']}.md").read_text(
-                encoding="utf-8", errors="replace"
-            )
-        except OSError:
-            continue
-
-    # 1. Orphans (keine Rückverweise).  Build the backlink set once instead
-    # of rescanning every page for every candidate orphan.
+    # Keep only catalog metadata and findings in memory. The former lint path
+    # retained every page body at once, making peak RAM scale with corpus bytes.
+    all_slugs: set[str] = set()
     backlinks: set[str] = set()
-    for source in pages:
-        try:
-            for target in extract_links_from_content(contents.get(source["slug"], "")):
-                if target != source["slug"]:
-                    backlinks.add(target)
-        except OSError:
-            continue
+    references_by_page: dict[str, list[str]] = {}
+    broken_candidates: list[tuple[dict, str, str]] = []
+    from datetime import UTC, datetime
+    from services.quality import stale_sources
 
-    for p in pages:
-        if p["slug"] in SYSTEM_PAGES:
-            continue
-        if p["slug"] not in backlinks:
-            # Advisory only: orphans do not block knowledge readiness.
-            orphans.append(p)
+    def inspect_page(page: dict, content: str) -> None:
+        nonlocal issue_count
+        slug = page["slug"]
+        all_slugs.add(slug)
+        if slug in SYSTEM_PAGES:
+            return
 
-    # 2. Fehlende verlinkte Seiten
+        clean_body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
+        link_scan = _strip_code_blocks(clean_body)
+        refs = extract_links_from_content(link_scan)
+        references_by_page[slug] = refs
+        backlinks.update(target for target in refs if target and target != slug)
+
+        for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", link_scan):
+            target = match.group(1)
+            clean = target.lstrip("/")
+            clean = re.sub(r"^\./", "", clean)
+            clean = re.sub(r"\.md$", "", clean).lower()
+            clean = clean.replace(" ", "-").replace("_", "-")
+            broken_candidates.append((page, target, clean))
+
+        # Page metadata already contains mtime from the scan, so avoid another
+        # exists()+stat() pair per page (especially costly on network storage).
+        file_mtime = float(page.get("mtime") or 0)
+        if file_mtime:
+            stale_pages.append({
+                "slug": slug,
+                "title": page["title"],
+                "mtime_formatted": datetime.fromtimestamp(file_mtime, tz=UTC).strftime("%Y-%m-%d"),
+                "mtime": file_mtime,
+            })
+
+        raw_body = _strip_code_blocks(clean_body, strip_inline=False)
+        for raw_match in re.finditer(r"\*\*Quelle:\*\*\s*`([^`]+)`", raw_body):
+            raw_file = raw_match.group(1).strip()
+            if not raw_file or raw_file.startswith(("http://", "https://")):
+                continue
+            if not (RAW_DIR / wiki / raw_file).exists() and not (RAW_DIR / raw_file).exists():
+                missing_raw_files.append({"page_title": page["title"], "page_slug": slug, "raw_file": raw_file})
+                issue_count += 1
+
+        for source in stale_sources(content):
+            changed_raw_sources.append({"page_title": page["title"], "page_slug": slug, **source})
+            issue_count += 1
+
+        validation_errors = validate_concept(content)
+        missing_type_error = "missing required frontmatter field: type"
+        if missing_type_error in validation_errors:
+            missing_type.append(page)
+            issue_count += 1
+            validation_errors.remove(missing_type_error)
+        if not extract_tags(content):
+            no_tags.append(page)
+        if validation_errors:
+            okf_format_issues.append({
+                "file": page.get("path", page["filename"]),
+                "slug": slug,
+                "title": page["title"],
+                "errors": validation_errors,
+            })
+            issue_count += len(validation_errors)
+
+        words_count = sum(1 for _ in re.finditer(r"\S+", clean_body))
+        if words_count < 100:
+            short_pages.append({"title": page["title"], "slug": slug, "words": words_count})
+
+    pages = scan_wiki_pages(wiki, on_page_content=inspect_page)
+
+    # Resolve links after the scan has collected the complete slug set.
     missing_map: dict[str, dict] = {}
-    for p in pages:
-        try:
-            content = _strip_code_blocks(contents[p["slug"]])
-            refs = extract_links_from_content(content)
-            for target_slug in refs:
-                if target_slug and target_slug not in all_slugs and target_slug not in SYSTEM_PAGES:
-                    if target_slug not in missing_map:
-                        missing_map[target_slug] = {
-                            "title": target_slug.replace("-", " ").title(),
-                            "sources": set(),
-                        }
-                    missing_map[target_slug]["sources"].add((p["title"], p["slug"]))
-        except KeyError:
+    for page in pages:
+        slug = page["slug"]
+        if slug in SYSTEM_PAGES:
             continue
+        for target_slug in references_by_page.get(slug, ()):
+            if target_slug and target_slug not in all_slugs and target_slug not in SYSTEM_PAGES:
+                entry = missing_map.setdefault(target_slug, {
+                    "title": target_slug.replace("-", " ").title(),
+                    "sources": set(),
+                })
+                entry["sources"].add((page["title"], slug))
 
     for ref_slug, info in missing_map.items():
         sources_list = sorted(info["sources"])
-        missing_pages.append({
-            "slug": ref_slug,
-            "title": info["title"],
-            "sources": sources_list,
-            "count": len(sources_list),
-        })
+        missing_pages.append({"slug": ref_slug, "title": info["title"], "sources": sources_list, "count": len(sources_list)})
         issue_count += 1
 
-    # 3. Veraltete Seiten (Top 5 älteste)
-    for p in pages:
-        if p["slug"] in SYSTEM_PAGES:
-            continue
-        file_path = root / f"{p['slug']}.md"
-        if file_path.exists():
-            try:
-                from datetime import datetime, UTC
+    for page, target, clean in broken_candidates:
+        if clean not in all_slugs and clean not in SYSTEM_PAGES:
+            broken_links.append({"page_title": page["title"], "page_slug": page["slug"], "target": target})
+            issue_count += 1
 
-                stat = file_path.stat()
-                stale_pages.append({
-                    "slug": p["slug"],
-                    "title": p["title"],
-                    "mtime_formatted": datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d"),
-                    "mtime": stat.st_mtime,
-                })
-            except OSError:
-                continue
-    stale_pages.sort(key=lambda x: x["mtime"])
+    stale_pages.sort(key=lambda item: item["mtime"])
     stale_pages = stale_pages[:5]
+    for page in pages:
+        if page["slug"] not in SYSTEM_PAGES and page["slug"] not in backlinks:
+            # Advisory only: orphans do not block knowledge readiness.
+            orphans.append(page)
 
-    # 4. Fehlende Rohquellen
-    for p in pages:
-        try:
-            content = _strip_code_blocks(contents[p["slug"]], strip_inline=False)
-            raw_matches = re.findall(r"\*\*Quelle:\*\*\s*`([^`]+)`", content)
-            for raw_file in raw_matches:
-                raw_file = raw_file.strip()
-                if not raw_file or raw_file.startswith(("http://", "https://")):
-                    continue
-                raw_exists = (RAW_DIR / wiki / raw_file).exists() or (RAW_DIR / raw_file).exists()
-                if not raw_exists:
-                    missing_raw_files.append({
-                        "page_title": p["title"],
-                        "page_slug": p["slug"],
-                        "raw_file": raw_file,
-                    })
-                    issue_count += 1
-        except KeyError:
-            continue
-
-    # 4b. Quellen, die nach dem Ingest verändert wurden
-    from services.quality import stale_sources
-    for p in pages:
-        try:
-            for source in stale_sources(contents[p["slug"]]):
-                changed_raw_sources.append({"page_title": p["title"], "page_slug": p["slug"], **source})
-                issue_count += 1
-        except OSError:
-            pass
-
-    # 5. OKF concepts require a type; tags are optional in v0.2.
-    for p in pages:
-        if p["slug"] in SYSTEM_PAGES:
-            continue
-        try:
-            content = contents[p["slug"]]
-            validation_errors = validate_concept(content)
-            missing_type_error = "missing required frontmatter field: type"
-            has_missing_type = missing_type_error in validation_errors
-            if has_missing_type:
-                missing_type.append(p)
-                issue_count += 1
-                validation_errors.remove(missing_type_error)
-            has_tags = bool(extract_tags(content))
-            if not has_tags:
-                no_tags.append(p)
-            if validation_errors:
-                okf_format_issues.append({
-                    "file": p.get("path", p["filename"]),
-                    "slug": p["slug"],
-                    "title": p["title"],
-                    "errors": validation_errors,
-                })
-                issue_count += len(validation_errors)
-        except KeyError:
-            continue
-
-    # Reserved bundle files are not concept documents, so validate them with
-    # their own OKF v0.2 contracts. The app creates system files at the root;
-    # walking nested indexes/logs also catches manually authored bundles.
+    # Reserved bundle files are not concept documents, so validate their own
+    # OKF v0.2 contracts. This also covers nested bundle indexes and logs.
     try:
-        reserved_files = (path for path in root.rglob("*.md") if path.stem in {"index", "log"})
-        for path in reserved_files:
+        for path in root.rglob("*.md"):
+            if path.stem not in {"index", "log"}:
+                continue
             try:
                 content = path.read_text(encoding="utf-8", errors="replace")
             except OSError:
@@ -303,43 +295,10 @@ def run_lint(wiki: str = "main") -> dict:
     except OSError:
         pass
 
-    # 6. Defekte absolute/relative Markdown-Links und Wortanzahl-Check
-    for p in pages:
-        if p["slug"] in SYSTEM_PAGES:
-            continue
-        try:
-            content = contents[p["slug"]]
-            body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
-            
-            # Wortanzahl (Advisory only: short pages do not block readiness)
-            words_count = len(body.split())
-            if words_count < 100:
-                short_pages.append({
-                    "title": p["title"],
-                    "slug": p["slug"],
-                    "words": words_count,
-                })
-
-            for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", _strip_code_blocks(body)):
-                target = match.group(1)
-                clean = target.lstrip("/")
-                clean = re.sub(r"^\./", "", clean)
-                clean = re.sub(r"\.md$", "", clean).lower()
-                clean = clean.replace(" ", "-").replace("_", "-")
-                if clean not in all_slugs and clean not in SYSTEM_PAGES:
-                    broken_links.append({
-                        "page_title": p["title"],
-                        "page_slug": p["slug"],
-                        "target": target,
-                    })
-                    issue_count += 1
-        except KeyError:
-            continue
-
-    # 7. Querverlinkungen vorschlagen (für verwaiste Seiten). Match all
-    # orphan titles in one pass rather than rescanning every page per orphan.
+    # Link suggestions need orphan titles first, so scan bodies a second time
+    # one file at a time instead of retaining the entire corpus.
     link_suggestions, link_suggestions_truncated = _find_link_suggestions(
-        orphans, pages, contents
+        orphans, pages, root=root
     )
 
     return {

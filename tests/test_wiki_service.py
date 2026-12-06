@@ -338,3 +338,22 @@ class TestGetWikiStats:
         global_counts = get_global_storage_counts()
         assert global_counts["raw_count"] == 2
         assert global_counts["export_count"] == 1
+
+
+def test_page_scan_callback_receives_matching_page_bodies(tmp_project):
+    from services.wiki import scan_wiki_pages, wiki_path
+
+    root = wiki_path("main")
+    (root / "one.md").write_text("---\ntype: Reference\n---\n# One\nBody one", encoding="utf-8")
+    (root / "nested").mkdir()
+    (root / "nested" / "two.md").write_text("---\ntype: Concept\n---\n# Two\nBody two", encoding="utf-8")
+
+    contents = {}
+    pages = scan_wiki_pages(
+        "main",
+        on_page_content=lambda page, body: contents.__setitem__(page["slug"], body),
+    )
+
+    assert {page["slug"] for page in pages} == {"one", "nested/two"}
+    assert contents["one"].endswith("Body one")
+    assert contents["nested/two"].endswith("Body two")

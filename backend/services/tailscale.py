@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from core.config import DATA_DIR
+from services.async_utils import run_blocking
 from core.security import encrypt_tailscale_key, decrypt_tailscale_key, verify_password
 
 log = logging.getLogger("llmwiking.tailscale")
@@ -184,7 +185,7 @@ def write_serve_config(cfg: dict[str, Any], cert_domain: str | None = None) -> P
 async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     """Fetches live status from Tailscale daemon."""
     if cfg is None:
-        cfg = load_config()
+        cfg = await run_blocking(load_config)
 
     if not _which_tailscale():
         return {
@@ -313,7 +314,7 @@ async def fetch_cert(cert_dir: Path | str | None = None) -> dict[str, Any]:
     cmd = ["tailscale", "cert"]
     if cert_dir:
         out_path = Path(cert_dir)
-        out_path.mkdir(parents=True, exist_ok=True)
+        await run_blocking(out_path.mkdir, parents=True, exist_ok=True)
         cmd.extend(["--cert-file", str(out_path / f"{dns_name}.crt"), "--key-file", str(out_path / f"{dns_name}.key")])
     cmd.append(dns_name)
 
@@ -363,7 +364,7 @@ async def apply_serve_funnel(cfg: dict[str, Any]) -> dict[str, Any]:
         c_res, o_res, e_res = await _run(["tailscale", "funnel", "reset"])
         results.append({"step": "funnel_reset", "ok": c_res == 0, "out": o_res, "err": e_res})
 
-    write_serve_config(cfg)
+    await run_blocking(write_serve_config, cfg)
     status = await get_status(cfg)
     return {"ok": all(r.get("ok") for r in results if r.get("step") != "cert"), "steps": results, "status": status}
 
@@ -389,13 +390,13 @@ async def restart_tailscale() -> dict[str, Any]:
     if not _which_tailscale():
         return {"ok": False, "error": "tailscale binary not found"}
 
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
 
     # 1. Targeted daemon shutdown using PID file or specific process matching
     pid_killed = False
-    if PID_FILE.exists():
+    if await run_blocking(PID_FILE.exists):
         try:
-            pid = int(PID_FILE.read_text(encoding="utf-8").strip())
+            pid = int((await run_blocking(PID_FILE.read_text, encoding="utf-8")).strip())
             if pid > 1:
                 os.kill(pid, 15)  # SIGTERM
                 pid_killed = True
@@ -417,10 +418,10 @@ async def restart_tailscale() -> dict[str, Any]:
     await asyncio.sleep(1.5)
 
     # 2. Relaunch tailscaled daemon using persistent host state directory
-    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    await run_blocking(STATE_DIR.mkdir, parents=True, exist_ok=True)
     state_file = STATE_DIR / "tailscaled.state"
 
-    if Path("/dev/net/tun").exists():
+    if await run_blocking(Path("/dev/net/tun").exists):
         cmd = ["tailscaled", f"--state={state_file}", f"--statedir={STATE_DIR}"]
     else:
         cmd = ["tailscaled", "--tun=userspace-networking", f"--state={state_file}", f"--statedir={STATE_DIR}"]
@@ -429,7 +430,7 @@ async def restart_tailscale() -> dict[str, Any]:
         proc = await asyncio.create_subprocess_exec(*cmd)
         if proc and proc.pid:
             try:
-                PID_FILE.write_text(str(proc.pid), encoding="utf-8")
+                await run_blocking(PID_FILE.write_text, str(proc.pid), encoding="utf-8")
             except Exception:
                 pass
     except Exception as e:
@@ -449,7 +450,7 @@ async def restart_tailscale() -> dict[str, Any]:
 
 async def auto_restore_on_startup() -> None:
     """Restores Tailscale connection and serve/funnel proxy settings on app startup."""
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
     if not cfg.get("enabled"):
         return
     try:
@@ -474,7 +475,7 @@ async def setup_all(
     actor: str,
 ) -> dict[str, Any]:
     """One-Click setup: Save config -> tailscale up -> apply serve/funnel -> get status."""
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
     cfg["hostname"] = (hostname or "llmwiking").strip()
     cfg["app_port"] = int(app_port)
     if proxy_target is not None:
@@ -493,12 +494,12 @@ async def setup_all(
         hint_end = clean_key[-4:] if len(clean_key) >= 4 else ""
         cfg["auth_key_hint"] = f"{hint_start}…{hint_end}"
 
-    save_config(cfg)
+    await run_blocking(save_config, cfg)
 
     up_res = await up(cfg, raw_auth_key=auth_key)
     if not up_res.get("ok"):
         cfg["last_status"] = {"error": up_res.get("stderr") or up_res.get("error")}
-        save_config(cfg)
+        await run_blocking(save_config, cfg)
         return {"ok": False, "step": "up", **up_res}
 
     apply_res = await apply_serve_funnel(cfg)
@@ -508,7 +509,7 @@ async def setup_all(
         "updated_at": datetime.now(UTC).isoformat(),
         "error": None if apply_res.get("ok") else "serve/funnel partial failure",
     }
-    save_config(cfg)
+    await run_blocking(save_config, cfg)
     return {"ok": apply_res.get("ok", False), "up": up_res, "apply": apply_res, "status": status}
 
 

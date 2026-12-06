@@ -475,6 +475,10 @@ class TestDirectIngest:
 
     def test_frontend_file_ingest(self, api_env, monkeypatch):
         tmp_path, _, _, client = api_env
+        import core.storage as storage
+        from core.security import create_session
+        admin = next(user for user in storage.list_users() if user["role"] == "admin")
+        client.cookies.set("session", create_session(admin["id"]))
         slug = _create_test_wiki(client, tmp_path, "ingest-frontend-file")
         self._mock_subprocess(monkeypatch)
         md_content = "Frontend Upload Content"
@@ -486,6 +490,10 @@ class TestDirectIngest:
             follow_redirects=True,
         )
         assert resp.status_code == 200
+        assert "Fehler beim Ingest" not in resp.text
+        ingested = tmp_path / "wikis" / slug / "frontend-upload.md"
+        assert ingested.is_file(), resp.text
+        assert "Frontend Upload Content" in ingested.read_text(encoding="utf-8")
 
     def test_ingest_nonexistent_wiki_returns_404(self, api_env, monkeypatch):
         _, admin_key, _, client = api_env

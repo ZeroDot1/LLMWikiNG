@@ -5,6 +5,7 @@
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from services.async_utils import run_blocking
 
 import json
 import os
@@ -59,28 +60,32 @@ async def login_post(request: Request):
     form = await request.form()
     username = (form.get("username") or "").strip()
     password = form.get("password") or ""
-    users = list_users()
+    users = await run_blocking(list_users)
 
     # Erstinrichtung: ersten Admin anlegen
     if not users:
         if not username or not password:
             return redirect(f"{BASE_PATH}/login?error=Benutzername+und+Passwort+erforderlich")
-        create_user(username, password, role="admin")
-        user = get_user_by_name(username)
+        await run_blocking(create_user, username, password, role="admin")
+        user = await run_blocking(get_user_by_name, username)
         # Nach Erstanlage: Registrierung automatisch deaktivieren
         from core.config import save_app_config
-        save_app_config({"registration_enabled": False})
+        await run_blocking(save_app_config, {"registration_enabled": False})
         await log_action_async(action="setup_admin", details=f"Erstes Administrator-Konto erstellt: {username}", user_id=user["id"], username=user["username"], request=request)
-        clear_failures(client_ip)
+        await run_blocking(clear_failures, client_ip)
         return _set_session_and_redirect(user)
 
-    user = get_user_by_name(username)
-    if not user or not user.get("active", True) or not verify_password(password, user["password_hash"]):
-        record_failure(client_ip)
+    user = await run_blocking(get_user_by_name, username)
+    password_valid = (
+        await run_blocking(verify_password, password, user["password_hash"])
+        if user and user.get("active", True) else False
+    )
+    if not password_valid:
+        await run_blocking(record_failure, client_ip)
         await log_action_async(action="login_failed", details=f"Fehlgeschlagener Login-Versuch für Benutzer: {username}", request=request)
         return redirect(f"{BASE_PATH}/login?error=Login+fehlgeschlagen")
 
-    clear_failures(client_ip)
+    await run_blocking(clear_failures, client_ip)
     await log_action_async(action="login", details=f"Benutzer erfolgreich angemeldet", user_id=user["id"], username=user["username"], request=request)
     return _set_session_and_redirect(user, request)
 
@@ -119,7 +124,7 @@ async def user_create(request: Request, admin: dict = Depends(require_admin)):
     if not username or not password:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzername+und+Passwort+erforderlich")
     try:
-        create_user(username, password, role=role)
+        await run_blocking(create_user, username, password, role=role)
         await log_action_async(action="user_create", details=f"Benutzer '{username}' mit Rolle '{role}' angelegt", user_id=admin["id"], username=admin["username"], request=request)
     except ValueError as e:
         return redirect(f"{BASE_PATH}/settings?tab=users&error={urlencode(str(e))}")
@@ -130,22 +135,22 @@ async def user_create(request: Request, admin: dict = Depends(require_admin)):
 async def user_delete(user_id: str, request: Request, admin: dict = Depends(require_admin)):
     if user_id == admin["id"]:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Du+kannst+dich+nicht+selbst+löschen")
-    target_user = get_user(user_id)
+    target_user = await run_blocking(get_user, user_id)
     if not target_user:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzer+nicht+gefunden")
     target_username = target_user.get("username") or user_id
     if target_user.get("role") == "admin":
-        admin_count = sum(1 for u in list_users() if u.get("role") == "admin")
+        admin_count = sum(1 for u in await run_blocking(list_users) if u.get("role") == "admin")
         if admin_count <= 1:
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Der+letzte+Administrator+kann+nicht+gelöscht+werden")
-    delete_user(user_id)
+    await run_blocking(delete_user, user_id)
     await log_action_async(action="user_delete", details=f"Benutzer '{target_username}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=users&success=Benutzer+gelöscht")
 
 
 @router.post("/users/{user_id}/edit")
 async def user_edit(user_id: str, request: Request, admin: dict = Depends(require_admin)):
-    target_user = get_user(user_id)
+    target_user = await run_blocking(get_user, user_id)
     if not target_user:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzer+nicht+gefunden")
 
@@ -160,7 +165,8 @@ async def user_edit(user_id: str, request: Request, admin: dict = Depends(requir
     if role not in ("admin", "editor", "viewer"):
         role = "viewer"
 
-    for u in list_users():
+    users = await run_blocking(list_users)
+    for u in users:
         if u.get("id") != user_id and u.get("username", "").lower() == username.lower():
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzername+bereits+vergeben")
 
@@ -171,14 +177,14 @@ async def user_edit(user_id: str, request: Request, admin: dict = Depends(requir
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Du+kannst+dir+die+Administratorrolle+nicht+selbst+entziehen")
 
     if target_user.get("role") == "admin" and (role != "admin" or not active):
-        admin_count = sum(1 for u in list_users() if u.get("role") == "admin")
+        admin_count = sum(1 for u in users if u.get("role") == "admin")
         if admin_count <= 1:
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Es+muss+mindestens+ein+Administrator+bleiben")
 
     changes = {"username": username, "role": role, "active": active}
     if password:
         changes["password"] = password
-    updated = update_user(user_id, **changes)
+    updated = await run_blocking(update_user, user_id, **changes)
     if not updated:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzer+nicht+gefunden")
     await log_action_async(
@@ -215,7 +221,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
     scopes = form.getlist("scopes")
     if not name:
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Name+erforderlich")
-    key_obj, raw = create_key(
+    key_obj, raw = await run_blocking(create_key,
         user_id=target_user_id,
         name=name,
         require_password=require_password,
@@ -225,9 +231,9 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
     from core.config import MCP_TOOL_GROUPS
     from core.storage import list_mcp_keys
     from services.ai_config import load_ai_config
-    smtp_config = load_smtp_config()
-    cfg = load_app_config()
-    health = run_lint() if cfg.get("health_run_check", False) else {"orphans": [], "missing": [], "stale": [], "missing_raw": [], "issue_count": 0}
+    smtp_config = await run_blocking(load_smtp_config)
+    cfg = await run_blocking(load_app_config)
+    health = await run_blocking(run_lint) if cfg.get("health_run_check", False) else {"orphans": [], "missing": [], "stale": [], "missing_raw": [], "issue_count": 0}
     return render(
         request, "settings.html",
         active_page="settings",
@@ -236,7 +242,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
         env_pass_exists=bool(os.environ.get("GMAIL_APP_PASSWORD")),
         audit_config=cfg,
         mcp_config=cfg,
-        ai_config=load_ai_config(),
+        ai_config=await run_blocking(load_ai_config),
         syntax_highlighting=cfg.get("syntax_highlighting", True),
         all_audit_categories=ALL_CATEGORIES,
         config_success_msg=None,
@@ -248,16 +254,16 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
         health_missing_raw=health["missing_raw"],
         health_issue_count=health["issue_count"],
         app_version=APP_VERSION,
-        update_available=(PROJECT_ROOT / "update.sh").exists(),
+        update_available=await run_blocking((PROJECT_ROOT / "update.sh").exists),
         update_log=None,
-        users=list_users(),
-        keys=list_keys(),
+        users=await run_blocking(list_users),
+        keys=await run_blocking(list_keys),
         new_key=raw,
         new_generated_mcp_key=None,
         new_generated_api_key=None,
         registration_enabled=cfg.get("registration_enabled", True),
         server_backups=[],
-        mcp_keys=list_mcp_keys(),
+        mcp_keys=await run_blocking(list_mcp_keys),
         mcp_tool_groups=MCP_TOOL_GROUPS,
         lang=admin.get("language", "de"),
     )
@@ -265,7 +271,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
 
 @router.post("/api-keys/{key_id}/delete")
 async def api_key_delete(key_id: str, request: Request, admin: dict = Depends(require_admin)):
-    delete_key(key_id)
+    await run_blocking(delete_key, key_id)
     await log_action_async(action="api_key_delete", details=f"API-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=API-Key+gelöscht")
 
@@ -279,11 +285,11 @@ async def api_keys_delete_all(request: Request, admin: dict = Depends(require_ad
     if not password:
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Passwort+erforderlich")
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Ungültiges+Passwort")
 
     from core.storage import delete_all_keys
-    count = delete_all_keys()
+    count = await run_blocking(delete_all_keys)
     await log_action_async(action="api_key_delete_all", details=f"Alle API-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=Alle+{count}+API-Keys+erfolgreich+gelöscht")
 
@@ -303,10 +309,10 @@ async def api_key_reveal(request: Request, admin: dict = Depends(require_admin))
     if not key_id or not password:
         return JSONResponse({"error": "Key ID und Passwort erforderlich"}, status_code=400)
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
-    keys = list_keys()
+    keys = await run_blocking(list_keys)
     key_obj = next((k for k in keys if k["id"] == key_id), None)
     if not key_obj:
         return JSONResponse({"error": "Schlüssel nicht gefunden"}, status_code=404)
@@ -341,7 +347,7 @@ async def system_secret_reveal(request: Request, admin: dict = Depends(require_a
     if not password:
         return JSONResponse({"error": "Passwort erforderlich"}, status_code=400)
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
     from core.security import SECRET
@@ -371,7 +377,7 @@ async def system_secret_regenerate(request: Request, admin: dict = Depends(requi
 
     new_secret = secrets.token_hex(32)
     try:
-        save_app_config({"secret_key": new_secret})
+        await run_blocking(save_app_config, {"secret_key": new_secret})
     except Exception as e:
         return JSONResponse({"error": f"Fehler beim Speichern in config.json: {str(e)}"}, status_code=500)
 
@@ -410,7 +416,7 @@ async def mcp_key_create(request: Request, admin: dict = Depends(require_admin))
 
     if not name:
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Name+für+MCP-Schlüssel+erforderlich")
-    key_obj, raw = create_mcp_key(
+    key_obj, raw = await run_blocking(create_mcp_key,
         user_id=target_user_id,
         name=name,
         allowed_tools=allowed_tools,
@@ -421,7 +427,7 @@ async def mcp_key_create(request: Request, admin: dict = Depends(require_admin))
 
 @router.post("/mcp-keys/{key_id}/delete")
 async def mcp_key_delete(key_id: str, request: Request, admin: dict = Depends(require_admin)):
-    delete_mcp_key(key_id)
+    await run_blocking(delete_mcp_key, key_id)
     await log_action_async(action="mcp_key_delete", details=f"MCP-Key-ID '{key_id}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=MCP-Schlüssel+gelöscht")
 
@@ -435,11 +441,11 @@ async def mcp_keys_delete_all(request: Request, admin: dict = Depends(require_ad
     if not password:
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Passwort+erforderlich")
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Ungültiges+Passwort")
 
     from core.storage import delete_all_mcp_keys
-    count = delete_all_mcp_keys()
+    count = await run_blocking(delete_all_mcp_keys)
     await log_action_async(action="mcp_key_delete_all", details=f"Alle MCP-Keys gelöscht ({count} Keys)", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=apikeys&success=Alle+{count}+MCP-Schlüssel+erfolgreich+gelöscht")
 
@@ -470,7 +476,7 @@ async def mcp_key_edit(key_id: str, request: Request, admin: dict = Depends(requ
     if not name:
         return redirect(f"{BASE_PATH}/settings?tab=apikeys&error=Name+für+MCP-Schlüssel+erforderlich")
         
-    updated = update_mcp_key(
+    updated = await run_blocking(update_mcp_key,
         key_id,
         name=name,
         user_id=target_user_id,
@@ -497,10 +503,10 @@ async def mcp_key_reveal(request: Request, admin: dict = Depends(require_admin))
     if not key_id or not password:
         return JSONResponse({"error": "Key ID und Passwort erforderlich"}, status_code=400)
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
-    keys = list_mcp_keys()
+    keys = await run_blocking(list_mcp_keys)
     key_obj = next((k for k in keys if k["id"] == key_id), None)
     if not key_obj:
         return JSONResponse({"error": "Schlüssel nicht gefunden"}, status_code=404)

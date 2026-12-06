@@ -475,20 +475,20 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
                 "## 🔗 Gemerkte URLs\n\n"
                 "## 📝 Gemerkte Texte und Notizen\n\n"
             )
-            file_path.write_text(template, encoding="utf-8")
+            await run_blocking(file_path.write_text, template, encoding="utf-8")
             await run_sync_async(wiki_name)
-            data = read_wiki_file("ingestlater.md", wiki_name)
+            data = await run_blocking(read_wiki_file, "ingestlater.md", wiki_name)
         else:
             abort(404, f"Seite '{page_name}' nicht im Wiki '{wiki_name}' gefunden.")
 
     # Keep only aggregate, local readership data; never persist request content.
     from services.quality import record_usage
-    record_usage(wiki_name, page_name, "web")
+    await run_blocking(record_usage, wiki_name, page_name, "web")
 
-    all_page_slugs = {p["slug"] for p in get_all_wiki_pages(wiki_name)}
+    all_page_slugs = {p["slug"] for p in await run_blocking(get_all_wiki_pages, wiki_name)}
     wiki_root = wiki_path(wiki_name, create=False)
     for sys_slug in ("index", "log", "ingestlater"):
-        if (wiki_root / f"{sys_slug}.md").exists():
+        if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
             all_page_slugs.add(sys_slug)
     wikilinks_slugs = set(extract_links_from_content(data["content"]))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
@@ -747,11 +747,11 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
         abort(403, "System-Dateien können nicht gelöscht werden.")
 
     src_file = wiki_path(wiki_name) / f"{page_name}.md"
-    if not src_file.exists():
+    if not await run_blocking(src_file.exists):
         abort(404, f"Seite '{page_name}' existiert nicht.")
 
     try:
-        src_file.unlink()
+        await run_blocking(src_file.unlink)
         try:
             append_okf_log("delete", page_name, "Seite gelöscht", wiki_name)
             await log_action_async(action="page_delete", details=f"Seite '{page_name}' (Wiki: {wiki_name}) gelöscht", user_id=user["id"], username=user["username"], request=request)
@@ -835,7 +835,7 @@ def pending_list(request: Request):
 @router.get("/pending/ingest/{filename}")
 async def pending_ingest_single(filename: str, request: Request):
     filepath = RAW_DIR / filename
-    if not filepath.exists() or not filepath.is_file():
+    if not await run_blocking(filepath.exists) or not await run_blocking(filepath.is_file):
         abort(404, f"Datei '{filename}' nicht im raw/ Ordner gefunden.")
 
     try:
@@ -847,8 +847,8 @@ async def pending_ingest_single(filename: str, request: Request):
             raise RuntimeError(result.stderr.strip() or f"Ingest fehlgeschlagen (Exitcode {result.returncode})")
 
         try:
-            if filepath.exists() and filepath.is_file():
-                filepath.unlink()
+            if await run_blocking(filepath.exists) and await run_blocking(filepath.is_file):
+                await run_blocking(filepath.unlink)
         except Exception:
             pass
 
@@ -884,7 +884,7 @@ def pending_delete_single(filename: str, request: Request):
 
 @router.get("/pending/ingest-all")
 async def pending_ingest_all(request: Request):
-    files = get_pending_files()
+    files = await run_blocking(get_pending_files)
     if not files:
         return redirect(f"{BASE_PATH}/pending?error_msg=" + urlencode("Keine ausstehenden Dateien zum Ingestieren gefunden."))
 
@@ -902,8 +902,8 @@ async def pending_ingest_all(request: Request):
             if result.returncode == 0:
                 success_count += 1
                 try:
-                    if filepath.exists() and filepath.is_file():
-                        filepath.unlink()
+                    if await run_blocking(filepath.exists) and await run_blocking(filepath.is_file):
+                        await run_blocking(filepath.unlink)
                 except Exception:
                     pass
             else:
@@ -1062,7 +1062,8 @@ async def ingest_post(request: Request):
     backend = form.get("backend", "ollama")
 
     temp_dir = SCRATCH_DIR
-    temp_dir.mkdir(exist_ok=True)
+    await run_blocking(temp_dir.mkdir, exist_ok=True)
+    title = (form.get("title") or "").strip()
 
     filepath = None
     orig_filename = None
@@ -1070,20 +1071,18 @@ async def ingest_post(request: Request):
     try:
         if ingest_type == "url_later":
             url = (form.get("url") or "").strip()
-            title = (form.get("title") or "").strip()
             if not url:
                 raise ValueError("URL darf nicht leer sein.")
-            save_to_ingestlater("url", title, url, wiki)
+            await run_blocking(save_to_ingestlater, "url", title, url, wiki)
             await log_action_async(action="ingest_save_later", details=f"URL zur späteren Verarbeitung gespeichert: '{title}' → {url} (Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
             success_msg = "URL erfolgreich in ingestlater.md gespeichert!"
             is_later = True
 
         elif ingest_type == "text_later":
-            title = (form.get("title") or "").strip()
             content = (form.get("content") or "").strip()
             if not title or not content:
                 raise ValueError("Titel und Inhalt dürfen nicht leer sein.")
-            save_to_ingestlater("text", title, content, wiki)
+            await run_blocking(save_to_ingestlater, "text", title, content, wiki)
             await log_action_async(action="ingest_save_later", details=f"Text zur späteren Verarbeitung gespeichert: '{title}' ({len(content)} Zeichen, Wiki: {wiki})", username=user.get("username"), user_id=user.get("id"), request=request)
             success_msg = "Text erfolgreich in ingestlater.md gespeichert!"
             is_later = True
@@ -1096,10 +1095,9 @@ async def ingest_post(request: Request):
             safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_filename)
             filepath = temp_dir / safe_name
             content = await upload.read()
-            filepath.write_bytes(content)
+            await run_blocking(filepath.write_bytes, content)
 
         elif ingest_type == "text":
-            title = (form.get("title") or "").strip()
             content = (form.get("content") or "").strip()
             if not title or not content:
                 raise ValueError("Titel und Inhalt dürfen nicht leer sein.")
@@ -1109,7 +1107,7 @@ async def ingest_post(request: Request):
             filepath = temp_dir / safe_name
             if not content.startswith("#"):
                 content = f"# {title}\n\n{content}"
-            filepath.write_text(content, encoding="utf-8")
+            await run_blocking(filepath.write_text, content, encoding="utf-8")
 
         else:
             raise ValueError("Ungültiger Ingest-Typ.")
@@ -1118,7 +1116,7 @@ async def ingest_post(request: Request):
             from core.config import load_app_config
             from services.wiki import chunk_content, suggest_tags_from_content
 
-            cfg = load_app_config()
+            cfg = await run_blocking(load_app_config)
             env = os.environ.copy()
             env["LLM_BACKEND"] = backend
             env["OLLAMA_HOST"] = cfg.get("ollama_host", "http://localhost:11434")
@@ -1126,23 +1124,23 @@ async def ingest_post(request: Request):
             env["WIKI_DIR"] = str(wiki_root)
             env["COLLECTION_NAME"] = f"wiki_{wiki}"
 
-            raw_text = filepath.read_text(encoding="utf-8", errors="replace")
+            raw_text = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
 
             # Tag-Vorschläge generieren
-            suggested_tags = suggest_tags_from_content(raw_text, wiki)
+            suggested_tags = await run_blocking(suggest_tags_from_content, raw_text, wiki)
             if suggested_tags:
                 env["SUGGESTED_TAGS"] = ",".join(suggested_tags)
 
             # Große Texte chunken
             from services.wiki import CHUNK_THRESHOLD
-            chunks = chunk_content(raw_text, title or Path(orig_filename).stem, max_chars=CHUNK_THRESHOLD)
+            chunks = await run_blocking(chunk_content, raw_text, title or Path(orig_filename).stem, max_chars=CHUNK_THRESHOLD)
 
             created_slugs: list[str] = []
 
             for chunk_title, chunk_body in chunks:
                 chunk_file = temp_dir / f"{slugify_german(chunk_title)}.md"
                 chunk_content_text = f"# {chunk_title}\n\n{chunk_body}"
-                chunk_file.write_text(chunk_content_text, encoding="utf-8")
+                await run_blocking(chunk_file.write_text, chunk_content_text, encoding="utf-8")
 
                 custom_title = chunk_title
                 result = await run_ingest_async(
@@ -1161,7 +1159,7 @@ async def ingest_post(request: Request):
                 created_slugs.append(current_slug)
 
                 try:
-                    chunk_file.unlink()
+                    await run_blocking(chunk_file.unlink)
                 except Exception:
                     pass
 
@@ -1194,16 +1192,16 @@ async def ingest_post(request: Request):
     except Exception as e:
         error_msg = str(e)
     finally:
-        if filepath and filepath.exists():
+        if filepath and await run_blocking(filepath.exists):
             try:
-                filepath.unlink()
+                await run_blocking(filepath.unlink)
             except Exception:
                 pass
 
     return render(
         request, "ingest.html",
         active_page="ingest", wiki=wiki,
-        wikis=list_wikis(),
+        wikis=await run_blocking(list_wikis),
         success_msg=success_msg, error_msg=error_msg, new_slug=new_slug, is_later=is_later,
     )
 
@@ -2453,7 +2451,7 @@ async def edit_save(request: Request):
         return redirect(f"{BASE_PATH}/edit?folder={urlencode(folder)}&error_msg={urlencode('Path-Traversal blockiert')}")
 
     target_dir = _wiki_root_or_404(wiki) if folder == "wiki" else RAW_DIR
-    target_dir.mkdir(parents=True, exist_ok=True)
+    await run_blocking(target_dir.mkdir, parents=True, exist_ok=True)
     filepath = (target_dir / filename).resolve()
     if not filepath.is_relative_to(target_dir.resolve()):
         if is_json:
@@ -2464,9 +2462,10 @@ async def edit_save(request: Request):
         if folder == "wiki":
             page_title = filename[:-3]
             content = ensure_okf_frontmatter(content, title=page_title)
-            if not filepath.exists() and not force:
+            filepath_exists = await run_blocking(filepath.exists)
+            if not filepath_exists and not force:
                 from services.quality import find_similar_pages
-                similar = find_similar_pages(wiki, page_title, content, exclude_slug=page_title)
+                similar = await run_blocking(find_similar_pages, wiki, page_title, content, exclude_slug=page_title)
                 if similar:
                     detail = "Ähnliche Seiten existieren bereits. Prüfe die Treffer oder speichere bewusst mit force=true."
                     if is_json:
@@ -2477,8 +2476,9 @@ async def edit_save(request: Request):
                     )
 
         # Conflict-Detection: Prüfe ob Seite seit dem letzten Laden geändert wurde
-        if folder == "wiki" and filepath.exists() and not force:
-            conflict = detect_conflict(wiki, filename[:-3], content, client_loaded_hash=client_hash)
+        filepath_exists = await run_blocking(filepath.exists)
+        if folder == "wiki" and filepath_exists and not force:
+            conflict = await run_blocking(detect_conflict, wiki, filename[:-3], content, client_loaded_hash=client_hash)
             if conflict:
                 error_detail = "Konflikt erkannt: Die Seite wurde seit dem letzten Laden geändert. Bitte lade sie neu."
                 if is_json:
@@ -2488,17 +2488,17 @@ async def edit_save(request: Request):
                     f"&folder={urlencode(folder)}&error_msg={urlencode(error_detail)}"
                 )
         
-        action_type = "Update" if filepath.exists() else "Creation"
-        if filepath.exists() and folder == "wiki":
+        action_type = "Update" if filepath_exists else "Creation"
+        if filepath_exists and folder == "wiki":
             try:
                 from services.history import save_version
-                old_content = filepath.read_text(encoding="utf-8", errors="replace")
-                save_version(wiki, filename[:-3], old_content)
+                old_content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+                await run_blocking(save_version, wiki, filename[:-3], old_content)
             except Exception:
                 pass
-        filepath.write_text(content, encoding="utf-8")
+        await run_blocking(filepath.write_text, content, encoding="utf-8")
         try:
-            append_okf_log(action_type, filename, f"Datei im Browser-Editor bearbeitet ({folder})", wiki)
+            await run_blocking(append_okf_log, action_type, filename, f"Datei im Browser-Editor bearbeitet ({folder})", wiki)
             request_sync_background(wiki)
             await log_action_async(action="page_save", details=f"Datei '{filename}' in '{folder}' (Wiki: {wiki}) als {action_type} gespeichert", user_id=user["id"], username=user["username"], request=request)
         except Exception:

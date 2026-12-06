@@ -167,7 +167,7 @@ def test_invalidate_wiki_cache_clears_tag_store_and_all_snapshots(tmp_project):
     from services.tags import _load_tag_store, build_tag_index
 
     main_dir = tmp_project / "wikis" / "main"
-    (main_dir / "page1.md").write_text("---\ntitle: P1\ntags: [alpha]\n---\n# P1\n", encoding="utf-8")
+    (main_dir / "page1.md").write_text("---\ntype: Concept\ntitle: P1\ntags: [alpha]\n---\n# P1\n", encoding="utf-8")
     idx = build_tag_index("main")
     assert "alpha" in idx
     assert "main" in _load_tag_store()

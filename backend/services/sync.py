@@ -543,14 +543,20 @@ def _read_matrix_index_document(wiki: str, md_file: Path) -> dict | None:
         return {"wiki_id": wiki, "doc_id": doc_id, "title": title,
                 "content": content, "tags": tags, "md_path": md_path,
                 "doc_type": concept_type.strip().lower()}
+    except OSError:
+        raise
     except Exception as e:
         log.warning("Matrix-Delta-Sync: Index für '%s' fehlgeschlagen: %s", md_file, e)
         return None
 
 
-async def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> bool:
+async def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> bool | None:
     """Read a file off-loop, then enqueue it without unbounded buffering."""
-    document = await run_blocking(_read_matrix_index_document, wiki, md_file)
+    try:
+        document = await run_blocking(_read_matrix_index_document, wiki, md_file)
+    except OSError as exc:
+        log.warning("Matrix-Delta-Sync: Datei '%s' ist nicht lesbar: %s", md_file, exc)
+        return None
     if document is None:
         return False
     return await matrix_indexer.index_document_async(**document)
@@ -633,7 +639,7 @@ async def do_matrix_sync_async(
                 if md_file.stem in SYSTEM_STEMS:
                     continue
                 indexed = await _matrix_index_md_file(matrix_indexer, wiki, md_file)
-                if indexed:
+                if indexed is not False:
                     current_ids.add(str(rel.with_suffix("")).replace("\\", "/"))
             registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
             for doc_id, _md_path in registry:
@@ -662,7 +668,7 @@ async def do_matrix_sync_async(
                 if Path(rel_name).stem in SYSTEM_STEMS:
                     continue
                 indexed = await _matrix_index_md_file(matrix_indexer, wiki, target_file)
-                if not indexed:
+                if indexed is False:
                     await matrix_indexer.remove_document_async(
                         wiki, str(Path(rel_name).with_suffix("")).replace("\\", "/")
                     )

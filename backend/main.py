@@ -16,7 +16,7 @@ from html import escape as h_escape
 from fastapi import FastAPI, Request
 from fastapi.exceptions import HTTPException
 from fastapi.staticfiles import StaticFiles
-from starlette.responses import HTMLResponse, RedirectResponse, JSONResponse
+from starlette.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
 
 from core.config import (
     PROJECT_ROOT,
@@ -159,6 +159,55 @@ def create_app() -> FastAPI:
 
     if STATIC_DIR.exists():
         app.mount(f"{BASE_PATH}/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    @app.get(f"{BASE_PATH}/manifest.webmanifest", include_in_schema=False)
+    def pwa_manifest():
+        scope = f"{BASE_PATH}/"
+        return JSONResponse(
+            {
+                "id": scope,
+                "name": f"{APP_NAME} Knowledge Wiki",
+                "short_name": "LLMWikiNG",
+                "description": "A human- and agent-friendly knowledge wiki.",
+                "start_url": f"{scope}?source=pwa",
+                "scope": scope,
+                "display": "standalone",
+                "display_override": ["standalone", "minimal-ui", "browser"],
+                "background_color": "#f8fafc",
+                "theme_color": "#172554",
+                "icons": [
+                    {
+                        "src": f"{BASE_PATH}/static/images/pwa-icon-192.png",
+                        "sizes": "192x192",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    },
+                    {
+                        "src": f"{BASE_PATH}/static/images/pwa-icon-512.png",
+                        "sizes": "512x512",
+                        "type": "image/png",
+                        "purpose": "any maskable",
+                    },
+                ],
+            },
+            media_type="application/manifest+json",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @app.get(f"{BASE_PATH}/service-worker.js", include_in_schema=False)
+    def pwa_service_worker():
+        worker_path = STATIC_DIR / "service-worker.js"
+        worker_script = worker_path.read_text(encoding="utf-8").replace(
+            "__APP_VERSION__", APP_VERSION
+        )
+        return Response(
+            worker_script,
+            media_type="application/javascript",
+            headers={
+                "Service-Worker-Allowed": f"{BASE_PATH}/",
+                "Cache-Control": "no-cache",
+            },
+        )
 
     SKILLS_DIR = PROJECT_ROOT / "skills"
     if SKILLS_DIR.exists():

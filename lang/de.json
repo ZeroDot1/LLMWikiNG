@@ -38,6 +38,8 @@
     "ingest": "📥 Quelle einspielen",
     "new_wiki": "Neues Wiki",
     "system_tools": "System & Tools",
+    "install_app": "App installieren",
+    "update_app": "App aktualisieren",
     "tags": "Tags",
     "search": "🔍 Suche",
     "health_check": "🏥 Gesundheitscheck (Lint)",

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>LLMWikiNG — Offline</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.6 system-ui, sans-serif; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f8fafc; color: #172033; }
+    main { max-width: 34rem; margin: 1.5rem; padding: 2rem; border: 1px solid #dbe2ea; border-radius: 1rem; background: white; box-shadow: 0 12px 40px #17255412; }
+    h1 { margin-top: 0; color: #172554; }
+    button { border: 0; border-radius: .6rem; padding: .7rem 1rem; color: white; background: #1d4ed8; font: inherit; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { body { background: #111827; color: #e5e7eb; } main { background: #1f2937; border-color: #374151; } h1 { color: #bfdbfe; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>You're offline</h1>
+    <p>The wiki server cannot be reached right now. Your private wiki pages and account data are not stored for offline use.</p>
+    <p lang="de">Der Wiki-Server ist gerade nicht erreichbar. Private Wiki-Seiten und Kontodaten werden nicht offline gespeichert.</p>
+    <button type="button" onclick="location.reload()">Try again · Erneut versuchen</button>
+  </main>
+</body>
+</html>

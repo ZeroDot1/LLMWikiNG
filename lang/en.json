@@ -38,6 +38,8 @@
     "ingest": "📥 Ingest Source",
     "new_wiki": "New Wiki",
     "system_tools": "System & Tools",
+    "install_app": "Install app",
+    "update_app": "Update app",
     "search": "🔍 Search",
     "tags": "Tags",
     "health_check": "🏥 Health Check (Lint)",

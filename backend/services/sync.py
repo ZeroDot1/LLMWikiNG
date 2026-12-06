@@ -666,7 +666,12 @@ async def do_matrix_sync_async(
 
         await run_blocking(set_last_sync, datetime.now(UTC), wiki)
 
-        fps, mtimes = await run_blocking(_compute_file_fingerprints, wiki)
+        fps, mtimes = await run_blocking(
+            _compute_file_fingerprints,
+            wiki,
+            sync_fingerprints,
+            sync_mtimes,
+        )
         await run_blocking(_save_sync_cache, {
             "version": 1,
             "fingerprints": fps,

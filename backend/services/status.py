@@ -5,20 +5,82 @@
 
 import threading
 import time
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
 from services.analytics import get_magma_graph_stats, get_mcp_usage_stats, get_wiki_analytics
 from services.lint import run_lint
 from services.quality import usage_summary
 from services.sync import is_sync_needed
-from services.wiki import get_wiki_stats
+from services.wiki import get_all_wiki_pages, get_wiki_stats
 
 _TTL_SECONDS = 30
 _snapshots: dict[str, tuple[float, dict]] = {}
+_HEALTH_CACHE_MAX = 512
+_health_snapshots: OrderedDict[str, tuple[float, dict]] = OrderedDict()
+_health_locks = tuple(threading.Lock() for _ in range(32))
 _lock = threading.RLock()
 _aggregate_readiness_cache: tuple[float, tuple[str, ...], dict] | None = None
 _aggregate_readiness_lock = threading.Lock()
 _readiness_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wiki-readiness")
+
+
+def get_wiki_health_snapshot(wiki: str) -> dict:
+    """Return a bounded summary for the API health endpoint, cached per wiki."""
+    now = time.monotonic()
+    with _lock:
+        cached = _health_snapshots.get(wiki)
+        if cached and now - cached[0] < _TTL_SECONDS:
+            _health_snapshots.move_to_end(wiki)
+            return dict(cached[1])
+        wiki_lock = _health_locks[hash(wiki) % len(_health_locks)]
+
+    with wiki_lock:
+        now = time.monotonic()
+        with _lock:
+            cached = _health_snapshots.get(wiki)
+            if cached and now - cached[0] < _TTL_SECONDS:
+                _health_snapshots.move_to_end(wiki)
+                return dict(cached[1])
+        try:
+            lint = run_lint(wiki)
+            sync_needed = is_sync_needed(wiki)
+            okf_format_issue_count = sum(
+                len(item.get("errors", [])) for item in lint.get("okf_format_issues", [])
+            )
+            result = {
+                "page_count": len(get_all_wiki_pages(wiki)),
+                "sync_needed": sync_needed,
+                "okf_issues": len(lint.get("missing_type", [])) + okf_format_issue_count,
+                "changed_sources": len(lint.get("changed_sources", [])),
+                "broken_references": len(lint.get("missing", [])) + len(lint.get("broken_links", [])),
+                "ready": not sync_needed and lint.get("issue_count", 0) == 0,
+            }
+        except Exception:
+            result = {
+                "page_count": 0,
+                "sync_needed": True,
+                "okf_issues": 1,
+                "changed_sources": 0,
+                "broken_references": 0,
+                "ready": False,
+            }
+        with _lock:
+            _health_snapshots.pop(wiki, None)
+            _health_snapshots[wiki] = (now, result)
+            while len(_health_snapshots) > _HEALTH_CACHE_MAX:
+                _health_snapshots.popitem(last=False)
+        return dict(result)
+
+
+def get_wikis_health_snapshots(wikis: list[str]) -> dict[str, dict]:
+    """Compute missing health snapshots concurrently with a bounded worker pool."""
+    return {
+        slug: snapshot
+        for slug, snapshot in zip(
+            wikis, _readiness_workers.map(get_wiki_health_snapshot, wikis)
+        )
+    }
 
 
 def _readiness_for_wiki(wiki: str) -> dict:
@@ -122,5 +184,6 @@ def invalidate_status_snapshot(wiki: str) -> None:
     global _aggregate_readiness_cache
     with _lock:
         _snapshots.pop(wiki, None)
+        _health_snapshots.pop(wiki, None)
     with _aggregate_readiness_lock:
         _aggregate_readiness_cache = None

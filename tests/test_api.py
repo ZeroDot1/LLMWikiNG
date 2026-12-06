@@ -860,6 +860,38 @@ class TestSystemApi:
         assert "version" in data
         assert "wikis" in data
 
+    def test_system_health_uses_cached_okf_concept_snapshot(self, api_env, monkeypatch):
+        from services import status
+
+        tmp_path, admin_key, _, client = api_env
+        slug = _create_test_wiki(client, tmp_path, "health-wiki")
+        concept_path = tmp_path / "wikis" / slug / "concept.md"
+        concept_path.write_text(
+            "---\ntype: Concept\ntitle: Health concept\ntags: [health]\n---\n# Health\n",
+            encoding="utf-8",
+        )
+        status._health_snapshots.clear()
+        lint_calls = []
+        monkeypatch.setattr(status, "run_lint", lambda wiki: lint_calls.append(wiki) or {
+            "issue_count": 0,
+            "okf_format_issues": [],
+            "missing_type": [],
+            "changed_sources": [],
+            "missing": [],
+            "broken_links": [],
+        })
+        monkeypatch.setattr(status, "is_sync_needed", lambda wiki: False)
+
+        endpoint = "/LLMWikiNG/api/v1/system/health"
+        first = client.get(endpoint, headers={"X-API-Key": admin_key})
+        second = client.get(endpoint, headers={"X-API-Key": admin_key})
+
+        assert first.status_code == second.status_code == 200
+        wiki_health = next(item for item in first.json()["wikis"] if item["slug"] == slug)
+        assert wiki_health["page_count"] == 1
+        assert wiki_health["readiness"]["ready"] is True
+        assert lint_calls == [slug]
+
     def test_audit_logs(self, api_env):
         _, admin_key, _, client = api_env
         resp = client.get(

@@ -806,40 +806,34 @@ def api_system_health(user: dict = Depends(get_api_user)):
     """
     import shutil
     from services.cache import get_cache
-    from services.sync import SyncStatus, is_sync_needed
+    from services.sync import SyncStatus
+    from services.status import get_wikis_health_snapshots
     
     wikis_data = []
     all_ok = True
-    for w in list_wikis():
+    wikis = list_wikis()
+    snapshots = get_wikis_health_snapshots([str(w["slug"]) for w in wikis])
+    for w in wikis:
         w_slug = w["slug"]
         root = wiki_path(w_slug)
         sync_status = SyncStatus.load(w_slug)
+        health = snapshots[w_slug]
         wiki_info = {
             "name": w["name"],
             "slug": w_slug,
             "exists": root.exists(),
-            "page_count": 0,
-            "sync_needed": False,
+            "page_count": health["page_count"],
+            "sync_needed": health["sync_needed"],
             "status": "unknown",
             "sync": sync_status.to_dict() if root.exists() else None,
         }
         if root.exists():
-            pages = [p for p in root.rglob("*.md") if p.stem not in ("index", "log", "ingestlater")]
-            wiki_info["page_count"] = len(pages)
-            try:
-                wiki_info["sync_needed"] = is_sync_needed(w_slug)
-            except Exception:
-                wiki_info["sync_needed"] = True
             wiki_info["status"] = "ok" if not wiki_info["sync_needed"] else "sync_pending"
-            lint = run_lint(w_slug)
-            okf_format_issue_count = sum(
-                len(item.get("errors", [])) for item in lint.get("okf_format_issues", [])
-            )
             wiki_info["readiness"] = {
-                "okf_issues": len(lint.get("missing_type", [])) + okf_format_issue_count,
-                "changed_sources": len(lint.get("changed_sources", [])),
-                "broken_references": len(lint.get("missing", [])) + len(lint.get("broken_links", [])),
-                "ready": not wiki_info["sync_needed"] and lint.get("issue_count", 0) == 0,
+                "okf_issues": health["okf_issues"],
+                "changed_sources": health["changed_sources"],
+                "broken_references": health["broken_references"],
+                "ready": health["ready"],
             }
             if not wiki_info["readiness"]["ready"]:
                 all_ok = False

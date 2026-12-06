@@ -255,3 +255,39 @@ class TestMcpAndMagmaStats:
         snapshot = get_status_snapshot("main")
         assert "total_calls" in snapshot["mcp_stats"]
         assert snapshot["mcp_stats"]["top_tools_scope"] == "all_time"
+
+
+def test_health_snapshot_caches_lint_summary_and_can_be_invalidated(monkeypatch):
+    from services import status
+
+    status._health_snapshots.clear()
+    calls = []
+    monkeypatch.setattr(status, "run_lint", lambda wiki: calls.append(wiki) or {
+        "concept_count": 14,
+        "okf_format_issues": [{"errors": ["bad field"]}],
+        "missing_type": [{}],
+        "changed_sources": [{}],
+        "missing": [{}],
+        "broken_links": [],
+        "issue_count": 3,
+    })
+    monkeypatch.setattr(status, "is_sync_needed", lambda wiki: False)
+    monkeypatch.setattr(status, "get_all_wiki_pages", lambda wiki: [{} for _ in range(14)])
+
+    first = status.get_wiki_health_snapshot("main")
+    second = status.get_wiki_health_snapshot("main")
+
+    assert first == second
+    assert first == {
+        "page_count": 14,
+        "sync_needed": False,
+        "okf_issues": 2,
+        "changed_sources": 1,
+        "broken_references": 1,
+        "ready": False,
+    }
+    assert calls == ["main"]
+
+    status.invalidate_status_snapshot("main")
+    status.get_wiki_health_snapshot("main")
+    assert calls == ["main", "main"]

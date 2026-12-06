@@ -4,6 +4,20 @@ import pytest
 
 
 @pytest.mark.asyncio
+async def test_matrix_connection_configuration_applies_all_pragmas(tmp_path):
+    import aiosqlite
+    from services.matrix_indexer import MatrixIndexer
+
+    async with aiosqlite.connect(tmp_path / "matrix-pragmas.db") as conn:
+        await MatrixIndexer(data_root=tmp_path)._configure_connection(conn)
+        assert (await (await conn.execute("PRAGMA journal_mode")).fetchone())[0].lower() == "wal"
+        assert (await (await conn.execute("PRAGMA synchronous")).fetchone())[0] == 2
+        assert (await (await conn.execute("PRAGMA mmap_size")).fetchone())[0] == 0
+        assert (await (await conn.execute("PRAGMA busy_timeout")).fetchone())[0] == 5000
+        assert (await (await conn.execute("PRAGMA wal_autocheckpoint")).fetchone())[0] == 100
+
+
+@pytest.mark.asyncio
 async def test_filters_are_applied_before_shard_limit(tmp_path):
     from services.matrix_indexer import MatrixIndexer
     from services.matrix_searcher import MatrixSearcher

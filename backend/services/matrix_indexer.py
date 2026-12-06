@@ -289,11 +289,10 @@ class MatrixIndexer:
             conn.close()
 
     async def _configure_connection(self, conn: aiosqlite.Connection) -> None:
-        await conn.execute(f"PRAGMA journal_mode={_DEFAULT_PRAGMAS['journal_mode']}")
-        await conn.execute(f"PRAGMA synchronous={_DEFAULT_PRAGMAS['synchronous']}")
-        await conn.execute(f"PRAGMA mmap_size={_DEFAULT_PRAGMAS['mmap_size']}")
-        await conn.execute(f"PRAGMA busy_timeout={_DEFAULT_PRAGMAS['busy_timeout']}")
-        await conn.execute(f"PRAGMA wal_autocheckpoint={_DEFAULT_PRAGMAS['wal_autocheckpoint']}")
+        statements = "\n".join(
+            f"PRAGMA {name}={value};" for name, value in _DEFAULT_PRAGMAS.items()
+        )
+        await conn.executescript(statements)
 
     async def _do_index(self, job: dict) -> None:
         from services.tags import extract_tags, normalize_tag

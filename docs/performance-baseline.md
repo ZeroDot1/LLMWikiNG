@@ -129,3 +129,7 @@ A second end-to-end local comparison included `get_all_wiki_pages()` catalog dis
 | 1,000 | 415.460, 413.122, 420.813, 413.789, 414.554 | 414.554 | 292.163, 292.714, 292.054, 292.758, 292.972 | 292.714 | -29.4% |
 
 These local temporary-filesystem measurements are not NAS, concurrent multi-user, production, or petabyte-scale tests.
+
+### Matrix SQLite shard connection configuration: 2026-12-06
+
+Each indexed document configures its shard connection with five SQLite PRAGMAs. The old async path awaited five separate `aiosqlite.execute()` calls; it now sends one `executescript()` containing the same five PRAGMAs, preserving values and order. On Python 3.15.2, seven runs each configured one temporary SQLite connection 500 times. Before samples: 32.094, 30.743, 33.902, 31.175, 34.267, 32.026, and 30.674 ms (32.026 ms median). Batched samples: 7.761, 8.135, 7.349, 7.924, 7.139, 6.616, and 7.402 ms (7.402 ms median), a 76.9% lower time for this PRAGMA-only workload. A regression test verifies that WAL, synchronous=FULL, mmap_size, busy_timeout, and wal_autocheckpoint retain their configured values. This microbenchmark excludes connection creation, schema setup, content writes, NAS latency, and concurrent load.

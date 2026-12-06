@@ -40,6 +40,7 @@
                 </p>
                 
                 <div class="flex gap-2">
+                    <label class="sr-only" for="apiKeyVal">{{ _('register.success_key_title') }}</label>
                     <input type="text" id="apiKeyVal" readonly value="{{ raw_key }}" class="w-full font-mono text-xs rounded-lg border border-border bg-surface px-3.5 py-2 text-text focus:outline-none focus:ring-1 focus:ring-yellow-500/50">
                     <button type="button" id="copyKeyBtn" class="rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-white text-xs font-semibold whitespace-nowrap transition-colors shadow-sm">{{ _('register.success_copy') }}</button>
                 </div>

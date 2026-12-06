@@ -44,11 +44,13 @@
         }
         .grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
             gap: 25px;
+            min-width: 0;
         }
         @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
         .card {
+            min-width: 0;
             background-color: var(--card-bg);
             border: 1px solid var(--border-color);
             border-radius: 8px;
@@ -66,6 +68,7 @@
             position: relative;
             height: 320px;
             width: 100%;
+            min-width: 0;
         }
         .summary-stats {
             display: grid;
@@ -110,11 +113,12 @@
     <header>
         <h1>Traffic Control Room</h1>
         <p class="subtitle">Sämtliche verfügbaren GitHub-Metriken im Google Dark Material Design</p>
-        <div class="last-update" id="updateTime">Lade Daten…</div>
+        <div class="last-update" id="updateTime" role="status" aria-live="polite">Lade Daten…</div>
     </header>
 
+    <main>
     <!-- Zusammenfassung -->
-    <div class="summary-stats" id="summaryStats">
+    <section class="summary-stats" id="summaryStats" aria-label="GitHub-Traffic-Zusammenfassung">
         <div class="stat-box views">
             <div class="value" id="totalViews">—</div>
             <div class="label">Gesamt-Views</div>
@@ -131,41 +135,42 @@
             <div class="value" id="totalReferrers">—</div>
             <div class="label">Verweis-Quellen</div>
         </div>
-    </div>
+    </section>
 
-    <div class="grid">
+    <section class="grid" aria-label="GitHub-Traffic-Diagramme">
         <!-- 1. SEITENAUFRUFE -->
         <div class="card">
-            <h2>Seitenaufrufe (Views)</h2>
+            <h2 id="views-heading">Seitenaufrufe (Views)</h2>
             <div class="chart-container">
-                <canvas id="viewsChart"></canvas>
+                <canvas id="viewsChart" role="img" aria-label="Diagramm der täglichen Seitenaufrufe und eindeutigen Besucher"></canvas>
             </div>
         </div>
 
         <!-- 2. GIT-KLONE -->
         <div class="card">
-            <h2>Git-Klone (Clones)</h2>
+            <h2 id="clones-heading">Git-Klone (Clones)</h2>
             <div class="chart-container">
-                <canvas id="clonesChart"></canvas>
+                <canvas id="clonesChart" role="img" aria-label="Diagramm der täglichen Git-Klone"></canvas>
             </div>
         </div>
 
         <!-- 3. TOP-VERWEISE -->
         <div class="card">
-            <h2>Top-Verweis-Quellen (Referrers)</h2>
+            <h2 id="referrers-heading">Top-Verweis-Quellen (Referrers)</h2>
             <div class="chart-container">
-                <canvas id="referrersChart"></canvas>
+                <canvas id="referrersChart" role="img" aria-label="Diagramm der häufigsten Verweis-Quellen"></canvas>
             </div>
         </div>
 
         <!-- 4. BELIEBTE INHALTE -->
         <div class="card">
-            <h2>Meistaufgerufene Pfade (Paths)</h2>
+            <h2 id="paths-heading">Meistaufgerufene Pfade (Paths)</h2>
             <div class="chart-container">
-                <canvas id="pathsChart"></canvas>
+                <canvas id="pathsChart" role="img" aria-label="Diagramm der meistaufgerufenen Seitenpfade"></canvas>
             </div>
         </div>
-    </div>
+    </section>
+    </main>
 
     <footer>
         Generiert von GitHub Actions &bull; Daten aus <code>traffic/</code> &bull; Dashboard aktualisiert sich täglich

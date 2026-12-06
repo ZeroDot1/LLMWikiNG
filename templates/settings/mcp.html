@@ -137,6 +137,7 @@
             🔒 {{ _('settings.mcp_reveal_prompt') }}
         </p>
         <div class="flex flex-wrap gap-2 items-center">
+            <label class="sr-only" for="mcp_unlock_password">{{ _('apikeys.system_secret_password_label') }}</label>
             <input type="password" id="mcp_unlock_password" placeholder="{{ _('apikeys.system_secret_password_placeholder') }}" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockFullConfigKeys();}" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text focus:outline-none focus:ring-1 focus:ring-primary max-w-xs">
             <button type="button" onclick="unlockFullConfigKeys()" class="rounded-lg bg-primary hover:bg-primary-hover text-white px-3 py-1.5 text-xs font-semibold shadow-sm transition-colors cursor-pointer">{{ _('settings.mcp_reveal_btn') }}</button>
         </div>

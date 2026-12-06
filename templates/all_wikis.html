@@ -131,13 +131,16 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-border pb-3">
         <h2 class="text-lg font-semibold">📄 Alle Seiten &amp; Ingestierte Dokumente (<span id="all-pages-count">{{ aggregated_pages|length }}</span>)</h2>
         <div class="flex flex-wrap gap-2">
-            <input type="search" id="all-pages-search" placeholder="Filter (Titel, Slug, Tag)..." class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text focus:border-border-focus">
+            <label class="sr-only" for="all-pages-search">{{ _('all_wikis.filter_search') }}</label>
+            <input type="search" id="all-pages-search" placeholder="{{ _('all_wikis.filter_search') }}" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text focus:border-border-focus">
+            <label class="sr-only" for="all-pages-wiki">{{ _('all_wikis.filter_wiki') }}</label>
             <select id="all-pages-wiki" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
                 <option value="">Alle Wikis</option>
                 {% for ws in wiki_stats %}
                 <option value="{{ ws.slug }}">{{ ws.name }}</option>
                 {% endfor %}
             </select>
+            <label class="sr-only" for="all-pages-type">{{ _('all_wikis.filter_type') }}</label>
             <select id="all-pages-type" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
                 <option value="">Alle Typen</option>
                 <option value="concept">concept</option>
@@ -145,6 +148,7 @@
                 <option value="playbook">playbook</option>
                 <option value="api-doc">api-doc</option>
             </select>
+            <label class="sr-only" for="all-pages-rel">{{ _('all_wikis.filter_relation') }}</label>
             <select id="all-pages-rel" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
                 <option value="">Alle MAGMA-Relationen</option>
                 <option value="causal">Causal</option>

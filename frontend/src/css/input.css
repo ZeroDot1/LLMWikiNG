@@ -366,4 +366,22 @@ html { scroll-behavior: smooth; }
   50% { opacity: 0.65; }
 }
 
+/* Shared layout rules for the server-rendered pages. */
+.global-search-form { min-width: 0; }
+.wiki-content { min-width: 0; overflow-wrap: anywhere; }
+.wiki-content a, .wiki-content code, .raw-code { overflow-wrap: anywhere; }
+.wiki-content table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+.codehilite pre, .raw-code { max-width: 100%; overscroll-behavior-inline: contain; }
+:where(input, select, textarea, button) { color-scheme: inherit; }
+
+@media (max-width: 640px) {
+  .global-search-bar { flex-wrap: wrap; }
+  .global-search-form { flex: 1 1 100%; }
+  .global-donate { margin-inline-start: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sync-spinner, .matrix-rebuild-progress-bar { animation: none !important; }
+}
+
 

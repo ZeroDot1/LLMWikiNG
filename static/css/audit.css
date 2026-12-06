@@ -45,7 +45,7 @@
   border: 1px solid transparent;
   /* Default-Farbe (Fallback fuer unbekannte Aktionen) */
   background: rgba(75, 85, 99, 0.12);
-  color: #6b7280;
+  color: #4b5563;
   border-color: rgba(75, 85, 99, 0.25);
 }
 
@@ -54,69 +54,69 @@
 .badge-action[data-action="login_success"],
 .badge-action[data-action="setup_admin"] {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: #047857;
   border-color: rgba(16, 185, 129, 0.25);
 }
 .badge-action[data-action="login_failed"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 .badge-action[data-action="logout"] {
   background: rgba(107, 114, 128, 0.12);
-  color: #9ca3af;
+  color: #4b5563;
   border-color: rgba(107, 114, 128, 0.25);
 }
 
 /* ── User Management ── */
 .badge-action[data-action="user_create"] {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: #047857;
   border-color: rgba(16, 185, 129, 0.25);
 }
 .badge-action[data-action="user_edit"],
 .badge-action[data-action="user_change_password"] {
   background: rgba(59, 130, 246, 0.12);
-  color: #60a5fa;
+  color: #1d4ed8;
   border-color: rgba(59, 130, 246, 0.25);
 }
 .badge-action[data-action="user_delete"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 
 /* ── API Keys ── */
 .badge-action[data-action="api_key_create"] {
   background: rgba(99, 102, 241, 0.12);
-  color: #818cf8;
+  color: #4338ca;
   border-color: rgba(99, 102, 241, 0.25);
 }
 .badge-action[data-action="api_key_delete"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 .badge-action[data-action="api_key_reveal"] {
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: #92400e;
   border-color: rgba(245, 158, 11, 0.25);
 }
 
 /* ── MCP Keys ── */
 .badge-action[data-action="mcp_key_create"] {
   background: rgba(14, 165, 233, 0.12);
-  color: #38bdf8;
+  color: #0369a1;
   border-color: rgba(14, 165, 233, 0.25);
 }
 .badge-action[data-action="mcp_key_delete"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 .badge-action[data-action="mcp_key_reveal"] {
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: #92400e;
   border-color: rgba(245, 158, 11, 0.25);
 }
 
@@ -128,68 +128,68 @@
 }
 .badge-action[data-action="system_secret_regenerate"] {
   background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.3);
 }
 
 /* ── Pages ── */
 .badge-action[data-action="page_create"] {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: #047857;
   border-color: rgba(16, 185, 129, 0.25);
 }
 .badge-action[data-action="page_save"] {
   background: rgba(59, 130, 246, 0.12);
-  color: #60a5fa;
+  color: #1d4ed8;
   border-color: rgba(59, 130, 246, 0.25);
 }
 .badge-action[data-action="page_delete"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 .badge-action[data-action="page_export"] {
   background: rgba(139, 92, 246, 0.12);
-  color: #a78bfa;
+  color: #6d28d9;
   border-color: rgba(139, 92, 246, 0.25);
 }
 .badge-action[data-action="page_upload"] {
   background: rgba(34, 197, 94, 0.12);
-  color: #4ade80;
+  color: #15803d;
   border-color: rgba(34, 197, 94, 0.25);
 }
 
 /* ── Wikis ── */
 .badge-action[data-action="wiki_create"] {
   background: rgba(139, 92, 246, 0.12);
-  color: #a78bfa;
+  color: #6d28d9;
   border-color: rgba(139, 92, 246, 0.25);
 }
 .badge-action[data-action="wiki_sync"] {
   background: rgba(20, 184, 166, 0.12);
-  color: #2dd4bf;
+  color: #0f766e;
   border-color: rgba(20, 184, 166, 0.25);
 }
 .badge-action[data-action="wiki_delete"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 .badge-action[data-action="activity_log_clear"] {
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: #92400e;
   border-color: rgba(245, 158, 11, 0.25);
 }
 .badge-action[data-action="api_ingest_upload"] {
   background: rgba(34, 197, 94, 0.12);
-  color: #4ade80;
+  color: #15803d;
   border-color: rgba(34, 197, 94, 0.25);
 }
 
 /* ── Search ── */
 .badge-action[data-action="search"] {
   background: rgba(168, 162, 158, 0.12);
-  color: #a8a29e;
+  color: #57534e;
   border-color: rgba(168, 162, 158, 0.25);
 }
 
@@ -197,14 +197,14 @@
 .badge-action[data-action="ingest"],
 .badge-action[data-action="ingest_save_later"] {
   background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
+  color: #92400e;
   border-color: rgba(245, 158, 11, 0.25);
 }
 
 /* ── MCP Actions (allgemein — NACH spezifischen MCP-Key-Badges) ── */
 .badge-action[data-action^="mcp_"] {
   background: rgba(168, 85, 247, 0.12);
-  color: #c084fc;
+  color: #7e22ce;
   border-color: rgba(168, 85, 247, 0.25);
 }
 
@@ -212,17 +212,17 @@
 .badge-action[data-action="settings_change"],
 .badge-action[data-action="theme_change"] {
   background: rgba(107, 114, 128, 0.12);
-  color: #9ca3af;
+  color: #4b5563;
   border-color: rgba(107, 114, 128, 0.25);
 }
 .badge-action[data-action="system_startup"] {
   background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
+  color: #047857;
   border-color: rgba(16, 185, 129, 0.25);
 }
 .badge-action[data-action="system_shutdown"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 
@@ -230,7 +230,7 @@
 .badge-action[data-action="audit_prune"],
 .badge-action[data-action="audit_export"] {
   background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
+  color: #b91c1c;
   border-color: rgba(239, 68, 68, 0.25);
 }
 

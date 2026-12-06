@@ -30,7 +30,7 @@
         {# Suche #}
         <div class="graph-search-wrap">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-            <input id="graph-search" type="search" placeholder="{{ _('graph.search_placeholder') }}" class="graph-search-input" autocomplete="off">
+            <input id="graph-search" type="search" aria-label="{{ _('graph.search_placeholder') }}" placeholder="{{ _('graph.search_placeholder') }}" class="graph-search-input" autocomplete="off">
         </div>
 
         {# Reset #}
@@ -57,7 +57,7 @@
 </div>
 
 {# ── MAGMA Multi-Graph-Sichten ────────────────────────────────────────────── #}
-<div id="graph-relation-bar" class="graph-tag-bar is-visible" aria-label="MAGMA Relation Views">
+<div id="graph-relation-bar" class="graph-tag-bar is-visible" aria-label="{{ _('graph.relation_views_label') }}">
     <span class="graph-tag-label">MAGMA:</span>
     <button data-relation="" class="graph-tag-btn graph-rel-btn is-active">{{ _('graph.filter_all') }}</button>
     <button data-relation="causal" class="graph-tag-btn graph-rel-btn">Causal</button>
@@ -74,10 +74,10 @@
 
 {# ── MAGMA Query-Guided Subgraph-Leiste ───────────────────────────────────── #}
 <div class="flex flex-wrap items-center gap-2 mb-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-    <span class="text-xs font-mono font-semibold text-primary">MAGMA Query:</span>
-    <input id="graph-magma-query" type="search" placeholder="Frage / Thema (z.B. Warum ..., Wann ...) fuer Subgraph-Traversierung..." class="flex-1 min-w-[200px] rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-sm text-text focus:border-border-focus">
-    <button id="graph-magma-run" type="button" class="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary-hover">Subgraph</button>
-    <button id="graph-magma-clear" type="button" class="hidden rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-xs text-text-secondary hover:border-primary">Reset</button>
+    <label for="graph-magma-query" class="text-xs font-mono font-semibold text-primary">{{ _('graph.magma_query_label') }}</label>
+    <input id="graph-magma-query" type="search" aria-label="{{ _('graph.magma_query_label') }}" placeholder="{{ _('graph.magma_query_placeholder') }}" class="flex-1 min-w-[200px] rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-sm text-text focus:border-border-focus">
+    <button id="graph-magma-run" type="button" class="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary-hover">{{ _('graph.magma_query_run') }}</button>
+    <button id="graph-magma-clear" type="button" aria-label="{{ _('graph.magma_query_clear') }}" class="hidden rounded-md border border-border bg-bg-sunken px-2.5 py-1 text-xs text-text-secondary hover:border-primary">{{ _('graph.magma_query_clear') }}</button>
 </div>
 <div id="graph-magma-result" class="hidden mb-3 rounded-lg border border-primary/30 bg-primary-subtle/20 px-3 py-2 text-xs font-mono text-text-secondary whitespace-pre-wrap"></div>
 

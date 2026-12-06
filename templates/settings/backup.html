@@ -29,6 +29,7 @@
             <form action="{{ base_path }}/settings/restore" method="post" enctype="multipart/form-data" class="space-y-3" onsubmit="return confirm({{ _('settings.restore_confirm')|tojson }});">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div>
+                    <label class="sr-only" for="backup_file">{{ _('settings.restore_file_label') }}</label>
                     <input type="file" name="backup_file" id="backup_file" required accept=".tar.xz" class="w-full rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
                 </div>
                 <button type="submit" class="rounded-lg bg-warning hover:bg-warning/80 px-4 py-2 text-xs font-semibold text-black transition-colors shadow-sm cursor-pointer">

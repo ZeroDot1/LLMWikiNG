@@ -18,21 +18,21 @@
 </head>
 <body class="bg-bg text-text font-sans min-h-screen antialiased">
 {% if show_navigation %}
-<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:text-white">Skip to content</a>
+<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-3 focus:py-1.5 focus:text-sm focus:text-white">{{ _('global.skip_to_content') }}</a>
 
 <!-- Mobile top bar -->
 <header class="md:hidden sticky top-0 z-30 flex items-center gap-3 bg-surface border-b border-border px-4 h-14">
-    <button type="button" data-menu-toggle aria-label="{{ _('global.menu') }}" class="p-2 -ml-2 rounded-lg hover:bg-bg-sunken text-text">
+    <button type="button" data-menu-toggle aria-label="{{ _('global.menu') }}" aria-controls="primary-navigation" aria-expanded="false" class="p-2 -ml-2 rounded-lg hover:bg-bg-sunken text-text">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     <a href="{{ base_path }}/" class="font-bold text-lg flex-1">LLMWikiNG</a>
 </header>
 
 <!-- Backdrop (mobile) -->
-<div data-menu-backdrop class="md:hidden fixed inset-0 z-30 bg-black/40 hidden"></div>
+<div data-menu-backdrop aria-hidden="true" class="md:hidden fixed inset-0 z-30 bg-black/40 hidden"></div>
 
 <!-- Sidebar -->
-<aside data-menu class="hidden md:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-surface border-r border-border overflow-y-auto">
+<aside id="primary-navigation" data-menu tabindex="-1" class="hidden md:flex fixed inset-y-0 left-0 z-40 w-64 flex-col bg-surface border-r border-border overflow-y-auto">
     <div class="px-5 py-5 border-b border-border">
         <a href="{{ base_path }}/" class="block font-bold text-xl leading-tight">
             LLMWikiNG
@@ -52,7 +52,7 @@
         <a href="{{ base_path }}/wikis/new" class="mt-2 inline-block text-xs font-medium text-primary hover:underline">+ {{ _('sidebar.new_wiki') }}</a>
     </div>
 
-    <nav class="flex-1 px-3 py-3 space-y-1 text-sm">
+    <nav aria-label="{{ _('sidebar.primary_navigation') }}" class="flex-1 px-3 py-3 space-y-1 text-sm">
         <a href="{{ base_path }}/" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'home' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.home') }}</a>
         <a href="{{ base_path }}/wiki/{{ current_wiki }}/index" class="block rounded-lg px-3 py-2 hover:bg-bg-sunken {% if active_page == 'index' %}bg-primary-subtle text-primary font-semibold{% else %}text-text-secondary{% endif %}">{{ _('sidebar.index') }}</a>
 
@@ -91,10 +91,10 @@
         {% if current_user %}
         <div class="flex items-center justify-between gap-2">
             <span class="text-text-secondary truncate">{{ current_user.username }}</span>
-            <a href="{{ base_path }}/logout" class="text-text-muted hover:text-error">Logout</a>
+            <a href="{{ base_path }}/logout" class="text-text-muted hover:text-error">{{ _('global.logout_label') }}</a>
         </div>
         {% else %}
-        <a href="{{ base_path }}/login" class="font-medium text-primary hover:underline">Login</a>
+        <a href="{{ base_path }}/login" class="font-medium text-primary hover:underline">{{ _('global.login_label') }}</a>
         {% endif %}
         <div class="mt-2 flex items-center gap-2">
             {% for code, name in available_languages.items() %}
@@ -109,19 +109,20 @@
 <div class="{% if show_navigation %}md:ml-64 {% endif %}flex flex-col min-h-screen">
     <!-- Search bar -->
     {% if show_navigation %}
-    <div class="sticky top-0 md:top-0 z-20 bg-surface/95 backdrop-blur border-b border-border px-4 py-3 flex items-center justify-between gap-4">
-        <form action="{{ base_path }}/search" method="get" class="flex-1 flex gap-2">
+    <div class="global-search-bar sticky top-14 md:top-0 z-20 bg-surface/95 backdrop-blur border-b border-border px-4 py-3 flex items-center justify-between gap-4">
+        <form role="search" aria-label="{{ _('search.top_search_label') }}" action="{{ base_path }}/search" method="get" class="global-search-form flex-1 flex gap-2">
             <input type="hidden" name="wiki" value="{{ current_wiki|default('main') }}">
-            <input type="text" name="q" class="search-input w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="{{ _('searchbar.placeholder') }}" value="{{ query|default('') }}" autocomplete="off">
+            <label for="global-search" class="sr-only">{{ _('search.top_search_label') }}</label>
+            <input id="global-search" type="search" name="q" class="search-input w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="{{ _('searchbar.placeholder') }}" value="{{ query|default('') }}" autocomplete="off">
             <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover whitespace-nowrap">{{ _('searchbar.button') }}</button>
         </form>
-        <a href="https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-yellow-500 hover:bg-yellow-600 text-black font-semibold px-4 py-2 whitespace-nowrap text-sm flex items-center gap-1 shadow-sm transition-colors duration-150">
-            💛 Donate
+        <a class="global-donate rounded-lg bg-yellow-500 hover:bg-yellow-600 text-black font-semibold px-4 py-2 whitespace-nowrap text-sm flex items-center gap-1 shadow-sm transition-colors duration-150" href="https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/" target="_blank" rel="noopener noreferrer">
+            💛 {{ _('global.donate_label') }}
         </a>
     </div>
     {% endif %}
 
-    <main id="main-content" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
+    <main id="main-content" tabindex="-1" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
         {% block content %}{% endblock %}
     </main>
 
@@ -130,7 +131,7 @@
     </footer>
 </div>
 
-{% if show_navigation %}<button id="backToTop" aria-label="Nach oben" class="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover flex items-center justify-center">↑</button>{% endif %}
+{% if show_navigation %}<button id="backToTop" type="button" aria-label="{{ _('global.back_to_top_label') }}" class="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover flex items-center justify-center">↑</button>{% endif %}
 
 <script type="module" src="{{ base_path }}/static/js/app.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/navigation.js?v={{ app_version }}"></script>

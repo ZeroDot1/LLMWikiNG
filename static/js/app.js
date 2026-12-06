@@ -11,25 +11,44 @@
     const menu = document.querySelector("[data-menu]");
     const backdrop = document.querySelector("[data-menu-backdrop]");
     if (!toggle || !menu) return;
-    function close() {
+    function close(restoreFocus) {
       menu.classList.add("hidden");
       if (backdrop) backdrop.classList.add("hidden");
       document.body.classList.remove("overflow-hidden");
+      toggle.setAttribute("aria-expanded", "false");
+      if (restoreFocus) toggle.focus();
     }
     function open() {
       menu.classList.remove("hidden");
       if (backdrop) backdrop.classList.remove("hidden");
       document.body.classList.add("overflow-hidden");
+      toggle.setAttribute("aria-expanded", "true");
+      menu.focus();
     }
     toggle.addEventListener("click", function () {
       if (menu.classList.contains("hidden")) open();
-      else close();
+      else close(true);
     });
-    if (backdrop) backdrop.addEventListener("click", close);
+    if (backdrop) backdrop.addEventListener("click", function () { close(true); });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !menu.classList.contains("hidden")) close(true);
+      if (event.key !== "Tab" || menu.classList.contains("hidden")) return;
+      const focusable = menu.querySelectorAll('a[href], button:not([disabled]), select:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === menu)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === menu)) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
     // Close drawer when a nav link is clicked (mobile)
     menu.querySelectorAll("a").forEach(function (a) {
       a.addEventListener("click", function () {
-        if (window.matchMedia("(max-width: 767px)").matches) close();
+        if (window.matchMedia("(max-width: 767px)").matches) close(false);
       });
     });
   }

@@ -49,3 +49,7 @@ Reproduce the scenario by creating 128 shard files named `target_shard_<n>.db` a
 ### Bounded Matrix write queue: 2026-12-06
 
 A local synthetic enqueue benchmark attempted 5,000 distinct 20 KB documents without running the database worker. The original unbounded queue accepted all 5,000 jobs, used a 97.36 MiB traced peak, and took 57.37 ms to enqueue. With the new 64-job cap, the synchronous non-blocking API accepts at most 64 jobs and reports overload; it took 11.89 ms and used a 1.26 MiB traced peak. That is a 98.7% lower measured peak allocation for this producer-only fixture. The async API is used by production producers and waits for queue capacity, applying backpressure instead of dropping sync work. This benchmark does not include SQLite throughput or network load.
+
+### Tag backfill store reads: 2026-12-06
+
+With a 78,901-byte `tags.json` containing 5,000 tags, 2,000 calls to `auto_generate_tags_for_content` took 883.5 ms when each call reloaded and parsed the store. A wiki backfill now passes one in-memory set of existing tags through the full scan; the same 2,000 operations took 14.9 ms (98.3% lower wall time). This isolates tag generation and does not include Markdown disk writes or index rebuilding.

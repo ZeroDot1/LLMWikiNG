@@ -111,7 +111,11 @@ def extract_tags(content: str) -> list[str]:
 
 
 def auto_generate_tags_for_content(
-    content: str, title: str = "", wiki: str = "main", max_tags: int = 4
+    content: str,
+    title: str = "",
+    wiki: str = "main",
+    max_tags: int = 4,
+    existing_tags: set[str] | None = None,
 ) -> list[str]:
     """Generiert automatisch passende Tags basierend auf Titel, Textinhalt und vorhandenem Tag-Index."""
     clean_text = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
@@ -167,8 +171,8 @@ def auto_generate_tags_for_content(
     # here: building that cloud also generates tags and would recursively call
     # this function for every untagged page.
     try:
-        stored_index = _load_tag_store().get(wiki, {})
-        existing_tags = set(stored_index)
+        if existing_tags is None:
+            existing_tags = set(_load_tag_store().get(wiki, {}))
         for word, _ in word_freq.most_common(30):
             if word in existing_tags and word not in matched_tags:
                 matched_tags.append(word)

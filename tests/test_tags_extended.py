@@ -88,6 +88,22 @@ def test_auto_generate_tags_does_not_recurse_through_tag_cloud(monkeypatch):
     assert all(normalize_tag(tag) == tag for tag in tags)
 
 
+def test_auto_generate_uses_preloaded_tags_without_reopening_store(monkeypatch):
+    import services.tags as tag_service
+
+    monkeypatch.setattr(
+        tag_service,
+        "_load_tag_store",
+        lambda: (_ for _ in ()).throw(AssertionError("store read in hot loop")),
+    )
+    tags = auto_generate_tags_for_content(
+        "database search and index performance",
+        title="Search",
+        existing_tags={"database"},
+    )
+    assert "database" in tags
+
+
 def test_sync_tags_backfills_empty_frontmatter(tmp_project, monkeypatch):
     import core.config as config
     import services.tags as tag_service

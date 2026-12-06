@@ -381,7 +381,11 @@ def regenerate_index(wiki: str = "main") -> bool:
 
 def sync_tags_for_wiki(wiki: str = "main") -> int:
     """Scannet alle Seiten im Wiki, generiert automatisch fehlende Tags im Frontmatter und aktualisiert data/tags.json."""
-    from services.tags import extract_tags, auto_generate_tags_for_content, build_tag_index
+    from services.tags import (
+        extract_tags,
+        auto_generate_tags_for_content,
+        build_tag_index,
+    )
     from services.editor import ensure_okf_frontmatter
 
     root = wiki_path(wiki, create=False)
@@ -389,19 +393,27 @@ def sync_tags_for_wiki(wiki: str = "main") -> int:
         return 0
 
     updated_count = 0
+    known_tags: set[str] = set()
     for f in root.rglob("*.md"):
         if f.stem in SYSTEM_STEMS:
             continue
         try:
             content = f.read_text(encoding="utf-8", errors="replace")
             tags = extract_tags(content)
+            known_tags.update(tags)
             if not tags:
                 title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
                 title = title_match.group(1) if title_match else f.stem
-                new_tags = auto_generate_tags_for_content(content, title=title, wiki=wiki)
+                new_tags = auto_generate_tags_for_content(
+                    content,
+                    title=title,
+                    wiki=wiki,
+                    existing_tags=known_tags,
+                )
                 if new_tags:
                     new_content = ensure_okf_frontmatter(content, title=title, tags=new_tags, updated_by="sync")
                     f.write_text(new_content, encoding="utf-8")
+                    known_tags.update(new_tags)
                     updated_count += 1
         except Exception as e:
             log.warning("Fehler beim Auto-Tagging der Datei %s: %s", f.name, e)

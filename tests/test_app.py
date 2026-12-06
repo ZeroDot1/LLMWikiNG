@@ -86,6 +86,19 @@ class TestLoginPage:
         assert resp.status_code in (302, 303, 307, 200)
 
 
+class TestAISettingsPath:
+    def test_ai_settings_script_receives_base_path_and_json_route_is_mounted(self, client, auth_cookie):
+        client.cookies.update(auth_cookie)
+
+        page = client.get("/LLMWikiNG/settings?tab=ai")
+        endpoint = client.get("/LLMWikiNG/settings/ai-config/json")
+
+        assert page.status_code == 200
+        assert 'window.LLMWIKI_BASE_PATH = "/LLMWikiNG"' in page.text
+        assert endpoint.status_code == 200
+        assert endpoint.headers["content-type"].startswith("application/json")
+
+
 class TestRegisterPage:
     """Tests für Registrierung."""
 

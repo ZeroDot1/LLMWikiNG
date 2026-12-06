@@ -11,7 +11,10 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='28' font-size='28'>📖</text></svg>">
     <meta name="description" content="{{ _('global.meta_description') }}">
     <meta name="csrf-token" content="{{ csrf_token }}">
-    <script>window.BASE_PATH = "{{ base_path }}";</script>
+    <script>
+      window.BASE_PATH = "{{ base_path }}";
+      window.LLMWIKI_BASE_PATH = "{{ base_path }}";
+    </script>
     <script>window.CSRF_TOKEN = "{{ csrf_token }}";</script>
     <script>window.SYNTAX_HIGHLIGHTING = {% if syntax_highlighting %}true{% else %}false{% endif %};</script>
     {% block head %}{% endblock %}

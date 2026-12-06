@@ -21,7 +21,7 @@
     }
 
     // Konfiguration + Tool-Verfügbarkeit vom Backend laden
-    var basePath = window.LLMWIKI_BASE_PATH || "";
+    var basePath = window.LLMWIKI_BASE_PATH || window.BASE_PATH || "";
     fetch(basePath + "/settings/ai-config/json", { credentials: "same-origin" })
       .then(function (r) {
         if (!r.ok) throw new Error("HTTP " + r.status);

@@ -73,6 +73,41 @@ def test_auto_generate_tags():
     assert len(tags) > 0
 
 
+def test_auto_generate_tags_does_not_recurse_through_tag_cloud(monkeypatch):
+    import services.tags as tag_service
+
+    def unexpected_tag_cloud(*args, **kwargs):
+        raise AssertionError("tag generation must not rebuild the tag cloud")
+
+    monkeypatch.setattr(tag_service, "get_tag_cloud", unexpected_tag_cloud)
+    tags = auto_generate_tags_for_content(
+        "这是一个有关数据库索引和搜索性能的详细说明。",
+        title="数据库索引",
+    )
+    assert tags
+    assert all(normalize_tag(tag) == tag for tag in tags)
+
+
+def test_sync_tags_backfills_empty_frontmatter(tmp_project, monkeypatch):
+    import core.config as config
+    import services.tags as tag_service
+
+    monkeypatch.setattr(tag_service, "TAGS_STORE_FILE", config.DATA_DIR / "tags.json")
+    page = wiki_path("main") / "tag-backfill-regression.md"
+    page.write_text(
+        "---\ntype: Concept\ntitle: Database Search\ntags: []\n---\n"
+        "Database indexes improve full text search performance.\n",
+        encoding="utf-8",
+    )
+
+    updated = sync_tags_for_wiki("main")
+
+    assert updated == 1
+    saved = page.read_text(encoding="utf-8")
+    assert extract_tags(saved)
+    assert "tags: []" not in saved
+
+
 def test_tag_index_and_json_persistence():
     wiki_dir = wiki_path("test_tags_wiki")
 

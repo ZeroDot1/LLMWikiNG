@@ -115,9 +115,9 @@ def auto_generate_tags_for_content(
 ) -> list[str]:
     """Generiert automatisch passende Tags basierend auf Titel, Textinhalt und vorhandenem Tag-Index."""
     clean_text = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
-    words = re.findall(
-        r"[a-zA-ZäöüßÄÖÜ0-9-]{3,}", f"{title} {clean_text}".lower()
-    )
+    # Unicode-aware tokenization keeps tags useful for languages beyond the
+    # Latin/German subset and avoids silently producing no tags for those pages.
+    words = re.findall(r"[^\W_]{3,}(?:-[^\W_]{2,})*", f"{title} {clean_text}".lower(), re.UNICODE)
 
     stopwords = {
         "und",
@@ -163,17 +163,19 @@ def auto_generate_tags_for_content(
     word_freq = Counter(words)
     matched_tags: list[str] = []
 
-    # 1. Bekannte Tags aus vorhandenen Tag-Clouds bevorzugen
+    # Prefer tags already present in documents, but do not call get_tag_cloud()
+    # here: building that cloud also generates tags and would recursively call
+    # this function for every untagged page.
     try:
-        existing_cloud = get_tag_cloud(wiki)
-        existing_tags = {t["tag"].lower(): t["tag"] for t in existing_cloud}
+        stored_index = _load_tag_store().get(wiki, {})
+        existing_tags = set(stored_index)
         for word, _ in word_freq.most_common(30):
-            if word in existing_tags and existing_tags[word] not in matched_tags:
-                matched_tags.append(existing_tags[word])
+            if word in existing_tags and word not in matched_tags:
+                matched_tags.append(word)
                 if len(matched_tags) >= max_tags:
                     break
-    except Exception:
-        pass
+    except Exception as exc:
+        log.debug("Could not load existing tags for %s: %s", wiki, exc)
 
     # 2. Wenn noch nicht genügend Tags gefunden wurden, Schlüsselwörter verwenden
     if len(matched_tags) < max_tags:
@@ -189,6 +191,15 @@ def auto_generate_tags_for_content(
                 if len(matched_tags) >= max_tags:
                     break
 
+    if not matched_tags:
+        # A title/slug fallback ensures even short or non-prose pages receive
+        # at least one useful tag when possible.
+        for word in re.findall(r"[^\W_]{2,}", title.lower(), re.UNICODE):
+            norm = normalize_tag(word)
+            if norm and norm not in stopwords and norm not in matched_tags:
+                matched_tags.append(norm)
+                if len(matched_tags) >= max(1, max_tags):
+                    break
     return matched_tags
 
 

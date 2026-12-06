@@ -139,6 +139,30 @@ class TestMcpAndMagmaStats:
         assert "status.scope_wiki" in resp_ui.text
         assert "status.insights_heading" in resp_ui.text
 
+    def test_readiness_aggregates_all_wikis(self, tmp_project, monkeypatch):
+        from services import status
+
+        states = {
+            "main": {"wiki": "main", "ready": True, "issues": 0, "changed_sources": 0},
+            "python-docs": {"wiki": "python-docs", "ready": False, "issues": 3, "changed_sources": 1},
+            "css-docs": {"wiki": "css-docs", "ready": True, "issues": 0, "changed_sources": 0},
+        }
+        monkeypatch.setattr(status, "_readiness_for_wiki", lambda slug: states[slug])
+        monkeypatch.setattr(status, "usage_summary", lambda wiki="": {"total_reads": 12})
+
+        result = status.get_all_wikis_readiness([
+            {"slug": slug, "name": slug.title()} for slug in states
+        ])
+
+        assert result["ready"] is False
+        assert result["wiki_count"] == 3
+        assert result["issues"] == 3
+        assert result["changed_sources"] == 1
+        assert result["usage"]["total_reads"] == 12
+        assert [(item["slug"], item["name"]) for item in result["attention_wikis"]] == [
+            ("python-docs", "Python-Docs")
+        ]
+
     def test_multiline_yaml_tags_in_analytics_and_graph(self, tmp_project):
         from services.analytics import get_wiki_analytics
         from services.graph import build_graph_data

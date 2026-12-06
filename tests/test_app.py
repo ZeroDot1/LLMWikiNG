@@ -366,6 +366,7 @@ class TestProtectedPages:
         )
         assert resp.status_code == 200
         assert "Knowledge Readiness" in resp.text or "index.knowledge_readiness" in resp.text
+        assert "readiness_all_wikis" in resp.text or "Bereitschaft über alle Wikis" in resp.text
         assert "MAGMA Multi-Graph" in resp.text or "index.magma_heading" in resp.text
         assert "MCP-Nutzung" in resp.text or "index.mcp_heading" in resp.text
         assert 'action="/LLMWikiNG/search"' in resp.text

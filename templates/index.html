@@ -122,9 +122,10 @@
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <div class="flex items-center justify-between mb-3">
             <h2 class="text-base font-semibold text-primary">{{ _('index.knowledge_readiness') }}</h2>
-            <a href="{{ base_path }}/lint?wiki={{ current_wiki }}" class="text-xs font-medium text-primary hover:underline">{{ _('index.lint_link') }}</a>
+            <a href="{{ base_path }}/status" class="text-xs font-medium text-primary hover:underline">{{ _('index.readiness_details_link') }}</a>
         </div>
-        <div class="grid grid-cols-3 gap-2 text-center">
+        <p class="text-xs text-text-muted -mt-2 mb-3">{{ _('index.readiness_all_wikis') }} · {{ readiness.wiki_count|default(0) }}</p>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-sm font-bold {% if readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.ready %}{{ _('index.readiness_ready') }}{% else %}{{ _('index.readiness_check') }}{% endif %}</span>
                 <span class="block text-[11px] text-text-muted mt-0.5">{{ _('index.readiness_state') }}</span>
@@ -132,6 +133,10 @@
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ readiness.issues|default(0) }}</span>
                 <span class="block text-[11px] text-text-muted">{{ _('index.readiness_issues') }}</span>
+            </div>
+            <div class="rounded-lg bg-bg-sunken p-2.5">
+                <span class="block text-lg font-bold text-text">{{ readiness.attention_wikis|length if readiness.attention_wikis else 0 }}</span>
+                <span class="block text-[11px] text-text-muted">{{ _('index.readiness_attention_wikis') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
                 <span class="block text-lg font-bold text-text">{{ readiness.usage.total_reads if readiness.usage else 0 }}</span>

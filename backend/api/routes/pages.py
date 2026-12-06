@@ -64,7 +64,7 @@ from services.search import matrix_search
 from services.sync import is_sync_needed, append_okf_log, request_sync_background
 from services.graph import build_graph_data, build_graph_data_paginated, build_graph_data_all
 from services.lint import run_lint
-from services.status import get_status_snapshot
+from services.status import get_all_wikis_readiness, get_status_snapshot
 from services.editor import ensure_okf_frontmatter, detect_conflict
 from services.email_sender import load_smtp_config, save_smtp_config, send_real_email
 
@@ -179,10 +179,9 @@ def dashboard(request: Request):
         pending_count = 0
 
     try:
-        snapshot = get_status_snapshot(default)
-        readiness = snapshot.get("readiness", {})
+        readiness = get_all_wikis_readiness(wikis)
     except Exception:
-        readiness = {}
+        readiness = {"ready": False, "issues": 0, "changed_sources": 0, "usage": {}, "wiki_count": len(wikis), "attention_wikis": []}
 
     try:
         from services.analytics import get_mcp_usage_stats, get_magma_graph_stats, get_wiki_analytics
@@ -1739,6 +1738,7 @@ async def admin_update_check(request: Request):
 def status_dashboard(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     snapshot = get_status_snapshot(wiki)
+    readiness = get_all_wikis_readiness(list_wikis())
 
     tools = {}
     for tool in ("jq", "ollama", "agy", "opencode"):
@@ -1765,7 +1765,7 @@ def status_dashboard(request: Request):
         analytics=snapshot["analytics"],
         mcp_stats=snapshot.get("mcp_stats", {}),
         magma_stats=snapshot.get("magma_stats", {}),
-        readiness=snapshot["readiness"],
+        readiness=readiness,
         sync_needed=snapshot["sync_needed"],
         app_version=app_version_text,
         update_available=update_available,

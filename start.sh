@@ -179,29 +179,25 @@ if [[ -n "$RESET_MODE" ]]; then
     reset_server "$RESET_FORCE"
 fi
 
-if ! command -v python3 &>/dev/null; then
-    echo "❌ Python 3 nicht gefunden. Bitte installieren: sudo pacman -S python"
+PYTHON=""
+for candidate in "$SCRIPT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+    [[ -x "$candidate" ]] || continue
+    if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
+        PYTHON="$candidate"
+        break
+    fi
+done
+
+if [[ -z "$PYTHON" ]]; then
+    echo "❌ Python 3.15 oder neuer nicht gefunden (Projektanforderung aus pyproject.toml)."
+    echo "   Installiere Abhängigkeiten in .venv oder stelle python3.15 bereit."
     exit 1
 fi
 
-if ! python3 -c "import fastapi" 2>/dev/null; then
-    echo "❌ FastAPI nicht installiert. Bitte installieren: pip install -r requirements.txt"
+if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, ebooklib, pypdf, watchdog, aiosqlite' 2>/dev/null; then
+    echo "❌ Laufzeitabhängigkeiten fehlen in $PYTHON."
+    echo "   Installiere sie mit: $PYTHON -m pip install -r requirements.txt"
     exit 1
-fi
-
-if ! python3 -c "import uvicorn" 2>/dev/null; then
-    echo "❌ uvicorn nicht installiert. Bitte installieren: pip install -r requirements.txt"
-    exit 1
-fi
-
-if ! python3 -c "import markdown" 2>/dev/null; then
-    echo "❌ Python-Markdown nicht installiert. Bitte installieren: pip install markdown"
-    exit 1
-fi
-
-if ! python3 -c "import mcp" 2>/dev/null; then
-    echo "⚠ MCP-Paket nicht installiert. Der MCP-Server bleibt deaktiviert."
-    echo "  Bitte installieren: pip install -r requirements.txt"
 fi
 
 if [ ! -d "$SCRIPT_DIR/wikis/main" ]; then
@@ -267,4 +263,10 @@ echo "║  🛑 Stopp:    Strg+C"
 echo "╚════════════════════════════════════════════════╝"
 echo ""
 
-exec python3 "$SERVER_SCRIPT" --port "$PORT" --host "0.0.0.0" $DEBUG $LANG_ARG
+RUN_ARGS=(--port "$PORT" --host "0.0.0.0")
+[[ -n "$DEBUG" ]] && RUN_ARGS+=(--debug)
+if [[ -n "$LANG_ARG" ]]; then
+    # LANG_ARG is parsed below as two words to avoid word splitting elsewhere.
+    RUN_ARGS+=(--lang "${LANG_ARG#--lang }")
+fi
+exec "$PYTHON" "$SERVER_SCRIPT" "${RUN_ARGS[@]}"

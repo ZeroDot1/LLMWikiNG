@@ -13,7 +13,7 @@
 
 set -euo pipefail
 
-BACKUP_DIR="/tmp/llmwiking-backup-$(date +%Y%m%d-%H%M%S)"
+BACKUP_DIR="${LLMWIKING_BACKUP_DIR:-/tmp/llmwiking-backup-$(date +%Y%m%d-%H%M%S)}"
 
 # Farben
 GREEN='\033[0;32m'
@@ -35,11 +35,13 @@ strip_ansi() {
 # Liefert 0, wenn alles vorhanden ist, sonst 1 und listet die fehlenden Module.
 verify_python_deps() {
     local req_file="$1"
-    local py_cmd=""
-    if command -v python3 &>/dev/null; then
-        py_cmd="python3"
-    elif command -v python &>/dev/null; then
-        py_cmd="python"
+    local py_cmd="${2:-}"
+    if [ -z "$py_cmd" ] && command -v python3.15 &>/dev/null; then
+        py_cmd="$(command -v python3.15)"
+    elif [ -z "$py_cmd" ] && command -v python3 &>/dev/null; then
+        py_cmd="$(command -v python3)"
+    elif [ -z "$py_cmd" ] && command -v python &>/dev/null; then
+        py_cmd="$(command -v python)"
     fi
     [ -z "$py_cmd" ] && return 1
 
@@ -200,67 +202,61 @@ fi
 
 NEW_VERSION=$(git show origin/main:VERSION 2>/dev/null || echo "unbekannt")
 
+# Abhaengigkeiten der Zielversion VOR dem Wechsel des Checkouts installieren
+# und pruefen. So bleibt der bisherige Quellcode aktiv, falls Installation
+# oder Importpruefung scheitern.
+PYTHON=""
+for candidate in "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+    [ -x "$candidate" ] || continue
+    if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
+        PYTHON="$candidate"
+        break
+    fi
+done
+[ -n "$PYTHON" ] || die "Python 3.15+ fehlt; Update abgebrochen, Quellcode bleibt unveraendert."
+"$PYTHON" -m pip --version >/dev/null 2>&1 || die "pip fehlt fuer $PYTHON; Update abgebrochen."
+
+CANDIDATE_REQUIREMENTS="$(mktemp)"
+trap 'python3 -c '\''import pathlib,sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)'\'' "$CANDIDATE_REQUIREMENTS"' EXIT
+if ! git show origin/main:requirements.txt > "$CANDIDATE_REQUIREMENTS"; then
+    die "requirements.txt der Zielversion fehlt; Update abgebrochen."
+fi
+
+echo -e "  Pruefe Abhaengigkeiten der Zielversion vor dem Dateiaustausch..."
+if [ "$IN_CONTAINER" -eq 1 ]; then
+    if ! "$PYTHON" -m pip install --no-cache-dir -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
+        die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
+    fi
+elif [[ "$PYTHON" == "$PROJECT_DIR/.venv/"* ]]; then
+    if ! "$PYTHON" -m pip install -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
+        die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
+    fi
+else
+    if ! "$PYTHON" -m pip install --user -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
+        die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
+    fi
+fi
+if ! verify_python_deps "$CANDIDATE_REQUIREMENTS" "$PYTHON"; then
+    die "Abhaengigkeitspruefung fehlgeschlagen; bisheriger Quellcode bleibt aktiv."
+fi
+
 echo -e "  Neue Version:       ${YELLOW}${NEW_VERSION}${NC}"
 
 echo ""
 echo -e "  Aktualisiere Dateien..."
 
-# Fuehre den Reset aus – Benutzerdaten sind im Backup geschuetzt
-git reset --hard origin/main
+# Aktualisiere HEAD und Index, danach die getrackten Programmdateien. config.json
+# ist eine persistente Konfigurationsdatei und in Docker oft als einzelne Datei
+# eingebunden; sie wird deshalb beim Dateiaustausch gezielt ausgelassen.
+git reset --mixed origin/main
+git restore --source=origin/main --worktree -- . ':(exclude)config.json'
 
 echo ""
-echo -e "  Pruefe Python-Abhaengigkeiten..."
-
-PIP_CMD=""
-if command -v pip3 &>/dev/null; then
-    PIP_CMD="pip3"
-elif command -v pip &>/dev/null; then
-    PIP_CMD="pip"
+echo -e "  Verifiziere die vorab installierten Python-Abhaengigkeiten..."
+if [ ! -f "requirements.txt" ] || ! verify_python_deps "requirements.txt" "$PYTHON"; then
+    die "Abhaengigkeiten nach dem Checkout-Wechsel nicht verifizierbar. Der Server wird nicht neu gestartet; Log pruefen: $LOG_FILE"
 fi
-
-MISSING_DEP=0
-if [ -f "requirements.txt" ]; then
-    if [ -n "$PIP_CMD" ]; then
-        if [ "$IN_CONTAINER" -eq 1 ]; then
-            # Docker-Container: fehlende Pakete systemweit installieren. Der
-            # Container laeuft als root, damit landen Pakete in den Site-Packages
-            # und sind sofort importierbar. Bereits installierte Pakete werden
-            # von pip uebersprungen – funktioniert dadurch auch fuer bestehende
-            # Installationen (neue Pakete in requirements.txt werden nachgezogen).
-            echo -e "  Docker-Container erkannt – installiere fehlende Pakete systemweit (${CYAN}$PIP_CMD install -r requirements.txt${NC})..."
-            "$PIP_CMD" install --no-cache-dir --upgrade pip setuptools 2>&1 | tail -3 || true
-            if "$PIP_CMD" install --no-cache-dir -r requirements.txt 2>&1; then
-                echo -e "${GREEN}Abhaengigkeiten aktualisiert${NC}"
-            else
-                echo -e "${RED}FEHLER: pip install -r requirements.txt fehlgeschlagen.${NC}"
-                MISSING_DEP=1
-            fi
-        else
-            echo -e "  Installiere Python-Abhaengigkeiten aus requirements.txt..."
-            if "$PIP_CMD" install --user -r requirements.txt 2>&1 | tail -3; then
-                echo -e "${GREEN}Abhaengigkeiten aktualisiert${NC}"
-            else
-                echo -e "${YELLOW}pip install fehlgeschlagen – bitte manuell: pip install -r requirements.txt${NC}"
-                MISSING_DEP=1
-            fi
-        fi
-    else
-        echo -e "${YELLOW}pip nicht gefunden – pruefe Installation direkt...${NC}"
-    fi
-
-    # Verifikation: alle benoetigten Pakete wirklich importierbar?
-    if [ "$MISSING_DEP" -eq 0 ]; then
-        if verify_python_deps "requirements.txt"; then
-            echo -e "${GREEN}Alle Python-Abhaengigkeiten sind installiert.${NC}"
-        else
-            echo -e "${RED}FEHLER: Fehlende Python-Pakete erkannt.${NC}"
-            MISSING_DEP=1
-        fi
-    fi
-else
-    echo -e "${YELLOW}requirements.txt fehlt – bitte manuell installieren: pip install -r requirements.txt${NC}"
-    MISSING_DEP=1
-fi
+echo -e "${GREEN}Abhaengigkeiten fuer die Zielversion sind installiert und importierbar.${NC}"
 
 if [ -d "$BACKUP_DIR/data" ]; then
     echo -e "  -> Stellt Benutzerdatenbanken aus Backup wieder her..."
@@ -302,23 +298,6 @@ if [ "$STASHED" -eq 1 ]; then
 fi
 
 chmod +x wiki.sh start.sh tools/*.sh update.sh clean_release.sh 2>/dev/null || true
-
-# Falls Python-Abhaengigkeiten fehlen, wird KEIN Neustart ausgeloest: sonst
-# startet der Server mit dem neuen Code und stuerzt beim Import ab. Der alte
-# (laufende) Prozess bleibt erreichbar und der Fehler ist in der Logdatei
-# nachvollziehbar.
-if [ "$MISSING_DEP" -eq 1 ]; then
-    echo ""
-    echo -e "${RED}===========================================================${NC}"
-    echo -e "${RED}Update abgebrochen: Python-Abhaengigkeiten fehlen.${NC}"
-    echo -e "${RED}Der Webserver wurde NICHT neu gestartet.${NC}"
-    echo ""
-    echo -e "${RED}  Logdatei:        ${LOG_FILE}${NC}"
-    echo -e "${RED}  Manuell install: pip install -r requirements.txt${NC}"
-    echo -e "${RED}  Danach starten:  ./start.sh (bzw. docker restart llmwiking_app)${NC}"
-    echo -e "${RED}===========================================================${NC}"
-    exit 1
-fi
 
 # WICHTIG: Nach git reset --hard liegt der NEUE Code auf der Platte, aber der
 # laufende uvicorn-Prozess hat den ALTEN Code noch im Speicher. Ohne Neustart

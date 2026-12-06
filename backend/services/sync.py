@@ -491,6 +491,18 @@ async def _matrix_index_md_file(matrix_indexer, wiki: str, md_file: Path) -> boo
     return await matrix_indexer.index_document_async(**document)
 
 
+def _existing_sync_files(root: Path, relative_paths: list[str]) -> list[Path]:
+    """Resolve existing sync candidates in one worker-pool filesystem pass."""
+    if not root.exists():
+        return []
+    paths = []
+    for relative_path in relative_paths:
+        target = root / relative_path
+        if target.is_file():
+            paths.append(target)
+    return paths
+
+
 async def do_matrix_sync_async(
     wiki: str = "main",
     force: bool = False,
@@ -554,16 +566,24 @@ async def do_matrix_sync_async(
             if removed:
                 status.messages.append(f"Gelöschte Seiten: {', '.join(removed)}")
 
-            for rel_name in added + changed:
+            sync_files = await run_blocking(
+                _existing_sync_files, root, added + changed
+            )
+            for target_file in sync_files:
+                rel_name = target_file.relative_to(root).as_posix()
                 if Path(rel_name).stem in SYSTEM_STEMS:
                     continue
-                if root.exists():
-                    target_file = root / rel_name
-                    if target_file.is_file():
-                        await _matrix_index_md_file(matrix_indexer, wiki, target_file)
+                await _matrix_index_md_file(matrix_indexer, wiki, target_file)
 
-            if removed and root.exists():
-                registry = await run_blocking(_matrix_registry_rows, wiki, matrix_indexer._registry_path)
+            if removed:
+                def _load_registry_if_wiki_exists():
+                    if not root.exists():
+                        return []
+                    return _matrix_registry_rows(
+                        wiki, matrix_indexer._registry_path
+                    )
+
+                registry = await run_blocking(_load_registry_if_wiki_exists)
                 for doc_id, md_path in registry:
                     if md_path in removed or Path(md_path).name in removed:
                         await matrix_indexer.remove_document_async(wiki, doc_id)

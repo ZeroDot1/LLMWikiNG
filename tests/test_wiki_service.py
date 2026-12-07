@@ -224,6 +224,39 @@ class TestGetAllWikiPages:
         assert "log" not in slugs
         assert "ingestlater" not in slugs
 
+    def test_get_wiki_trails_reads_only_trail_concepts(self, tmp_project, monkeypatch):
+        from pathlib import Path
+        import services.wiki as wiki
+
+        root = tmp_project / "wikis" / "main"
+        (root / "concept.md").write_text("# Concept\n", encoding="utf-8")
+        (root / "learning-path.md").write_text(
+            "---\ntype: Trail\ntitle: Learning Path\n---\n\n## Path\n\n[Concept](./concept.md)\n",
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(wiki, "get_all_wiki_pages", lambda _wiki: [
+            {"slug": "concept", "title": "Concept", "type": "concept"},
+            {"slug": "learning-path", "title": "Learning Path", "type": "trail"},
+        ])
+
+        read_paths = []
+        original_read_text = Path.read_text
+
+        def tracked_read_text(path, *args, **kwargs):
+            if path.parent == root:
+                read_paths.append(path.name)
+            return original_read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", tracked_read_text)
+        trails = wiki.get_wiki_trails("main")
+
+        assert read_paths == ["learning-path.md"]
+        assert trails == [{
+            "slug": "learning-path",
+            "title": "Learning Path",
+            "path": [("Concept", "./concept")],
+        }]
+
     def test_page_metadata(self, wiki_with_pages):
         from services.wiki import get_all_wiki_pages
         pages = get_all_wiki_pages("main")

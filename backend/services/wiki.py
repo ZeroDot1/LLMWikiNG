@@ -798,6 +798,10 @@ def get_wiki_trails(wiki: str = "main") -> list[dict]:
     wiki_pages = get_all_wiki_pages(wiki)
     root = wiki_path(wiki)
     for page in wiki_pages:
+        # The catalog already parsed each concept's type. Reading every page
+        # body here made every normal page render perform a full corpus scan.
+        if "trail" not in str(page.get("type", "")).lower():
+            continue
         filepath = root / f"{page['slug']}.md"
         if filepath.exists():
             try:

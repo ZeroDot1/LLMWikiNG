@@ -21,6 +21,43 @@ async def test_run_blocking_keeps_event_loop_responsive():
     await started
 
 
+def test_wiki_page_trail_lookup_does_not_block_event_loop(monkeypatch, wiki_with_pages):
+    import time
+    from starlette.requests import Request
+    from api.routes import pages
+
+    started = threading.Event()
+
+    def slow_trails(_wiki):
+        started.set()
+        time.sleep(0.15)
+        return []
+
+    monkeypatch.setattr(pages, "get_wiki_trails", slow_trails)
+    monkeypatch.setattr(pages, "render", lambda _request, _template, **context: context)
+    request = Request({
+        "type": "http", "method": "GET", "path": "/LLMWikiNG/wiki/main/python",
+        "query_string": b"", "headers": [], "scheme": "http",
+        "server": ("test", 80), "client": ("127.0.0.1", 1234), "root_path": "",
+    })
+
+    async def exercise_page_render():
+        page_task = asyncio.create_task(pages._render_page("main", "python", request))
+        tick_started = time.perf_counter()
+        await asyncio.sleep(0.02)
+        tick_elapsed = time.perf_counter() - tick_started
+        try:
+            assert tick_elapsed < 0.1, "wiki trail disk scan blocked the event loop"
+            deadline = asyncio.get_running_loop().time() + 1
+            while not started.is_set() and asyncio.get_running_loop().time() < deadline:
+                await asyncio.sleep(0.005)
+            assert started.is_set(), "wiki trail lookup did not start"
+        finally:
+            await page_task
+
+    asyncio.run(exercise_page_render())
+
+
 @pytest.mark.asyncio
 async def test_tag_autocomplete_offloads_tag_index_scan(monkeypatch):
     import time as time_module

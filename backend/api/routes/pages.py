@@ -485,14 +485,14 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     if wiki_name in ("all", "__all__"):
         if page_name == "index":
             return await _render_all_wikis_page(request)
-        for w in list_wikis(include_stats=False):
-            candidate = read_wiki_file(f"{page_name}.md", w["slug"])
+        for w in await run_blocking(list_wikis, include_stats=False):
+            candidate = await run_blocking(read_wiki_file, f"{page_name}.md", w["slug"])
             if candidate:
                 wiki_name = w["slug"]
                 break
         else:
             abort(404, f"Seite '{page_name}' in keinem Wiki gefunden.")
-    data = read_wiki_file(f"{page_name}.md", wiki_name)
+    data = await run_blocking(read_wiki_file, f"{page_name}.md", wiki_name)
     if not data:
         if page_name == "ingestlater":
             file_path = wiki_path(wiki_name) / "ingestlater.md"
@@ -517,7 +517,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     for sys_slug in ("index", "log", "ingestlater"):
         if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
             all_page_slugs.add(sys_slug)
-    wikilinks_slugs = set(extract_links_from_content(data["content"], f"{page_name}.md"))
+    wikilinks_slugs = set(await run_blocking(extract_links_from_content, data["content"], f"{page_name}.md"))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
 
     is_index = page_name == "index"
@@ -540,7 +540,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             log_entries.reverse()
             raw_content = header_part + "\n\n" + "\n\n".join(log_entries)
 
-    html_content = render_markdown(raw_content, page_name, wiki_name)
+    html_content = await run_blocking(render_markdown, raw_content, page_name, wiki_name)
 
     # Page Title Extraktion
     page_title = data.get("title")
@@ -574,7 +574,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
                 break
 
     trail_info = None
-    trails = get_wiki_trails(wiki_name)
+    trails = await run_blocking(get_wiki_trails, wiki_name)
     for trail in trails:
         slugs_only = [item[1] for item in trail["path"]]
         if page_name in slugs_only:
@@ -592,13 +592,13 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             break
 
     from services.tags import extract_tags
-    page_tags = extract_tags(data["content"])
+    page_tags = await run_blocking(extract_tags, data["content"])
 
     magma_relations: dict[str, list[dict]] = {}
     if not is_log:
         try:
             from services.magma_retrieval import get_page_magma_relations
-            magma_relations = get_page_magma_relations(wiki_name, data["name"])
+            magma_relations = await run_blocking(get_page_magma_relations, wiki_name, data["name"])
         except Exception:
             magma_relations = {}
 

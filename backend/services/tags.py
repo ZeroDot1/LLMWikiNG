@@ -160,6 +160,58 @@ def auto_generate_tags_for_content(
         "https",
         "html",
         "com",
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "that",
+        "this",
+        "these",
+        "those",
+        "into",
+        "onto",
+        "over",
+        "under",
+        "between",
+        "through",
+        "their",
+        "there",
+        "here",
+        "what",
+        "when",
+        "where",
+        "which",
+        "while",
+        "were",
+        "was",
+        "are",
+        "you",
+        "your",
+        "they",
+        "them",
+        "then",
+        "than",
+        "has",
+        "have",
+        "had",
+        "will",
+        "would",
+        "can",
+        "could",
+        "should",
+        "about",
+        "also",
+        "not",
+        "but",
+        "all",
+        "any",
+        "our",
+        "out",
+        "its",
+        "use",
+        "used",
+        "using",
     }
 
     word_freq = Counter(words)
@@ -172,7 +224,7 @@ def auto_generate_tags_for_content(
         if existing_tags is None:
             existing_tags = set(_load_tag_store().get(wiki, {}))
         for word, _ in word_freq.most_common(30):
-            if word in existing_tags and word not in matched_tags:
+            if word in existing_tags and word not in stopwords and word not in matched_tags:
                 matched_tags.append(word)
                 if len(matched_tags) >= max_tags:
                     break

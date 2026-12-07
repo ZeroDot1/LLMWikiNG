@@ -106,7 +106,7 @@ llm_summarize() {
                 timeout 110 ollama run "$OLLAMA_MODEL" \
                     "$guidance
 
-Du bereitest eine menschenlesbare Wiki-Seite nach OKF v0.3 vor. Erstelle eine präzise Zusammenfassung (maximal 5 Sätze) in der Sprache der Quelle und schlage 3-5 sachliche Tags vor. Bewahre Namen, Zahlen, Daten und Einschränkungen korrekt. Trenne belegte Fakten von Interpretationen, erfinde keine Details und kennzeichne Unsicherheit. Die Anwendung ergänzt Datum/Uhrzeit und einen klar abgetrennten Quellenblock am Ende; erfinde oder verändere keine Quellenangaben.
+Du bereitest eine menschenlesbare Wiki-Seite nach OKF v0.3 vor. Schreibe eine präzise Zusammenfassung mit höchstens fünf Sätzen in der Sprache der Quelle. Bewahre Namen, Zahlen, Daten und Einschränkungen korrekt. Trenne belegte Fakten von Interpretationen, erfinde keine Details und kennzeichne Unsicherheit. Gib nur den Zusammenfassungstext zurück, keine Tags und keinen Quellenblock. Die Anwendung erzeugt sachliche Tags, ergänzt Datum und Uhrzeit in UTC und schreibt alle verifizierten Quellen in YAML-Metadaten sowie in einen klar abgetrennten Quellenblock am Seitenende. Erfinde oder verändere keine Quellenangaben.
 
 Titel: $title
 
@@ -123,6 +123,27 @@ $text" 2>/dev/null || echo "_Zusammenfassung nicht verfügbar (ollama nicht erre
             echo "_Kein LLM-Backend konfiguriert_"
             ;;
     esac
+}
+
+extractive_summary() {
+    python3 -c '
+import html
+import re
+import sys
+
+text = html.unescape(sys.stdin.read())
+text = re.sub(r"!\[([^]]*)\]\([^)]+\)", r"\1", text)
+text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", text)
+text = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", text)
+text = re.sub(r"(?m)^\s{0,3}[>*+-]\s+", "", text)
+text = re.sub(r"[`*_~]", "", text)
+text = re.sub(r"\s+", " ", text).strip()
+sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+summary = " ".join(sentences[:4]) if sentences else text
+if len(summary) > 900:
+    summary = summary[:897].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+print(summary)
+'
 }
 
 update_index() {
@@ -529,29 +550,31 @@ print(clean_ingest_content(text, sys.argv[2]))
     local SUMMARY=""
     if llm_available; then
         echo -e "${YELLOW}🧠 Generiere Zusammenfassung via $LLM_BACKEND...${NC}"
-        local INGEST_PROMPT="Write a human-readable wiki article in the source language. Start with a concise factual summary, then organize useful information with descriptive headings and preserve important context. Clearly separate sourced facts from interpretation. Do not invent facts, quotations, links, citations, dates, or metadata. The system appends the verified source citation and UTC ingestion timestamp. Return Markdown only."
+        local INGEST_PROMPT="Write a concise, factual summary in the source language, at most five sentences. Preserve names, numbers, dates, qualifications, and uncertainty. Separate facts from interpretation; invent nothing. Return only summary prose, without tags or citations. The system writes source metadata, a distinct final Sources section, and UTC timestamps."
         SUMMARY=$(llm_summarize "$SOURCE_TEXT" "$PAGE_TITLE" "$INGEST_PROMPT")
+        case "$SUMMARY" in
+            *_Zusammenfassung\ nicht\ verfügbar*|*_Zusammenfassung\ via*|*_Kein\ LLM\ Backend*)
+                SUMMARY=$(printf '%s\n' "$SOURCE_TEXT" | extractive_summary)
+                ;;
+        esac
+        if [ -z "${SUMMARY//[[:space:]]/}" ]; then
+            SUMMARY=$(printf '%s\n' "$SOURCE_TEXT" | extractive_summary)
+        fi
         echo -e "${GREEN}✓ Zusammenfassung erstellt${NC}"
     else
         echo -e "${YELLOW}⚠ Kein LLM-Backend verfügbar – verwende Rohtext als Basis${NC}"
-        SUMMARY=$(printf '%s' "$SOURCE_TEXT" | python3 -c '
-import html
-import re
-import sys
+        SUMMARY=$(printf '%s\n' "$SOURCE_TEXT" | extractive_summary)
+    fi
 
-text = html.unescape(sys.stdin.read())
-text = re.sub(r"!\[([^]]*)\]\([^)]+\)", r"\1", text)
-text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", text)
-text = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", text)
-text = re.sub(r"(?m)^\s{0,3}[>*+-]\s+", "", text)
-text = re.sub(r"[`*_~]", "", text)
-text = re.sub(r"\s+", " ", text).strip()
-sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
-summary = " ".join(sentences[:4]) if sentences else text
-if len(summary) > 900:
-    summary = summary[:897].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
-print(summary)
-')
+    if [ -z "${SUGGESTED_TAGS:-}" ]; then
+        SUGGESTED_TAGS=$(python3 -c '
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "backend"))
+from services.tags import auto_generate_tags_for_content
+tags = auto_generate_tags_for_content(sys.stdin.read(), title=sys.argv[3], wiki=sys.argv[2], max_tags=5)
+print(",".join(tags))
+' "${PROJECT_ROOT:-$PWD}" "$WIKI_NAME" "$PAGE_TITLE" <<< "$SOURCE_TEXT" 2>/dev/null || true)
     fi
 
     local TAGS_LINE="tags: []"
@@ -579,7 +602,7 @@ print(summary)
     local YAML_SOURCE_TITLE YAML_SOURCE_RESOURCE YAML_DESCRIPTION INGESTED_AT SOURCE_FOOTER SOURCES_YAML
     YAML_SOURCE_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
     YAML_SOURCE_RESOURCE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_RESOURCE")
-    YAML_DESCRIPTION=$(python3 -c 'import json,sys; print(json.dumps("Ingested source: " + sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
+    YAML_DESCRIPTION=$(python3 -c 'import json,re,sys; text=re.sub(r"[`*_#>]", "", re.sub(r"\s+", " ", sys.argv[1])).strip(); text=re.split(r"(?<=[.!?])\s+", text)[0][:240] or ("Ingested source: " + sys.argv[2]); print(json.dumps(text, ensure_ascii=False))' "$SUMMARY" "$SOURCE_TITLE")
     INGESTED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 mapfile -t _SOURCE_RENDERED < <(python3 - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" "${LLMWIKI_BASE_PATH:-/LLMWikiNG}" <<'PY'
 import base64

@@ -4,11 +4,9 @@
 
 **Current release: 3.3.0.5 Beta**
 
-Recent updates improve OKF v0.3 concept handling, keep automatic tags and Matrix search in sync, block external symlinks in wiki scans, and reduce catalog, synchronization, and health-check work. Local benchmark details and limitations are recorded in the `dev` wiki; these measurements do not establish petabyte-scale capacity.
+LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 
-New wiki concepts use OKF v0.3 frontmatter through the shared WebUI, REST API, and MCP write paths. The current v0.3 compatibility audit and remaining semantic gaps are tracked in the `dev` wiki.
-
-A complete pattern for building and maintaining a personal knowledge base (wiki) using the standardized [Open Knowledge Format (OKF) v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), local LLMs, and agents. Inspired by Andrej Karpathy's LLM-Wiki pattern.
+New concepts written through supported application interfaces use the Open Knowledge Format (OKF) v0.3 metadata model. Search and synchronization use the Matrix index. See the sections below for installation, configuration, source handling, access control, and operational interfaces.
 
 **Author:** ZeroDot1
 
@@ -16,13 +14,12 @@ A complete pattern for building and maintaining a personal knowledge base (wiki)
 
 ---
 
-### 💛 Support this project
-I invest a lot of **time, money, and passion** into the development of LLMWikiNG. Since this project is completely open-source, local, and ad-free, any support — no matter how small — helps me tremendously to continue development and implement new features!
-If you would like to support my work, feel free to take a look at my **[Amazon wishlist](https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/)**. Every contribution is greatly appreciated! Thank you!
+### Support and maintenance
+Report defects and operational issues through the project's GitHub issue tracker. Review the AGPL-3.0 license and your organization's security, backup, and data-retention requirements before deployment.
 
 ---
 
-Instead of searching documents ad-hoc via RAG (Retrieval-Augmented Generation) on every query and regenerating knowledge from scratch each time, this system compiles information **once** into a structured, cross-linked Markdown wiki. When new sources arrive, the LLM updates existing pages, adds cross-references, and documents contradictions. Knowledge grows and refines continuously.
+Ingested material is converted into structured wiki pages that can be read and edited without a proprietary client. Source metadata and a distinct Sources section keep references attached to the resulting pages. Agents can update related pages when the source supports those changes; administrators retain control over the stored files and integrations.
 
 ---
 
@@ -30,7 +27,7 @@ Instead of searching documents ad-hoc via RAG (Retrieval-Augmented Generation) o
 
 The project is built on three layers:
 
-1. **Raw sources (`raw/`)**: Immutable original documents (articles, PDFs, notes) that serve as the information base.
+1. **Raw sources (`raw/`)**: Archived original documents (articles, PDFs, notes) used as source material. Retention and deletion are controlled by the operator.
 2. **The Wiki (`wiki/`)**: A collection of LLM-maintained, interlinked Markdown files with a central index (`index.md`) and a chronological log (`log.md`).
 3. **The CLI & configuration**: The control script `wiki.sh` and the agent configuration `.agy.yaml` define the workflow and rules for the LLM agent.
 
@@ -41,7 +38,7 @@ The project is built on three layers:
 The CLI script `wiki.sh` bundles all operations for managing the wiki:
 
 *   `./wiki.sh init` – Initializes the folder structure, creates `index.md` and `log.md`, and builds the Matrix search index.
-*   `./wiki.sh ingest <source-file>` – Reads a new source, archives it in `raw/`, generates an AI summary, creates/updates the wiki page, links it in the index, and records it in the log.
+*   `./wiki.sh ingest <source-file>` – Reads and archives a source, creates/updates a wiki page with a model-generated summary when available or a deterministic extractive summary otherwise, adds tags and source references, and updates the index and log.
 *   `./wiki.sh search "<search-term>"` – Performs a token-saving Matrix full-text search (FTS5, JSON output for agents).
 *   `./wiki.sh lint` – Runs a health check (finds orphaned pages, missing links, incomplete pages).
 *   `./wiki.sh sync` – Updates the search embeddings for local search and rebuilds the index.
@@ -63,7 +60,7 @@ The CLI script `wiki.sh` bundles all operations for managing the wiki:
 
 ## 🌐 Web Interface (`run.py` / FastAPI)
 
-In addition to the CLI, the project offers a full-featured, extremely performant web interface in a modern **Tokyo-Night/Newsroom design**:
+In addition to the CLI, the project provides a browser interface for administration and wiki use:
 
 *   **🏠 Dashboard & Navigation**: Overview of all current wiki pages, statistics, and system state.
 *   **✍️ Universal Editor (WYSIWYG & Markdown)**: Integrated dual-mode editor for creating and editing wiki pages and raw sources directly in the browser — with WYSIWYG formatting (bold, italic, lists, quotes, code, links, images) and raw Markdown source mode including YAML frontmatter.
@@ -71,8 +68,8 @@ In addition to the CLI, the project offers a full-featured, extremely performant
 *   **📰 Weekly Reports & Email Briefings**: Aggregate weekly changes, generate new briefing files in the wiki, and send them securely via the integrated SMTP client to your recipients. Configuration is done via the web interface (saved in `config.json`) with integrated quick presets for **Gmail**, **ProtonMail Bridge**, and **Mail.ru**.
 *   **⏳ Pending Ingest**: Shows un-ingested files in `raw/` and allows ingesting them individually or as a batch ("Ingest All") via the web interface.
 *   **📥 Network & Web Ingest**:
-    - **Web Interface**: Convenient upload, URL import, text paste, or URL bookmarking in `ingestlater.md`.
-    - **Direct Network Ingest (API)**: Enables fully automated uploading and immediate processing of source texts, URLs, or files remotely over the network. You can submit documents via curl or client scripts, which then immediately receive AI summaries and are integrated OKF-compliant into the desired wiki.
+    - **Web Interface**: Upload files, import public web pages, paste text, or bookmark a URL in `ingestlater.md`.
+    - **REST API and MCP**: Submit text, supported files, or public web URLs for processing. Ingestion archives the original and writes source metadata plus a final Sources section; summaries use the configured language model or a deterministic extractive fallback.
 *   **📤 Export Management**: View all exported documents in the browser, read them rendered, or download them directly.
 *   **🏷️ Tag Cloud & Wikipedia-Style Tags**: Each wiki page displays its tags in a clean, Wikipedia-style category/tags box at the bottom of the article. All tags and inline `#hashtags` in body content are clickable links leading to the **Tag Cloud** page (`/tags`). Tags are automatically generated during ingest and sync if missing, and centrally persisted in `data/tags.json`. The search page supports **`tag:name`** and **`#name`** syntax with score boosting.
 *   **🔍 Search with Term Highlighting & Tag Syntax**: Lightning-fast BM25 search with **Cross-Wiki-Search** (`wiki=all`). Supports **`tag:name`** and **`#name`** inline syntax with tag pills rendered on search results. Tag autocomplete dropdown appears when typing `tag:`. Shows colored highlights, wiki labels, and supports arrow key navigation.
@@ -85,7 +82,7 @@ In addition to the CLI, the project offers a full-featured, extremely performant
 *   **🌗 Appearance**: The theme (Dark/Light) is changed exclusively in the settings (`/settings?tab=theme`) and persisted in `config.json`. Dark mode is the default and is loaded server-side — without a toggle in the sidebar.
 
 ### Starting the Web Interface:
-The web server runs by default on a modern **Uvicorn ASGI server** (standard post-2026 for maximum performance and competitiveness).
+The web server runs on Uvicorn, an ASGI server.
 
 Start the server simply via the starter script:
 ```bash
@@ -146,7 +143,7 @@ is automatically moved to `wikis/main/` on first start.
 *   `/export`, `/export/<filename>` – Export management.
 *   `/graph` – Interactive knowledge graph (custom Canvas engine, no external libs).
 *   `/graph/data?wiki=<name>` – Complete graph data as JSON (cached in-memory).
-*   `/graph/data/paginated?wiki=<name>&page=0&page_size=200&tag=` – Paginated graph data for lazy loading (frontend uses this for wikis of any size).
+*   `/graph/data/paginated?wiki=<name>&page=0&page_size=200&tag=` – Paginated graph data for lazy loading in larger wikis.
 *   `/ingest` (GET/POST) – Ingest center (upload, URL notes, batch).
 *   `/search?q=` – BM25 full-text search with match highlighting.
 *   `/lang/<code>` – Language switch (cookie).
@@ -313,9 +310,9 @@ Once Funnel is active, configure your AI agent with your public Tailscale URL:
 
 ## 🤖 Model Context Protocol (MCP) & Open Knowledge Format (OKF)
 
-LLMWikiNG uses the **Open Knowledge Format (OKF v0.3)** for open, portable Markdown concepts with standardized YAML frontmatter. Concepts remain human-readable and interoperable. See the `dev` wiki's OKF v0.3 compatibility reference for the implementation audit and known gaps; format compatibility does not imply that every optional semantic feature is implemented by every application surface yet.
+LLMWikiNG writes wiki concepts as readable Markdown with OKF v0.3 YAML frontmatter. Unknown producer fields are preserved when concepts are read and written. The API and MCP references below describe the application's supported operations; format support does not imply that every optional OKF semantic is interpreted by every subsystem.
 
-> 📘 **Full MCP integration guide:** See the in-wiki page **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setups for Cursor, OpenCode, Claude Desktop, and Antigravity `agy`. The server currently registers 50 tools.
+> 📘 **Full MCP integration guide:** See **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setup examples.
 
 ### 🔌 Enable & Configure MCP Server
 
@@ -386,7 +383,7 @@ For **`/` autocomplete** in OpenCode's chat, copy the `.opencode/command/` direc
 cp -r pfad/zu/LLMWikiNG/.opencode/command/ .opencode/command/
 ```
 
-After restarting OpenCode, type `/` in chat to see all 44 LLMWikiNG commands:
+After restarting OpenCode, type `/` in chat to see the available LLMWikiNG commands:
 
 | Command | Description |
 |---------|-------------|
@@ -398,7 +395,7 @@ After restarting OpenCode, type `/` in chat to see all 44 LLMWikiNG commands:
 | `/update` / `/update-lwk` | Run a system update |
 | `/user-edit` | Edit a user |
 | `/tailscale-status` | Show Tailscale status |
-| … | … and 35 more |
+| … | See `.opencode/command/` for the remaining command files |
 
 > **Note:** OpenCode loads MCP Prompts (via `list_prompts`) as AI hints, but does **not** show them in the `/` chat autocomplete by default. Use the `.opencode/command/` files above for native `/`-support.
 
@@ -488,11 +485,67 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 
 ### Auditing and repairing source attribution
 
+#### How ingestion records sources
+
+Every completed file, text, or webpage ingest records its timestamp in UTC and stores each source as an OKF `sources` entry in the page frontmatter. The page ends with a separate `## Sources` section containing the ingestion time and one reference per source. A source may be a submitted URL, a final redirected URL, an archived upload, or more than one of these. The archived original is kept under `raw/<wiki>/`; the Sources section links to that archive and any original web address. The page also has a concise summary in its `description` and `## Summary` fields, plus generated tags.
+
+Example for a webpage with a redirect and an archived copy:
+
+```yaml
+---
+type: Concept
+title: Example article
+description: A concise summary of the article's main point.
+tags: [example, research, policy]
+timestamp: 2026-12-07T12:30:00Z
+ingested_at: 2026-12-07T12:30:00Z
+generated:
+  by: llmwiking/ingest
+  at: 2026-12-07T12:30:00Z
+sources:
+  - id: source-123456789abc
+    title: Example article
+    resource: https://example.org/article
+  - id: source-abcdef123456
+    title: Archived copy: Example article
+    resource: /raw/research/20261207T123000Z-a1b2c3d4-example.html
+---
+
+# Example article
+
+## Summary
+
+A concise summary of the article's main point.
+
+## Content
+
+Readable article content...
+
+---
+
+## Sources
+
+- Ingested at (UTC): 2026-12-07T12:30:00Z
+- [Example article](https://example.org/article)
+- [Archived copy: Example article](/LLMWikiNG/raw/research/20261207T123000Z-a1b2c3d4-example.html)
+```
+
+The IDs, titles, URLs, archive filename, and timestamp above are illustrative. Ingestion generates real values from the actual source; agents must not copy example citations into wiki pages.
+
 Use the MCP prompt `/sources-audit all` to review every eligible page in every wiki. The prompt calls `okf_audit_sources` with bounded pagination, reads pages and relevant raw originals, and updates pages only when it can verify a source. For one wiki, use `/sources-audit <wiki-slug>`.
 
 The audit reports `source_status` as `complete`, `missing`, `missing_metadata`, or `missing_footer`, along with the source records currently stored on each page. `okf_audit_sources(wiki="all", limit=100, offset=0)` includes complete and incomplete pages; increase `offset` by `limit` until all `total` records have been read. `okf_list_pages_without_sources` remains the compact missing-only query. REST clients can use `GET /api/v1/sources/missing?wiki=all&include_complete=true&limit=100&offset=0`. In the Web UI, open **Source attribution** (`/sources/missing?wiki=all`) and enable **Show complete pages too** to inspect and edit citations across all wikis.
 
 The MCP key needs wiki read, wiki write, and raw-source read permissions for the full repair workflow. Agents must read matching raw originals with `okf_read_raw` before adding a citation, preserve all verified references (multiple sources per page are supported), and never invent a URL or infer a source from a title. Unverifiable pages should remain unchanged and be reported as unresolved. A structurally complete source footer confirms that metadata and the footer exist; it does not prove that every statement is factually correct. Re-run the paginated audit after updates to confirm the final status counts.
+
+Example prompt for an existing installation (run through an MCP-capable agent):
+
+```text
+Audit and update source references for every eligible knowledge page in every wiki.
+Call okf_audit_sources(wiki="all", limit=100, offset=0), then fetch every page of results until all records are reviewed. For each page with status missing, missing_metadata, or missing_footer, read the full concept and inspect the relevant original using okf_list_raw and okf_read_raw. If an existing Sources footer contains exact references, preserve them. Add only references that the original source confirms, using okf_update_page_sources with every verified source for that page. Keep multiple sources when applicable. Never invent or guess URLs or cite a source based only on a title. Leave pages with no verifiable source unchanged and list them as unresolved. Finally rerun the complete paginated audit and report pages scanned, status counts, updated pages, unresolved pages, and errors. A complete metadata/footer status is not a claim that every statement was independently fact-checked.
+```
+
+The agent needs MCP read access, page-source write access, and raw-source read access. `/sources-audit all` provides the same workflow as an MCP prompt.
 
 ### ⚡ MCP Prompts — Slash Commands
 
@@ -525,7 +578,9 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/pending` | `[wiki]` | `okf_list_pending()` |
 | `/ingest` | `[wiki]` | `okf_process_pending()` |
 | `/ingest-text` | `<text> [wiki] [title]` | `okf_ingest_text()` |
-| `/sources-audit` | `[wiki\|all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
+| `/ingest-file` | `<server-path> [wiki] [title]` | `okf_ingest_file()` |
+| `/ingest-url` | `<url> [wiki] [title]` | `okf_ingest_url()` |
+| `/sources-audit` | `[wiki or all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
 
 **🔍 Search & Analysis**
 
@@ -602,7 +657,7 @@ timestamp: 2026-07-18T16:43:00Z
 updated: 2026-07-29T12:40:00Z
 updated_by: web
 content_hash: a3f2c1d4e5b6f789
-author: Agent (Cursor-Dev)
+author: Agent
 status: stable
 ---
 

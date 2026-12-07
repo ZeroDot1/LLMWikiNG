@@ -264,7 +264,6 @@ def test_cli_ingest_creates_human_readable_page_with_final_source_and_fallback_s
         "RAW_DIR": str(tmp_project / "raw"),
         "EXPORT_DIR": str(tmp_project / "output_docs"),
         "LLM_BACKEND": "none",
-        "SUGGESTED_TAGS": "sample,article",
         "LLMWIKI_BASE_PATH": "/LLMWikiNG",
     })
 
@@ -288,4 +287,54 @@ def test_cli_ingest_creates_human_readable_page_with_final_source_and_fallback_s
     assert "A reliable sample article." in content
     assert "Keine Zusammenfassung erstellt" not in content
     assert post["timestamp"] and post["ingested_at"] and post["description"]
-    assert post["tags"] == ["sample", "article"]
+    assert post["tags"]
+    assert {"sample", "article"}.issubset(set(post["tags"]))
+    assert post["description"].startswith("A reliable sample article.")
+
+
+def test_cli_ingest_uses_readable_fallback_when_agent_backend_has_no_local_summarizer(tmp_path):
+    import frontmatter
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    shutil.copytree(repo / "backend", tmp_path / "backend", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(repo / "scripts", tmp_path / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(repo / "wiki.sh", tmp_path / "wiki.sh")
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    fake_agent = fake_bin / "agy"
+    fake_agent.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_agent.chmod(0o755)
+    source = tmp_path / "agent-source.txt"
+    (tmp_path / "wikis" / "main").mkdir(parents=True)
+    source.write_text(
+        "A verified local source contains the first fact. The second sentence preserves its context.\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env.update({
+        "PROJECT_ROOT": str(tmp_path),
+        "WIKI_DIR": str(tmp_path / "wikis" / "main"),
+        "WIKIS_ROOT": str(tmp_path / "wikis"),
+        "RAW_DIR": str(tmp_path / "raw"),
+        "EXPORT_DIR": str(tmp_path / "output_docs"),
+        "LLM_BACKEND": "agy",
+        "PATH": f"{fake_bin}:{env['PATH']}",
+    })
+
+    result = subprocess.run(
+        ["bash", str(tmp_path / "wiki.sh"), "ingest", str(source)],
+        cwd=tmp_path, env=env, text=True, capture_output=True, timeout=90,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    page = next(path for path in (tmp_path / "wikis" / "main").glob("*.md") if path.name not in {"index.md", "log.md"})
+    post = frontmatter.load(page)
+    assert "A verified local source contains the first fact." in post.content
+    assert post["tags"]
+    assert not {"the", "from", "with", "this"}.intersection(post["tags"])
+    assert post["description"].startswith("A verified local source contains the first fact.")
+    assert "## Sources" in post.content

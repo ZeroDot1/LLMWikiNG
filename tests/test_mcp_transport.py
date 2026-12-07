@@ -65,6 +65,14 @@ def test_initialize_and_discover_tools_over_http(rpc_client):
         assert "OKF v0.2" not in description
 
 
+def test_ingested_page_slug_parser_handles_cli_output():
+    from api.routes.mcp import _extract_ingested_page_slug
+
+    assert _extract_ingested_page_slug("✓ Wiki-Seite: research/example-page.md\n") == "example-page"
+    assert _extract_ingested_page_slug("\x1b[32m• Wiki-Seite: main/a-title.md\x1b[0m") == "a-title"
+    assert _extract_ingested_page_slug("Ingest failed") is None
+
+
 def test_write_read_and_delete_through_real_transport(rpc_client, tmp_project, monkeypatch):
     import services.sync
     import api.routes.mcp as mcp_mod

@@ -39,6 +39,14 @@
     {% if okf_assessment.malformed_stale_after %}
     <span class="text-error">{{ _('page.okf_malformed_freshness') }}</span>
     {% endif %}
+    {% if okf_assessment.attestation_readiness %}
+    <span class="rounded-full bg-bg-sunken px-2.5 py-1 text-text">{{ _('page.okf_computation_contract') }}:
+        {% if okf_assessment.attestation_readiness == 'contract-complete' %}{{ _('page.okf_contract_complete') }}{% else %}{{ _('page.okf_contract_incomplete') }}{% endif %}
+    </span>
+    {% if 'computation file or fenced block is missing' in okf_assessment.attestation_readiness_reasons %}
+    <span class="text-warning">{{ _('page.okf_computation_missing') }}</span>
+    {% endif %}
+    {% endif %}
 </section>
 {% endif %}
 

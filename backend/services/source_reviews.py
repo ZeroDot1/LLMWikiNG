@@ -43,7 +43,8 @@ def _page_path(wiki: str, slug: str) -> Path:
 
 def _load_post(path: Path):
     try:
-        post = frontmatter.loads(path.read_text(encoding="utf-8", errors="replace"))
+        from services.okf import load_okf_frontmatter
+        post = load_okf_frontmatter(path.read_text(encoding="utf-8", errors="replace"))
     except Exception as exc:
         raise ValueError(f"Could not read page frontmatter: {exc}") from exc
     if not isinstance(post.metadata, dict):
@@ -53,7 +54,9 @@ def _load_post(path: Path):
 
 def _page_evidence_hash(post) -> str:
     metadata = {key: value for key, value in post.metadata.items() if key != "source_reviews"}
-    snapshot = json.dumps(metadata, ensure_ascii=False, sort_keys=True, default=str) + "\n" + post.content
+    # YAML reserialization normalizes trailing Markdown newlines; they are
+    # formatting, not new evidence that should unlock a review resolution.
+    snapshot = json.dumps(metadata, ensure_ascii=False, sort_keys=True, default=str) + "\n" + post.content.rstrip("\r\n")
     return hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
 
 
@@ -211,8 +214,8 @@ def list_source_reviews(
                 match = re.match(r"\A---\s*\n(.*?)\n---(?:\s*\n|\Z)", head, re.DOTALL)
                 if not match:
                     continue
-                import yaml
-                metadata = yaml.safe_load(match.group(1))
+                from services.okf import load_okf_yaml
+                metadata = load_okf_yaml(match.group(1))
             except Exception:
                 continue
             if not isinstance(metadata, dict):

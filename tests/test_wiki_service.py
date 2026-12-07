@@ -176,6 +176,14 @@ class TestExtractLinks:
 
         assert links == []
 
+    def test_exact_link_paths_preserve_case_and_spaces(self):
+        from services.wiki import extract_link_paths_from_content
+
+        links = extract_link_paths_from_content(
+            "[Target](<../API Reference/HTTP 2.md>)", "guides/Intro.md"
+        )
+        assert links == ["API Reference/HTTP 2.md"]
+
 
 class TestReadWikiFile:
     """Tests für read_wiki_file()."""
@@ -188,6 +196,20 @@ class TestReadWikiFile:
         assert data["name"] == "python"
         assert data["filename"] == "python.md"
         assert data["wiki"] == "main"
+
+    def test_read_exact_case_sensitive_okf_concept_id(self, wiki_with_pages):
+        from core.config import wiki_path
+        from services.wiki import read_wiki_file
+
+        root = wiki_path("main")
+        target = root / "API Reference" / "HTTP 2.md"
+        target.parent.mkdir(parents=True)
+        target.write_text("---\ntype: Reference\n---\n# HTTP 2\n", encoding="utf-8")
+
+        result = read_wiki_file("API Reference/HTTP 2.md", "main")
+        assert result is not None
+        assert result["concept_id"] == "API Reference/HTTP 2"
+        assert result["bundle_path"] == "API Reference/HTTP 2.md"
 
     def test_read_nonexistent_file(self, wiki_with_pages):
         from services.wiki import read_wiki_file

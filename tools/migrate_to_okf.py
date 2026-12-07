@@ -2,7 +2,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Migrate Markdown concepts and reserved files to OKF v0.2 conventions."""
+"""Migrate Markdown concepts and reserved files to current OKF conventions."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from urllib.parse import quote
 import yaml
 
 SCRIPT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPT_DIR / "backend"))
 WIKI_DIR = Path(os.environ.get("LLMWIKI_WIKI_DIR", SCRIPT_DIR / "wiki"))
 RESERVED_NAMES = {"index.md", "log.md"}
 PRODUCER = "process:llmwiking-okf-migration"
@@ -43,7 +44,8 @@ def _frontmatter(text: str) -> tuple[dict, str]:
     match = re.match(r"\A---[ \t]*\r?\n(.*?)\r?\n(?:---|\.\.\.)[ \t]*(?:\r?\n|\Z)", text, re.DOTALL)
     if not match:
         raise ValueError("opening frontmatter delimiter has no closing delimiter")
-    metadata = yaml.safe_load(match.group(1)) or {}
+    from services.okf import load_okf_yaml
+    metadata = load_okf_yaml(match.group(1)) or {}
     if not isinstance(metadata, dict):
         raise ValueError("Frontmatter must be a YAML mapping")
     return metadata, text[match.end():]

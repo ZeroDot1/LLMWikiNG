@@ -313,7 +313,7 @@ Once Funnel is active, configure your AI agent with your public Tailscale URL:
 
 ## 🤖 Model Context Protocol (MCP) & Open Knowledge Format (OKF)
 
-LLMWikiNG writes wiki concepts as readable Markdown with OKF v0.3 YAML frontmatter. Unknown producer fields are preserved when concepts are read and written. The API and MCP references below describe the application's supported operations; format support does not imply that every optional OKF semantic is interpreted by every subsystem.
+LLMWikiNG reads and writes OKF v0.3 concepts through the Web UI, REST API, MCP, search, lint, synchronization, graph, and exports. The shared consumer handles YAML 1.2 core values, current verification events, lifecycle and freshness, nested and bundle-root references, path-field graph edges, source footnotes, unknown types and extension keys, and reserved index/log files. Inline Attested Computation contracts are reported as readiness only: this application does not execute computations or attest runtime receipts. Existing unversioned and v0.2 bundles keep the path-field fallback allowed by OKF.
 
 > 📘 **Full MCP integration guide:** See **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setup examples.
 
@@ -563,6 +563,8 @@ Each report stores the exact claim, why it may conflict with the source, source 
 
 If the source does not support a reliable correction, or credible sources conflict, the agent must leave the report open and state what remains uncertain for a person to decide. A machine resolution is recorded as an agent action; it is not represented as a human review or a guarantee that every claim on the page is correct.
 
+For ongoing quality monitoring, administrators can manually select five pages at random each week, open each archived original, and compare the page's material claims with the source. Record the sample date, wiki and concept IDs, source IDs, outcomes (supported, mismatch, or inconclusive), and any follow-up. This human spot-check can reveal disagreements that automated structure checks do not detect. Five pages provide a small observed sample, not a reliable corpus-wide error rate; compare trends over time and keep agent resolutions distinct from human findings.
+
 Example agent workflow:
 
 ```text
@@ -668,7 +670,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 
 ### 📄 OKF v0.3 Document Format
 
-Every wiki page follows the Open Knowledge Format:
+New wiki concepts use the Open Knowledge Format. Reserved index/log files and Markdown files without a `type` follow their own rules:
 
 ```markdown
 ---
@@ -676,18 +678,26 @@ type: Concept
 title: MCP Architecture 2026
 description: Technical specification of the SSE-based protocol
 tags: [backend, mcp, security]
-timestamp: 2026-07-18T16:43:00Z
-updated: 2026-07-29T12:40:00Z
-updated_by: web
-content_hash: a3f2c1d4e5b6f789
-author: Agent
+generated:
+  by: llmwiking/web
+  at: "2026-12-07T12:00:00Z"
+sources:
+  - id: mcp-spec
+    resource: https://modelcontextprotocol.io/specification/
+    title: Model Context Protocol specification
 status: stable
 ---
 
 # MCP Architecture 2026
 
 This is where the free-form, human-readable Markdown body begins.
+
+An attributable claim cites the matching source ID with a footnote, for example [^mcp-spec].
+
+[^mcp-spec]: Model Context Protocol specification
 ```
+
+`generated.at` records the last meaningful content change; `verified` records an independent review. Paths may be relative to the concept directory or start with `/` for the bundle root. New concepts include a non-empty `type`; bundle-root `index.md` may declare `okf_version`, title, description, and license.
 
 > **`content_hash`** – SHA-256 of the page body (first 16 hex chars), updated on every save by all write paths (Web Editor, MCP `okf_write_concept`, API). Enables **conflict detection**: if the stored hash differs from the incoming content, the write is rejected with an error prompt.
 >

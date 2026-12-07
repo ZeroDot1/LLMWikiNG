@@ -7,7 +7,6 @@ import re
 import unicodedata
 from collections import Counter
 
-import yaml
 from core.config import DATA_DIR, wiki_path
 from services.cache import get_cache
 
@@ -42,27 +41,18 @@ def parse_tags_from_fm(fm_text: str) -> list[str]:
         return tags
 
     try:
-        data = yaml.safe_load(fm_text)
+        from services.okf import load_okf_yaml
+        data = load_okf_yaml(fm_text)
         if isinstance(data, dict) and "tags" in data:
             raw = data["tags"]
             if isinstance(raw, list):
-                tags = [normalize_tag(str(t)) for t in raw if t]
+                tags = [normalize_tag(t) for t in raw if isinstance(t, str) and t.strip()]
             elif isinstance(raw, str):
                 # OKF v0.3 defines a scalar tags value as exactly one tag.
                 # Commas in a scalar must not be reinterpreted as list syntax.
                 tags = [normalize_tag(raw)] if raw.strip() else []
     except Exception:
-        pass
-
-    if not tags:
-        for line in fm_text.split("\n"):
-            line_s = line.strip()
-            if line_s.startswith("tags:"):
-                val = line_s.split(":", 1)[1].strip()
-                val = val.strip("[]").replace('"', "").replace("'", "")
-                if val:
-                    tags = [normalize_tag(val)]
-                break
+        return []
 
     # Deduplizieren
     res = []
@@ -95,7 +85,7 @@ def extract_hashtags(content: str) -> list[str]:
 
 def extract_tags(content: str) -> list[str]:
     """Extrahiert Frontmatter-Tags und Inline-Hashtags aus einer Seite."""
-    fm = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
+    fm = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", content, re.DOTALL)
     tags: list[str] = []
     if fm:
         tags.extend(parse_tags_from_fm(fm.group(1)))
@@ -371,7 +361,7 @@ def build_tag_index(
             cache.set(f"pages:{wiki}", pages, root)
     else:
         for page in pages:
-            filepath = root / f"{page['slug']}.md"
+            filepath = root / page.get("bundle_path", f"{page['slug']}.md")
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
             except OSError:

@@ -115,6 +115,28 @@ class TestGraphTDAAndWikiLinks:
             (edge["from"], edge["to"]) for edge in graph["edges"]
         }
 
+    def test_graph_includes_okf_path_field_edges(self, tmp_project):
+        from pathlib import Path
+        from services.graph import build_graph_data
+
+        root = Path(tmp_project) / "wikis" / "main"
+        (root / "sources").mkdir(parents=True)
+        (root / "references").mkdir(parents=True)
+        (root / "sources" / "claim.md").write_text(
+            "---\ntype: Claim\nsources:\n  - resource: ../references/report.md\n---\nClaim body.\n",
+            encoding="utf-8",
+        )
+        (root / "references" / "report.md").write_text(
+            "---\ntype: Report\n---\nSource body.\n", encoding="utf-8"
+        )
+
+        graph = build_graph_data("main")
+
+        assert any(
+            edge["from"] == "sources/claim" and edge["to"] == "references/report" and edge.get("path_field")
+            for edge in graph["edges"]
+        )
+
     def test_disconnected_and_ring_betti_numbers(self):
         from services.graph import analyze_graph_tda
 

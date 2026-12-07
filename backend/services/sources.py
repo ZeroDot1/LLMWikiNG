@@ -208,7 +208,8 @@ def normalize_sources(value: Any) -> list[dict[str, Any]]:
 def read_source_metadata(content: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Return frontmatter and its normalized sources, tolerating legacy fields."""
     try:
-        post = frontmatter.loads(content)
+        from services.okf import load_okf_frontmatter
+        post = load_okf_frontmatter(content)
         metadata = post.metadata if isinstance(post.metadata, dict) else {}
     except Exception:
         return {}, []
@@ -260,7 +261,8 @@ def ensure_source_attribution(content: str, sources: Any = None) -> str:
         if sources is None:
             return content
         try:
-            post = frontmatter.loads(content)
+            from services.okf import load_okf_frontmatter
+            post = load_okf_frontmatter(content)
             post.metadata.pop("sources", None)
             content = frontmatter.dumps(post).rstrip()
         except Exception as exc:
@@ -271,7 +273,8 @@ def ensure_source_attribution(content: str, sources: Any = None) -> str:
         return content
 
     try:
-        post = frontmatter.loads(content)
+        from services.okf import load_okf_frontmatter
+        post = load_okf_frontmatter(content)
         post.metadata["sources"] = normalized
         content = frontmatter.dumps(post).rstrip()
     except Exception as exc:
@@ -439,8 +442,8 @@ def list_pages_missing_sources(
             metadata: dict[str, Any] = {}
             if fm_match:
                 try:
-                    import yaml
-                    loaded = yaml.safe_load(fm_match.group(1))
+                    from services.okf import load_okf_yaml
+                    loaded = load_okf_yaml(fm_match.group(1))
                     metadata = loaded if isinstance(loaded, dict) else {}
                 except Exception:
                     pass

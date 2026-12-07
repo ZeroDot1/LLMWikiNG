@@ -9,6 +9,7 @@ und markiert fehlende Ziele als 'wikilink-missing'.
 
 import os
 import re
+from urllib.parse import quote, urlsplit
 
 import markdown
 from markdown.extensions import Extension
@@ -27,31 +28,43 @@ MD_EXTENSIONS = [
 
 
 class OKFLinkTreeprocessor(Treeprocessor):
-    def __init__(self, md, page_cache, page_name=None, wiki="main"):
+    def __init__(self, md, pages_by_path, source_path="", wiki="main", bundle_root=None):
         super().__init__(md)
-        self.page_cache = page_cache
-        self.page_name = page_name
+        self.pages_by_path = pages_by_path
+        self.source_path = source_path
         self.wiki = wiki
+        self.bundle_root = bundle_root
 
     def run(self, root):
         from services.okf import resolve_bundle_reference
 
-        for el in root.iter("a"):
-            href = el.get("href", "")
-            if not href.lower().endswith(".md"):
+        from pathlib import Path
+        for el in root.iter():
+            attribute = "href" if el.tag == "a" else "src" if el.tag == "img" else None
+            if not attribute:
                 continue
-            source_path = f"{self.page_name}.md" if self.page_name else ""
-            clean_href = resolve_bundle_reference(href, source_path)
+            href = el.get(attribute, "")
+            parsed = urlsplit(href)
+            if parsed.scheme or parsed.netloc or not parsed.path:
+                continue
+            clean_href = resolve_bundle_reference(href, self.source_path, bundle_root=self.bundle_root)
             if clean_href is None:
                 continue
-            clean_href = re.sub(r"\.md$", "", clean_href, flags=re.IGNORECASE)
-            slug = clean_href.lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
+            if clean_href.lower().endswith(".md"):
+                concept_id = self.pages_by_path.get(clean_href)
+                exists = concept_id is not None
+                concept_id = concept_id or re.sub(r"\.md$", "", clean_href, flags=re.IGNORECASE)
+                encoded_id = "/".join(quote(part, safe="") for part in concept_id.split("/"))
+                el.set("href", f"{BASE_PATH}/wiki/{self.wiki}/{encoded_id}" + (f"#{parsed.fragment}" if parsed.fragment else ""))
+                el.set("class", "wikilink" if exists else "wikilink-missing")
+                continue
 
-            exists = slug in self.page_cache
-            css_class = "wikilink" if exists else "wikilink-missing"
-
-            el.set("href", f"{BASE_PATH}/wiki/{self.wiki}/{slug}")
-            el.set("class", css_class)
+            asset = (Path(self.bundle_root) / clean_href).resolve()
+            root_path = Path(self.bundle_root).resolve()
+            if not asset.is_relative_to(root_path) or not asset.is_file():
+                continue
+            encoded_path = "/".join(quote(part, safe="") for part in clean_href.split("/"))
+            el.set(attribute, f"{BASE_PATH}/wiki/{self.wiki}/assets/{encoded_path}")
         return root
 
 
@@ -69,8 +82,18 @@ class LLMWikiLinkExtension(Extension):
         # Markdown render (which otherwise scales linearly with page count).
         from services.wiki import get_all_wiki_pages
 
-        page_cache = {page["slug"] for page in get_all_wiki_pages(self.wiki)}
-        md.treeprocessors.register(OKFLinkTreeprocessor(md, page_cache, self.page_name, self.wiki), "okf_links", 15)
+        pages = get_all_wiki_pages(self.wiki)
+        pages_by_path = {page["bundle_path"]: page.get("concept_id", page["slug"]) for page in pages}
+        normalized_page = str(self.page_name or "").lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
+        source_path = next(
+            (page["bundle_path"] for page in pages if page["slug"] == normalized_page or page.get("concept_id") == self.page_name),
+            f"{self.page_name}.md" if self.page_name else "",
+        )
+        from core.config import wiki_path
+        md.treeprocessors.register(
+            OKFLinkTreeprocessor(md, pages_by_path, source_path, self.wiki, wiki_path(self.wiki)),
+            "okf_links", 15,
+        )
 
 
 def render_markdown(text: str, page_name: str | None = None, wiki: str = "main") -> str:

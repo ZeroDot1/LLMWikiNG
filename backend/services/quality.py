@@ -33,8 +33,9 @@ def _frontmatter(content: str) -> tuple[dict, str] | None:
     if not match:
         return None
     try:
-        data = yaml.safe_load(match.group(1)) or {}
-    except yaml.YAMLError:
+        from services.okf import load_okf_yaml
+        data = load_okf_yaml(match.group(1)) or {}
+    except Exception:
         return None
     return data if isinstance(data, dict) else {}, content[match.end():]
 
@@ -53,7 +54,7 @@ def stamp_source_fingerprints(content: str) -> str:
     if not fingerprints:
         return content
     metadata["source_fingerprints"] = fingerprints
-    return f"---\n{yaml.dump(metadata, sort_keys=False, allow_unicode=True)}---\n{body}"
+    return f"---\n{yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True)}---\n{body}"
 
 
 def stale_sources(content: str) -> list[dict[str, str]]:

@@ -336,26 +336,57 @@ def slugify_german(value: str) -> str:
     return slug
 
 
-def extract_links_from_content(content: str, source_path: str = "") -> list[str]:
-    """Extract in-bundle links using OKF file-relative resolution."""
+def extract_links_from_content(content: str, source_path: str = "", *, bundle_root=None) -> list[str]:
+    """Extract normalized application slugs for in-bundle concept links."""
+    paths = extract_link_paths_from_content(content, source_path, bundle_root=bundle_root)
+    slugs: list[str] = []
+    for clean in paths:
+        clean = re.sub(r"\.md$", "", clean, flags=re.IGNORECASE)
+        slugs.append(clean.lower().replace(" ", "-").replace("_", "-"))
+    return slugs
+
+
+def extract_link_paths_from_content(content: str, source_path: str = "", *, bundle_root=None) -> list[str]:
+    """Extract resolved bundle-relative Markdown destinations, preserving case."""
     from services.okf import resolve_bundle_reference
 
-    body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
-    raw_links = re.findall(r"\[.*?\]\((/.*?\.md|\./.*?\.md|[^\[\]()\s]+\.md|[^#:\s\)\[\]()]+)\)", body)
-    raw_links.extend(
-        target.strip()
-        for target in re.findall(r"(?<!\[)\[\[([^\]|]+)(?:\|[^\]]*)?\]\](?!\])", body)
-    )
+    try:
+        from services.okf import load_okf_frontmatter
+        body = load_okf_frontmatter(content).content
+    except Exception:
+        body = content
+    body = re.sub(r"(?ms)^\s*(`{3,}|~{3,}).*?^\s*\1[^\n]*$", "", body)
+    body = re.sub(r"`+[^`\n]*`+", "", body)
+    definitions = {}
+    for match in re.finditer(r"(?im)^ {0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|(\S+))", body):
+        definitions[match.group(1).strip().casefold()] = match.group(2) or match.group(3)
+    body_without_definitions = re.sub(r"(?im)^ {0,3}\[[^\]]+\]:\s*(?:<[^>\n]+>|\S+)(?:\s+.*)?$", "", body)
+    raw_links = []
+    for match in re.finditer(
+        r"(?<!!)\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))",
+        body_without_definitions,
+    ):
+        target = match.group(1) or match.group(2)
+        if target:
+            raw_links.append(target)
+    for match in re.finditer(r"(?<!!)\[([^\]]+)\](?:\[([^\]]*)\])?", body_without_definitions):
+        label = (match.group(2) or match.group(1)).strip().casefold()
+        if label in definitions:
+            raw_links.append(definitions[label])
+    for target in re.findall(r"(?<!\[)\[\[([^\]|]+)(?:\|[^\]]*)?\]\](?!\])", body):
+        target = target.strip()
+        path_part, separator, fragment = target.partition("#")
+        if path_part and not Path(path_part).suffix:
+            path_part += ".md"
+        raw_links.append(path_part + (separator + fragment if separator else ""))
 
-    slugs: list[str] = []
+    paths: list[str] = []
     for link in raw_links:
-        clean = resolve_bundle_reference(link, source_path)
+        clean = resolve_bundle_reference(link, source_path, bundle_root=bundle_root)
         if not clean:
             continue
-        clean = re.sub(r"\.md$", "", clean, flags=re.IGNORECASE)
-        slug = clean.lower().replace(" ", "-").replace("_", "-")
-        slugs.append(slug)
-    return slugs
+        paths.append(clean)
+    return paths
 
 
 def get_all_wiki_pages(wiki: str = "main") -> list[dict]:
@@ -404,7 +435,7 @@ def _read_frontmatter_preview(path: Path, preview_chars: int = 16_384) -> tuple[
             if line.rstrip("\r\n") == "---":
                 break
         metadata_text = "".join(frontmatter_lines)
-        metadata_match = re.match(r"\A---\s*\n(.*?)\n---", metadata_text, re.DOTALL)
+        metadata_match = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", metadata_text, re.DOTALL)
         metadata = _yaml_minimal(metadata_match.group(1)) if metadata_match else {}
         description = metadata.get("description", "") if isinstance(metadata, dict) else ""
         needs_body_preview = (
@@ -454,8 +485,11 @@ def _get_all_wiki_pages_uncached(
             fm, content_preview = _read_frontmatter_preview(f)
             content_for_summary = content_preview
         else:
-            fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
-            fm = _yaml_minimal(fm_match.group(1)) if fm_match else {}
+            try:
+                from services.okf import load_okf_frontmatter
+                fm = dict(load_okf_frontmatter(content).metadata)
+            except Exception:
+                fm = {}
             content_for_summary = content
 
         if not isinstance(fm, dict):
@@ -479,6 +513,7 @@ def _get_all_wiki_pages_uncached(
 
         page = {
             "slug": slug,
+            "concept_id": rel_path.with_suffix("").as_posix(),
             "name": slug,
             "title": title,
             "desc": desc,
@@ -527,11 +562,10 @@ def _markdown_summary(content: str, fallback: str, limit: int = 200) -> str:
 
 
 def _yaml_minimal(text: str) -> dict:
-    """Sehr einfaches YAML-Frontmatter-Parsing (nur flache Key: Value)."""
-    import yaml
-
+    """Parse OKF frontmatter with the shared YAML 1.2 consumer rules."""
     try:
-        data = yaml.safe_load(text)
+        from services.okf import load_okf_yaml
+        data = load_okf_yaml(text)
         return data if isinstance(data, dict) else {}
     except Exception:
         return {}
@@ -626,7 +660,24 @@ def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:
     root = wiki_path(wiki, create=False)
     if not root.exists():
         return None
-    filepath = (root / filename).resolve()
+    # Resolve exact OKF concept paths from the catalog before treating a
+    # caller-provided identifier as a filesystem path. This preserves the
+    # specification's case-sensitive IDs while retaining legacy app slugs.
+    requested = filename[:-3] if filename.lower().endswith(".md") else filename
+    if not Path(requested).is_absolute() and not any(part in ("", ".", "..") for part in requested.replace("\\", "/").split("/")):
+        try:
+            for page in get_all_wiki_pages(wiki):
+                if requested in (page.get("concept_id"), page.get("slug")):
+                    candidate = (root / page.get("bundle_path", f"{page['slug']}.md")).resolve()
+                    if candidate.is_file() and candidate.is_relative_to(root.resolve()):
+                        filepath = candidate
+                        break
+            else:
+                filepath = (root / filename).resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
+    else:
+        filepath = (root / filename).resolve()
     resolved_root = root.resolve()
     if not filepath.is_relative_to(resolved_root):
         return None
@@ -640,9 +691,19 @@ def read_wiki_file(filename: str, wiki: str = "main") -> dict | None:
         return None
     try:
         content = filepath.read_text(encoding="utf-8", errors="replace")
+        bundle_path = filepath.relative_to(resolved_root).as_posix()
+        concept_id = bundle_path[:-3] if bundle_path.lower().endswith(".md") else bundle_path
+        app_slug = next(
+            (page["slug"] for page in get_all_wiki_pages(wiki)
+             if page.get("bundle_path") == bundle_path),
+            concept_id,
+        )
         return {
             "content": content,
             "path": str(filepath.relative_to(PROJECT_ROOT)),
+            "bundle_path": bundle_path,
+            "concept_id": concept_id,
+            "slug": app_slug,
             "name": filepath.stem,
             "filename": filepath.name,
             "modified": datetime.fromtimestamp(filepath.stat().st_mtime, tz=UTC),

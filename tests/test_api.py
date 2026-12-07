@@ -287,6 +287,27 @@ class TestPageManagement:
         # Datei muss existieren
         assert (tmp_path / "wikis" / slug / "neue-seite.md").exists()
 
+    def test_api_update_preserves_unknown_okf_extension_fields(self, api_env):
+        tmp_path, admin_key, _, client = api_env
+        slug = _create_test_wiki(client, tmp_path, "extension-page")
+        page_path = tmp_path / "wikis" / slug / "extension-page.md"
+        page_path.write_text(
+            "---\ntype: Reference\nx-owner: platform\n---\n# Original\n",
+            encoding="utf-8",
+        )
+
+        response = client.post(
+            f"/LLMWikiNG/api/v1/wikis/{slug}/pages",
+            headers={"X-API-Key": admin_key, "Content-Type": "application/json"},
+            json={"slug": "extension-page", "content": "# Updated\n"},
+        )
+
+        assert response.status_code == 200
+        from services.okf import load_okf_frontmatter
+        updated = load_okf_frontmatter(page_path.read_text(encoding="utf-8"))
+        assert updated.metadata["x-owner"] == "platform"
+        assert updated.content.startswith("# Updated")
+
     def test_create_page_rejects_close_duplicate(self, api_env):
         tmp_path, admin_key, _, client = api_env
         slug = _create_test_wiki(client, tmp_path, "duplicate-page")

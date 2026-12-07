@@ -18,11 +18,11 @@ class UnsafePathError(ValueError):
 
 
 def is_safe_bundle_file(path: Path, root: Path) -> bool:
-    """Reject symlinked files that resolve outside an OKF bundle root."""
+    """Reject any file reached through a symlink outside an OKF bundle root."""
     try:
-        if not path.is_symlink():
-            return True
-        return path.resolve().is_relative_to(root.resolve())
+        resolved_root = root.resolve()
+        resolved_path = path.resolve(strict=False)
+        return resolved_path.is_relative_to(resolved_root)
     except (OSError, RuntimeError):
         return False
 
@@ -38,19 +38,43 @@ def safe_wiki_root(wiki: str) -> Path:
     return root
 
 
-def safe_page_path(wiki: str, slug: str) -> Path:
-    """Returns resolved markdown page path under wiki root without path traversal."""
+def safe_page_path(wiki: str, slug: str, *, create_parents: bool = True) -> Path:
+    """Return a safe Markdown path while preserving OKF directory hierarchy."""
     root = safe_wiki_root(wiki)
-    clean_slug = re.sub(r"\.md$", "", slug.strip())
-    if ".." in clean_slug.split("/") or ".." in clean_slug.split("\\"):
+    clean_slug = re.sub(r"\.md$", "", slug.strip(), flags=re.IGNORECASE).replace("\\", "/")
+    parts = clean_slug.split("/")
+    if not clean_slug or any(part in ("", ".", "..") for part in parts):
         raise UnsafePathError(f"Path-Traversal blockiert: {slug}")
-    safe_name = slugify_wiki(clean_slug.replace("/", "-"))
-    if not safe_name or safe_name in ("index", "log", "ingestlater"):
+    if any(part.startswith(".") for part in parts):
+        raise UnsafePathError(f"Hidden bundle paths are not concepts: {slug}")
+    requested_id = "/".join(parts)
+    if parts[-1].lower() not in ("index", "log", "ingestlater"):
+        # Existing imported OKF concepts may use case-sensitive paths and
+        # spaces. Resolve those exact IDs before applying our producer slug
+        # policy for newly created pages.
+        try:
+            from services.wiki import get_all_wiki_pages
+            for page in get_all_wiki_pages(wiki):
+                if requested_id in (page.get("concept_id"), page.get("slug")):
+                    existing = (root / page.get("bundle_path", f"{page['slug']}.md")).resolve()
+                    if not existing.is_relative_to(root):
+                        raise UnsafePathError(f"Path leaves wiki bundle: {slug}")
+                    if create_parents:
+                        existing.parent.mkdir(parents=True, exist_ok=True)
+                    return existing
+        except ImportError:
+            pass
+    safe_parts = [slugify_wiki(part) for part in parts]
+    if any(not part for part in safe_parts):
+        raise UnsafePathError(f"Ungültiger Seiten-Slug: {slug}")
+    safe_name = "/".join(safe_parts)
+    if safe_parts[-1] in ("index", "log", "ingestlater"):
         raise UnsafePathError(f"Ungültiger Seiten-Slug: {slug}")
     if len(safe_name) > 120:
         raise UnsafePathError(f"Seiten-Slug zu lang (max. 120 Zeichen): {slug}")
     path = (root / f"{safe_name}.md").resolve()
     if not path.is_relative_to(root):
         raise UnsafePathError(f"Path-Traversal blockiert: {slug}")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if create_parents:
+        path.parent.mkdir(parents=True, exist_ok=True)
     return path

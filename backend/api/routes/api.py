@@ -300,15 +300,19 @@ def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
     if not data:
         raise HTTPException(status_code=404, detail="Seite nicht gefunden")
     record_usage(wiki, slug, "api")
-    import frontmatter
-    from services.okf import assess_concept
-    parsed = frontmatter.loads(data["content"])
+    from services.okf import assess_concept, load_okf_frontmatter
+    parsed = load_okf_frontmatter(data["content"])
+    from core.config import wiki_path, PROJECT_ROOT
+    wiki_root = wiki_path(wiki)
+    bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
     return {
         "wiki": wiki,
         "slug": slug,
         "content": data["content"],
         "frontmatter": dict(parsed.metadata),
-        "okf_assessment": assess_concept(data["content"]),
+        "okf_assessment": assess_concept(
+            data["content"], bundle_root=wiki_root, source_path=bundle_path,
+        ),
     }
 
 
@@ -330,6 +334,7 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
         filepath = safe_page_path(wiki, slug)
     except UnsafePathError as e:
         raise HTTPException(status_code=400, detail=str(e))
+    slug = filepath.relative_to(wiki_path(wiki)).with_suffix("").as_posix()
     filepath_exists = await run_blocking(filepath.exists)
     if not filepath_exists and not allow_duplicate:
         similar = find_similar_pages(wiki, slug, content, exclude_slug=slug)
@@ -338,14 +343,19 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
                 status_code=409,
                 detail={"message": "Potential duplicate page detected", "matches": similar, "resolution": "Use allow_duplicate=true to create it anyway."},
             )
+    previous_content = None
     if filepath_exists:
         try:
             from services.history import save_version
             old_content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+            previous_content = old_content
             await run_blocking(save_version, wiki, slug, old_content)
         except Exception:
             pass
     content = ensure_okf_frontmatter(content, title=slug, tags=tags)
+    if previous_content:
+        from services.okf import preserve_existing_metadata
+        content = preserve_existing_metadata(content, previous_content)
     content = ensure_source_attribution(content, body.get("sources"))
     await run_blocking(filepath.write_text, content, encoding="utf-8")
     try:
@@ -847,11 +857,16 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
 def api_export_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
     slug = re.sub(r"\.md$", "", slug)
-    src = wiki_path(wiki) / f"{slug}.md"
+    from core.paths import safe_page_path, UnsafePathError
+    try:
+        src = safe_page_path(wiki, slug, create_parents=False)
+    except UnsafePathError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not src.exists():
         raise HTTPException(status_code=404, detail="Seite nicht gefunden")
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     dest = EXPORT_DIR / f"{wiki}__{slug}.md"
+    dest.parent.mkdir(parents=True, exist_ok=True)
     content = src.read_text(encoding="utf-8")
     dest.write_text(content, encoding="utf-8")
     return {"ok": True, "wiki": wiki, "slug": slug, "exported_to": str(dest.relative_to(PROJECT_ROOT))}

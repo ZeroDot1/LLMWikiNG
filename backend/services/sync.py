@@ -15,6 +15,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from pathlib import Path
+from urllib.parse import quote
 
 from core.config import wiki_path, DATA_DIR, invalidate_wiki_stats
 from core.config import slugify_wiki
@@ -377,6 +378,10 @@ def regenerate_index(wiki: str = "main") -> bool:
     ]
 
     pages_by_type: dict[str, list[dict]] = {}
+    def relative_concept_url(page: dict) -> str:
+        path = page.get("bundle_path", f"{page['slug']}.md")
+        return "./" + "/".join(quote(part, safe="") for part in path.split("/"))
+
     for p in pages:
         ptype = p["type"].title()
         pages_by_type.setdefault(ptype, []).append(p)
@@ -388,7 +393,7 @@ def regenerate_index(wiki: str = "main") -> bool:
     if start_pages:
         lines += ["## Start here", ""]
         for page in start_pages[:8]:
-            lines.append(f"* [{page['title']}](./{page['slug']}.md) — {page['desc']}")
+            lines.append(f"* [{page['title']}]({relative_concept_url(page)}) — {page['desc']}")
         lines.append("")
 
     lines += [
@@ -408,11 +413,11 @@ def regenerate_index(wiki: str = "main") -> bool:
                 lines.append(f"#### Pages {start + 1}–{end}")
                 lines.append("")
                 for p in type_pages[start:end]:
-                    lines.append(f"* [{p['title']}](./{p['slug']}.md) — {p['desc']}")
+                    lines.append(f"* [{p['title']}]({relative_concept_url(p)}) — {p['desc']}")
                 lines.append("")
         else:
             for p in type_pages:
-                lines.append(f"* [{p['title']}](./{p['slug']}.md) — {p['desc']}")
+                lines.append(f"* [{p['title']}]({relative_concept_url(p)}) — {p['desc']}")
         lines.append("")
 
     if not pages:

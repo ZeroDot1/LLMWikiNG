@@ -106,6 +106,21 @@ class TestRegenerateIndex:
         assert "# Wiki-Index" in result
         assert "okf_version: \"0.3\"" not in result
 
+    def test_index_links_use_exact_encoded_okf_concept_paths(self, tmp_project):
+        from services.sync import regenerate_index
+
+        root = tmp_project / "wikis" / "main"
+        target = root / "API Reference" / "HTTP 2.md"
+        target.parent.mkdir(parents=True)
+        target.write_text(
+            "---\ntype: Reference\ntitle: HTTP 2\n---\n# HTTP 2\n",
+            encoding="utf-8",
+        )
+
+        assert regenerate_index("main") is True
+        index = (root / "index.md").read_text(encoding="utf-8")
+        assert "[HTTP 2](./API%20Reference/HTTP%202.md)" in index
+
 
 class TestAppendOwfLog:
     """Tests für append_okf_log()."""

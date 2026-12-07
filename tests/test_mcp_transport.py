@@ -84,10 +84,24 @@ def test_write_read_and_delete_through_real_transport(rpc_client, tmp_project, m
     }})
     assert not result.get("isError", result.get("is_error", False)), result
     assert (tmp_project / "wikis/main/transport-check.md").is_file()
+    page_path = tmp_project / "wikis/main/transport-check.md"
+    page_path.write_text(
+        page_path.read_text(encoding="utf-8").replace(
+            "type: Concept", "type: Concept\nx-owner: preserved"
+        ),
+        encoding="utf-8",
+    )
+    updated = rpc(rpc_client, "tools/call", {"name": "okf_write_concept", "arguments": {
+        "wiki": "main", "slug": "transport-check", "title": "Transport check",
+        "content": "# Transport check\n\nUpdated content for MCP HTTP.",
+    }})
+    assert not updated.get("isError", updated.get("is_error", False)), updated
+    from services.okf import load_okf_frontmatter
+    assert load_okf_frontmatter(page_path.read_text(encoding="utf-8")).metadata["x-owner"] == "preserved"
     read = rpc(rpc_client, "tools/call", {"name": "okf_read_concept", "arguments": {
         "wiki": "main", "slug": "transport-check",
     }})
-    assert "Unique regression content" in str(read)
+    assert "Updated content for MCP HTTP" in str(read)
     rpc(rpc_client, "tools/call", {"name": "okf_delete_page", "arguments": {
         "wiki": "main", "slug": "transport-check",
     }})
@@ -332,7 +346,11 @@ def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, t
               "username": "isolated-mcp-user", "password": "isolated-test-password",
               "query": "isolated", "text": "Isolated text ingest content", "filepath": str(tmp_project / "missing.epub"),
               "filename": "missing-source.txt", "key_id": "missing-key",
+                  "claim": "The sample claim.", "reason": "The cited source may not support this claim.",
+                  "review_id": "missing-review", "resolution": "The original supports a qualified version.",
+                  "resolution_type": "qualified",
               "sources": [{"title": "Test source", "resource": "https://example.org/source"}],
+                  "source_ids": ["test-source"],
               # Reserved loopback is rejected before any external network request.
               "url": "http://127.0.0.1/"}
     arguments = {name: values[name] for name, parameter in inspect.signature(getattr(mcp_mod, tool_name)).parameters.items()

@@ -585,7 +585,10 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     for sys_slug in ("index", "log", "ingestlater"):
         if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
             all_page_slugs.add(sys_slug)
-    wikilinks_slugs = set(await run_blocking(extract_links_from_content, data["content"], f"{page_name}.md"))
+    bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
+    wikilinks_slugs = set(await run_blocking(
+        extract_links_from_content, data["content"], bundle_path, bundle_root=wiki_root,
+    ))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
 
     is_index = page_name == "index"
@@ -593,7 +596,11 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
 
     raw_content = data["content"]
     from services.okf import assess_concept
-    okf_assessment = await run_blocking(assess_concept, raw_content)
+    okf_assessment = await run_blocking(
+        lambda: assess_concept(
+            raw_content, bundle_root=wiki_root, source_path=bundle_path,
+        )
+    )
     if is_log:
         first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
         if first_h2:
@@ -617,7 +624,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         if fm_match:
             try:
                 import yaml
-                fm_data = yaml.safe_load(fm_match.group(1))
+                from services.okf import load_okf_yaml
+                fm_data = load_okf_yaml(fm_match.group(1))
                 if isinstance(fm_data, dict) and fm_data.get("title"):
                     page_title = str(fm_data["title"]).strip()
             except Exception:
@@ -739,7 +747,7 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
                 tags_html = '<div class="tags">' + "".join(f'<span class="tag">#{t}</span>' for t in tags) + "</div>"
 
             from services.markdown import render_markdown
-            rendered = render_markdown(body)
+            rendered = render_markdown(body, page_name=page_name, wiki=wiki_name)
             html = f"""<!DOCTYPE html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -789,7 +797,7 @@ def wiki_export_bundle(wiki_name: str, request: Request):
 
     for p in pages:
         slug = p["slug"]
-        fp = wiki_path(wiki_name) / f"{slug}.md"
+        fp = wiki_path(wiki_name) / p.get("bundle_path", f"{slug}.md")
         if not fp.exists():
             continue
         try:
@@ -797,7 +805,7 @@ def wiki_export_bundle(wiki_name: str, request: Request):
             body = re.sub(r"^---.*?---\s*", "", content_md, flags=re.DOTALL)
             title = p["title"]
             from services.markdown import render_markdown
-            rendered = render_markdown(body)
+            rendered = render_markdown(body, page_name=p.get("bundle_path", f"{slug}.md").removesuffix(".md"), wiki=wiki_name)
             from services.tags import extract_tags
             tags = extract_tags(content_md)
             tags_html = ""
@@ -3030,6 +3038,24 @@ async def wiki_page_version(wiki_name: str, page_name: str, version_id: str, req
     if content is None:
         raise HTTPException(status_code=404, detail="Version nicht gefunden")
     return JSONResponse(content={"wiki": wiki_name, "slug": page_name, "version_id": version_id, "content": content})
+
+
+@router.get("/wiki/{wiki_name}/assets/{asset_path:path}")
+async def wiki_bundle_asset(wiki_name: str, asset_path: str):
+    """Serve an in-bundle OKF asset without allowing traversal or symlink escape."""
+    from core.paths import is_safe_bundle_file
+    from services.okf import resolve_bundle_reference
+
+    root = wiki_path(wiki_name, create=False)
+    if not root.is_dir():
+        raise HTTPException(status_code=404, detail="Asset not found")
+    relative = resolve_bundle_reference(asset_path, bundle_root=root)
+    if not relative or any(part.startswith(".") for part in Path(relative).parts):
+        raise HTTPException(status_code=404, detail="Asset not found")
+    filepath = root / relative
+    if not is_safe_bundle_file(filepath, root) or not filepath.is_file() or filepath.suffix.lower() == ".md":
+        raise HTTPException(status_code=404, detail="Asset not found")
+    return FileResponse(filepath)
 
 
 @router.get("/wiki/{wiki_name}/{page_name:path}")

@@ -36,7 +36,7 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
         slug = page["slug"]
         slug_tags[slug] = set()
         type_counts[str(page.get("type") or "concept").lower()] += 1
-        filepath = root / f"{slug}.md"
+        filepath = root / page.get("bundle_path", f"{slug}.md")
         if filepath.exists():
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
@@ -46,7 +46,11 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
                 for tag in page_tags:
                     tag_counts[tag] = tag_counts.get(tag, 0) + 1
 
-                links = [target for target in extract_links_from_content(content, f"{slug}.md") if target in inbound_links]
+                links = [
+                    target for target in extract_links_from_content(
+                        content, page.get("bundle_path", f"{slug}.md"), bundle_root=root,
+                    ) if target in inbound_links
+                ]
                 outgoing_links[slug] = links
                 outbound_count[slug] = len(links)
                 for target in links:

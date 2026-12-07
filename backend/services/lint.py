@@ -16,7 +16,7 @@ from core.config import WIKI_DIR, RAW_DIR, wiki_path
 from services.tags import extract_tags
 from services.wiki import (
     scan_wiki_pages,
-    extract_links_from_content,
+    extract_link_paths_from_content,
     SYSTEM_PAGES,
 )
 from services.okf import validate_concept, validate_index, validate_log
@@ -89,7 +89,7 @@ def _find_link_suggestions(
             if root is None:
                 raise ValueError("root is required when page contents are streamed")
             try:
-                content = (root / f"{page['slug']}.md").read_text(
+                content = (root / page.get("bundle_path", f"{page['slug']}.md")).read_text(
                     encoding="utf-8", errors="replace"
                 )
             except OSError:
@@ -175,6 +175,8 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     # Keep only catalog metadata and findings in memory. The former lint path
     # retained every page body at once, making peak RAM scale with corpus bytes.
     all_slugs: set[str] = set()
+    all_bundle_paths: set[str] = set()
+    slug_by_bundle_path: dict[str, str] = {}
     backlinks: set[str] = set()
     references_by_page: dict[str, list[str]] = {}
     broken_candidates: list[tuple[dict, str, str]] = []
@@ -185,22 +187,23 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         nonlocal issue_count, concept_count
         slug = page["slug"]
         all_slugs.add(slug)
+        all_bundle_paths.add(page.get("bundle_path", f"{slug}.md"))
+        slug_by_bundle_path[page.get("bundle_path", f"{slug}.md")] = slug
         if slug in SYSTEM_PAGES:
             return
 
         clean_body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
         link_scan = _strip_code_blocks(clean_body)
-        refs = extract_links_from_content(link_scan, f"{slug}.md")
-        references_by_page[slug] = refs
-        backlinks.update(target for target in refs if target and target != slug)
+        bundle_path = page.get("bundle_path", f"{slug}.md")
+        refs = extract_link_paths_from_content(link_scan, bundle_path, bundle_root=root)
+        references_by_page[bundle_path] = refs
 
-        for match in re.finditer(r"\[.*?\]\(((?:\.|/)[^)]*?\.md)\)", link_scan):
+        from services.okf import resolve_bundle_reference
+        for match in re.finditer(r"\[.*?\]\(([^)]*?\.md)(?:#[^)]*)?\)", link_scan):
             target = match.group(1)
-            clean = target.lstrip("/")
-            clean = re.sub(r"^\./", "", clean)
-            clean = re.sub(r"\.md$", "", clean).lower()
-            clean = clean.replace(" ", "-").replace("_", "-")
-            broken_candidates.append((page, target, clean))
+            resolved = resolve_bundle_reference(target, bundle_path, bundle_root=root)
+            if resolved:
+                broken_candidates.append((page, target, resolved))
 
         # Page metadata already contains mtime from the scan, so avoid another
         # exists()+stat() pair per page (especially costly on network storage).
@@ -254,6 +257,12 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     pages = scan_wiki_pages(
         wiki, on_page_content=inspect_page, include_non_concepts=True
     )
+    for source_path, refs in references_by_page.items():
+        backlinks.update(
+            slug_by_bundle_path[target]
+            for target in refs
+            if target in slug_by_bundle_path and slug_by_bundle_path[target] != source_path
+        )
 
     # Resolve links after the scan has collected the complete slug set.
     missing_map: dict[str, dict] = {}
@@ -261,21 +270,21 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         slug = page["slug"]
         if slug in SYSTEM_PAGES:
             continue
-        for target_slug in references_by_page.get(slug, ()):
-            if target_slug and target_slug not in all_slugs and target_slug not in SYSTEM_PAGES:
+        for target_slug in references_by_page.get(page.get("bundle_path", f"{slug}.md"), ()):
+            if target_slug and target_slug not in all_bundle_paths and target_slug not in all_slugs and target_slug not in SYSTEM_PAGES:
                 entry = missing_map.setdefault(target_slug, {
-                    "title": target_slug.replace("-", " ").title(),
+                    "title": target_slug.removesuffix(".md").replace("/", " / ").replace("-", " ").title(),
                     "sources": set(),
                 })
                 entry["sources"].add((page["title"], slug))
 
     for ref_slug, info in missing_map.items():
         sources_list = sorted(info["sources"])
-        missing_pages.append({"slug": ref_slug, "title": info["title"], "sources": sources_list, "count": len(sources_list)})
+        missing_pages.append({"slug": ref_slug.removesuffix(".md"), "title": info["title"], "sources": sources_list, "count": len(sources_list)})
         issue_count += 1
 
     for page, target, clean in broken_candidates:
-        if clean not in all_slugs and clean not in SYSTEM_PAGES:
+        if clean not in all_bundle_paths and clean.removesuffix(".md") not in all_slugs and clean not in SYSTEM_PAGES:
             broken_links.append({"page_title": page["title"], "page_slug": page["slug"], "target": target})
             issue_count += 1
 

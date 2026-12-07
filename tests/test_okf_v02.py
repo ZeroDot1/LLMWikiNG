@@ -1,6 +1,10 @@
 from datetime import datetime, UTC
 
-from services.okf import assess_concept, validate_concept, validate_index, validate_log
+from services.okf import (
+    assess_concept, load_okf_frontmatter, load_okf_yaml, preserve_existing_metadata,
+    resolve_bundle_reference,
+    validate_concept, validate_index, validate_log,
+)
 
 
 def test_okf_v02_accepts_provenance_trust_and_extensions():
@@ -206,3 +210,83 @@ def test_okf_v02_reserved_index_and_log_rules():
     assert validate_log('---\nokf_version: "0.2"\n---\n# Updates\n')
     assert validate_log("# Updates\n\n## 2026-02-30\n")
     assert validate_log("# Updates\n\n## 2026-12-05\n\n## 2026-12-06\n")
+
+
+def test_okf_v03_yaml_core_schema_and_duplicate_keys():
+    values = load_okf_yaml("""flag: on
+legacy_yes: yes
+leading_zero: 01
+octal: 0o10
+boolean: true
+merge_marker: <<
+time_like: 1:20
+""")
+    assert values == {
+        "flag": "on", "legacy_yes": "yes", "leading_zero": "01",
+        "octal": 8, "boolean": True, "merge_marker": "<<", "time_like": "1:20",
+    }
+    try:
+        load_okf_yaml("key: first\nkey: second\n")
+    except Exception as exc:
+        assert "duplicate key" in str(exc)
+    else:
+        raise AssertionError("duplicate mapping keys must be rejected")
+
+
+def test_update_preserves_unknown_okf_extension_fields_recursively():
+    previous = "---\ntype: Reference\nx-owner: platform\nsources:\n  - id: manual\n    resource: /references/manual.md\n    x-review-state: approved\n---\nOld body\n"
+    updated = "---\ntype: Reference\ntitle: New title\nsources:\n  - id: manual\n    resource: /references/new-manual.md\n---\nNew body\n"
+
+    result = preserve_existing_metadata(updated, previous)
+    parsed = load_okf_frontmatter(result)
+
+    assert parsed.metadata["title"] == "New title"
+    assert parsed.metadata["x-owner"] == "platform"
+    assert parsed.metadata["sources"][0]["resource"] == "/references/new-manual.md"
+    assert parsed.metadata["sources"][0]["x-review-state"] == "approved"
+    assert parsed.content == "New body\n"
+
+
+def test_okf_frontmatter_requires_exact_delimiter_lines_and_yaml_mapping():
+    post = load_okf_frontmatter("---\ntype: Concept\n---\nBody")
+    assert post.metadata == {"type": "Concept"}
+    assert post.content == "Body"
+    for malformed in (
+        "--- \ntype: Concept\n---\nBody",
+        "---\ntype: Concept\n--- \nBody",
+        "---\n- Concept\n---\nBody",
+    ):
+        try:
+            load_okf_frontmatter(malformed)
+        except Exception:
+            continue
+        raise AssertionError("invalid OKF frontmatter was accepted")
+
+
+def test_okf_v03_resolves_relative_and_bundle_root_paths_with_legacy_fallback(tmp_path):
+    root = tmp_path / "bundle"
+    (root / "nested").mkdir(parents=True)
+    (root / "nested" / "neighbor.md").write_text("---\ntype: Concept\n---\n", encoding="utf-8")
+    (root / "legacy.md").write_text("---\ntype: Concept\n---\n", encoding="utf-8")
+    (root / "index.md").write_text('---\nokf_version: "0.2"\n---\n# Bundle\n', encoding="utf-8")
+    assert resolve_bundle_reference("neighbor.md", "nested/page.md", bundle_root=root) == "nested/neighbor.md"
+    assert resolve_bundle_reference("/legacy.md", "nested/page.md", bundle_root=root) == "legacy.md"
+    assert resolve_bundle_reference(
+        "legacy.md", "nested/page.md", bundle_root=root, allow_legacy_fallback=True,
+    ) == "legacy.md"
+    (root / "index.md").write_text('---\nokf_version: "0.3"\n---\n# Bundle\n', encoding="utf-8")
+    assert resolve_bundle_reference("legacy.md", "nested/page.md", bundle_root=root) == "nested/legacy.md"
+    assert resolve_bundle_reference("../../outside.md", "nested/page.md", bundle_root=root) is None
+
+
+def test_attested_computation_is_only_reported_as_contract_readiness(tmp_path):
+    root = tmp_path / "bundle"
+    root.mkdir()
+    body = "# Details\n\n## Computation\n\n```sql\nselect 1\n```\n"
+    document = "---\ntype: Attested Computation\nruntime: sql\nattester: {resource: /check.py}\n---\n" + body
+    result = assess_concept(document, bundle_root=root, source_path="nested/query.md")
+    assert result["attestation_readiness"] == "contract-complete"
+    assert result["attestation_executed"] is False
+    assert result["computation_method"] == "inline"
+    missing = document.replace("## Computation\n\n```sql\nselect 1\n```", "## Computation\n\nNo code yet.")
+    assert assess_concept(missing, bundle_root=root)["attestation_readiness"] == "incomplete"

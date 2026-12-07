@@ -8,7 +8,7 @@ Portiert aus editor.py.
 
 import hashlib
 import re
-from datetime import date, datetime, UTC
+from datetime import datetime, UTC
 
 import yaml
 
@@ -30,24 +30,35 @@ def update_content_hash(content: str, updated_by: str = "web") -> str:
         content: Vollständiger Seiteninhalt mit Frontmatter.
         updated_by: Quelle der Änderung (``"web"``, ``"mcp"``, ``"cli"``).
     """
-    fm_match = re.match(r"^---\s*\n(.*?)\n(?:---|\.\.\.)\s*\n", content, re.DOTALL)
+    fm_match = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", content, re.DOTALL)
     if not fm_match:
         return content
 
-    fm_text = fm_match.group(1)
-    fm_data = yaml.safe_load(fm_text) or {}
+    from services.okf import load_okf_frontmatter
+    try:
+        post = load_okf_frontmatter(content)
+    except Exception:
+        return content
+    fm_data = dict(post.metadata)
+    new_content_hash = _compute_content_hash(content)
+    meaningful_content_change = fm_data.get("content_hash") != new_content_hash
 
-    fm_data["content_hash"] = _compute_content_hash(content)
-    fm_data["updated"] = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fm_data["content_hash"] = new_content_hash
+    now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    fm_data["updated"] = now_iso
     fm_data["updated_by"] = updated_by
     # Keep producer-defined lifecycle values intact. OKF v0.3 consumers must
     # not treat unknown statuses as stable, but still preserve them on write.
     if fm_data.get("status") in (None, ""):
         fm_data["status"] = "stable"
-    fm_data.setdefault("generated", {
-        "by": f"llmwiking/{updated_by}",
-        "at": fm_data.get("updated"),
-    })
+    if meaningful_content_change:
+        generated = fm_data.get("generated")
+        generated = dict(generated) if isinstance(generated, dict) else {}
+        generated["by"] = f"llmwiking/{updated_by}"
+        generated["at"] = now_iso
+        fm_data["generated"] = generated
+    else:
+        fm_data.setdefault("generated", {"by": f"llmwiking/{updated_by}", "at": now_iso})
 
     new_fm = yaml.dump(fm_data, sort_keys=False, allow_unicode=True)
     body = content[fm_match.end():]
@@ -57,11 +68,12 @@ def update_content_hash(content: str, updated_by: str = "web") -> str:
 
 def ensure_okf_frontmatter(content: str, title: str | None = None, tags: list[str] | None = None, updated_by: str = "web") -> str:
     """Stellt sicher, dass der Inhalt OKF-konformes YAML-Frontmatter mit type-Feld hat."""
-    fm_match = re.match(r"^---\s*\n(.*?)\n(?:---|\.\.\.)\s*\n", content, re.DOTALL)
+    fm_match = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", content, re.DOTALL)
     if fm_match:
         fm_text = fm_match.group(1)
         try:
-            fm_data = yaml.safe_load(fm_text)
+            from services.okf import load_okf_frontmatter
+            fm_data = dict(load_okf_frontmatter(content).metadata)
             if isinstance(fm_data, dict) and "type" in fm_data:
                 # User-authored OKF is valid even without tags, but every
                 # write path must apply the same automatic tag policy.
@@ -73,16 +85,15 @@ def ensure_okf_frontmatter(content: str, title: str | None = None, tags: list[st
                             content, title=title or fm_data.get("title", "")
                         )
                     fm_data["tags"] = detected
-                    new_fm = yaml.dump(fm_data, sort_keys=False, allow_unicode=True)
+                    new_fm = yaml.safe_dump(fm_data, sort_keys=False, allow_unicode=True)
                     content = f"---\n{new_fm}---\n{content[fm_match.end():]}"
                 return update_content_hash(content, updated_by=updated_by)
-        except yaml.YAMLError:
+        except Exception:
             pass
         body = content[fm_match.end():]
     else:
         body = content
 
-    today = date.today().isoformat()
     page_title = title or "Neue Seite"
     content_hash = _compute_content_hash(content)
     
@@ -92,25 +103,21 @@ def ensure_okf_frontmatter(content: str, title: str | None = None, tags: list[st
         if not tags:
             tags = auto_generate_tags_for_content(content, title=page_title)
 
-    tags_str = ", ".join(f'"{t}"' for t in tags) if tags else ""
     now_iso = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    new_fm = (
-        f"---\n"
-        f"type: Concept\n"
-        f'title: "{page_title}"\n'
-        f'description: ""\n'
-        f'resource: ""\n'
-        f"tags: [{tags_str}]\n"
-        f"content_hash: {content_hash}\n"
-        f"timestamp: {today}T00:00:00Z\n"
-        f"updated: {now_iso}\n"
-        f"updated_by: {updated_by}\n"
-        f"generated:\n"
-        f"  by: llmwiking/{updated_by}\n"
-        f"  at: {now_iso}\n"
-        f"status: stable\n"
-        f"---\n\n"
-    )
+    metadata = {
+        "type": "Concept",
+        "title": page_title,
+        "description": "",
+        "resource": "",
+        "tags": tags or [],
+        "content_hash": content_hash,
+        "updated": now_iso,
+        "updated_by": updated_by,
+        "generated": {"by": f"llmwiking/{updated_by}", "at": now_iso},
+        "status": "stable",
+    }
+    serialized = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True).rstrip()
+    new_fm = f"---\n{serialized}\n---\n\n"
     return new_fm + body.lstrip("\n")
 
 

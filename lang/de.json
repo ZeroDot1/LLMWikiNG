@@ -167,7 +167,11 @@
     "okf_status": "Status",
     "okf_stale": "Überprüfung fällig",
     "okf_superseded": "Ersetzt durch",
-    "okf_malformed_freshness": "Ungültiges Aktualitätsdatum; bitte Inhalt prüfen."
+    "okf_malformed_freshness": "Ungültiges Aktualitätsdatum; bitte Inhalt prüfen.",
+    "okf_computation_contract": "Berechnungsvertrag",
+    "okf_contract_complete": "Vertrag vollständig; es wurde nichts ausgeführt.",
+    "okf_contract_incomplete": "Vertrag unvollständig",
+    "okf_computation_missing": "Berechnungsdatei oder Codeblock fehlt."
   },
   "search": {
     "page_title": "Volltextsuche",
@@ -253,7 +257,7 @@
     "intro": "LLMWikiNG (OKF Edition) ist eine von ZeroDot1 entwickelte, lokale und datenschutzfreundliche Wiki-Plattform, die auf dem standardisierten Open Knowledge Format (OKF) v0.2 basiert und vom Karpathy LLM-Wiki-Pattern inspiriert wurde. Das Wiki wird von intelligenten KI-Assistenten gepflegt und erweitert – und du kannst es bequem im Browser lesen, durchsuchen und verwalten.",
     "thanks": "Ein ganz besonderer Dank geht an tevsa für die großartige Idee und hervorragende Unterstützung bei der Umsetzung dieses Projekts!",
     "features_heading": "📋 Features",
-    "feature_markdown": "📦 Open Knowledge Format (OKF) – Vollständig konform mit der OKF v0.2-Spezifikation (YAML-Frontmatter, Typen, Ressourcen und strukturierte Pfade).",
+    "feature_markdown": "📦 Open Knowledge Format (OKF) – Liest und schreibt OKF-v0.3-Konzepte mit YAML-1.2-Frontmatter, Quellen- und Vertrauensmetadaten, Lebenszyklusfeldern, verschachtelten Pfaden und erhaltenen Erweiterungsfeldern.",
     "feature_graph": "🕸️ Wissensgraph – Interaktive, farbcodierte visuelle Netzwerkkarte aller Verknüpfungen (offline betrieben via Vis.js). Widersprüche und Spannungen werden rot gestrichelt dargestellt.",
     "feature_timeline": "📜 Aktivitäts-Timeline – Chronologische Liste der letzten Ingests, Löschungen und Exporte direkt auf der Startseite im OKF-Logformat.",
     "feature_briefings": "📰 Wochenberichte & E-Mail-Briefings – Aggregiert wöchentliche Wiki-Änderungen zu Wochenberichten und verschickt sie sicher über einen integrierten SMTP-Client. Inklusive Schnell-Presets für Gmail, ProtonMail Bridge und Mail.ru.",

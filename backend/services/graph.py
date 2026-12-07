@@ -12,8 +12,6 @@ Portiert aus llmWiki.py. Jetzt mit In-Memory-Cache:
 import re
 from collections import deque
 
-import yaml
-
 from core.config import WIKI_DIR, BASE_PATH, wiki_path, list_wikis
 from services.tags import extract_tags
 from services.wiki import get_all_wiki_pages
@@ -163,8 +161,10 @@ def _build_graph_uncached(wiki: str) -> dict:
 
     wiki_pages = get_all_wiki_pages(wiki)
     wiki_slugs = {page["slug"]: page["title"] for page in wiki_pages}
+    slug_by_bundle_path = {page["bundle_path"]: page["slug"] for page in wiki_pages}
     title_matcher = _build_title_matcher(wiki_pages)
     root = wiki_path(wiki)
+    from services.okf import load_okf_frontmatter, path_field_references, resolve_bundle_reference
 
     for page in wiki_pages:
         slug = page["slug"]
@@ -180,16 +180,16 @@ def _build_graph_uncached(wiki: str) -> dict:
         if filepath.exists():
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
-                fm_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
                 declared_relations: dict[str, str] = {}
+                metadata: dict = {}
+                try:
+                    metadata = dict(load_okf_frontmatter(content).metadata)
+                except Exception:
+                    pass
                 tags = extract_tags(content)
                 if tags:
                     page_tags[slug] = tags
-                if fm_match:
-                    try:
-                        metadata = yaml.safe_load(fm_match.group(1)) or {}
-                    except yaml.YAMLError:
-                        metadata = {}
+                if metadata:
                     relations = metadata.get("relations", []) if isinstance(metadata, dict) else []
                     if isinstance(relations, list):
                         for relation in relations:
@@ -204,19 +204,18 @@ def _build_graph_uncached(wiki: str) -> dict:
                             target_slug = re.sub(r"^\./|\.md$", "", target.strip(), flags=re.IGNORECASE)
                             target_slug = target_slug.lower().replace(" ", "-").replace("_", "-")
                             declared_relations[target_slug] = relation_type
-                    for line in fm_match.group(1).split("\n"):
-                        if line.startswith("source:"):
-                            group = "source"
-                        elif line.startswith("timestamp:") and not timestamp:
-                            timestamp = line.split(":", 1)[1].strip().strip("'\"")
-                        elif line.startswith("updated:") and not timestamp:
-                            timestamp = line.split(":", 1)[1].strip().strip("'\"")
-                        elif line.startswith(("event_time:", "occurred_at:")) and not event_time:
-                            event_time = line.split(":", 1)[1].strip().strip("'\"")
+                    if metadata.get("source"):
+                        group = "source"
+                    timestamp = str(metadata.get("timestamp") or metadata.get("updated") or "")
+                    event_time = str(metadata.get("event_time") or metadata.get("occurred_at") or "")
 
                 seen = set()
-                from services.wiki import extract_links_from_content
-                for t_slug in extract_links_from_content(content, page.get("bundle_path", f"{slug}.md")):
+                from services.wiki import extract_link_paths_from_content
+                bundle_path = page.get("bundle_path", f"{slug}.md")
+                for target_path in extract_link_paths_from_content(content, bundle_path, bundle_root=root):
+                    t_slug = slug_by_bundle_path.get(target_path)
+                    if not t_slug:
+                        continue
                     if t_slug in wiki_slugs and t_slug != slug and t_slug not in seen:
                         seen.add(t_slug)
                         edges.append({
@@ -224,6 +223,19 @@ def _build_graph_uncached(wiki: str) -> dict:
                             "to": t_slug,
                             "relation": declared_relations.get(t_slug, "entity"),
                         })
+
+                # OKF v0.3 path fields form graph edges only when they resolve
+                # to another concept inside this bundle; assets remain non-concepts.
+                for reference in path_field_references(metadata):
+                    target_path = resolve_bundle_reference(
+                        reference, bundle_path, bundle_root=root, allow_legacy_fallback=True,
+                    )
+                    if not target_path or not target_path.lower().endswith(".md"):
+                        continue
+                    target_slug = slug_by_bundle_path.get(target_path)
+                    if target_slug and target_slug != slug and target_slug not in seen:
+                        seen.add(target_slug)
+                        edges.append({"from": slug, "to": target_slug, "relation": "entity", "path_field": True})
 
                 # Latente Entity-Verknuepfungen (MAGMA Slow-Path-Aequivalent):
                 # Erwaehnt eine Seite den exakten Titel einer anderen Seite im Fließtext?

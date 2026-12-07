@@ -87,6 +87,50 @@ class TestRenderMarkdown:
         html = render_markdown(md, wiki="main")
         assert "wikilink-missing" in html
 
+    def test_renders_in_bundle_image_asset_as_authenticated_wiki_asset_route(self, wiki_with_pages):
+        from pathlib import Path
+        from core.config import wiki_path
+        from services.markdown import render_markdown
+
+        root = wiki_path("main")
+        (root / "images").mkdir(exist_ok=True)
+        (root / "images" / "diagram.svg").write_text("<svg/>", encoding="utf-8")
+        html = render_markdown("![Diagram](images/diagram.svg)", page_name="python", wiki="main")
+
+        assert "/LLMWikiNG/wiki/main/assets/images/diagram.svg" in html
+
+    def test_nested_page_uses_actual_bundle_path_for_encoded_markdown_link(self, wiki_with_pages):
+        from pathlib import Path
+        from core.config import wiki_path
+        from services.markdown import render_markdown
+
+        root = wiki_path("main")
+        (root / "guides").mkdir(exist_ok=True)
+        (root / "guides" / "start here.md").write_text(
+            "---\ntype: Guide\n---\n# Start\n", encoding="utf-8"
+        )
+        (root / "guides" / "child.md").write_text("---\ntype: Guide\n---\n", encoding="utf-8")
+        html = render_markdown("[Start](start%20here.md)", page_name="guides/child", wiki="main")
+
+        assert 'href="/LLMWikiNG/wiki/main/guides/start%20here"' in html
+
+    def test_case_sensitive_okf_path_links_to_exact_concept_id(self, wiki_with_pages):
+        from core.config import wiki_path
+        from services.markdown import render_markdown
+
+        root = wiki_path("main")
+        target = root / "API Reference" / "HTTP 2.md"
+        target.parent.mkdir(parents=True)
+        target.write_text("---\ntype: Reference\n---\n# HTTP 2\n", encoding="utf-8")
+        (root / "guides").mkdir()
+        (root / "guides" / "start.md").write_text("---\ntype: Guide\n---\n", encoding="utf-8")
+
+        html = render_markdown(
+            "[HTTP](../API%20Reference/HTTP%202.md)",
+            page_name="guides/start", wiki="main",
+        )
+        assert 'href="/LLMWikiNG/wiki/main/API%20Reference/HTTP%202"' in html
+
 
 class TestRenderMarkdownPreview:
     """Tests für render_markdown_preview()."""

@@ -7,6 +7,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Completed the OKF v0.3 consumer path across YAML parsing, concept discovery, nested links/assets, path-field graph edges, Web UI/REST/MCP reads, lint, search, tags, sync, and export. Existing v0.2 and unversioned bundles retain the specification's permitted path-field fallback.
+- Attested Computation pages now show contract readiness and explicitly state that LLMWikiNG did not execute or attest a run. Runtime receipt and attester protocols remain outside OKF v0.3's specified scope.
+- Updated current OKF guidance and examples to v0.3 in the README, product help, system prompt, and MCP integration guide.
+- Documented a weekly five-page human source spot-check as a separate measure of factual agreement; it is explicitly not presented as an automated lint result or corpus-wide error rate.
+
 ### Added
 - Added an auditable, cross-wiki queue for reported claim/source discrepancies in the Web UI, REST API, and MCP. Agents can correct or qualify a claim only after reading its original evidence, updating and rereading the page, and recording the supporting source IDs; unresolved conflicts remain open for human review.
 - Added `/sources-review` agent guidance and extended ingestion prompts to compare generated claims with their archived originals. The workflow records agent actions without presenting them as human verification.

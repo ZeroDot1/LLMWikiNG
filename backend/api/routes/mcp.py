@@ -551,10 +551,13 @@ Willkommen im Wiki **{name}**.
             pages = pages[offset : offset + limit]
 
         lines = [f"# Seiten im Wiki '{wiki}'" + (f" (Typ-Filter: '{type_filter}')" if type_filter else "") + f" ({len(pages)} von {total_count} Seiten ab Offset {offset})\n"]
+        from urllib.parse import quote
         for p in pages:
+            bundle_path = p.get("bundle_path", f"{p['slug']}.md")
+            encoded_path = "/".join(quote(part, safe="") for part in bundle_path.split("/"))
             lines.append(
-                f"- [{p['title']}](./{p['slug']}.md) - "
-                f"Typ: `{p.get('type', 'concept')}`"
+                f"- [{p['title']}](./{encoded_path}) - "
+                f"ID: `{p.get('concept_id', p['slug'])}` - Typ: `{p.get('type', 'concept')}`"
             )
         return "\n".join(lines)
 
@@ -567,7 +570,7 @@ Willkommen im Wiki **{name}**.
         menschenlesbaren Markdown-Inhalt.
 
         Args:
-            slug: Dateiname/Slug der Seite (z.B. 'mcp-architektur').
+            slug: OKF concept ID (bundle-relative, case-sensitive, without .md) or legacy app slug.
             wiki: Slug des Wikis (Default: 'main').
 
         Returns:
@@ -592,13 +595,15 @@ Willkommen im Wiki **{name}**.
             else:
                 lines.append("\nVerfuegbare Seiten:")
                 for p in all_pages[:10]:
-                    lines.append(f"- **{p['title']}** (Slug: `{p['slug']}`)")
+                    lines.append(f"- **{p['title']}** (ID: `{p.get('concept_id', p['slug'])}`; Slug: `{p['slug']}`)")
                 if len(all_pages) > 10:
                     lines.append(f"- ... und {len(all_pages) - 10} weitere Seiten.")
             return "\n".join(lines)
         content = data.get("content", "")
         record_usage(wiki_slug, raw_slug, "mcp")
-        post = frontmatter.loads(content)
+        raw_slug = data.get("concept_id", raw_slug)
+        from services.okf import load_okf_frontmatter
+        post = load_okf_frontmatter(content)
         lines = [f"# OKF-Concept: {raw_slug}\n"]
         lines.append("## Metadaten (YAML-Frontmatter)\n")
         # Return the complete frontmatter so MCP consumers can use every OKF
@@ -611,7 +616,11 @@ Willkommen im Wiki **{name}**.
         lines.append("```")
         lines.append("")
         from services.okf import assess_concept
-        assessment = assess_concept(content)
+        from core.config import wiki_path
+        bundle_root = wiki_path(wiki_slug)
+        from core.config import PROJECT_ROOT
+        source_path = Path(data["path"]).relative_to(bundle_root.relative_to(PROJECT_ROOT)).as_posix()
+        assessment = assess_concept(content, bundle_root=bundle_root, source_path=source_path)
         lines.append("## OKF v0.3 Assessment\n")
         lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
         lines.append(f"- Lifecycle status: `{assessment['status']}`")
@@ -621,14 +630,21 @@ Willkommen im Wiki **{name}**.
             lines.append(f"- Superseded by: `{assessment['superseded_by']}`")
         if assessment.get("malformed_stale_after"):
             lines.append("- Warning: `stale_after` is malformed; content is not considered fresh.")
+        if assessment.get("attestation_readiness"):
+            lines.append(f"- Attested Computation contract: `{assessment['attestation_readiness']}`")
+            lines.append("- Execution/attestation: `not performed by this consumer`")
+            for reason in assessment.get("attestation_readiness_reasons", []):
+                lines.append(f"- Readiness gap: {reason}")
         lines.append("")
         lines.append("## Inhalt (Markdown)\n")
         lines.append(post.content.strip())
-        links = extract_links_from_content(content)
+        from services.wiki import extract_link_paths_from_content
+        links = extract_link_paths_from_content(content, source_path, bundle_root=bundle_root)
         if links:
             lines.append("\n## Verknuepfte Seiten\n")
             for link in links:
-                lines.append(f"- [{link}](./{link}.md)")
+                concept_id = link[:-3] if link.lower().endswith(".md") else link
+                lines.append(f"- `{concept_id}`")
         return "\n".join(lines)
 
     @mcp_server.tool()
@@ -692,10 +708,11 @@ Willkommen im Wiki **{name}**.
             return f"Wiki '{wiki}' not found."
 
         raw_slug = re.sub(r"\.md$", "", slug)
-        filepath = (root / f"{raw_slug}.md").resolve()
-        if (not raw_slug or raw_slug in {"index", "log", "ingestlater"}
-                or ".." in raw_slug.replace("\\", "/").split("/")
-                or not filepath.is_relative_to(root.resolve())):
+        try:
+            from core.paths import safe_page_path
+            filepath = safe_page_path(wiki_slug, raw_slug)
+            raw_slug = filepath.relative_to(root).with_suffix("").as_posix()
+        except ValueError:
             return "ERROR: Invalid or protected page slug."
 
         existed = filepath.exists()
@@ -774,6 +791,13 @@ Willkommen im Wiki **{name}**.
             stamp_source_fingerprints(frontmatter.dumps(post)),
             title=title, tags=tags, updated_by="mcp",
         )
+        if existed:
+            try:
+                from services.okf import preserve_existing_metadata
+                previous_content = filepath.read_text(encoding="utf-8", errors="replace")
+                okf_content = preserve_existing_metadata(okf_content, previous_content)
+            except OSError:
+                pass
         okf_content = ensure_source_attribution(okf_content, sources)
         validation_errors = validate_concept(okf_content)
         if validation_errors:
@@ -961,16 +985,15 @@ Willkommen im Wiki **{name}**.
             return err
 
         raw_slug = re.sub(r"\.md$", "", slug)
-        if raw_slug in ("index", "log", "ingestlater"):
+        if raw_slug.replace("\\", "/").split("/")[-1].lower() in {"index", "log", "ingestlater"}:
             return f"System-Seite '{raw_slug}' kann nicht geloescht werden."
-
-        root = wiki_path(wiki_slug).resolve()
-        filepath = (root / f"{raw_slug}.md").resolve()
-        if (
-            not raw_slug
-            or ".." in raw_slug.replace("\\", "/").split("/")
-            or not filepath.is_relative_to(root)
-        ):
+        root = wiki_path(wiki_slug, create=False).resolve()
+        try:
+            from core.paths import safe_page_path
+            filepath = safe_page_path(wiki_slug, raw_slug, create_parents=False)
+        except ValueError:
+            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
+        if not filepath.is_relative_to(root):
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not filepath.exists():
             return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
@@ -1019,19 +1042,20 @@ Willkommen im Wiki **{name}**.
             return err
 
         raw_slug = re.sub(r"\.md$", "", slug)
-        root = wiki_path(wiki_slug).resolve()
-        src = (root / f"{raw_slug}.md").resolve()
-        if (
-            not raw_slug
-            or ".." in raw_slug.replace("\\", "/").split("/")
-            or not src.is_relative_to(root)
-        ):
+        root = wiki_path(wiki_slug, create=False).resolve()
+        try:
+            from core.paths import safe_page_path
+            src = safe_page_path(wiki_slug, raw_slug, create_parents=False)
+        except ValueError:
+            return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
+        if not src.is_relative_to(root):
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not src.exists():
             return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
 
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         dest = EXPORT_DIR / f"{wiki_slug}__{raw_slug}.md"
+        dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
         return (
             f"Seite '{raw_slug}' exportiert.\n"

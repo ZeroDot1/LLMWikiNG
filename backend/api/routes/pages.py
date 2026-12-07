@@ -326,8 +326,8 @@ async def wiki_home(wiki_name: str, request: Request):
     return await _render_page(wiki_name, "index", request)
 
 
-async def _render_all_wikis_page(request: Request):
-    """Aggregierte Uebersichtsseite fuer /wiki/all/ inkl. MAGMA Multi-Graph."""
+def _build_all_wikis_payload() -> dict:
+    """Build the storage-heavy /wiki/all/ data in a bounded worker."""
     from services.graph import build_multi_graph
     from services.tags import extract_tags
 
@@ -340,7 +340,7 @@ async def _render_all_wikis_page(request: Request):
     total_pages = 0
     total_words = 0
 
-    mg = await run_blocking(build_multi_graph, "__all__")
+    mg = build_multi_graph("__all__")
     views = mg.get("views", {})
     magma_summary = {
         "total_nodes": len(mg.get("nodes", [])),
@@ -395,17 +395,25 @@ async def _render_all_wikis_page(request: Request):
 
     aggregated_pages.sort(key=lambda item: (item.get("modified") or "", item.get("title", "").lower()), reverse=True)
 
+    return {
+        "wiki_stats": wiki_stats,
+        "aggregated_pages": aggregated_pages,
+        "total_raw": total_raw,
+        "total_exports": total_exports,
+        "total_pages": total_pages,
+        "total_words": total_words,
+        "magma_summary": magma_summary,
+    }
+
+
+async def _render_all_wikis_page(request: Request):
+    """Render the all-wikis overview without blocking the event loop."""
+    data = await run_blocking(_build_all_wikis_payload)
     return render(
         request, "all_wikis.html",
         wiki="all",
         active_page="index",
-        wiki_stats=wiki_stats,
-        aggregated_pages=aggregated_pages,
-        total_raw=total_raw,
-        total_exports=total_exports,
-        total_pages=total_pages,
-        total_words=total_words,
-        magma_summary=magma_summary,
+        **data,
     )
 
 

@@ -32,6 +32,7 @@
     "logbook": "📜 Logbook",
     "raw_sources": "📦 Raw Sources",
     "editor": "✍️ Editor",
+    "sources_missing": "📚 Missing sources",
     "pending": "⏳ Pending",
     "exported": "📤 Exported",
     "knowledge_graph": "🕸️ Knowledge Graph",
@@ -962,7 +963,22 @@
     "wysiwyg_bold": "Bold",
     "wysiwyg_italic": "Italic",
     "wysiwyg_list": "Bullet List",
+    "sources_label": "Sources (one URL or path per line)",
+    "sources_help": "Sources are saved in OKF metadata and shown in a separate section at the bottom of the page. Enter all verified sources; use one per line.",
     "save_btn": "Save"
+  },
+  "sources": {
+    "title": "Source attribution",
+    "heading": "Pages missing source attribution",
+    "intro": "Review every wiki page where source metadata or the final Sources section is missing. Each page can list multiple sources.",
+    "wiki": "Wiki",
+    "filter": "Filter",
+    "pages_need_sources": "pages need source attribution",
+    "edit_sources": "Sources (one URL or path per line)",
+    "save": "Save sources",
+    "none": "No pages with missing source attribution were found.",
+    "previous": "Previous",
+    "next": "Next"
   },
   "login": {
     "title": "Sign In",

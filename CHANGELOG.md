@@ -7,6 +7,15 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Added a cross-wiki missing-source report with paginated REST API, MCP, and WebUI editing; pages can retain multiple source records in OKF metadata and a distinct final citation section.
+- The browser editor now exposes source records directly, and uploaded originals are archived once and cited from every generated chunk.
+- Added `Server-Timing` response headers to distinguish application response time from browser/network/render delays during performance investigations.
+
+### Fixed
+- Ingested pages now include source metadata, a readable final source section, and a consistent UTC ingestion timestamp. Agent instructions prohibit fabricated citations and require clear, source-language summaries.
+- Shared WebUI rendering caches configuration and language discovery briefly, while configuration writes invalidate the cache immediately.
+
 ### Changed
 - Reduced anonymous login page requests by withholding authenticated-only navigation styles and JavaScript modules.
 - Removed recursive per-wiki statistics walks from WebUI navigation and rendered sync-status badges from cache while a bounded worker refreshes stale values; a synthetic 8-wiki/4,000-file metadata lookup measured 0.033 ms median vs 22.727 ms with recursive counts.

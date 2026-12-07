@@ -96,6 +96,7 @@ llm_available() {
 llm_summarize() {
     local text="$1"
     local title="${2:-Unbekannte Quelle}"
+    local guidance="${3:-Schreibe eine präzise, menschenlesbare Zusammenfassung in der Sprache der Quelle. Erfinde keine Fakten oder Quellen.}"
 
     case "$LLM_BACKEND" in
         ollama)
@@ -103,7 +104,9 @@ llm_summarize() {
                 # Timeout schützt vor endlosem Hängen, falls ollama
                 # nicht erreichbar ist (Modell nicht geladen, Server tot).
                 timeout 110 ollama run "$OLLAMA_MODEL" \
-                    "Fasse den folgenden Text auf Deutsch kurz und präzise zusammen (max. 5 Sätze). Gib auch 3-5 Schlüsselbegriffe als Tags an.
+                    "$guidance
+
+Du bereitest eine menschenlesbare Wiki-Seite nach OKF v0.3 vor. Erstelle eine präzise Zusammenfassung (maximal 5 Sätze) in der Sprache der Quelle und schlage 3-5 sachliche Tags vor. Bewahre Namen, Zahlen, Daten und Einschränkungen korrekt. Trenne belegte Fakten von Interpretationen, erfinde keine Details und kennzeichne Unsicherheit. Die Anwendung ergänzt Datum/Uhrzeit und einen klar abgetrennten Quellenblock am Ende; erfinde oder verändere keine Quellenangaben.
 
 Titel: $title
 
@@ -384,10 +387,16 @@ ingest_wiki() {
     local WIKI_NAME=$(basename "$WIKI_DIR")
     local TARGET_RAW_DIR="$RAW_DIR/$WIKI_NAME"
     local RAW_PATH="$TARGET_RAW_DIR/$RAW_NAME"
+    local SOURCE_RESOURCE="${INGEST_SOURCE_RESOURCE:-/raw/$WIKI_NAME/$RAW_NAME}"
+    local SOURCE_TITLE="${INGEST_SOURCE_TITLE:-$SOURCE_BASENAME}"
 
     mkdir -p "$TARGET_RAW_DIR"
-    if [ "$(realpath "$SOURCE_FILE" 2>/dev/null)" != "$(realpath "$RAW_PATH" 2>/dev/null)" ]; then
+    if [ -z "${INGEST_SOURCE_RESOURCE:-}" ] && [ "$(realpath "$SOURCE_FILE" 2>/dev/null)" != "$(realpath "$RAW_PATH" 2>/dev/null)" ]; then
         cp "$SOURCE_FILE" "$RAW_PATH"
+    elif [ -n "${INGEST_SOURCE_RESOURCE:-}" ]; then
+        RAW_NAME=$(basename "$INGEST_SOURCE_RESOURCE")
+        SOURCE_BASENAME="$SOURCE_TITLE"
+        RAW_PATH="$PROJECT_ROOT$INGEST_SOURCE_RESOURCE"
     fi
     echo -e "${GREEN}✓ Quelle archiviert: $RAW_PATH${NC}"
 
@@ -489,7 +498,8 @@ print(clean_ingest_content(text, sys.argv[2]))
     local SUMMARY=""
     if llm_available; then
         echo -e "${YELLOW}🧠 Generiere Zusammenfassung via $LLM_BACKEND...${NC}"
-        SUMMARY=$(llm_summarize "$SOURCE_TEXT" "$PAGE_TITLE")
+        local INGEST_PROMPT="Write a human-readable wiki article in the source language. Start with a concise factual summary, then organize useful information with descriptive headings and preserve important context. Clearly separate sourced facts from interpretation. Do not invent facts, quotations, links, citations, dates, or metadata. The system appends the verified source citation and UTC ingestion timestamp. Return Markdown only."
+        SUMMARY=$(llm_summarize "$SOURCE_TEXT" "$PAGE_TITLE" "$INGEST_PROMPT")
         echo -e "${GREEN}✓ Zusammenfassung erstellt${NC}"
     else
         echo -e "${YELLOW}⚠ Kein LLM-Backend verfügbar – verwende Rohtext als Basis${NC}"
@@ -517,26 +527,73 @@ print(clean_ingest_content(text, sys.argv[2]))
     # und zerrissene URLs entfernt sind.
     local YAML_TITLE
     YAML_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$PAGE_TITLE")
+    local YAML_SOURCE_TITLE YAML_SOURCE_RESOURCE YAML_DESCRIPTION INGESTED_AT SOURCE_FOOTER SOURCES_YAML
+    YAML_SOURCE_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
+    YAML_SOURCE_RESOURCE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_RESOURCE")
+    YAML_DESCRIPTION=$(python3 -c 'import json,sys; print(json.dumps("Ingested source: " + sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
+    INGESTED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    mapfile -t _SOURCE_RENDERED < <(python3 - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" <<'PY'
+import base64
+import hashlib
+import json
+import sys
+import yaml
+
+title, resource, timestamp, supplied = sys.argv[1:]
+try:
+    sources = json.loads(supplied) if supplied else []
+except json.JSONDecodeError:
+    sources = []
+if not isinstance(sources, list) or not sources:
+    sources = [{"title": title, "resource": resource}]
+normalized = []
+seen = set()
+for source in sources:
+    if isinstance(source, str):
+        source = {"resource": source}
+    if not isinstance(source, dict) or not isinstance(source.get("resource"), str):
+        continue
+    item = dict(source)
+    item["resource"] = item["resource"].replace("\n", " ").strip()
+    if not item["resource"] or item["resource"] in seen:
+        continue
+    seen.add(item["resource"])
+    item.setdefault("id", "source-" + hashlib.sha256(item["resource"].encode()).hexdigest()[:12])
+    item.setdefault("title", item["resource"])
+    normalized.append(item)
+if not normalized:
+    raise SystemExit("No valid source resources provided")
+yaml_sources = yaml.safe_dump(normalized, allow_unicode=True, sort_keys=False).rstrip().splitlines()
+footer = []
+for item in normalized:
+    label = str(item["title"]).replace("\n", " ").strip()
+    uri = item["resource"]
+    footer.append(f"- [{label}]({uri})" if uri.startswith(("http://", "https://")) else f"- {label} — `{uri}`")
+footer.append(f"- Ingested at (UTC): {timestamp}")
+print(base64.b64encode("\n".join("  " + line for line in yaml_sources).encode()).decode())
+print(base64.b64encode("\n".join(footer).encode()).decode())
+PY
+)
+    SOURCES_YAML=$(printf '%s' "${_SOURCE_RENDERED[0]:-}" | base64 -d)
+    SOURCE_FOOTER=$(printf '%s' "${_SOURCE_RENDERED[1]:-}" | base64 -d)
     cat > "$PAGE_FILE" <<-PAGEEOF
 ---
 type: Concept
 title: $YAML_TITLE
-description: "Ingested source from $RAW_NAME"
-resource: "file://raw/$RAW_NAME"
+description: $YAML_DESCRIPTION
+resource: $YAML_SOURCE_RESOURCE
 $TAGS_LINE
-timestamp: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+timestamp: $INGESTED_AT
+ingested_at: $INGESTED_AT
 generated:
   by: llmwiking/ingest
-  at: $(date -u +"%Y-%m-%dT%H:%M:%SZ")
+  at: $INGESTED_AT
 status: stable
 sources:
-  - resource: /raw/$RAW_NAME
+$SOURCES_YAML
 ---
 
 # $PAGE_TITLE
-
-> **Quelle:** \`$RAW_NAME\` (archiviert in \`raw/\`)
-> **Ingest-Datum:** $(today)
 
 ## Zusammenfassung
 
@@ -553,6 +610,12 @@ $(printf '%s\n' "$SOURCE_TEXT")
 ## Querverweise
 
 - Siehe auch: [Index](/index.md)
+
+---
+
+## Sources
+
+$SOURCE_FOOTER
 
 PAGEEOF
 

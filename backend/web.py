@@ -103,6 +103,7 @@ def base_context(request: Request, wiki: str = "main") -> dict:
     from core.config import wiki_path
 
     current_user = get_current_user(request)
+    app_config = load_app_config()
     if current_user and not current_user.get("active", True):
         current_user = None
     # Authenticated users always use their profile language. Cookies and the
@@ -155,8 +156,8 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         "app_edition": APP_EDITION,
         "app_version": APP_VERSION,
         "base_path": BASE_PATH,
-        "theme": load_app_config().get("theme", "dark"),
-        "syntax_highlighting": load_app_config().get("syntax_highlighting", True),
+        "theme": app_config.get("theme", "dark"),
+        "syntax_highlighting": app_config.get("syntax_highlighting", True),
         "sync_needed": sync_needed,
         "current_user": current_user,
         "csrf_token": csrf_token,

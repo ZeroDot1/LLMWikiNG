@@ -23,6 +23,11 @@ class TestAppCreation:
         all_routes = [str(r) for r in app.routes]
         assert any("LLMWikiNG" in r for r in all_routes)
 
+    def test_http_response_includes_server_timing(self, client):
+        response = client.get("/health")
+        assert response.status_code == 200
+        assert response.headers.get("server-timing", "").startswith("app;dur=")
+
 
 class TestRootRedirect:
     """Tests für Root-Redirect."""

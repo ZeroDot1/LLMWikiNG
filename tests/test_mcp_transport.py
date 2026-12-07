@@ -57,6 +57,11 @@ def test_initialize_and_discover_tools_over_http(rpc_client):
     from api.routes.mcp import mcp_server
     assert {tool["name"] for tool in tools} == {tool.name for tool in mcp_server._tool_manager.list_tools()}
     assert "okf_ingest_file" in {tool["name"] for tool in tools}
+    tools_by_name = {tool["name"]: tool for tool in tools}
+    for tool_name in ("okf_read_concept", "okf_write_concept"):
+        description = tools_by_name[tool_name].get("description", "")
+        assert "OKF v0.3" in description
+        assert "OKF v0.2" not in description
 
 
 def test_write_read_and_delete_through_real_transport(rpc_client, tmp_project, monkeypatch):

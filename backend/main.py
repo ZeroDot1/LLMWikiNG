@@ -10,6 +10,7 @@ Jinja-Templates werden wiederverwendet.
 import argparse
 import asyncio
 import os
+import time
 from contextlib import asynccontextmanager
 from html import escape as h_escape
 
@@ -516,6 +517,7 @@ def create_app() -> FastAPI:
                 return
 
             _response_started = False
+            _request_started_at = time.perf_counter()
             _original_send = send
             _req_path = scope.get("path", "")
 
@@ -528,6 +530,9 @@ def create_app() -> FastAPI:
                     _response_started = True
                     headers = list(message.get("headers") or [])
                     existing_keys = {k.lower() for k, _ in headers}
+                    if b"server-timing" not in existing_keys:
+                        elapsed_ms = (time.perf_counter() - _request_started_at) * 1000
+                        headers.append((b"server-timing", f"app;dur={elapsed_ms:.2f}".encode("ascii")))
                     if b"x-content-type-options" not in existing_keys:
                         headers.append((b"x-content-type-options", b"nosniff"))
                     if b"referrer-policy" not in existing_keys:

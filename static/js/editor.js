@@ -140,6 +140,7 @@
       const folderInput = form.querySelector("[name=folder]");
       const wikiInput = form.querySelector("[name=wiki]");
       const clientHashInput = form.querySelector("[name=client_hash]");
+      const sourcesInput = form.querySelector("[name=sources]");
       const selectedWiki = new URLSearchParams(window.location.search).get("wiki");
 
       const payload = {
@@ -149,6 +150,7 @@
         // editor form predates the hidden wiki field.
         wiki: (wikiInput && wikiInput.value) || selectedWiki || "",
         content: edM.value,
+        sources: sourcesInput ? sourcesInput.value : undefined,
         client_hash: clientHashInput ? clientHashInput.value : null,
       };
       window.savePage(payload);

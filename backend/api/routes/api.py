@@ -41,6 +41,9 @@ from services.graph import analyze_graph_tda, build_graph_data, build_graph_data
 from services.lint import run_lint
 from services.tags import list_all_tags, get_pages_by_tag, get_all_tags_aggregated
 from services.editor import ensure_okf_frontmatter
+from services.sources import (
+    ensure_source_attribution, list_pages_missing_sources,
+)
 from services.okf import build_bundle_index_frontmatter
 from services.sync import append_okf_log, request_sync_background
 from services.audit import log_action, log_action_async
@@ -173,6 +176,55 @@ def api_list_pages(wiki: str, user: dict = Depends(get_api_user)):
     return {"wiki": wiki, "pages": get_all_wiki_pages(wiki)}
 
 
+@router.get("/sources/missing")
+async def api_pages_missing_sources(
+    wiki: str = "all", limit: int = 100, offset: int = 0,
+    user: dict = Depends(get_api_user),
+):
+    if wiki not in ("all", "__all__"):
+        _wiki_or_404(wiki)
+    return await run_blocking(list_pages_missing_sources, wiki, limit=limit, offset=offset)
+
+
+@router.patch("/wikis/{wiki}/pages/{slug:path}/sources")
+async def api_update_page_sources(
+    wiki: str, slug: str, request: Request, user: dict = Depends(get_api_user),
+):
+    _wiki_or_404(wiki)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict) or "sources" not in body:
+            raise ValueError("sources field is required")
+        sources = body["sources"]
+        updated = await run_blocking(
+            _update_page_source_content, wiki, slug, sources,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    append_okf_log("api-sources", f"{slug}.md", "Source attribution updated via API", wiki)
+    request_sync_background(wiki, force=True)
+    await log_action_async(
+        action="api_page_sources_update",
+        details=f"Source attribution updated for '{slug}' in wiki '{wiki}'",
+        username=user.get("username"), user_id=user.get("id"), request=request,
+    )
+    return {"ok": True, "wiki": wiki, "slug": slug, "sources": updated}
+
+
+def _update_page_source_content(wiki: str, slug: str, sources):
+    from core.paths import safe_page_path, UnsafePathError
+    try:
+        filepath = safe_page_path(wiki, re.sub(r"\.md$", "", slug))
+    except UnsafePathError as exc:
+        raise ValueError(str(exc)) from exc
+    if not filepath.is_file():
+        raise ValueError("Page not found")
+    content = filepath.read_text(encoding="utf-8", errors="replace")
+    updated = ensure_source_attribution(content, sources)
+    filepath.write_text(updated, encoding="utf-8")
+    return updated
+
+
 @router.get("/wikis/{wiki}/page/{slug}")
 @router.get("/wikis/{wiki}/pages/{slug:path}")
 def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
@@ -227,7 +279,9 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
             await run_blocking(save_version, wiki, slug, old_content)
         except Exception:
             pass
-    await run_blocking(filepath.write_text, ensure_okf_frontmatter(content, title=slug, tags=tags), encoding="utf-8")
+    content = ensure_okf_frontmatter(content, title=slug, tags=tags)
+    content = ensure_source_attribution(content, body.get("sources"))
+    await run_blocking(filepath.write_text, content, encoding="utf-8")
     try:
         append_okf_log("api-create", f"{slug}.md", "Über API erstellt", wiki)
         request_sync_background(wiki)
@@ -696,14 +750,19 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
         if not await run_blocking(filepath.exists):
             continue
         try:
+            from services.sources import archive_ingest_source
+            env["WIKI_DIR"] = str(wiki_path(wiki))
+            env["COLLECTION_NAME"] = f"wiki_{wiki}"
+            env["INGEST_SOURCE_TITLE"] = filepath.name
+            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                archive_ingest_source, filepath, wiki,
+            )
             result = await run_ingest_async(filepath, timeout=120, env=env)
             if result.returncode == 0:
                 processed.append(item["name"])
-                try:
-                    if await run_blocking(filepath.exists) and await run_blocking(filepath.is_file):
-                        await run_blocking(filepath.unlink)
-                except Exception:
-                    pass
+                # The per-wiki archive created above is the durable original;
+                # remove the queue copy so later process runs do not ingest it again.
+                await run_blocking(filepath.unlink, missing_ok=True)
             else:
                 errors.append(f"{item['name']}: {result.stderr.strip() or 'Fehler beim Ingest'}")
         except Exception as e:
@@ -1191,6 +1250,11 @@ async def api_direct_ingest(
             cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
             if title:
                 cmd += ["--title", title]
+            from services.sources import archive_ingest_source
+            env["INGEST_SOURCE_TITLE"] = title or url
+            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                archive_ingest_source, temp_filepath, slug, display_name=title or url,
+            )
             result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
             if result.returncode == 0:
                 processed.append(url)
@@ -1215,6 +1279,11 @@ async def api_direct_ingest(
             cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
             if title:
                 cmd += ["--title", title]
+            from services.sources import archive_ingest_source
+            env["INGEST_SOURCE_TITLE"] = title or safe_title
+            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                archive_ingest_source, temp_filepath, slug, display_name=title or safe_title,
+            )
             result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
             if result.returncode == 0:
                 processed.append(safe_title)
@@ -1234,6 +1303,11 @@ async def api_direct_ingest(
                 await run_blocking(temp_filepath.write_bytes, await upload.read())
 
                 try:
+                    from services.sources import archive_ingest_source
+                    env["INGEST_SOURCE_TITLE"] = upload.filename
+                    env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                        archive_ingest_source, temp_filepath, slug,
+                    )
                     result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
                     if result.returncode == 0:
                         processed.append(upload.filename)

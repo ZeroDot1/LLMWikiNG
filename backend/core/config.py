@@ -10,9 +10,9 @@ bereit, die in allen Templates und Routen genutzt werden.
 
 import json
 import os
-import re
 import threading
 import time
+import re
 from pathlib import Path
 from typing import Any
 
@@ -359,8 +359,24 @@ def get_default_lang() -> str:
 # App-Konfiguration (config.json)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+_app_config_lock = threading.RLock()
+_app_config_cache: tuple[float, int, dict[str, Any]] | None = None
+_APP_CONFIG_CACHE_TTL_SECONDS = 2.0
+
+
 def load_app_config() -> dict[str, Any]:
     """Lädt die globale App-Konfiguration aus config.json (inkl. SMTP + Sprache)."""
+    global _app_config_cache
+    try:
+        config_mtime = CONFIG_FILE.stat().st_mtime_ns
+    except OSError:
+        config_mtime = -1
+    now = time.monotonic()
+    with _app_config_lock:
+        cached = _app_config_cache
+        if cached and cached[1] == config_mtime and now - cached[0] < _APP_CONFIG_CACHE_TTL_SECONDS:
+            return dict(cached[2])
+
     default_config = {
         "language": "en",
         "theme": "dark",
@@ -396,10 +412,14 @@ def load_app_config() -> dict[str, Any]:
             data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
             for k, v in default_config.items():
                 data.setdefault(k, v)
-            return data
+            result = data
         except json.JSONDecodeError, Exception:
-            return default_config
-    return default_config
+            result = default_config
+    else:
+        result = default_config
+    with _app_config_lock:
+        _app_config_cache = (now, config_mtime, dict(result))
+    return dict(result)
 
 
 def save_app_config(config_dict: dict[str, Any]) -> bool:
@@ -408,6 +428,9 @@ def save_app_config(config_dict: dict[str, Any]) -> bool:
         current = load_app_config()
         current.update(config_dict)
         _atomic_write(CONFIG_FILE, json.dumps(current, indent=2, ensure_ascii=False))
+        global _app_config_cache
+        with _app_config_lock:
+            _app_config_cache = None
         try:
             CONFIG_FILE.chmod(0o600)
         except OSError:
@@ -422,10 +445,19 @@ def save_app_config(config_dict: dict[str, Any]) -> bool:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 _translations_cache: dict[str, dict] = {}
+_available_languages_cache: tuple[float, dict[str, str]] | None = None
+_available_languages_lock = threading.Lock()
+_LANGUAGES_CACHE_TTL_SECONDS = 60.0
 
 
 def get_available_languages() -> dict[str, str]:
     """Ermittelt verfügbare Sprachen aus dem lang/-Ordner."""
+    global _available_languages_cache
+    now = time.monotonic()
+    with _available_languages_lock:
+        cached = _available_languages_cache
+        if cached and now - cached[0] < _LANGUAGES_CACHE_TTL_SECONDS:
+            return dict(cached[1])
     langs: dict[str, str] = {}
     if LANG_DIR.exists():
         for f in sorted(LANG_DIR.iterdir()):
@@ -439,7 +471,9 @@ def get_available_languages() -> dict[str, str]:
                     langs[code] = code
     if not langs:
         langs[DEFAULT_LANG] = "Deutsch" if DEFAULT_LANG == "de" else DEFAULT_LANG
-    return langs
+    with _available_languages_lock:
+        _available_languages_cache = (now, dict(langs))
+    return dict(langs)
 
 
 def load_translations(lang_code: str) -> dict:
@@ -506,7 +540,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
         "tools": [
             "okf_list_wikis", "okf_list_pages", "okf_read_concept",
             "okf_wiki_stats", "okf_graph", "okf_search", "okf_export_page",
-            "okf_matrix_search", "okf_list_tags",
+            "okf_matrix_search", "okf_list_tags", "okf_list_pages_without_sources",
         ],
     },
     "wiki_write": {
@@ -516,6 +550,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_create_wiki", "okf_update_wiki", "okf_delete_wiki",
             "okf_write_concept", "okf_delete_page", "okf_ingest_text",
             "okf_process_pending", "okf_list_pending", "okf_matrix_ingest", "okf_ingest_file",
+            "okf_update_page_sources",
         ],
     },
     "raw_sources": {

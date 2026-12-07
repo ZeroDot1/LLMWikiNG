@@ -7,7 +7,6 @@ Multi-Wiki-fähig, unter BASE_PATH gemountet und durch require_login geschützt.
 """
 
 import asyncio
-import heapq
 
 from services.async_utils import run_blocking
 import os
@@ -64,12 +63,58 @@ from services.search import matrix_search
 from services.sync import is_sync_needed, append_okf_log, request_sync_background
 from services.graph import build_graph_data, build_graph_data_paginated, build_graph_data_all
 from services.lint import run_lint
-from services.status import get_all_wikis_readiness, get_status_snapshot
+from services.status import get_all_wikis_readiness
 from services.editor import ensure_okf_frontmatter, detect_conflict
+from services.sources import (
+    editor_source_lines, ensure_source_attribution, list_pages_missing_sources,
+)
 from services.okf import build_bundle_index_frontmatter
 from services.email_sender import load_smtp_config, save_smtp_config, send_real_email
 
 router = APIRouter(prefix=BASE_PATH, dependencies=[Depends(require_login)])
+
+
+@router.get("/sources/missing")
+async def sources_missing_page(request: Request):
+    wiki = request.query_params.get("wiki", "all")
+    limit = min(max(int(request.query_params.get("limit", "100")), 1), 500)
+    offset = max(int(request.query_params.get("offset", "0")), 0)
+    result = await run_blocking(list_pages_missing_sources, wiki, limit=limit, offset=offset)
+    return render(
+        request, "sources_missing.html", active_page="sources_missing",
+        wiki=wiki, wikis=list_wikis(include_stats=False), report=result,
+        success_msg=request.query_params.get("success_msg"),
+    )
+
+
+@router.post("/sources/missing")
+async def sources_missing_update(request: Request):
+    form = await request.form()
+    wiki = str(form.get("wiki") or "")
+    slug = str(form.get("slug") or "")
+    from core.paths import safe_page_path, UnsafePathError
+    try:
+        filepath = safe_page_path(wiki, slug)
+        if not filepath.is_file():
+            raise ValueError("Page not found")
+        original = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+        raw_sources = str(form.get("sources") or "")
+        if not raw_sources.strip():
+            raise ValueError("Enter at least one source")
+        updated = ensure_source_attribution(original, raw_sources)
+        if updated == original:
+            raise ValueError("Enter at least one source")
+        await run_blocking(filepath.write_text, updated, encoding="utf-8")
+        request_sync_background(wiki, force=True)
+        current_user = get_current_user(request) or {}
+        await log_action_async(
+            action="page_sources_update", details=f"Source attribution updated for '{slug}' in '{wiki}'",
+            username=current_user.get("username"), user_id=current_user.get("id"), request=request,
+        )
+        msg = "Sources updated successfully."
+    except (UnsafePathError, ValueError) as exc:
+        msg = str(exc)
+    return redirect(f"{BASE_PATH}/sources/missing?wiki={urlencode(wiki)}&success_msg={urlencode(msg)}")
 
 
 def _read_version() -> str:
@@ -1091,7 +1136,14 @@ async def ingest_post(request: Request):
             env["WIKI_DIR"] = str(wiki_root)
             env["COLLECTION_NAME"] = f"wiki_{wiki}"
 
-            raw_text = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+            from services.sources import archive_ingest_source, extract_source_text
+
+            raw_text = await run_blocking(extract_source_text, filepath)
+            source_resource = await run_blocking(
+                archive_ingest_source, filepath, wiki
+            )
+            env["INGEST_SOURCE_RESOURCE"] = source_resource
+            env["INGEST_SOURCE_TITLE"] = orig_filename or title or Path(filepath).name
 
             # Tag-Vorschläge generieren
             suggested_tags = await run_blocking(suggest_tags_from_content, raw_text, wiki)
@@ -2379,6 +2431,7 @@ def edit_get(request: Request):
         active_page="editor", wiki=wiki, wikis=list_wikis(include_stats=False),
         filename=filename,
         content=content,
+        sources_text=editor_source_lines(content),
         folder=folder,
         editor_folder=folder,
         editor_wiki=wiki,
@@ -2448,6 +2501,18 @@ async def edit_save(request: Request):
         if folder == "wiki":
             page_title = filename[:-3]
             content = ensure_okf_frontmatter(content, title=page_title)
+            supplied_sources = payload.get("sources")
+            if supplied_sources is None:
+                supplied_sources = payload.get("sources_text")
+            try:
+                content = ensure_source_attribution(content, supplied_sources)
+            except ValueError as exc:
+                if is_json:
+                    return JSONResponse(status_code=400, content={"detail": str(exc)})
+                return redirect(
+                    f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
+                    f"&folder={urlencode(folder)}&error_msg={urlencode(str(exc))}"
+                )
             filepath_exists = await run_blocking(filepath.exists)
             if not filepath_exists and not force:
                 from services.quality import find_similar_pages

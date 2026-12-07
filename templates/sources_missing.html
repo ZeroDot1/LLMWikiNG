@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ _('sources.title') }}{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-2">{{ _('sources.heading') }}</h1>
+<p class="text-text-secondary mb-5">{{ _('sources.intro') }}</p>
+{% if success_msg %}<div class="rounded-lg border border-border bg-surface p-3 mb-4">{{ success_msg }}</div>{% endif %}
+<form method="get" class="mb-5 flex flex-wrap items-end gap-3">
+  <label class="text-sm">{{ _('sources.wiki') }}
+    <select name="wiki" class="block rounded-lg border border-border bg-surface px-3 py-2">
+      <option value="all" {% if wiki in ('all','__all__') %}selected{% endif %}>{{ _('search.all_wikis') }}</option>
+      {% for item in wikis %}<option value="{{ item.slug }}" {% if wiki == item.slug %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="rounded-lg bg-primary px-4 py-2 text-white">{{ _('sources.filter') }}</button>
+  <span class="text-sm text-text-secondary">{{ report.total }} {{ _('sources.pages_need_sources') }}</span>
+</form>
+{% if report.pages %}
+<div class="space-y-4">
+{% for page in report.pages %}
+<article class="rounded-xl border border-border bg-surface p-4">
+  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+    <div><a class="font-semibold text-primary" href="{{ base_path }}/wiki/{{ page.wiki }}/{{ page.slug|urlencode }}">{{ page.title }}</a>
+      <span class="ml-2 text-xs text-text-muted">{{ page.wiki }} / {{ page.slug }}</span></div>
+    <span class="rounded-full bg-warning-subtle px-2 py-1 text-xs">{{ page.source_status }} · {{ page.source_count }}</span>
+  </div>
+  <form method="post" action="{{ base_path }}/sources/missing" class="space-y-2">
+    <input type="hidden" name="wiki" value="{{ page.wiki }}"><input type="hidden" name="slug" value="{{ page.slug }}">
+    <label class="block text-sm font-medium">{{ _('sources.edit_sources') }}</label>
+    <textarea name="sources" rows="2" required placeholder="https://example.org/article&#10;[Archive file](/raw/main/source.pdf)" class="w-full rounded-lg border border-border bg-bg-sunken p-2 font-mono text-sm"></textarea>
+    <button class="rounded-lg bg-primary px-3 py-2 text-sm text-white">{{ _('sources.save') }}</button>
+  </form>
+</article>
+{% endfor %}
+</div>
+{% else %}<p class="rounded-lg border border-border bg-surface p-5">{{ _('sources.none') }}</p>{% endif %}
+{% if report.offset > 0 %}<a class="mt-5 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ [report.offset-report.limit,0]|max }}">{{ _('sources.previous') }}</a>{% endif %}
+{% if report.offset + report.limit < report.total %}<a class="mt-5 ml-4 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ report.offset+report.limit }}">{{ _('sources.next') }}</a>{% endif %}
+{% endblock %}

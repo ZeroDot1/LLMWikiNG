@@ -650,6 +650,10 @@ Willkommen im Wiki **{name}**.
     ) -> str:
         """Erstellt oder aktualisiert eine Wiki-Seite nach OKF v0.3 Standard.
 
+        Quellen (sources) werden als Metadaten gespeichert und zusätzlich
+        als abgesetzter, letzter Abschnitt "Sources" gerendert. Agenten
+        dürfen Quellen niemals erfinden und sollen Inhalte lesbar gliedern.
+
         Die Seite erhaelt automatisch ein gueltiges YAML-Frontmatter mit
         dem Pflichtfeld 'type' gemaess Open Knowledge Format.
 
@@ -755,10 +759,12 @@ Willkommen im Wiki **{name}**.
         })
         post.metadata.setdefault("author", f"Agent ({agent_name})")
         from services.editor import ensure_okf_frontmatter
+        from services.sources import ensure_source_attribution
         okf_content = ensure_okf_frontmatter(
             stamp_source_fingerprints(frontmatter.dumps(post)),
             title=title, tags=tags, updated_by="mcp",
         )
+        okf_content = ensure_source_attribution(okf_content, sources)
         validation_errors = validate_concept(okf_content)
         if validation_errors:
             return "ERROR: invalid OKF v0.3 document: " + "; ".join(validation_errors)
@@ -815,6 +821,45 @@ Willkommen im Wiki **{name}**.
             f"Typ: {concept_type}\n"
             f"OKF v{OKF_VERSION} concept validation: passed"
         )
+
+    @mcp_server.tool()
+    @_require_tool("okf_list_pages_without_sources")
+    async def okf_list_pages_without_sources(
+        wiki: str = "all", limit: int = 100, offset: int = 0,
+    ) -> str:
+        """Find pages across one or all wikis missing source metadata/footer."""
+        from services.sources import list_pages_missing_sources
+        result = await run_blocking(
+            list_pages_missing_sources, wiki, limit=limit, offset=offset,
+        )
+        return json.dumps(result, ensure_ascii=False)
+
+    @mcp_server.tool()
+    @_require_tool("okf_update_page_sources")
+    async def okf_update_page_sources(
+        slug: str, sources: list[dict], wiki: str = "main",
+    ) -> str:
+        """Set source metadata and a distinct final Sources section on a page."""
+        wiki_slug = slugify_wiki(wiki)
+        root = wiki_path(wiki_slug, create=False)
+        if not root.is_dir():
+            return f"ERROR: Wiki '{wiki_slug}' not found."
+        from core.paths import safe_page_path, UnsafePathError
+        try:
+            filepath = safe_page_path(wiki_slug, slug)
+        except UnsafePathError as exc:
+            return f"ERROR: {exc}"
+        if not filepath.is_file():
+            return f"ERROR: Page '{slug}' not found in wiki '{wiki_slug}'."
+        from services.sources import ensure_source_attribution
+        content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
+        try:
+            updated = ensure_source_attribution(content, sources)
+        except ValueError as exc:
+            return f"ERROR: {exc}"
+        await run_blocking(filepath.write_text, updated, encoding="utf-8")
+        request_sync_background(wiki_slug, force=True)
+        return f"Sources updated for '{slug}' in wiki '{wiki_slug}'."
 
     @mcp_server.tool()
     @_require_tool("okf_delete_page")

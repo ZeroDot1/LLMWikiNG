@@ -32,6 +32,7 @@
     "logbook": "📜 Logbuch",
     "raw_sources": "📦 Rohquellen",
     "editor": "✍️ Editor",
+    "sources_missing": "📚 Fehlende Quellen",
     "pending": "⏳ Ausstehendes",
     "exported": "📤 Exportiertes",
     "knowledge_graph": "🕸️ Wissensgraph",
@@ -962,7 +963,22 @@
     "wysiwyg_bold": "Fett",
     "wysiwyg_italic": "Kursiv",
     "wysiwyg_list": "Aufzählung",
+    "sources_label": "Quellen (eine URL oder ein Pfad pro Zeile)",
+    "sources_help": "Quellen werden in den OKF-Metadaten gespeichert und am Seitenende in einem eigenen Abschnitt angezeigt. Alle überprüften Quellen eintragen, jeweils eine pro Zeile.",
     "save_btn": "Speichern"
+  },
+  "sources": {
+    "title": "Quellenangaben",
+    "heading": "Seiten ohne vollständige Quellenangaben",
+    "intro": "Prüfe Wiki-Seiten, denen Quellenmetadaten oder der abschließende Quellenabschnitt fehlen. Jede Seite kann mehrere Quellen enthalten.",
+    "wiki": "Wiki",
+    "filter": "Filtern",
+    "pages_need_sources": "Seiten benötigen Quellenangaben",
+    "edit_sources": "Quellen (eine URL oder ein Pfad pro Zeile)",
+    "save": "Quellen speichern",
+    "none": "Keine Seiten mit fehlenden Quellenangaben gefunden.",
+    "previous": "Zurück",
+    "next": "Weiter"
   },
   "login": {
     "title": "Anmelden",

@@ -9,17 +9,24 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.3.1.0] - 2026-12-07
 
-### Changed
-- Updated the application, Python package, frontend package, Docker Compose image, and release documentation to version **3.3.1.0**.
-- Set the release tag to **v3.3.1.0**.
-
 ### Added
 - Added a cross-wiki missing-source report with paginated REST API, MCP, and WebUI editing; pages can retain multiple source records in OKF metadata and a distinct final citation section.
 - The browser editor now exposes source records directly, and uploaded originals are archived once and cited from every generated chunk.
+- Added MCP and OpenCode agent workflows for text, file, and URL ingestion, plus a paginated all-wiki source audit and evidence-based citation repair prompt.
 - Added `Server-Timing` response headers to distinguish application response time from browser/network/render delays during performance investigations.
+- Added a human-readable OKF v0.3 knowledge-signals panel and machine-readable assessment fields in REST and MCP reads.
+- Added `/wiki/all/` and `/wiki/all/<slug>` views with live filtering, multi-graph statistics, and Matrix health status.
+- Added accessible shared navigation, syntax highlighting for Pygments and fallback code blocks, and MAGMA graph traversal controls.
+- Added MCP usage and statistics endpoints and dashboard views.
 
 ### Fixed
 - Ingested pages now include source metadata, a readable final source section, and a consistent UTC ingestion timestamp. Agent instructions prohibit fabricated citations and require clear, source-language summaries.
+- MCP ingest results now report the generated page slug and archive resource, and pending-source processing reports each resulting page for follow-up verification.
+- CLI ingestion now creates tags when callers provide none and uses a readable extractive summary when no model summary is available; page descriptions are derived from the summary.
+- Fixed syntax highlighting when Pygments produces no token spans, nested OKF bundle links, and cross-wiki page routing.
+- Excluded invalid concepts from normal catalogs and Matrix indexing, prevented stale or transiently missing pages from corrupting Matrix, and blocked external symlinks in wiki scans.
+- Removed authenticated navigation and wiki metadata from anonymous login and registration pages; corrected the container health check to use the public login route.
+- Fixed stale sync status and prevented base WebUI context creation from creating placeholder wiki directories.
 - Shared WebUI rendering caches configuration and language discovery briefly, while configuration writes invalidate the cache immediately.
 
 ### Changed
@@ -37,30 +44,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Improved shared template accessibility with localized skip links, named search/navigation landmarks, labeled controls, a keyboard-operable mobile navigation drawer, and mobile-safe shared content styling.
 - Improved responsive layout and chart descriptions in the standalone traffic dashboard, and increased light-theme contrast for audit action badges.
 - Reduced Matrix search fan-out to shards belonging to the requested wikis, reused one FTS query plan per search, and replaced per-shard task batches with a fixed worker pool. SQLite reads run in the shared bounded blocking-I/O pool.
+- Updated application and package metadata, Docker Compose, startup fallbacks, README, and release instructions to **3.3.1.0**.
 - Upgraded runtime & container baseline to **Python 3.15+** (`pyproject.toml`, `Dockerfile` using `python:3.15-slim`, `PYTHONUTF8=1`, `PYTHONDONTWRITEBYTECODE=1`).
 - Modernized Python codebase for Python 3.15 (PEP 649/749 native deferred annotations, PEP 758 parentless `except A, B:`, `datetime.UTC`, `pathlib.Path.walk()`, `contextlib.closing` for `sqlite3`, `tarfile.extractall(..., filter="data")`, `asyncio.get_running_loop()`).
-
-### Added
-- Added a human-readable OKF v0.3 knowledge-signals panel and machine-readable assessment fields in REST and MCP reads.
-- Aggregated `/wiki/all/` (and `/wiki/all/<slug>`) in Web UI with vanilla JS live filtering, MAGMA multi-graph statistics, and Matrix live health card (`templates/all_wikis.html`, `backend/api/routes/pages.py`).
-- Added light/dark syntax highlighting CSS for Pygments (`.codehilite`) and vanilla fallback (`.hl-*`), plus copy buttons and YAML/Dockerfile/Markdown support (`frontend/src/css/input.css`, `static/js/highlighter.js`).
-- Added MAGMA query-guided subgraph traversal bar & legend on `/graph` (`templates/graph.html`, `static/js/graph.js`, `static/js/graph-engine.js`), latent entity links in `backend/services/graph.py`, `GET /api/v1/wikis/{wiki}/graph/magma`, and optional `query` parameter on MCP `okf_graph`.
-- Added comprehensive MCP usage & MAGMA statistics across `backend/services/analytics.py`, `quality.py`, `status.py`, `api.py` (`/api/v1/mcp/stats`), `mcp.py`, `templates/status.html`, `templates/index.html`, `templates/settings/mcp.html`, and `templates/settings/matrix.html`.
-- Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
-
-### Fixed
-- Restored client-side syntax highlighting for code blocks where Pygments emitted no token spans, while retaining server-highlighted tokens.
-- Resolved nested OKF bundle links relative to their containing concept and exposed nested concept paths through WebUI and REST routes.
-- Excluded Markdown without valid OKF concept types from normal catalogs, Matrix indexing, and automatic tag mutation while retaining invalid files for lint diagnostics.
-- Prevented Matrix from retaining stale documents after a page becomes invalid and from deleting valid entries on transient read errors; ensured generated tags reach Matrix in the same sync.
-- Blocked external symlink targets from wiki catalog, lint, sync, tagging, and Matrix scans.
-- Preserved existing OKF bundle-root metadata during index regeneration and accepted unknown producer lifecycle values without downgrading them.
-- Removed authenticated navigation, wiki names, page titles, and search controls from anonymous login and registration pages. Anonymous template rendering no longer enumerates wiki metadata or pages, and inactive sessions are treated as unauthenticated.
-- Fixed Docker & Compose `HEALTHCHECK` endpoint from auth-protected `/LLMWikiNG/status` to `/LLMWikiNG/login`, and excluded local `.venv/`, `wikis/`, `backups/`, `docker-exports/`, `config.json`, and `.env` in `.dockerignore`.
-- Fixed async MCP unit tests (`tests/test_mcp.py`) and eliminated `starlette.testclient` cookie deprecation warnings.
-- Prevented `base_context()` from auto-creating dummy `wikis/all/` directories and filtered reserved `all`/`__all__` slugs in `list_wikis()`.
-- Fixed stale `sync_needed` detection after `do_sync()` caused by `.history/` files and `f.name` vs relative path mismatch in `backend/services/sync.py`, and added `wiki=all` support to `/admin/status` and `/admin/sync`.
-- Preserved `type` and `timestamp` node properties in `GraphEngine.setData()` and `appendData()`.
 
 ## [3.3.0.5 Beta] - 2026-12-06
 

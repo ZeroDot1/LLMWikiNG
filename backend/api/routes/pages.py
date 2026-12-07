@@ -97,7 +97,7 @@ def _parse_week_string(s: str):
 
 
 def _default_wiki() -> str:
-    wikis = list_wikis()
+    wikis = list_wikis(include_stats=False)
     slugs = [w.get("slug") for w in wikis if w.get("slug")]
     if "main" in slugs:
         return "main"
@@ -118,7 +118,7 @@ def dashboard(request: Request):
     if query:
         return redirect(f"{BASE_PATH}/search?q={urlencode(query)}")
 
-    wikis = list_wikis()
+    wikis = list_wikis(include_stats=False)
     default = _default_wiki()
 
     wiki_stats = []
@@ -402,7 +402,7 @@ async def _render_all_wikis_page(request: Request):
     from services.graph import build_multi_graph
     from services.tags import extract_tags
 
-    wikis = list_wikis()
+    wikis = list_wikis(include_stats=False)
     wiki_stats = []
     aggregated_pages: list[dict] = []
     global_storage = get_global_storage_counts()
@@ -485,7 +485,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     if wiki_name in ("all", "__all__"):
         if page_name == "index":
             return await _render_all_wikis_page(request)
-        for w in list_wikis():
+        for w in list_wikis(include_stats=False):
             candidate = read_wiki_file(f"{page_name}.md", w["slug"])
             if candidate:
                 wiki_name = w["slug"]
@@ -963,7 +963,7 @@ def export_list(request: Request):
                 size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
                 mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
                 files.append({"name": f.name, "size_formatted": size_formatted, "mtime_formatted": mtime_formatted})
-    return render(request, "export_list.html", active_page="export_list", files=files, wikis=list_wikis())
+    return render(request, "export_list.html", active_page="export_list", files=files, wikis=list_wikis(include_stats=False))
 
 
 @router.get("/export/{filename}")
@@ -1010,11 +1010,11 @@ def tags_page(request: Request):
         def _sort_key(p):
             return 0 if tag_filter.lower() in p["title"].lower() else 1
         tagged_pages.sort(key=_sort_key)
-        return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(),
+        return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(include_stats=False),
                       tag_filter=tag_filter, tagged_pages=tagged_pages,
                       tag_cloud=tag_cloud, max_count=max_count, tag_stats=tag_stats, page_tags=None)
 
-    return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(),
+    return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(include_stats=False),
                   tag_filter=None, tagged_pages=[], tag_cloud=tag_cloud,
                   max_count=max_count, tag_stats=tag_stats, page_tags=None)
 
@@ -1022,7 +1022,7 @@ def tags_page(request: Request):
 @router.get("/graph")
 def graph_page(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
-    return render(request, "graph.html", active_page="graph", wiki=wiki, wikis=list_wikis())
+    return render(request, "graph.html", active_page="graph", wiki=wiki, wikis=list_wikis(include_stats=False))
 
 
 @router.get("/graph/data")
@@ -1072,7 +1072,7 @@ def ingest_get(request: Request):
     return render(
         request, "ingest.html",
         active_page="ingest", wiki=wiki,
-        wikis=list_wikis(),
+        wikis=list_wikis(include_stats=False),
         success_msg=None, error_msg=None, new_slug=None, is_later=False,
     )
 
@@ -1534,7 +1534,7 @@ def admin_status(request: Request):
 
     wiki = request.query_params.get("wiki") or _default_wiki()
     if wiki in ("all", "__all__"):
-        wikis = list_wikis()
+        wikis = list_wikis(include_stats=False)
         return JSONResponse({
             "sync_needed": any(is_sync_needed(w["slug"]) for w in wikis),
             "pages": sum(len(get_all_wiki_pages(w["slug"])) for w in wikis),
@@ -1556,7 +1556,7 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
         all_ok_matrix = True
         all_ok_index = True
         agg_msgs: list[str] = []
-        for w in list_wikis():
+        for w in list_wikis(include_stats=False):
             res = await run_sync_async(w["slug"], force=True)
             all_ok_matrix = all_ok_matrix and res.get("matrix", True)
             all_ok_index = all_ok_index and res.get("index", True)
@@ -1742,7 +1742,7 @@ async def admin_update_check(request: Request):
 def status_dashboard(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     snapshot = get_status_snapshot(wiki)
-    readiness = get_all_wikis_readiness(list_wikis())
+    readiness = get_all_wikis_readiness(list_wikis(include_stats=False))
 
     tools = {}
     for tool in ("jq", "ollama", "agy", "opencode"):
@@ -1762,7 +1762,7 @@ def status_dashboard(request: Request):
 
     return render(
         request, "status.html",
-        active_page="status", wiki=wiki, wikis=list_wikis(),
+        active_page="status", wiki=wiki, wikis=list_wikis(include_stats=False),
         stats=snapshot["stats"],
         tools=tools,
         config=config_data,
@@ -1790,7 +1790,7 @@ def lint_dashboard(request: Request):
         }
     return render(
         request, "lint.html",
-        active_page="lint", wiki=wiki, wikis=list_wikis(),
+        active_page="lint", wiki=wiki, wikis=list_wikis(include_stats=False),
         run_check=run_check,
         orphans=res.get("orphans", []),
         missing=res.get("missing", []),
@@ -2385,7 +2385,7 @@ def _briefings(request: Request, form):
 
     return render(
         request, "briefing.html",
-        active_page="briefings", wiki=wiki, wikis=list_wikis(),
+        active_page="briefings", wiki=wiki, wikis=list_wikis(include_stats=False),
         week=week_arg,
         start_date=start_date,
         end_date=end_date,
@@ -2435,7 +2435,7 @@ def edit_get(request: Request):
 
     return render(
         request, "editor.html",
-        active_page="editor", wiki=wiki, wikis=list_wikis(),
+        active_page="editor", wiki=wiki, wikis=list_wikis(include_stats=False),
         filename=filename,
         content=content,
         folder=folder,
@@ -2761,7 +2761,7 @@ def audit_dashboard(
         request, "audit.html",
         active_page="audit",
         wiki=_default_wiki(),
-        wikis=list_wikis(),
+        wikis=list_wikis(include_stats=False),
         logs=logs,
         total=total,
         limit=limit,

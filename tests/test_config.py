@@ -266,6 +266,25 @@ class TestListWikis:
         assert test_wiki is not None
         assert test_wiki["page_count"] == 1  # page.md counts, index.md doesn't
 
+    def test_metadata_only_listing_skips_recursive_stats(self, tmp_project, monkeypatch):
+        import core.config as config
+
+        wiki_root = tmp_project / "wikis" / "main"
+        (wiki_root / "page.md").write_text("# Page", encoding="utf-8")
+        (config.DATA_DIR / "wikis.json").write_text(
+            '[{"slug":"main","name":"Main"}]', encoding="utf-8"
+        )
+        calls = []
+        monkeypatch.setattr(
+            config, "_get_wiki_stats",
+            lambda slug, root: calls.append((slug, root)) or {"page_count": 1},
+        )
+
+        wikis = config.list_wikis(include_stats=False)
+
+        assert wikis == [{"slug": "main", "name": "Main", "status": "online"}]
+        assert calls == []
+
     def test_stats_cache_is_invalidated_after_content_changes(self, tmp_project):
         from core.config import DATA_DIR, invalidate_wiki_stats, list_wikis
 

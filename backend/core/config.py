@@ -239,8 +239,13 @@ def _discover_wikis_from_filesystem() -> list[dict]:
     return discovered
 
 
-def list_wikis() -> list[dict]:
-    """Listet alle vorhandenen Wikis mit Metadaten (aus data/wikis.json, plus dynamische Stats)."""
+def list_wikis(*, include_stats: bool = True) -> list[dict]:
+    """List existing wikis, optionally adding recursively computed statistics.
+
+    Navigation only needs stable wiki metadata. Keeping statistics optional
+    prevents every HTML request from walking every wiki tree just to render
+    the sidebar.
+    """
     from datetime import UTC, datetime
     wikis_file = DATA_DIR / "wikis.json"
 
@@ -259,7 +264,8 @@ def list_wikis() -> list[dict]:
             continue
         d = WIKIS_ROOT / slug
         if d.exists() and d.is_dir():
-            w.update(_get_wiki_stats(slug, d))
+            if include_stats:
+                w.update(_get_wiki_stats(slug, d))
             w["status"] = "online"
             result.append(w)
 

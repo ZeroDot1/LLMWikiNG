@@ -11,6 +11,7 @@ den globalen Template-Context bereit, der jedem Render-Call mitgegeben wird
 from datetime import datetime
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 
 from fastapi import Request
@@ -35,27 +36,52 @@ from api.deps import get_current_user
 
 
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates"))
-_SYNC_BADGE_TTL_SECONDS = 2.0
+_SYNC_BADGE_TTL_SECONDS = 30.0
 _sync_badge_cache: dict[str, tuple[float, bool]] = {}
+_sync_badge_refreshing: set[str] = set()
+_sync_badge_pending_refresh: set[str] = set()
 _sync_badge_lock = threading.Lock()
+_sync_badge_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="badge-refresh")
+
+
+def _refresh_sync_badge(wiki: str) -> None:
+    try:
+        needed = is_sync_needed(wiki)
+    except Exception:
+        needed = True
+    with _sync_badge_lock:
+        if wiki in _sync_badge_pending_refresh:
+            _sync_badge_pending_refresh.discard(wiki)
+            _sync_badge_workers.submit(_refresh_sync_badge, wiki)
+            return
+        _sync_badge_refreshing.discard(wiki)
+        _sync_badge_cache[wiki] = (time.monotonic(), needed)
 
 
 def _cached_sync_needed(wiki: str) -> bool:
-    """Avoid repeating a full sync-delta scan during rapid page navigation."""
+    """Return a cached badge immediately and refresh stale scans in workers."""
     now = time.monotonic()
     with _sync_badge_lock:
         cached = _sync_badge_cache.get(wiki)
         if cached and now - cached[0] < _SYNC_BADGE_TTL_SECONDS:
             return cached[1]
-    needed = is_sync_needed(wiki)
+        if wiki not in _sync_badge_refreshing:
+            _sync_badge_refreshing.add(wiki)
+            _sync_badge_workers.submit(_refresh_sync_badge, wiki)
+        # A first visit defaults to "synced" until the bounded worker returns;
+        # stale values keep navigation responsive while the refresh is running.
+        return cached[1] if cached else False
+
+
+def invalidate_sync_badge(wiki: str) -> None:
+    """Show pending work immediately after a write and refresh in the background."""
     with _sync_badge_lock:
-        _sync_badge_cache[wiki] = (now, needed)
-        if len(_sync_badge_cache) > 256:
-            expired_before = now - _SYNC_BADGE_TTL_SECONDS
-            for key, entry in tuple(_sync_badge_cache.items()):
-                if entry[0] < expired_before:
-                    _sync_badge_cache.pop(key, None)
-    return needed
+        _sync_badge_cache[wiki] = (time.monotonic(), True)
+        if wiki in _sync_badge_refreshing:
+            _sync_badge_pending_refresh.add(wiki)
+        else:
+            _sync_badge_refreshing.add(wiki)
+            _sync_badge_workers.submit(_refresh_sync_badge, wiki)
 
 
 def abort(status_code: int, detail: str = "") -> None:
@@ -95,7 +121,9 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         csrf_token = create_csrf_token(current_user["id"])
 
     if current_user:
-        wikis = list_wikis()
+        # Sidebar rendering needs only names/slugs; recursive corpus statistics
+        # belong to the dashboard and must not run on every page navigation.
+        wikis = list_wikis(include_stats=False)
         is_all = wiki in ("all", "__all__")
         if is_all:
             # The wiki index and search are the page-navigation surfaces.

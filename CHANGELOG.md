@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Removed recursive per-wiki statistics walks from WebUI navigation and rendered sync-status badges from cache while a bounded worker refreshes stale values; a synthetic 8-wiki/4,000-file metadata lookup measured 0.033 ms median vs 22.727 ms with recursive counts.
 - Built the raw-source lookup index once per pending-ingest scan instead of rescanning every wiki page for each raw file; a synthetic 250-raw/1,000-page fixture measured 5.631 ms median after versus 998.539 ms before (about 177× faster).
 - Cached OKF page similarity tokens with bounded memory and filesystem-signature invalidation; a 1,500-page local fixture measured 14.854 ms warm median versus 445.260 ms before, with higher bounded resident memory.
 - Calculated OKF v0.3 trust, lifecycle, freshness, and supersession signals consistently in WebUI, REST page reads, and MCP concept reads.

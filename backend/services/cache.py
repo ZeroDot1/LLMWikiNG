@@ -118,3 +118,9 @@ def invalidate_wiki_cache(wiki: str) -> None:
     invalidate_status_snapshot(wiki)
     invalidate_status_snapshot("all")
     invalidate_status_snapshot("__all__")
+    try:
+        from web import invalidate_sync_badge
+
+        invalidate_sync_badge(wiki)
+    except Exception:
+        pass

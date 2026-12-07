@@ -190,7 +190,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
 
         clean_body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
         link_scan = _strip_code_blocks(clean_body)
-        refs = extract_links_from_content(link_scan)
+        refs = extract_links_from_content(link_scan, f"{slug}.md")
         references_by_page[slug] = refs
         backlinks.update(target for target in refs if target and target != slug)
 

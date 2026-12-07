@@ -336,8 +336,10 @@ def slugify_german(value: str) -> str:
     return slug
 
 
-def extract_links_from_content(content: str) -> list[str]:
-    """Extrahiert lokale Markdown-Links und Wiki-Links aus dem Dokument."""
+def extract_links_from_content(content: str, source_path: str = "") -> list[str]:
+    """Extract in-bundle links using OKF file-relative resolution."""
+    from services.okf import resolve_bundle_reference
+
     body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
     raw_links = re.findall(r"\[.*?\]\((/.*?\.md|\./.*?\.md|[^\[\]()\s]+\.md|[^#:\s\)\[\]()]+)\)", body)
     raw_links.extend(
@@ -347,13 +349,10 @@ def extract_links_from_content(content: str) -> list[str]:
 
     slugs: list[str] = []
     for link in raw_links:
-        if link.startswith(("http://", "https://", "mailto:", "#")):
-            continue
-        clean = re.sub(r"^\.+/", "", link)
-        clean = clean.lstrip("/")
-        clean = re.sub(r"(?:\.md)?(?:#.*)?$", "", clean)
+        clean = resolve_bundle_reference(link, source_path)
         if not clean:
             continue
+        clean = re.sub(r"\.md$", "", clean, flags=re.IGNORECASE)
         slug = clean.lower().replace(" ", "-").replace("_", "-")
         slugs.append(slug)
     return slugs
@@ -485,6 +484,7 @@ def _get_all_wiki_pages_uncached(
             "desc": desc,
             "filename": f.name,
             "path": str(f.relative_to(PROJECT_ROOT)),
+            "bundle_path": rel_path.as_posix(),
             "type": page_type,
             "wiki": wiki,
             "mtime": mtime,

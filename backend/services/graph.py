@@ -176,7 +176,7 @@ def _build_graph_uncached(wiki: str) -> dict:
         event_time = ""
         tags: list[str] = []
 
-        filepath = root / f"{slug}.md"
+        filepath = root / page.get("bundle_path", f"{slug}.md")
         if filepath.exists():
             try:
                 content = filepath.read_text(encoding="utf-8", errors="replace")
@@ -215,25 +215,8 @@ def _build_graph_uncached(wiki: str) -> dict:
                             event_time = line.split(":", 1)[1].strip().strip("'\"")
 
                 seen = set()
-                for m in re.finditer(r"\[.*?\]\((/.*?\.md|\./.*?\.md|.*?\.md|[^#:\s\)]+)\)", content):
-                    clean_target = re.sub(r"^\.+/", "", m.group(1))
-                    target = clean_target.lstrip("/").replace(".md", "")
-                    t_slug = target.lower().replace(" ", "-").replace("_", "-")
-
-                    if t_slug in wiki_slugs and t_slug != slug:
-                        if t_slug not in seen:
-                            seen.add(t_slug)
-                            edge = {
-                                "from": slug,
-                                "to": t_slug,
-                                "relation": declared_relations.get(t_slug, "entity"),
-                            }
-                            edges.append(edge)
-
-                # Obsidian-WikiLinks [[slug]] / [[slug|Label]] ebenfalls als entity-Kanten erfassen
-                for wm in re.finditer(r"\[\[([^\]|#]+?)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]", content):
-                    raw_target = re.sub(r"\.md$", "", wm.group(1).strip(), flags=re.IGNORECASE)
-                    t_slug = raw_target.lower().replace(" ", "-").replace("_", "-")
+                from services.wiki import extract_links_from_content
+                for t_slug in extract_links_from_content(content, page.get("bundle_path", f"{slug}.md")):
                     if t_slug in wiki_slugs and t_slug != slug and t_slug not in seen:
                         seen.add(t_slug)
                         edges.append({

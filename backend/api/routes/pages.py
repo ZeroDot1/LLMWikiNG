@@ -517,7 +517,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     for sys_slug in ("index", "log", "ingestlater"):
         if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
             all_page_slugs.add(sys_slug)
-    wikilinks_slugs = set(extract_links_from_content(data["content"]))
+    wikilinks_slugs = set(extract_links_from_content(data["content"], f"{page_name}.md"))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
 
     is_index = page_name == "index"
@@ -2836,11 +2836,6 @@ def audit_export(
 
 
 
-@router.get("/wiki/{wiki_name}/{page_name}")
-async def wiki_page(wiki_name: str, page_name: str, request: Request):
-    return await _render_page(wiki_name, page_name, request)
-
-
 @router.get("/wiki/{wiki_name}/{page_name}/history")
 async def wiki_page_history(wiki_name: str, page_name: str, request: Request):
     user = require_login(request)
@@ -2857,3 +2852,8 @@ async def wiki_page_version(wiki_name: str, page_name: str, version_id: str, req
     if content is None:
         raise HTTPException(status_code=404, detail="Version nicht gefunden")
     return JSONResponse(content={"wiki": wiki_name, "slug": page_name, "version_id": version_id, "content": content})
+
+
+@router.get("/wiki/{wiki_name}/{page_name:path}")
+async def wiki_page(wiki_name: str, page_name: str, request: Request):
+    return await _render_page(wiki_name, page_name, request)

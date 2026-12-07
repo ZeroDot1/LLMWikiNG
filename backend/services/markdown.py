@@ -34,25 +34,17 @@ class OKFLinkTreeprocessor(Treeprocessor):
         self.wiki = wiki
 
     def run(self, root):
-        parent_slug = ""
-        if self.page_name:
-            parts = self.page_name.split("/")
-            if len(parts) > 1:
-                parent_slug = "/".join(parts[:-1])
+        from services.okf import resolve_bundle_reference
 
         for el in root.iter("a"):
             href = el.get("href", "")
-            if href.startswith(("http://", "https://", "mailto:", "#")):
+            if not href.lower().endswith(".md"):
                 continue
-
-            if not href.startswith("/") and parent_slug:
-                resolved_path = f"{parent_slug}/{href}"
-            else:
-                resolved_path = href
-
-            clean_href = resolved_path.lstrip("/")
-            clean_href = re.sub(r"\.md$", "", clean_href)
-            clean_href = os.path.normpath(clean_href)
+            source_path = f"{self.page_name}.md" if self.page_name else ""
+            clean_href = resolve_bundle_reference(href, source_path)
+            if clean_href is None:
+                continue
+            clean_href = re.sub(r"\.md$", "", clean_href, flags=re.IGNORECASE)
             slug = clean_href.lower().replace("\\", "/").replace(" ", "-").replace("_", "-")
 
             exists = slug in self.page_cache

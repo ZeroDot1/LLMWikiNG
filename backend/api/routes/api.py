@@ -174,7 +174,7 @@ def api_list_pages(wiki: str, user: dict = Depends(get_api_user)):
 
 
 @router.get("/wikis/{wiki}/page/{slug}")
-@router.get("/wikis/{wiki}/pages/{slug}")
+@router.get("/wikis/{wiki}/pages/{slug:path}")
 def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
     slug = re.sub(r"\.md$", "", slug)

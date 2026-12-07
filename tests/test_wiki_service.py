@@ -161,6 +161,21 @@ class TestExtractLinks:
         links = extract_links_from_content("")
         assert links == []
 
+    def test_resolves_okf_relative_and_bundle_root_links(self):
+        from services.wiki import extract_links_from_content
+
+        content = "[Sibling](other.md) [Root](/tables/orders.md) [Parent](../shared.md)"
+        links = extract_links_from_content(content, "playbooks/incident.md")
+
+        assert links == ["playbooks/other", "tables/orders", "shared"]
+
+    def test_does_not_resolve_links_outside_bundle(self):
+        from services.wiki import extract_links_from_content
+
+        links = extract_links_from_content("[Outside](../../../secret.md)", "playbooks/nested/topic.md")
+
+        assert links == []
+
 
 class TestReadWikiFile:
     """Tests für read_wiki_file()."""

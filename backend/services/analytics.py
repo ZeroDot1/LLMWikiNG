@@ -46,7 +46,7 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
                 for tag in page_tags:
                     tag_counts[tag] = tag_counts.get(tag, 0) + 1
 
-                links = [target for target in extract_links_from_content(content) if target in inbound_links]
+                links = [target for target in extract_links_from_content(content, f"{slug}.md") if target in inbound_links]
                 outgoing_links[slug] = links
                 outbound_count[slug] = len(links)
                 for target in links:

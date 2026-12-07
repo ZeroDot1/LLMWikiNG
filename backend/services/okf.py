@@ -6,8 +6,10 @@ the specification. Producer-defined frontmatter extensions are preserved.
 
 from datetime import date, datetime, time, timezone, UTC
 from functools import lru_cache
+import posixpath
 import re
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import frontmatter
 import yaml
@@ -17,6 +19,25 @@ _RFC3339_DATETIME_RE = re.compile(
     r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})\Z"
 )
 _RFC3339_DATE_RE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
+
+
+def resolve_bundle_reference(reference: str, source_path: str = "") -> str | None:
+    """Resolve an OKF URI reference to a safe bundle-relative path."""
+    if not isinstance(reference, str) or not reference:
+        return None
+    parsed = urlsplit(reference)
+    if parsed.scheme or parsed.netloc:
+        return None
+    path = unquote(parsed.path)
+    if not path:
+        return None
+    if path.startswith("/"):
+        candidate = posixpath.normpath(path.lstrip("/"))
+    else:
+        candidate = posixpath.normpath(posixpath.join(posixpath.dirname(source_path), path))
+    if candidate in ("", ".", "..") or candidate.startswith("../") or candidate.startswith("/"):
+        return None
+    return candidate
 
 
 def build_bundle_index_frontmatter(title: str, description: str = "") -> str:

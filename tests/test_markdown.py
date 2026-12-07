@@ -30,7 +30,17 @@ class TestRenderMarkdown:
         from services.markdown import render_markdown
         md = "```python\nprint('hello')\n```"
         html = render_markdown(md)
-        assert "<code" in html or "print" in html
+        assert '<span class="nb">print</span>' in html
+        assert '<span class="s1">\'hello\'</span>' in html
+
+    def test_unlabeled_code_block_keeps_codehilite_wrapper_for_client_fallback(self, wiki_with_pages):
+        from services.markdown import render_markdown
+
+        html = render_markdown("```plaintext\nthis is just prose\n```")
+
+        assert 'class="codehilite"' in html
+        assert "this is just prose" in html
+        assert 'class="hl-processed"' not in html
 
     def test_strips_frontmatter(self, wiki_with_pages):
         from services.markdown import render_markdown
@@ -55,6 +65,14 @@ class TestRenderMarkdown:
         md = "[Python](python.md)"
         html = render_markdown(md, wiki="main")
         assert "LLMWikiNG/wiki/main/python" in html
+
+    def test_nested_relative_wiki_link_uses_source_directory(self, wiki_with_pages):
+        from services.markdown import render_markdown
+
+        html = render_markdown("[Rust](../rust.md)", page_name="nested/child", wiki="main")
+
+        assert 'href="/LLMWikiNG/wiki/main/rust"' in html
+        assert 'class="wikilink"' in html
 
     def test_external_links_unchanged(self, wiki_with_pages):
         from services.markdown import render_markdown

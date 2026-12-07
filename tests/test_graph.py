@@ -95,6 +95,26 @@ class TestGraphTDAAndWikiLinks:
         assert tda["exact_homology"] is True
         assert tda["density"] == 0.0
 
+    def test_graph_resolves_relative_links_in_nested_okf_concepts(self, tmp_project):
+        from pathlib import Path
+        from services.graph import build_graph_data
+
+        root = Path(tmp_project) / "wikis" / "main"
+        (root / "playbooks").mkdir(parents=True)
+        (root / "tables").mkdir(parents=True)
+        (root / "playbooks" / "incident.md").write_text(
+            "---\ntype: Playbook\n---\nSee [orders](../tables/orders.md).\n", encoding="utf-8"
+        )
+        (root / "tables" / "orders.md").write_text(
+            "---\ntype: Table\n---\n# Orders\n", encoding="utf-8"
+        )
+
+        graph = build_graph_data("main")
+
+        assert ("playbooks/incident", "tables/orders") in {
+            (edge["from"], edge["to"]) for edge in graph["edges"]
+        }
+
     def test_disconnected_and_ring_betti_numbers(self):
         from services.graph import analyze_graph_tda
 

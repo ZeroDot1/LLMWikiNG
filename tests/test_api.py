@@ -502,6 +502,73 @@ class TestDirectIngest:
         assert ingested.is_file(), resp.text
         assert "Frontend Upload Content" in ingested.read_text(encoding="utf-8")
 
+    def test_frontend_url_ingest_preserves_original_and_archive_sources(self, api_env, monkeypatch):
+        tmp_path, _, _, client = api_env
+        import core.storage as storage
+        from core.security import create_session
+        from types import SimpleNamespace
+        admin = next(user for user in storage.list_users() if user["role"] == "admin")
+        client.cookies.set("session", create_session(admin["id"]))
+        slug = _create_test_wiki(client, tmp_path, "ingest-frontend-web")
+        monkeypatch.setattr("services.sources.fetch_webpage", lambda url: {
+            "url": "https://example.org/final", "title": "Web Article",
+            "content": "Readable article text", "raw_bytes": b"<html><p>Readable article text</p></html>",
+            "content_type": "text/html",
+        })
+        async def fake_ingest(filepath, **kwargs):
+            dest = tmp_path / "wikis" / slug / "web-article.md"
+            from services.sources import ensure_source_attribution
+            env = kwargs["env"]
+            content = filepath.read_text(encoding="utf-8")
+            assert env["LLM_BACKEND"] == "none"
+            content = ensure_source_attribution(content, __import__("json").loads(env["INGEST_SOURCES_JSON"]))
+            dest.write_text(content, encoding="utf-8")
+            return SimpleNamespace(returncode=0, stderr="")
+        monkeypatch.setattr("api.routes.pages.run_ingest_async", fake_ingest)
+        response = client.post("/LLMWikiNG/ingest", data={
+            "type": "url", "wiki": slug, "url": "https://example.org/start",
+        }, follow_redirects=True)
+        assert response.status_code == 200
+        article = tmp_path / "wikis" / slug / "web-article.md"
+        assert article.is_file(), response.text
+        body = article.read_text(encoding="utf-8")
+        assert "https://example.org/start" in body
+        assert "https://example.org/final" in body
+        assert "/raw/" in body
+        assert body.count("## Sources") == 1
+
+    def test_api_url_ingest_works_without_llm_and_preserves_sources(self, api_env, monkeypatch):
+        tmp_path, admin_key, _, client = api_env
+        slug = _create_test_wiki(client, tmp_path, "ingest-api-web")
+        monkeypatch.setattr("services.sources.fetch_webpage", lambda url: {
+            "url": "https://example.org/article", "title": "API Article",
+            "content": "Readable API page", "raw_bytes": b"<p>Readable API page</p>",
+            "content_type": "text/html",
+        })
+        async def fake_ingest(filepath, **kwargs):
+            from services.sources import ensure_source_attribution
+            env = kwargs["env"]
+            assert env["LLM_BACKEND"] == "none"
+            content = ensure_source_attribution(
+                filepath.read_text(encoding="utf-8"),
+                __import__("json").loads(env["INGEST_SOURCES_JSON"]),
+            )
+            (tmp_path / "wikis" / slug / "api-article.md").write_text(content, encoding="utf-8")
+            return SimpleNamespace(returncode=0, stderr="")
+        from types import SimpleNamespace
+        monkeypatch.setattr("api.routes.api.run_ingest_async", fake_ingest)
+        response = client.post(
+            f"/LLMWikiNG/wiki/{slug}/api/ingest",
+            headers={"X-API-Key": admin_key},
+            data={"url": "https://example.org/start"},
+        )
+        assert response.status_code == 200
+        assert response.json()["processed"] == ["https://example.org/start"]
+        page = (tmp_path / "wikis" / slug / "api-article.md").read_text(encoding="utf-8")
+        assert "https://example.org/start" in page
+        assert "https://example.org/article" in page
+        assert page.count("## Sources") == 1
+
     def test_ingest_nonexistent_wiki_returns_404(self, api_env, monkeypatch):
         _, admin_key, _, client = api_env
         self._mock_subprocess(monkeypatch)

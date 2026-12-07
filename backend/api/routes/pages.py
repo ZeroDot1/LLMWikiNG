@@ -16,6 +16,7 @@ import shutil
 import subprocess
 from datetime import date, datetime, UTC
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile as FastAPIUploadFile
 from starlette.datastructures import UploadFile as StarletteUploadFile
@@ -1094,6 +1095,8 @@ async def ingest_post(request: Request):
 
     filepath = None
     orig_filename = None
+    archive_temp = None
+    prepared_env = {}
 
     try:
         if ingest_type == "url_later":
@@ -1114,29 +1117,49 @@ async def ingest_post(request: Request):
             success_msg = "Text erfolgreich in ingestlater.md gespeichert!"
             is_later = True
 
-        elif ingest_type == "file":
-            upload = form.get("file")
-            if not isinstance(upload, (StarletteUploadFile, FastAPIUploadFile)) or not getattr(upload, "filename", None):
-                raise ValueError("Keine Datei ausgewählt.")
-            orig_filename = upload.filename
-            safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_filename)
-            filepath = temp_dir / safe_name
-            content = await upload.read()
-            await run_blocking(filepath.write_bytes, content)
+        elif ingest_type == "url":
+            from services.sources import (
+                archive_ingest_source, build_ingest_sources_json, fetch_webpage,
+            )
+            url = (form.get("url") or "").strip()
+            if not url:
+                raise ValueError("URL darf nicht leer sein.")
+            webpage = await run_blocking(fetch_webpage, url)
+            title = title or webpage["title"]
+            filepath = temp_dir / f"web-ingest-{uuid4().hex}.md"
+            archive_temp = temp_dir / f"web-source-{uuid4().hex}.html"
+            await run_blocking(filepath.write_text, f"# {title}\n\n{webpage['content']}\n", encoding="utf-8")
+            await run_blocking(archive_temp.write_bytes, webpage["raw_bytes"])
+            prepared_env.update({"WIKI_DIR": str(wiki_root), "RAW_DIR": str(RAW_DIR), "PROJECT_ROOT": str(PROJECT_ROOT)})
+            prepared_env["LLM_BACKEND"] = "none"
+            archive_resource = await run_blocking(archive_ingest_source, archive_temp, wiki, display_name=title)
+            prepared_env["INGEST_SOURCE_TITLE"] = title
+            prepared_env["INGEST_SOURCE_RESOURCE"] = archive_resource
+            prepared_env["INGEST_SOURCES_JSON"] = build_ingest_sources_json(url, webpage["url"], title, archive_resource)
+            orig_filename = f"{title}.html"
 
         elif ingest_type == "text":
             content = (form.get("content") or "").strip()
             if not title or not content:
                 raise ValueError("Titel und Inhalt dürfen nicht leer sein.")
             safe_title = title.lower().replace(" ", "-").replace("/", "-")
-            safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", safe_title) + ".md"
-            orig_filename = safe_name
+            safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", safe_title) + f"-{uuid4().hex}.md"
+            orig_filename = f"{title}.md"
             filepath = temp_dir / safe_name
             if not content.startswith("#"):
                 content = f"# {title}\n\n{content}"
             await run_blocking(filepath.write_text, content, encoding="utf-8")
 
-        else:
+        elif ingest_type == "file":
+            upload = form.get("file")
+            if not isinstance(upload, (StarletteUploadFile, FastAPIUploadFile)) or not getattr(upload, "filename", None):
+                raise ValueError("Keine Datei ausgewählt.")
+            orig_filename = upload.filename
+            safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", orig_filename)
+            filepath = temp_dir / f"upload-{uuid4().hex}-{safe_name}"
+            await run_blocking(filepath.write_bytes, await upload.read())
+
+        elif ingest_type != "url":
             raise ValueError("Ungültiger Ingest-Typ.")
 
         if filepath is not None:
@@ -1150,15 +1173,18 @@ async def ingest_post(request: Request):
             env["OLLAMA_MODEL"] = cfg.get("ollama_model", "llama3.2:3b")
             env["WIKI_DIR"] = str(wiki_root)
             env["COLLECTION_NAME"] = f"wiki_{wiki}"
+            env.update(prepared_env)
 
             from services.sources import archive_ingest_source, extract_source_text
 
             raw_text = await run_blocking(extract_source_text, filepath)
-            source_resource = await run_blocking(
-                archive_ingest_source, filepath, wiki
-            )
-            env["INGEST_SOURCE_RESOURCE"] = source_resource
-            env["INGEST_SOURCE_TITLE"] = orig_filename or title or Path(filepath).name
+            if not env.get("INGEST_SOURCE_RESOURCE"):
+                source_resource = await run_blocking(
+                    archive_ingest_source, filepath, wiki,
+                    display_name=orig_filename or title or Path(filepath).name,
+                )
+                env["INGEST_SOURCE_RESOURCE"] = source_resource
+                env["INGEST_SOURCE_TITLE"] = orig_filename or title or Path(filepath).name
 
             # Tag-Vorschläge generieren
             suggested_tags = await run_blocking(suggest_tags_from_content, raw_text, wiki)
@@ -1231,6 +1257,8 @@ async def ingest_post(request: Request):
                 await run_blocking(filepath.unlink)
             except Exception:
                 pass
+        if archive_temp and await run_blocking(archive_temp.exists):
+            await run_blocking(archive_temp.unlink, missing_ok=True)
 
     return render(
         request, "ingest.html",

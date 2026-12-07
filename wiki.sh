@@ -450,6 +450,37 @@ elif suffix == ".epub":
         text = "\n\n".join(parts)
     except Exception as exc:
         raise SystemExit(f"EPUB extraction failed: {exc}")
+elif suffix in {".html", ".htm", ".xhtml"}:
+    from html.parser import HTMLParser
+    class ReadableHTML(HTMLParser):
+        skip = {"script", "style", "nav", "header", "footer", "form", "svg", "noscript"}
+        void = {"br", "hr", "img", "meta", "link", "input"}
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.depth = 0
+            self.parts = []
+        def handle_starttag(self, tag, attrs):
+            if self.depth:
+                if tag not in self.void:
+                    self.depth += 1
+            elif tag in self.skip:
+                self.depth = 1
+            elif tag in {"p", "div", "article", "section", "li", "br", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                self.parts.append("\n\n")
+        def handle_endtag(self, tag):
+            if self.depth:
+                if tag not in self.void:
+                    self.depth -= 1
+            elif tag in {"p", "div", "article", "section", "li", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                self.parts.append("\n\n")
+        def handle_data(self, data):
+            if not self.depth:
+                self.parts.append(data)
+    parser = ReadableHTML()
+    parser.feed(path.read_text(encoding="utf-8", errors="replace"))
+    text = re.sub(r"\n{3,}", "\n\n", "".join(parser.parts)).strip()
+    if not text:
+        raise SystemExit("HTML contains no readable text.")
 else:
     text = path.read_text(encoding="utf-8", errors="replace")
 
@@ -503,6 +534,24 @@ print(clean_ingest_content(text, sys.argv[2]))
         echo -e "${GREEN}✓ Zusammenfassung erstellt${NC}"
     else
         echo -e "${YELLOW}⚠ Kein LLM-Backend verfügbar – verwende Rohtext als Basis${NC}"
+        SUMMARY=$(printf '%s' "$SOURCE_TEXT" | python3 -c '
+import html
+import re
+import sys
+
+text = html.unescape(sys.stdin.read())
+text = re.sub(r"!\[([^]]*)\]\([^)]+\)", r"\1", text)
+text = re.sub(r"\[([^]]+)\]\([^)]+\)", r"\1", text)
+text = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", text)
+text = re.sub(r"(?m)^\s{0,3}[>*+-]\s+", "", text)
+text = re.sub(r"[`*_~]", "", text)
+text = re.sub(r"\s+", " ", text).strip()
+sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text) if part.strip()]
+summary = " ".join(sentences[:4]) if sentences else text
+if len(summary) > 900:
+    summary = summary[:897].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+print(summary)
+')
     fi
 
     local TAGS_LINE="tags: []"
@@ -566,7 +615,7 @@ for source in sources:
 if not normalized:
     raise SystemExit("No valid source resources provided")
 yaml_sources = yaml.safe_dump(normalized, allow_unicode=True, sort_keys=False).rstrip().splitlines()
-footer = []
+footer = [f"- Ingested at (UTC): {timestamp}"]
 http_safe = "/:?&=#%+@;$,!~*'-._"
 raw_safe = "/:%@+$,!~*'-._"
 for item in normalized:
@@ -579,7 +628,6 @@ for item in normalized:
         footer.append(f"- [{label}]({base_path.rstrip('/')}{quote(uri, safe=raw_safe)})")
     else:
         footer.append(f"- {label} — `{uri.replace('`', '')}`")
-footer.append(f"- Ingested at (UTC): {timestamp}")
 print(base64.b64encode("\n".join("  " + line for line in yaml_sources).encode()).decode())
 print(base64.b64encode("\n".join(footer).encode()).decode())
 PY

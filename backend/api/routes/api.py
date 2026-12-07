@@ -16,6 +16,7 @@ import json
 import os
 import re
 import subprocess
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -1226,52 +1227,46 @@ async def api_direct_ingest(
 
     # Fall 1: URL-Ingest (Herunterladen und in Markdown umwandeln)
     if url:
+        temp_filepath = temp_dir / f"web-ingest-{uuid4().hex}.md"
+        archive_temp = temp_dir / f"web-source-{uuid4().hex}.html"
         try:
-            import urllib.request
-            req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-            def _download_page() -> str:
-                with urllib.request.urlopen(req, timeout=15) as response:
-                    return response.read().decode('utf-8', errors='replace')
-            html = await run_blocking(_download_page)
-            try:
-                import html2text
-                h = html2text.HTML2Text()
-                h.ignore_links = False
-                md_content = h.handle(html)
-            except ImportError, Exception:
-                import re as _re
-                _text = _re.sub(r'<[^>]+>', ' ', html)
-                _text = _re.sub(r'\s+', ' ', _text).strip()
-                md_content = f"# {title or url}\n\nDownloaded from {url}\n\n{_text[:5000]}"
-                
-            temp_filepath = temp_dir / "downloaded_url.md"
-            await run_blocking(temp_filepath.write_text, md_content, encoding="utf-8")
-            
-            cmd = ["./wiki.sh", "ingest", str(temp_filepath)]
-            if title:
-                cmd += ["--title", title]
-            from services.sources import archive_ingest_source
-            env["INGEST_SOURCE_TITLE"] = title or url
-            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
-                archive_ingest_source, temp_filepath, slug, display_name=title or url,
+            from services.sources import archive_ingest_source, build_ingest_sources_json, fetch_webpage
+            webpage = await run_blocking(fetch_webpage, url)
+            page_title = title or webpage["title"]
+            await run_blocking(
+                temp_filepath.write_text,
+                f"# {page_title}\n\n{webpage['content']}\n",
+                encoding="utf-8",
             )
-            result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
+            await run_blocking(archive_temp.write_bytes, webpage["raw_bytes"])
+            archive_resource = await run_blocking(
+                archive_ingest_source, archive_temp, slug, display_name=page_title,
+            )
+            env["INGEST_SOURCE_TITLE"] = page_title
+            env["LLM_BACKEND"] = "none"
+            env["INGEST_SOURCE_RESOURCE"] = archive_resource
+            env["INGEST_SOURCES_JSON"] = build_ingest_sources_json(
+                url, webpage["url"], page_title, archive_resource,
+            )
+            result = await run_ingest_async(temp_filepath, title=page_title, timeout=120, env=env)
             if result.returncode == 0:
                 processed.append(url)
-                ns = slugify_german(title or "downloaded-url")
+                ns = slugify_german(page_title)
                 new_slugs.append(ns)
             else:
                 errors.append(f"{url}: {result.stderr.strip()}")
-            if await run_blocking(temp_filepath.exists):
-                await run_blocking(temp_filepath.unlink)
         except Exception as e:
             errors.append(f"{url}: {str(e)}")
+        finally:
+            for staged in (temp_filepath, archive_temp):
+                if await run_blocking(staged.exists):
+                    await run_blocking(staged.unlink)
 
     # Fall 2: Reiner Text-Ingest
     elif text:
         try:
             safe_title = title or "Paste"
-            temp_filepath = temp_dir / "paste_text.md"
+            temp_filepath = temp_dir / f"paste-text-{uuid4().hex}.md"
             if not text.startswith("#"):
                 text = f"# {safe_title}\n\n{text}"
             await run_blocking(temp_filepath.write_text, text, encoding="utf-8")
@@ -1282,7 +1277,8 @@ async def api_direct_ingest(
             from services.sources import archive_ingest_source
             env["INGEST_SOURCE_TITLE"] = title or safe_title
             env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
-                archive_ingest_source, temp_filepath, slug, display_name=title or safe_title,
+                archive_ingest_source, temp_filepath, slug,
+                display_name=title or safe_title,
             )
             result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
             if result.returncode == 0:
@@ -1299,7 +1295,7 @@ async def api_direct_ingest(
     elif files:
         for upload in files:
             if hasattr(upload, "filename") and upload.filename:
-                temp_filepath = temp_dir / Path(upload.filename).name
+                temp_filepath = temp_dir / f"upload-{uuid4().hex}-{Path(upload.filename).name}"
                 await run_blocking(temp_filepath.write_bytes, await upload.read())
 
                 try:
@@ -1307,6 +1303,7 @@ async def api_direct_ingest(
                     env["INGEST_SOURCE_TITLE"] = upload.filename
                     env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
                         archive_ingest_source, temp_filepath, slug,
+                        display_name=upload.filename,
                     )
                     result = await run_ingest_async(temp_filepath, title=title or None, timeout=120, env=env)
                     if result.returncode == 0:

@@ -53,6 +53,31 @@ def test_source_footer_escapes_untrusted_titles_and_link_destinations():
     assert "a%28b%29" in footer
 
 
+def test_html_extraction_keeps_article_and_skips_chrome(tmp_path):
+    from services.sources import extract_source_text
+
+    page = tmp_path / "article.html"
+    page.write_text(
+        "<html><nav>Menu</nav><main><h1>Article</h1><p>Readable <b>story</b>.</p>"
+        "<script>secret()</script></main></html>", encoding="utf-8",
+    )
+    text = extract_source_text(page)
+    assert "Article" in text and "Readable story." in text
+    assert "Menu" not in text and "secret" not in text
+
+
+def test_web_ingest_source_metadata_cites_url_redirect_and_archive():
+    import json
+    from services.sources import build_ingest_sources_json
+
+    sources = json.loads(build_ingest_sources_json(
+        "https://example.org/start", "https://example.org/final", "Article", "/raw/main/article.html",
+    ))
+    assert [source["resource"] for source in sources] == [
+        "https://example.org/start", "https://example.org/final", "/raw/main/article.html",
+    ]
+
+
 def test_source_finder_scans_all_wikis_and_detects_both_failure_modes(tmp_project):
     import core.config as config
 
@@ -171,3 +196,57 @@ def test_archived_nested_source_is_readable_and_path_traversal_is_rejected(
     source_list = client.get("/LLMWikiNG/raw")
     assert source_list.status_code == 200
     assert "main/source.txt" in source_list.text
+
+
+def test_cli_ingest_creates_human_readable_page_with_final_source_and_fallback_summary(
+    tmp_project,
+):
+    import frontmatter
+    import os
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    shutil.copytree(repo / "backend", tmp_project / "backend", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copytree(repo / "scripts", tmp_project / "scripts", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(repo / "wiki.sh", tmp_project / "wiki.sh")
+    source = tmp_project / "source article.txt"
+    source.write_text(
+        "A reliable sample article. It preserves the first source fact.\n\n"
+        "A second paragraph contains another factual detail.\n",
+        encoding="utf-8",
+    )
+    env = os.environ.copy()
+    env.update({
+        "PROJECT_ROOT": str(tmp_project),
+        "WIKI_DIR": str(tmp_project / "wikis" / "main"),
+        "WIKIS_ROOT": str(tmp_project / "wikis"),
+        "RAW_DIR": str(tmp_project / "raw"),
+        "EXPORT_DIR": str(tmp_project / "output_docs"),
+        "LLM_BACKEND": "none",
+        "SUGGESTED_TAGS": "sample,article",
+        "LLMWIKI_BASE_PATH": "/LLMWikiNG",
+    })
+
+    result = subprocess.run(
+        ["bash", str(tmp_project / "wiki.sh"), "ingest", str(source)],
+        cwd=tmp_project, env=env, text=True, capture_output=True, timeout=90,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    pages = [p for p in (tmp_project / "wikis" / "main").glob("*.md") if p.name not in {"index.md", "log.md"}]
+    assert len(pages) == 1
+    page_path = pages[0]
+    post = frontmatter.load(page_path)
+    raw_resource = post["sources"][0]["resource"]
+    archived = tmp_project / raw_resource.lstrip("/")
+    assert archived.is_file()
+    content = page_path.read_text(encoding="utf-8")
+    assert content.index("## Sources") > content.index("## Querverweise")
+    expected_source_url = "/LLMWikiNG" + raw_resource.replace(" ", "%20")
+    assert content.rstrip().endswith(f"- [source article.txt]({expected_source_url})")
+    assert "A reliable sample article." in content
+    assert "Keine Zusammenfassung erstellt" not in content
+    assert post["timestamp"] and post["ingested_at"] and post["description"]
+    assert post["tags"] == ["sample", "article"]

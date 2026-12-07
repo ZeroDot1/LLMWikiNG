@@ -57,6 +57,7 @@ def test_initialize_and_discover_tools_over_http(rpc_client):
     from api.routes.mcp import mcp_server
     assert {tool["name"] for tool in tools} == {tool.name for tool in mcp_server._tool_manager.list_tools()}
     assert "okf_ingest_file" in {tool["name"] for tool in tools}
+    assert "okf_ingest_url" in {tool["name"] for tool in tools}
     tools_by_name = {tool["name"]: tool for tool in tools}
     for tool_name in ("okf_read_concept", "okf_write_concept"):
         description = tools_by_name[tool_name].get("description", "")
@@ -154,7 +155,8 @@ def test_sync_reports_failed_index_instead_of_success(rpc_client, monkeypatch, w
 
 @pytest.mark.parametrize("role,tool", [("editor", "okf_create_api_key"),
                                      ("viewer", "okf_write_concept"),
-                                     ("viewer", "okf_ingest_file")])
+                                     ("viewer", "okf_ingest_file"),
+                                     ("viewer", "okf_ingest_url")])
 def test_tool_allowlist_cannot_override_user_role(role, tool):
     from api.routes.mcp import _check_tool_permission, mcp_user_ctx, mcp_allowed_tools_ctx
 
@@ -221,6 +223,7 @@ async def test_real_sse_sdk_connection(sample_api_keys, monkeypatch):
                     await session.initialize()
                     tools = await session.list_tools()
                     assert "okf_ingest_file" in {tool.name for tool in tools.tools}
+                    assert "okf_ingest_url" in {tool.name for tool in tools.tools}
                     result = await session.call_tool("okf_list_wikis", {})
                     assert result.content
     finally:

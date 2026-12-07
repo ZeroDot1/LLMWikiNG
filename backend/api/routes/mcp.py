@@ -12,13 +12,13 @@ Sicherheit: Alle MCP-Endpunkte werden ueber den konfigurierbaren
 ``LLMWIKING_MCP_KEY`` geschuetzt (via Middleware in main.py).
 Per-User MCP-Keys mit Tool-Berechtigungen werden unterstuetzt.
 
-Verfuegbare MCP-Tools (50):
+Verfuegbare MCP-Tools (51):
   Wiki-Verwaltung:
     okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_delete_wiki
 
   Seiten-Verwaltung:
     okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page
-    okf_export_page, okf_list_pending, okf_process_pending, okf_ingest_text
+    okf_export_page, okf_list_pending, okf_process_pending, okf_ingest_text, okf_ingest_url
 
   Suche & Analyse:
     okf_search, okf_matrix_search, okf_matrix_ingest, okf_wiki_stats, okf_graph, okf_lint, okf_list_tags
@@ -73,6 +73,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from uuid import uuid4
 import yaml
 
 from core.config import (
@@ -1087,7 +1088,7 @@ Willkommen im Wiki **{name}**.
             text = f"# {title}\n\n{text}"
 
         temp_dir = RAW_DIR / ".mcp-upload"
-        temp_file = temp_dir / f"{safe_title}.md"
+        temp_file = temp_dir / f"{safe_title}-{uuid4().hex}.md"
 
         def _stage_and_tags():
             temp_dir.mkdir(parents=True, exist_ok=True)
@@ -1095,10 +1096,16 @@ Willkommen im Wiki **{name}**.
             return suggest_tags_from_content(text, wiki)
 
         suggested_tags = await run_blocking(_stage_and_tags)
+        from services.sources import archive_ingest_source
+        source_resource = await run_blocking(
+            archive_ingest_source, temp_file, slug, display_name=f"{title}.md",
+        )
         env = os.environ.copy()
         env["WIKI_DIR"] = str(root)
         env["RAW_DIR"] = str(RAW_DIR)
         env["PROJECT_ROOT"] = str(PROJECT_ROOT)
+        env["INGEST_SOURCE_TITLE"] = title
+        env["INGEST_SOURCE_RESOURCE"] = source_resource
         if suggested_tags:
             env["SUGGESTED_TAGS"] = ",".join(suggested_tags)
 
@@ -1142,12 +1149,12 @@ Willkommen im Wiki **{name}**.
         )
         if not await run_blocking(source.is_file):
             return f"Quelldatei nicht gefunden: {filepath}"
-        if source.suffix.lower() not in {".md", ".markdown", ".txt", ".pdf", ".epub"}:
-            return "Nicht unterstütztes Format. Erlaubt sind Markdown, TXT, PDF und EPUB."
+        if source.suffix.lower() not in {".md", ".markdown", ".txt", ".html", ".htm", ".xhtml", ".pdf", ".epub"}:
+            return "Nicht unterstütztes Format. Erlaubt sind Markdown, TXT, HTML, PDF und EPUB."
 
         upload_dir = RAW_DIR / ".mcp-upload"
         safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", source.name)
-        temp_path = upload_dir / safe_name
+        temp_path = upload_dir / f"{uuid4().hex}-{safe_name}"
 
         def _copy_stage():
             upload_dir.mkdir(parents=True, exist_ok=True)
@@ -1157,6 +1164,11 @@ Willkommen im Wiki **{name}**.
         env = os.environ.copy()
         env.update({"WIKI_DIR": str(root), "RAW_DIR": str(RAW_DIR), "PROJECT_ROOT": str(PROJECT_ROOT)})
         try:
+            from services.sources import archive_ingest_source
+            env["INGEST_SOURCE_TITLE"] = title.strip() or source.name
+            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                archive_ingest_source, temp_path, slug, display_name=source.name,
+            )
             cmd = ["./wiki.sh", "ingest", str(temp_path)]
             if title:
                 cmd += ["--title", re.sub(r"[\x00-\x1f\x7f]", "", title)[:200]]
@@ -1175,6 +1187,45 @@ Willkommen im Wiki **{name}**.
             return f"Fehler beim Datei-Ingest: {exc}"
         finally:
             await run_blocking(temp_path.unlink, missing_ok=True)
+
+    @mcp_server.tool()
+    @_require_tool("okf_ingest_url")
+    async def okf_ingest_url(url: str, wiki: str = "main", title: str = "") -> str:
+        """Fetch and ingest a webpage, preserving its URL and archived original as sources."""
+        slug = slugify_wiki(wiki)
+        root = wiki_path(slug, create=False)
+        if not await run_blocking(root.exists):
+            return f"Wiki '{wiki}' nicht gefunden."
+        temp_dir = SCRATCH_DIR
+        markdown_path = temp_dir / f"mcp-web-{uuid4().hex}.md"
+        raw_path = temp_dir / f"mcp-web-{uuid4().hex}.html"
+        try:
+            from services.sources import archive_ingest_source, build_ingest_sources_json, fetch_webpage
+            webpage = await run_blocking(fetch_webpage, url)
+            page_title = title.strip() or webpage["title"]
+            await run_blocking(temp_dir.mkdir, parents=True, exist_ok=True)
+            await run_blocking(markdown_path.write_text, f"# {page_title}\n\n{webpage['content']}\n", encoding="utf-8")
+            await run_blocking(raw_path.write_bytes, webpage["raw_bytes"])
+            archive_resource = await run_blocking(archive_ingest_source, raw_path, slug, display_name=page_title)
+            env = os.environ.copy()
+            env.update({"WIKI_DIR": str(root), "RAW_DIR": str(RAW_DIR), "PROJECT_ROOT": str(PROJECT_ROOT)})
+            env["INGEST_SOURCE_TITLE"] = page_title
+            env["LLM_BACKEND"] = "none"
+            env["INGEST_SOURCE_RESOURCE"] = archive_resource
+            env["INGEST_SOURCES_JSON"] = build_ingest_sources_json(url, webpage["url"], page_title, archive_resource)
+            rc, stdout, stderr = await _run_subprocess(
+                ["./wiki.sh", "ingest", str(markdown_path), "--title", page_title],
+                timeout=600.0, cwd=PROJECT_ROOT, env=env,
+            )
+            if rc:
+                return f"Fehler beim Webseiten-Ingest: {stderr.strip() or stdout.strip()}"
+            request_sync_background(slug)
+            return f"Webseite erfolgreich ingestiert: {page_title}\nWiki: {wiki}\nQuelle: {url}\nOKF v0.3; Synchronisierung gestartet."
+        except Exception as exc:
+            return f"Fehler beim Webseiten-Ingest: {exc}"
+        finally:
+            for staged in (markdown_path, raw_path):
+                await run_blocking(staged.unlink, missing_ok=True)
 
     @mcp_server.tool()
     @_require_tool("okf_search")

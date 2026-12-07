@@ -23,6 +23,7 @@
 <div class="flex flex-wrap gap-1 border-b-2 border-border mb-4">
     <button class="tab-btn active px-4 py-2 font-semibold border-b-2 border-primary text-text" onclick="switchTab('file-tab', this)">{{ _('ingest.tab_file') }}</button>
     <button class="tab-btn px-4 py-2 font-semibold border-b-2 border-transparent text-text-muted" onclick="switchTab('text-tab', this)">{{ _('ingest.tab_text') }}</button>
+    <button class="tab-btn px-4 py-2 font-semibold border-b-2 border-transparent text-text-muted" onclick="switchTab('url-tab', this)">{{ _('ingest.tab_url_import') }}</button>
     <button class="tab-btn px-4 py-2 font-semibold border-b-2 border-transparent text-text-muted" onclick="switchTab('url-later-tab', this)">{{ _('ingest.tab_url_later') }}</button>
     <button class="tab-btn px-4 py-2 font-semibold border-b-2 border-transparent text-text-muted" onclick="switchTab('text-later-tab', this)">{{ _('ingest.tab_text_later') }}</button>
 </div>
@@ -42,7 +43,7 @@
         {% endif %}
         <div>
             <label for="file" class="block font-medium mb-1">{{ _('ingest.file_label') }}</label>
-            <input type="file" id="file" name="file" accept=".md,.markdown,.txt,.pdf,.epub,text/markdown,text/plain,application/pdf,application/epub+zip" required class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
+            <input type="file" id="file" name="file" accept=".md,.markdown,.txt,.html,.htm,.xhtml,.pdf,.epub,text/markdown,text/plain,text/html,application/xhtml+xml,application/pdf,application/epub+zip" required class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
         </div>
         <div>
             <label for="file_title" class="block font-medium mb-1">{{ _('ingest.title_optional') }}</label>
@@ -88,6 +89,30 @@
                 <option value="agy">{{ _('ingest.backend_agy') }}</option>
                 <option value="opencode">{{ _('ingest.backend_opencode') }}</option>
             </select>
+        </div>
+        <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover" onclick="showLoading(this)">{{ _('ingest.import_now') }}</button>
+    </form>
+</div>
+
+<div id="url-tab" class="tab-content hidden">
+    <form action="{{ base_path }}/ingest" method="post" class="space-y-4 max-w-2xl">
+        <input type="hidden" name="type" value="url">
+        {% if wikis %}
+        <div>
+            <label for="wiki_url" class="block font-medium mb-1">{{ _('ingest.target_wiki') }}</label>
+            <select id="wiki_url" name="wiki" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
+                {% for w in wikis %}<option value="{{ w.slug }}" {% if w.slug == wiki or w.name == wiki %}selected{% endif %}>{{ w.name }}</option>{% endfor %}
+            </select>
+        </div>
+        {% endif %}
+        <div>
+            <label for="url_import" class="block font-medium mb-1">{{ _('ingest.url_import_label') }}</label>
+            <input type="url" id="url_import" name="url" placeholder="{{ _('ingest.url_placeholder') }}" required class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
+            <p class="mt-1 text-sm text-text-secondary">{{ _('ingest.url_import_help') }}</p>
+        </div>
+        <div>
+            <label for="url_import_title" class="block font-medium mb-1">{{ _('ingest.url_title_label') }}</label>
+            <input type="text" id="url_import_title" name="title" placeholder="{{ _('ingest.url_title_placeholder') }}" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
         </div>
         <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover" onclick="showLoading(this)">{{ _('ingest.import_now') }}</button>
     </form>

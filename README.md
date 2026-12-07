@@ -187,10 +187,12 @@ curl -X POST \
 | `DELETE` | `/api/v1/wikis/<slug>` | API key (admin) |
 | `GET`  | `/api/v1/wikis/<wiki>/pages` | API key |
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |
+| `GET`  | `/api/v1/sources/missing?wiki=all` | API key (find pages missing source metadata/footer) |
+| `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/sources` | API key (+ scope `write`, update multiple page sources) |
 | `GET`  | `/api/v1/wikis/<wiki>/tags` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/pages` | API key (+ scope `write`) |
 | `POST` | `/api/v1/wikis/<wiki>/pages/<slug>/export` | API key |
-| `POST` | `/api/v1/wikis/<wiki>/ingest` | API key (file upload) |
+| `POST` | `/api/v1/wikis/<wiki>/ingest` | API key (file upload to pending sources) |
 | `GET`  | `/api/v1/wikis/<wiki>/pending` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/ingest/process` | API key |
 | `GET`  | `/api/v1/graph?wiki=` | API key |
@@ -218,7 +220,7 @@ curl -X POST \
 | `POST` | `/api/v1/mcp-keys` | API key (admin create per-user MCP key) |
 | `PUT`  | `/api/v1/mcp-keys/<id>` | API key (admin edit per-user MCP key) |
 | `DELETE` | `/api/v1/mcp-keys/<id>` | API key (admin revoke per-user MCP key) |
-| `POST` | `/wiki/<wiki>/api/ingest` | API key (direct ingest for a specific wiki) |
+| `POST` | `/wiki/<wiki>/api/ingest` | API key (direct file, text, or webpage URL ingest for a specific wiki) |
 | `POST` | `/wiki/<wiki>/api/sync` | API key (direct sync for a specific wiki) |
 | `GET`  | `/mcp/sse` | MCP API key (SSE channel for AI agents) |
 | `POST` | `/mcp/messages` | MCP API key (JSON-RPC SSE message channel) |
@@ -446,6 +448,10 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_list_pending` | Lists raw sources waiting for ingest |
 | `okf_process_pending` | Processes all pending raw sources |
 | `okf_ingest_text` | Ingests raw text into a wiki |
+| `okf_ingest_file` | Ingests Markdown, text, HTML, PDF, or EPUB from a local path |
+| `okf_ingest_url` | Fetches and ingests a webpage without requiring an LLM; preserves URL and archived original as sources |
+| `okf_list_pages_without_sources` | Finds pages missing source metadata or the final Sources section across wikis |
+| `okf_update_page_sources` | Updates multiple source references on an existing page |
 | `okf_search` | Full-text search across wiki pages |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |

@@ -7,17 +7,158 @@ from __future__ import annotations
 
 import hashlib
 import html
+import ipaddress
 import re
 import shutil
+import socket
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import uuid4
 
 import frontmatter
 
 _SOURCE_HEADING = re.compile(r"(?im)^##\s+(?:sources|quellen)\s*$")
 _SYSTEM_PAGES = {"index.md", "log.md", "ingestlater.md"}
+_MAX_WEB_SOURCE_BYTES = 12 * 1024 * 1024
+
+
+class _ReadableHTML(HTMLParser):
+    """Small dependency-free HTML-to-Markdown extractor for article sources."""
+
+    _BLOCKS = {"article", "blockquote", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "section", "tr"}
+    _SKIP = {"aside", "button", "footer", "form", "header", "iframe", "nav", "noscript", "script", "style", "svg"}
+    _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.title_parts: list[str] = []
+        self._title_depth = 0
+        self._skip_depth = 0
+        self._links: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attrs_dict = dict(attrs)
+        if self._skip_depth:
+            if tag not in self._VOID:
+                self._skip_depth += 1
+            return
+        if tag in self._SKIP:
+            self._skip_depth = 1
+            return
+        if tag == "title":
+            self._title_depth += 1
+            return
+        if tag in self._BLOCKS:
+            self.parts.append("\n\n")
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            self.parts.append("#" * int(tag[1]) + " ")
+        elif tag == "li":
+            self.parts.append("- ")
+        elif tag == "a":
+            href = attrs_dict.get("href")
+            self._links.append(href or "")
+
+    def handle_endtag(self, tag: str) -> None:
+        if self._skip_depth:
+            if tag not in self._VOID:
+                self._skip_depth -= 1
+            return
+        if tag == "title" and self._title_depth:
+            self._title_depth -= 1
+            return
+        if tag == "a" and self._links:
+            href = self._links.pop()
+            if href.startswith(("http://", "https://")):
+                self.parts.append(f" ({href})")
+        if tag in self._BLOCKS:
+            self.parts.append("\n\n")
+
+    def handle_data(self, data: str) -> None:
+        if self._skip_depth:
+            return
+        if self._title_depth:
+            self.title_parts.append(data)
+        else:
+            self.parts.append(data)
+
+
+def _validate_web_url(url: str) -> str:
+    parsed = urlsplit(url.strip())
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError("URL must be an absolute HTTP or HTTPS address without embedded credentials")
+    try:
+        addresses = {item[4][0] for item in socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+    except OSError as exc:
+        raise ValueError(f"Could not resolve website host: {exc}") from exc
+    if not addresses:
+        raise ValueError("Website host has no usable address")
+    for address in addresses:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+        if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified or ip.is_reserved:
+            raise ValueError("Website URL resolves to a non-routable address")
+    return parsed.geturl()
+
+
+class _SafeRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_web_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_webpage(url: str) -> dict[str, Any]:
+    """Fetch a public web page with bounded size, safe redirects, and readable extraction."""
+    safe_url = _validate_web_url(url)
+    request = Request(
+        safe_url,
+        headers={"User-Agent": "LLMWikiNG/1.0 (+https://github.com/ZeroDot1/LLMWikiNG)", "Accept": "text/html,text/plain;q=0.9,*/*;q=0.1"},
+    )
+    opener = build_opener(_SafeRedirects())
+    with opener.open(request, timeout=20) as response:
+        final_url = _validate_web_url(response.geturl())
+        content_type = response.headers.get_content_type().lower()
+        if content_type not in {"text/html", "application/xhtml+xml", "text/plain", "text/markdown"}:
+            raise ValueError(f"Unsupported website content type: {content_type}")
+        raw_bytes = response.read(_MAX_WEB_SOURCE_BYTES + 1)
+        if len(raw_bytes) > _MAX_WEB_SOURCE_BYTES:
+            raise ValueError("Website response exceeds the 12 MiB ingest limit")
+        charset = response.headers.get_content_charset() or "utf-8"
+    markup = raw_bytes.decode(charset, errors="replace")
+    if content_type in {"text/html", "application/xhtml+xml"}:
+        parser = _ReadableHTML()
+        parser.feed(markup)
+        title = re.sub(r"\s+", " ", " ".join(parser.title_parts)).strip()
+        readable = "".join(parser.parts)
+        readable = re.sub(r"[ \t]+", " ", readable)
+        readable = re.sub(r"\n[ \t]+", "\n", readable)
+        readable = re.sub(r"\n{3,}", "\n\n", readable).strip()
+    else:
+        title = ""
+        readable = markup.strip()
+    if not readable:
+        raise ValueError("Website page contains no readable text")
+    return {
+        "url": final_url,
+        "title": title or urlsplit(final_url).hostname or final_url,
+        "content": readable,
+        "raw_bytes": raw_bytes,
+        "content_type": content_type,
+    }
+
+
+def build_ingest_sources_json(requested_url: str, final_url: str, title: str, archive_resource: str) -> str:
+    """Serialize both the cited website URL and immutable archived response."""
+    import json
+
+    sources = [{"title": title or final_url, "resource": requested_url}]
+    if final_url != requested_url:
+        sources.append({"title": f"Redirected page: {title or final_url}", "resource": final_url})
+    sources.append({"title": f"Archived copy: {title or final_url}", "resource": archive_resource})
+    return json.dumps(sources, ensure_ascii=False)
 
 
 def normalize_sources(value: Any) -> list[dict[str, Any]]:
@@ -164,16 +305,17 @@ def archive_ingest_source(filepath: str | Path, wiki: str, display_name: str | N
     from core.config import RAW_DIR
 
     source = Path(filepath)
-    safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", source.name).strip("._") or "source.txt"
+    archive_name = Path(display_name).name if display_name else source.name
+    archive_suffix = source.suffix.lower()
+    archive_stem = Path(archive_name).stem if Path(archive_name).suffix else archive_name
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", archive_stem).strip("._") or "source"
+    safe_suffix = archive_suffix if re.fullmatch(r"\.[A-Za-z0-9]{1,10}", archive_suffix) else ".bin"
+    safe_name = f"{safe_stem}{safe_suffix}"
     from core.config import slugify_wiki
     destination_dir = RAW_DIR / slugify_wiki(wiki)
     destination_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    destination = destination_dir / f"{stamp}-{safe_name}"
-    suffix = 1
-    while destination.exists():
-        suffix += 1
-        destination = destination_dir / f"{stamp}-{suffix}-{safe_name}"
+    destination = destination_dir / f"{stamp}-{uuid4().hex[:8]}-{safe_name}"
     shutil.copy2(source, destination)
     return f"/raw/{wiki}/{destination.name}"
 
@@ -224,6 +366,18 @@ def extract_source_text(filepath: str | Path) -> str:
             return "\n\n".join(parts)
         except Exception as exc:
             raise ValueError(f"EPUB text extraction failed: {exc}") from exc
+    if suffix in {".html", ".htm", ".xhtml"}:
+        markup = source.read_text(encoding="utf-8", errors="replace")
+        parser = _ReadableHTML()
+        parser.feed(markup)
+        title = re.sub(r"\s+", " ", " ".join(parser.title_parts)).strip()
+        readable = "".join(parser.parts)
+        readable = re.sub(r"[ \t]+", " ", readable)
+        readable = re.sub(r"\n[ \t]+", "\n", readable)
+        readable = re.sub(r"\n{3,}", "\n\n", readable).strip()
+        if not readable:
+            raise ValueError("HTML source contains no readable text")
+        return f"# {title}\n\n{readable}" if title else readable
     return source.read_text(encoding="utf-8", errors="replace")
 
 

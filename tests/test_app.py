@@ -44,9 +44,14 @@ class TestFavicon:
 class TestLoginPage:
     """Tests für Login-Seite."""
 
-    def test_login_page_renders(self, client):
+    def test_login_page_renders(self, client, sample_users):
         resp = client.get("/LLMWikiNG/login")
         assert resp.status_code == 200
+        assert 'id="loginForm"' in resp.text
+        assert "/static/js/highlighter.js" not in resp.text
+        assert "/static/js/pwa.js" not in resp.text
+        assert "/static/css/tags.css" not in resp.text
+        assert "/static/css/tailscale.css" not in resp.text
 
     def test_login_page_does_not_expose_wiki_navigation_or_page_names(self, client, sample_users, tmp_project):
         private_title = "Private Wiki Sentinel 8f12c9"

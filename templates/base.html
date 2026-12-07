@@ -6,8 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}LLMWikiNG{% endblock %} – LLMWikiNG</title>
     <link rel="stylesheet" href="{{ base_path }}/static/css/tailwind-build.css?v={{ app_version }}">
+    {% if show_navigation %}
     <link rel="stylesheet" href="{{ base_path }}/static/css/tags.css?v={{ app_version }}">
     <link rel="stylesheet" href="{{ base_path }}/static/css/tailscale.css?v={{ app_version }}">
+    {% endif %}
     <link rel="manifest" href="{{ base_path }}/manifest.webmanifest">
     <meta name="theme-color" content="#172554">
     <meta name="mobile-web-app-capable" content="yes">
@@ -138,10 +140,12 @@
 
 {% if show_navigation %}<button id="backToTop" type="button" aria-label="{{ _('global.back_to_top_label') }}" class="fixed bottom-6 right-6 z-50 h-11 w-11 rounded-full bg-primary text-white shadow-lg hover:bg-primary-hover flex items-center justify-center">↑</button>{% endif %}
 
+{% if show_navigation %}
 <script type="module" src="{{ base_path }}/static/js/app.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/navigation.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/highlighter.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/pwa.js?v={{ app_version }}"></script>
+{% endif %}
 {% block scripts %}{% endblock %}
 </body>
 </html>

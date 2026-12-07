@@ -33,6 +33,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added site-wide UI polish: context-aware top search bar, page breadcrumbs, `max-w-6xl` content container, and code viewer/table styling.
 
 ### Fixed
+- Restored client-side syntax highlighting for code blocks where Pygments emitted no token spans, while retaining server-highlighted tokens.
 - Resolved nested OKF bundle links relative to their containing concept and exposed nested concept paths through WebUI and REST routes.
 - Excluded Markdown without valid OKF concept types from normal catalogs, Matrix indexing, and automatic tag mutation while retaining invalid files for lint diagnostics.
 - Prevented Matrix from retaining stale documents after a page becomes invalid and from deleting valid entries on transient read errors; ensured generated tags reach Matrix in the same sync.

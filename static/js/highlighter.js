@@ -194,10 +194,10 @@ export function highlightCode(code, lang) {
 }
 
 /**
- * Highlight all <pre><code> (and bare <pre>) blocks that were NOT already
- * highlighted by the server (no `.codehilite` ancestor and no `.hl-*` spans
- * inside). This is the fallback path for editor previews and dynamically
- * injected content.
+ * Highlight code blocks that do not already contain Pygments tokens. The
+ * server wraps every fenced block in `.codehilite`, including blocks for
+ * which it could not select a lexer, so the wrapper alone is not proof that
+ * syntax highlighting happened.
  */
 function _attachCopyButton(pre) {
     if (!pre || pre.dataset.hlCopyAttached) return;
@@ -235,8 +235,8 @@ export function highlightAllPending(root = document) {
         // Preserve server-side Pygments (.codehilite) or already-processed blocks
         if (
             codeEl.classList.contains('hl-processed') ||
-            codeEl.closest('.codehilite') ||
-            (pre && (pre.classList.contains('codehilite') || pre.classList.contains('hl-processed')))
+            codeEl.querySelector('span[class]') ||
+            (pre && pre.classList.contains('hl-processed'))
         ) {
             return;
         }

@@ -3,16 +3,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Short-lived snapshots for the expensive status dashboard."""
 
+import heapq
 import threading
 import time
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 
 from services.analytics import get_magma_graph_stats, get_mcp_usage_stats, get_wiki_analytics
 from services.lint import run_lint
 from services.quality import usage_summary
 from services.sync import is_sync_needed
-from services.wiki import get_wiki_stats
+from services.wiki import get_all_wiki_pages, get_global_storage_counts, get_pending_files, get_wiki_stats
 
 _TTL_SECONDS = 30
 _snapshots: dict[str, tuple[float, dict]] = {}
@@ -30,6 +32,11 @@ _aggregate_readiness_refresh_error = False
 _status_snapshot_generations: dict[str, int] = {}
 _status_snapshot_refreshing: set[str] = set()
 _status_snapshot_refresh_errors: set[str] = set()
+_dashboard_snapshot: tuple[float, tuple[str, ...], dict] | None = None
+_dashboard_snapshot_generation = 0
+_dashboard_cache_generation = -1
+_dashboard_snapshot_refreshing = False
+_dashboard_snapshot_refresh_error = False
 _readiness_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wiki-readiness")
 _aggregate_readiness_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wiki-readiness-refresh")
 
@@ -313,14 +320,158 @@ def get_status_snapshot_for_ui(wiki: str) -> dict:
     }
 
 
+def _build_dashboard_snapshot(wikis: list[dict], default: str) -> dict:
+    """Build all storage-heavy dashboard data away from the request path."""
+    wiki_stats: list[dict] = []
+    recent_page_heap: list[tuple[float, int, dict]] = []
+    page_order = 0
+    total_pages = total_words = 0
+    for wiki in wikis:
+        slug = str(wiki.get("slug") or wiki.get("name") or "")
+        if not slug:
+            continue
+        try:
+            stats = get_wiki_stats(slug)
+        except Exception:
+            stats = {"page_count": 0, "word_count": 0, "raw_count": 0, "export_count": 0}
+        wiki_stats.append({
+            "name": wiki.get("name", slug), "slug": slug,
+            "description": wiki.get("description", ""), "stats": stats,
+        })
+        total_pages += stats["page_count"]
+        total_words += stats["word_count"]
+        try:
+            pages = get_all_wiki_pages(slug)
+        except Exception:
+            pages = []
+        for page in pages:
+            page_slug = page.get("slug", "")
+            if not page_slug or page_slug in ("index", "log", "ingestlater"):
+                continue
+            mtime = page.get("mtime")
+            if not isinstance(mtime, (int, float)):
+                page_order += 1
+                continue
+            recent_page = {
+                "wiki": slug,
+                "wiki_name": wiki.get("name", slug),
+                "slug": page_slug,
+                "title": page.get("title") or page_slug,
+                "type": page.get("type") or "Concept",
+                "mtime": mtime,
+            }
+            entry = (mtime, page_order, recent_page)
+            if len(recent_page_heap) < 6:
+                heapq.heappush(recent_page_heap, entry)
+            elif entry[:2] > recent_page_heap[0][:2]:
+                heapq.heapreplace(recent_page_heap, entry)
+            page_order += 1
+
+    recent_pages = [entry[2] for entry in sorted(recent_page_heap, reverse=True)]
+    for page in recent_pages:
+        page["updated"] = datetime.fromtimestamp(page["mtime"]).strftime("%Y-%m-%d %H:%M")
+    try:
+        storage = get_global_storage_counts()
+    except Exception:
+        storage = {"raw_count": 0, "export_count": 0}
+    try:
+        pending_count = len(get_pending_files())
+    except Exception:
+        pending_count = 0
+    try:
+        mcp_stats = get_mcp_usage_stats()
+        magma_stats = get_magma_graph_stats(default)
+        wiki_analytics = get_wiki_analytics(default)
+    except Exception:
+        mcp_stats, magma_stats, wiki_analytics = {}, {}, {}
+    try:
+        from services.audit import get_recent_audit_logs
+        recent_logs = get_recent_audit_logs(5)
+    except Exception:
+        recent_logs = []
+    return {
+        "wiki_stats": wiki_stats,
+        "wiki_count": len(wikis),
+        "stats": {
+            "page_count": total_pages, "word_count": total_words,
+            "raw_count": storage["raw_count"], "export_count": storage["export_count"],
+            "pending_count": pending_count,
+        },
+        "recent_pages": recent_pages,
+        "mcp_stats": mcp_stats,
+        "magma_stats": magma_stats,
+        "wiki_analytics": wiki_analytics,
+        "recent_logs": recent_logs,
+    }
+
+
+def _refresh_dashboard_snapshot(wikis: list[dict], default: str, cache_key: tuple[str, ...], generation: int) -> None:
+    global _dashboard_snapshot, _dashboard_cache_generation
+    global _dashboard_snapshot_refreshing, _dashboard_snapshot_refresh_error
+    try:
+        result = _build_dashboard_snapshot(wikis, default)
+        with _lock:
+            if generation == _dashboard_snapshot_generation:
+                _dashboard_snapshot = (time.monotonic(), cache_key, result)
+                _dashboard_cache_generation = generation
+                _dashboard_snapshot_refresh_error = False
+    except Exception:
+        import logging
+        logging.getLogger("llmwiking.status").exception("Dashboard snapshot refresh failed")
+        with _lock:
+            _dashboard_snapshot_refresh_error = True
+    finally:
+        with _lock:
+            _dashboard_snapshot_refreshing = False
+
+
+def get_dashboard_snapshot_for_ui(wikis: list[dict], default: str) -> dict:
+    """Return the complete dashboard snapshot immediately while refreshing stale data."""
+    global _dashboard_snapshot_refreshing, _dashboard_snapshot_refresh_error
+    cache_key = (default, *(f"{item.get('slug', '')}\0{item.get('name', '')}\0{item.get('description', '')}" for item in wikis))
+    with _lock:
+        cached = _dashboard_snapshot
+        generation = _dashboard_snapshot_generation
+        cache_generation = _dashboard_cache_generation
+        fresh = bool(
+            cached and time.monotonic() - cached[0] < _TTL_SECONDS
+            and cached[1] == cache_key and cache_generation == generation
+        )
+        if not fresh and not _dashboard_snapshot_refreshing:
+            _dashboard_snapshot_refreshing = True
+            _dashboard_snapshot_refresh_error = False
+            try:
+                _aggregate_readiness_workers.submit(
+                    _refresh_dashboard_snapshot, wikis, default, cache_key, generation
+                )
+            except RuntimeError:
+                _dashboard_snapshot_refreshing = False
+                _dashboard_snapshot_refresh_error = True
+        refreshing = _dashboard_snapshot_refreshing
+        refresh_error = _dashboard_snapshot_refresh_error
+    if cached and cached[1] == cache_key:
+        result = dict(cached[2])
+        result.update(dashboard_refreshing=refreshing, dashboard_last_checked=cached[0], dashboard_refresh_error=refresh_error)
+        return result
+    return {
+        "wiki_stats": [], "wiki_count": len(wikis),
+        "stats": {"page_count": 0, "word_count": 0, "raw_count": 0, "export_count": 0, "pending_count": 0},
+        "recent_pages": [], "mcp_stats": {}, "magma_stats": {}, "wiki_analytics": {}, "recent_logs": [],
+        "dashboard_refreshing": refreshing, "dashboard_last_checked": None,
+        "dashboard_refresh_error": refresh_error,
+    }
+
+
 def invalidate_status_snapshot(wiki: str) -> None:
     """Drop a wiki snapshot after a mutation when immediate freshness matters."""
     global _aggregate_readiness_generation
+    global _dashboard_snapshot_generation
     with _lock:
         if wiki in _snapshots:
             _, snapshot = _snapshots[wiki]
             _snapshots[wiki] = (time.monotonic() - _TTL_SECONDS - 1, snapshot)
         _status_snapshot_generations[wiki] = _status_snapshot_generations.get(wiki, 0) + 1
+        _dashboard_snapshot_generation += 1
         _health_snapshots.pop(wiki, None)
     with _aggregate_readiness_lock:
         _aggregate_readiness_generation += 1

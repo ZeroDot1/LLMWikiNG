@@ -120,100 +120,29 @@ def dashboard(request: Request):
 
     wikis = list_wikis(include_stats=False)
     default = _default_wiki()
-
-    wiki_stats = []
-    recent_page_heap = []
-    page_order = 0
-    total_pages = total_words = 0
-    global_counts = get_global_storage_counts()
-    total_raw = global_counts["raw_count"]
-    total_export = global_counts["export_count"]
-    for w in wikis:
-        slug = w.get("slug") or w.get("name")
-        s = get_wiki_stats(slug)
-        wiki_stats.append({
-            "name": w["name"],
-            "slug": slug,
-            "description": w.get("description", ""),
-            "stats": s,
-        })
-        total_pages += s["page_count"]
-        total_words += s["word_count"]
-
-        w_root = wiki_path(slug)
-        for p in get_all_wiki_pages(slug):
-            p_slug = p.get("slug", "")
-            if not p_slug or p_slug in ("index", "log", "ingestlater"):
-                continue
-            mtime = p.get("mtime")
-            if not isinstance(mtime, (int, float)):
-                fp = w_root / f"{p_slug}.md"
-                try:
-                    mtime = fp.stat().st_mtime if fp.exists() else 0.0
-                except OSError:
-                    mtime = 0.0
-            if not mtime:
-                page_order += 1
-                continue
-            recent_page = {
-                "wiki": slug,
-                "wiki_name": w["name"],
-                "slug": p_slug,
-                "title": p.get("title") or p_slug,
-                "type": p.get("type") or "Concept",
-                "mtime": mtime,
-            }
-            entry = (mtime, page_order, recent_page)
-            if len(recent_page_heap) < 6:
-                heapq.heappush(recent_page_heap, entry)
-            elif entry[:2] > recent_page_heap[0][:2]:
-                heapq.heapreplace(recent_page_heap, entry)
-            page_order += 1
-
-    recent_pages = [entry[2] for entry in sorted(recent_page_heap, reverse=True)]
-    for page in recent_pages:
-        page["updated"] = datetime.fromtimestamp(page["mtime"]).strftime("%Y-%m-%d %H:%M")
-
-    try:
-        pending_count = len(get_pending_files())
-    except Exception:
-        pending_count = 0
-
+    from services.status import get_dashboard_snapshot_for_ui
+    dashboard_data = get_dashboard_snapshot_for_ui(wikis, default)
     try:
         readiness = get_all_wikis_readiness(wikis)
     except Exception:
         readiness = {"ready": False, "issues": 0, "changed_sources": 0, "usage": {}, "wiki_count": len(wikis), "attention_wikis": []}
 
-    try:
-        from services.analytics import get_mcp_usage_stats, get_magma_graph_stats, get_wiki_analytics
-        mcp_stats = get_mcp_usage_stats()
-        magma_stats = get_magma_graph_stats(default)
-        wiki_analytics = get_wiki_analytics(default)
-    except Exception:
-        mcp_stats = {}
-        magma_stats = {}
-        wiki_analytics = {}
-
-    recent_logs = get_recent_audit_logs(5)
     return render(
         request, "dashboard.html",
         active_page="home",
         wikis=wikis,
-        wiki_stats=wiki_stats,
-        wiki_count=len(wikis),
-        stats={
-            "page_count": total_pages,
-            "word_count": total_words,
-            "raw_count": total_raw,
-            "export_count": total_export,
-            "pending_count": pending_count,
-        },
-        recent_pages=recent_pages,
+        wiki_stats=dashboard_data["wiki_stats"],
+        wiki_count=dashboard_data["wiki_count"],
+        stats=dashboard_data["stats"],
+        recent_pages=dashboard_data["recent_pages"],
         readiness=readiness,
-        mcp_stats=mcp_stats,
-        magma_stats=magma_stats,
-        wiki_analytics=wiki_analytics,
-        recent_logs=recent_logs,
+        mcp_stats=dashboard_data["mcp_stats"],
+        magma_stats=dashboard_data["magma_stats"],
+        wiki_analytics=dashboard_data["wiki_analytics"],
+        recent_logs=dashboard_data["recent_logs"],
+        dashboard_refreshing=dashboard_data["dashboard_refreshing"],
+        dashboard_last_checked=dashboard_data["dashboard_last_checked"],
+        dashboard_refresh_error=dashboard_data["dashboard_refresh_error"],
         sync_status=request.query_params.get("sync_status", ""),
         sync_msg=request.query_params.get("sync_msg", ""),
     )

@@ -279,6 +279,62 @@ class TestMcpAndMagmaStats:
         finally:
             release.set()
 
+    def test_dashboard_snapshot_refresh_runs_in_background(self, tmp_project, monkeypatch):
+        import threading
+        import time
+        from services import status
+
+        wikis = [{"slug": "dashboard-snapshot-background", "name": "Background"}]
+        default = wikis[0]["slug"]
+        started = threading.Event()
+        release = threading.Event()
+
+        def delayed_snapshot(_wikis, _default):
+            started.set()
+            release.wait(timeout=2)
+            return {
+                "wiki_stats": [{"slug": default, "name": "Background", "stats": {"page_count": 7}}],
+                "wiki_count": 1,
+                "stats": {"page_count": 7, "word_count": 70, "raw_count": 3, "export_count": 2, "pending_count": 1},
+                "recent_pages": [], "mcp_stats": {}, "magma_stats": {}, "wiki_analytics": {}, "recent_logs": [],
+            }
+
+        monkeypatch.setattr(status, "_build_dashboard_snapshot", delayed_snapshot)
+        before = time.perf_counter()
+        initial = status.get_dashboard_snapshot_for_ui(wikis, default)
+        elapsed = time.perf_counter() - before
+        try:
+            assert elapsed < 0.1
+            assert initial["dashboard_refreshing"] is True
+            assert initial["dashboard_last_checked"] is None
+            assert initial["wiki_count"] == 1
+            assert initial["stats"]["page_count"] == 0
+            assert started.wait(timeout=1)
+
+            release.set()
+            deadline = time.monotonic() + 2
+            refreshed = status.get_dashboard_snapshot_for_ui(wikis, default)
+            while refreshed.get("dashboard_last_checked") is None and time.monotonic() < deadline:
+                time.sleep(0.005)
+                refreshed = status.get_dashboard_snapshot_for_ui(wikis, default)
+            assert refreshed["stats"]["page_count"] == 7
+            assert refreshed["stats"]["raw_count"] == 3
+        finally:
+            release.set()
+
+    def test_dashboard_snapshot_builder_keeps_full_statistics(self, wiki_with_pages):
+        from services.status import _build_dashboard_snapshot
+
+        result = _build_dashboard_snapshot([{"slug": "main", "name": "Main"}], "main")
+
+        assert result["wiki_count"] == 1
+        assert result["stats"]["page_count"] == 4
+        assert result["stats"]["word_count"] > 0
+        assert set(result) == {
+            "wiki_stats", "wiki_count", "stats", "recent_pages", "mcp_stats",
+            "magma_stats", "wiki_analytics", "recent_logs",
+        }
+
     def test_multiline_yaml_tags_in_analytics_and_graph(self, tmp_project):
         from services.analytics import get_wiki_analytics
         from services.graph import build_graph_data

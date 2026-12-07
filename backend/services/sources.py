@@ -401,8 +401,11 @@ def _source_status(metadata: dict[str, Any], tail: str) -> tuple[str, int]:
     return "missing", 0
 
 
-def list_pages_missing_sources(wiki: str = "all", *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
-    """Stream all selected bundles and return a bounded page of missing citations."""
+def list_pages_missing_sources(
+    wiki: str = "all", *, limit: int = 100, offset: int = 0,
+    include_complete: bool = False,
+) -> dict[str, Any]:
+    """Return a bounded citation audit; optionally include every complete page."""
     from core.config import list_wikis, wiki_path
     from core.paths import is_safe_bundle_file
 
@@ -411,6 +414,8 @@ def list_pages_missing_sources(wiki: str = "all", *, limit: int = 100, offset: i
     selected = list_wikis(include_stats=False) if wiki in ("all", "__all__") else [{"slug": wiki}]
     items: list[dict[str, Any]] = []
     total = 0
+    scanned_total = 0
+    status_counts: dict[str, int] = {}
     for wiki_record in selected:
         slug = str(wiki_record.get("slug", ""))
         if not slug:
@@ -440,7 +445,18 @@ def list_pages_missing_sources(wiki: str = "all", *, limit: int = 100, offset: i
                 except Exception:
                     pass
             state, source_count = _source_status(metadata, tail)
-            if state == "complete":
+            try:
+                source_records = normalize_sources(metadata.get("sources"))
+            except ValueError:
+                source_records = []
+            if not source_records and metadata.get("resource"):
+                try:
+                    source_records = normalize_sources({"resource": metadata["resource"]})
+                except ValueError:
+                    source_records = []
+            scanned_total += 1
+            status_counts[state] = status_counts.get(state, 0) + 1
+            if state == "complete" and not include_complete:
                 continue
             if total >= offset and len(items) < limit:
                 title = str(metadata.get("title") or path.stem.replace("-", " ").title())
@@ -450,6 +466,16 @@ def list_pages_missing_sources(wiki: str = "all", *, limit: int = 100, offset: i
                     "title": title,
                     "source_status": state,
                     "source_count": source_count,
+                    "sources": source_records,
                 })
             total += 1
-    return {"wiki": wiki, "total": total, "limit": limit, "offset": offset, "pages": items}
+    return {
+        "wiki": wiki,
+        "total": total,
+        "scanned_total": scanned_total,
+        "status_counts": status_counts,
+        "include_complete": include_complete,
+        "limit": limit,
+        "offset": offset,
+        "pages": items,
+    }

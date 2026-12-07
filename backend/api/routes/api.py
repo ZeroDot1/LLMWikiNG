@@ -180,11 +180,15 @@ def api_list_pages(wiki: str, user: dict = Depends(get_api_user)):
 @router.get("/sources/missing")
 async def api_pages_missing_sources(
     wiki: str = "all", limit: int = 100, offset: int = 0,
+    include_complete: bool = False,
     user: dict = Depends(get_api_user),
 ):
     if wiki not in ("all", "__all__"):
         _wiki_or_404(wiki)
-    return await run_blocking(list_pages_missing_sources, wiki, limit=limit, offset=offset)
+    return await run_blocking(
+        list_pages_missing_sources, wiki, limit=limit, offset=offset,
+        include_complete=include_complete,
+    )
 
 
 @router.patch("/wikis/{wiki}/pages/{slug:path}/sources")

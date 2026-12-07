@@ -80,10 +80,15 @@ async def sources_missing_page(request: Request):
     wiki = request.query_params.get("wiki", "all")
     limit = min(max(int(request.query_params.get("limit", "100")), 1), 500)
     offset = max(int(request.query_params.get("offset", "0")), 0)
-    result = await run_blocking(list_pages_missing_sources, wiki, limit=limit, offset=offset)
+    include_complete = request.query_params.get("all_pages", "false").lower() in ("1", "true", "yes")
+    result = await run_blocking(
+        list_pages_missing_sources, wiki, limit=limit, offset=offset,
+        include_complete=include_complete,
+    )
     return render(
         request, "sources_missing.html", active_page="sources_missing",
         wiki=wiki, wikis=list_wikis(include_stats=False), report=result,
+        include_complete=include_complete,
         success_msg=request.query_params.get("success_msg"),
     )
 
@@ -93,6 +98,11 @@ async def sources_missing_update(request: Request):
     form = await request.form()
     wiki = str(form.get("wiki") or "")
     slug = str(form.get("slug") or "")
+    all_pages = str(form.get("all_pages") or "0") == "1"
+    try:
+        offset = max(int(str(form.get("offset") or "0")), 0)
+    except ValueError:
+        offset = 0
     from core.paths import safe_page_path, UnsafePathError
     try:
         filepath = safe_page_path(wiki, slug)
@@ -115,7 +125,10 @@ async def sources_missing_update(request: Request):
         msg = "Sources updated successfully."
     except (UnsafePathError, ValueError) as exc:
         msg = str(exc)
-    return redirect(f"{BASE_PATH}/sources/missing?wiki={urlencode(wiki)}&success_msg={urlencode(msg)}")
+    return redirect(
+        f"{BASE_PATH}/sources/missing?wiki={urlencode(wiki)}&offset={offset}"
+        f"&all_pages={'1' if all_pages else '0'}&success_msg={urlencode(msg)}"
+    )
 
 
 def _read_version() -> str:

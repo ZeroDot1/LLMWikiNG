@@ -187,7 +187,7 @@ curl -X POST \
 | `DELETE` | `/api/v1/wikis/<slug>` | API key (admin) |
 | `GET`  | `/api/v1/wikis/<wiki>/pages` | API key |
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |
-| `GET`  | `/api/v1/sources/missing?wiki=all` | API key (find pages missing source metadata/footer) |
+| `GET`  | `/api/v1/sources/missing?wiki=all&limit=100&offset=0` | API key (find missing source metadata/footer; set `include_complete=true` to audit every page and get coverage counts) |
 | `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/sources` | API key (+ scope `write`, update multiple page sources) |
 | `GET`  | `/api/v1/wikis/<wiki>/tags` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/pages` | API key (+ scope `write`) |
@@ -451,6 +451,7 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_ingest_file` | Ingests Markdown, text, HTML, PDF, or EPUB from a local path |
 | `okf_ingest_url` | Fetches and ingests a webpage without requiring an LLM; preserves URL and archived original as sources |
 | `okf_list_pages_without_sources` | Finds pages missing source metadata or the final Sources section across wikis |
+| `okf_audit_sources` | Audits every eligible page and returns complete/incomplete counts plus paginated source records |
 | `okf_update_page_sources` | Updates multiple source references on an existing page |
 | `okf_search` | Full-text search across wiki pages |
 | `okf_wiki_stats` | Shows wiki statistics |
@@ -485,9 +486,17 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_tailscale_cert` | Requests the HTTPS certificate via `tailscale cert` |
 | `okf_tailscale_reset` | Resets Tailscale funnel & serve |
 
-### ⚡ MCP Prompts — Slash Commands (46 Total)
+### Auditing and repairing source attribution
 
-MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, OpenCode, Cursor, Claude Code). Every MCP tool has its own slash command — 46 in total.
+Use the MCP prompt `/sources-audit all` to review every eligible page in every wiki. The prompt calls `okf_audit_sources` with bounded pagination, reads pages and relevant raw originals, and updates pages only when it can verify a source. For one wiki, use `/sources-audit <wiki-slug>`.
+
+The audit reports `source_status` as `complete`, `missing`, `missing_metadata`, or `missing_footer`, along with the source records currently stored on each page. `okf_audit_sources(wiki="all", limit=100, offset=0)` includes complete and incomplete pages; increase `offset` by `limit` until all `total` records have been read. `okf_list_pages_without_sources` remains the compact missing-only query. REST clients can use `GET /api/v1/sources/missing?wiki=all&include_complete=true&limit=100&offset=0`. In the Web UI, open **Source attribution** (`/sources/missing?wiki=all`) and enable **Show complete pages too** to inspect and edit citations across all wikis.
+
+The MCP key needs wiki read, wiki write, and raw-source read permissions for the full repair workflow. Agents must read matching raw originals with `okf_read_raw` before adding a citation, preserve all verified references (multiple sources per page are supported), and never invent a URL or infer a source from a title. Unverifiable pages should remain unchanged and be reported as unresolved. A structurally complete source footer confirms that metadata and the footer exist; it does not prove that every statement is factually correct. Re-run the paginated audit after updates to confirm the final status counts.
+
+### ⚡ MCP Prompts — Slash Commands
+
+MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, OpenCode, Cursor, Claude Code). Prompt availability depends on the client; all underlying MCP tools can also be called directly.
 
 > **Client support:**
 > - **AGY / Claude Code:** Support `list_prompts` natively — slash commands appear in autocomplete.
@@ -516,6 +525,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/pending` | `[wiki]` | `okf_list_pending()` |
 | `/ingest` | `[wiki]` | `okf_process_pending()` |
 | `/ingest-text` | `<text> [wiki] [title]` | `okf_ingest_text()` |
+| `/sources-audit` | `[wiki\|all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
 
 **🔍 Search & Analysis**
 

@@ -11,8 +11,16 @@
       {% for item in wikis %}<option value="{{ item.slug }}" {% if wiki == item.slug %}selected{% endif %}>{{ item.name }}</option>{% endfor %}
     </select>
   </label>
+  <label class="flex items-center gap-2 text-sm">
+    <input type="checkbox" name="all_pages" value="1" {% if include_complete %}checked{% endif %}>
+    {{ _('sources.show_all_pages') }}
+  </label>
   <button class="rounded-lg bg-primary px-4 py-2 text-white">{{ _('sources.filter') }}</button>
-  <span class="text-sm text-text-secondary">{{ report.total }} {{ _('sources.pages_need_sources') }}</span>
+  {% if include_complete %}
+  <span class="text-sm text-text-secondary">{{ report.scanned_total }} {{ _('sources.pages_audited') }} · {{ report.status_counts.get('complete', 0) }} {{ _('sources.complete') }} · {{ report.scanned_total - report.status_counts.get('complete', 0) }} {{ _('sources.need_attention') }}</span>
+  {% else %}
+  <span class="text-sm text-text-secondary">{{ report.total }} {{ _('sources.pages_need_sources') }} · {{ report.scanned_total }} {{ _('sources.pages_audited') }}</span>
+  {% endif %}
 </form>
 {% if report.pages %}
 <div class="space-y-4">
@@ -25,14 +33,17 @@
   </div>
   <form method="post" action="{{ base_path }}/sources/missing" class="space-y-2">
     <input type="hidden" name="wiki" value="{{ page.wiki }}"><input type="hidden" name="slug" value="{{ page.slug }}">
+    <input type="hidden" name="all_pages" value="{{ '1' if include_complete else '0' }}">
+    <input type="hidden" name="offset" value="{{ report.offset }}">
     <label class="block text-sm font-medium">{{ _('sources.edit_sources') }}</label>
-    <textarea name="sources" rows="2" required placeholder="https://example.org/article&#10;[Archive file](/raw/main/source.pdf)" class="w-full rounded-lg border border-border bg-bg-sunken p-2 font-mono text-sm"></textarea>
+    <textarea name="sources" rows="3" required placeholder="https://example.org/article&#10;[Archive file](/raw/main/source.pdf)" class="w-full rounded-lg border border-border bg-bg-sunken p-2 font-mono text-sm">{% for source in page.sources %}{% if source.title and source.title != source.resource %}[{{ source.title }}]({{ source.resource }}){% else %}{{ source.resource }}{% endif %}
+{% endfor %}</textarea>
     <button class="rounded-lg bg-primary px-3 py-2 text-sm text-white">{{ _('sources.save') }}</button>
   </form>
 </article>
 {% endfor %}
 </div>
 {% else %}<p class="rounded-lg border border-border bg-surface p-5">{{ _('sources.none') }}</p>{% endif %}
-{% if report.offset > 0 %}<a class="mt-5 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ [report.offset-report.limit,0]|max }}">{{ _('sources.previous') }}</a>{% endif %}
-{% if report.offset + report.limit < report.total %}<a class="mt-5 ml-4 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ report.offset+report.limit }}">{{ _('sources.next') }}</a>{% endif %}
+{% if report.offset > 0 %}<a class="mt-5 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ [report.offset-report.limit,0]|max }}&all_pages={{ '1' if include_complete else '0' }}">{{ _('sources.previous') }}</a>{% endif %}
+{% if report.offset + report.limit < report.total %}<a class="mt-5 ml-4 inline-block text-primary" href="?wiki={{ wiki|urlencode }}&offset={{ report.offset+report.limit }}&all_pages={{ '1' if include_complete else '0' }}">{{ _('sources.next') }}</a>{% endif %}
 {% endblock %}

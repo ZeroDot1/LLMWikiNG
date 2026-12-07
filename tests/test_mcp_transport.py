@@ -95,6 +95,30 @@ def test_all_registered_prompts_render(rpc_client):
         assert rendered["messages"], prompt["name"]
 
 
+def test_sources_audit_tool_and_prompt_cover_all_pages(rpc_client, tmp_project):
+    from core.config import save_wiki_meta
+
+    save_wiki_meta("main", "Main", "Test wiki")
+    (tmp_project / "wikis" / "main" / "cited.md").write_text(
+        "---\ntype: Concept\ntitle: Cited\nsources:\n  - resource: https://example.org\n---\n\n# Cited\n\n---\n\n## Sources\n\n- [Example](https://example.org)\n",
+        encoding="utf-8",
+    )
+    audit = rpc(rpc_client, "tools/call", {"name": "okf_audit_sources", "arguments": {
+        "wiki": "all", "limit": 500, "offset": 0,
+    }})
+    report = json.loads(audit["content"][0]["text"])
+    assert report["include_complete"] is True
+    assert report["status_counts"].get("complete", 0) >= 1
+
+    prompt = rpc(rpc_client, "prompts/get", {
+        "name": "sources-audit", "arguments": {"wiki": "all"},
+    })
+    prompt_text = prompt["messages"][0]["content"]["text"]
+    assert "okf_audit_sources" in prompt_text
+    assert "okf_read_raw" in prompt_text
+    assert "Never invent or guess sources" in prompt_text
+
+
 def test_wiki_rename_over_http(rpc_client, tmp_project):
     rpc(rpc_client, "tools/call", {"name": "okf_create_wiki", "arguments": {
         "name": "Transport rename", "slug": "rename-source",

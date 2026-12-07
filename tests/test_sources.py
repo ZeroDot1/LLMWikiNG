@@ -110,6 +110,16 @@ def test_source_finder_scans_all_wikis_and_detects_both_failure_modes(tmp_projec
     }
     assert {page["wiki"] for page in result["pages"]} == {"main", "research"}
 
+    full_audit = list_pages_missing_sources("all", limit=10, include_complete=True)
+    assert full_audit["total"] == 4
+    assert full_audit["scanned_total"] == 4
+    assert full_audit["status_counts"] == {
+        "missing": 1, "missing_footer": 1, "missing_metadata": 1, "complete": 1,
+    }
+    complete = next(page for page in full_audit["pages"] if page["slug"] == "complete")
+    assert complete["source_status"] == "complete"
+    assert complete["sources"][0]["resource"] == "https://ok.example"
+
 
 def test_source_finder_paginates_bounded_results(tmp_project):
     root = tmp_project / "wikis" / "main"
@@ -161,6 +171,31 @@ def test_rest_page_creation_and_source_update_preserve_multiple_citations(
     assert "three.example" in final["content"] and "four.example" in final["content"]
 
 
+def test_source_audit_api_can_list_complete_and_incomplete_pages(sample_api_keys, tmp_project):
+    from fastapi.testclient import TestClient
+    from main import create_app
+
+    _, key_data = sample_api_keys
+    root = tmp_project / "wikis" / "main"
+    (root / "with-sources.md").write_text(
+        ensure_source_attribution("---\ntype: Concept\ntitle: Cited\n---\n\n# Cited\n", ["https://example.org/ref"]),
+        encoding="utf-8",
+    )
+    (root / "without-sources.md").write_text("# Uncited\n\nBody.\n", encoding="utf-8")
+    client = TestClient(create_app(), raise_server_exceptions=False)
+    response = client.get(
+        "/LLMWikiNG/api/v1/sources/missing?wiki=main&include_complete=true",
+        headers={"X-API-Key": key_data["raw_key"]},
+    )
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["include_complete"] is True
+    assert report["scanned_total"] >= 2
+    assert report["status_counts"]["complete"] >= 1
+    assert {page["source_status"] for page in report["pages"]} >= {"complete", "missing"}
+
+
 def test_editor_exposes_source_field_and_global_audit_page(client, auth_cookie, wiki_with_pages):
     import json
     from core.config import DATA_DIR
@@ -176,6 +211,10 @@ def test_editor_exposes_source_field_and_global_audit_page(client, auth_cookie, 
     assert audit.status_code == 200
     assert "sources.heading" in audit.text or "Pages missing source attribution" in audit.text
     assert "python" in audit.text
+
+    full_audit = client.get("/LLMWikiNG/sources/missing?wiki=all&all_pages=1")
+    assert full_audit.status_code == 200
+    assert 'name="all_pages"' in full_audit.text
 
 
 def test_archived_nested_source_is_readable_and_path_traversal_is_rejected(

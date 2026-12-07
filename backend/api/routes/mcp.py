@@ -12,7 +12,7 @@ Sicherheit: Alle MCP-Endpunkte werden ueber den konfigurierbaren
 ``LLMWIKING_MCP_KEY`` geschuetzt (via Middleware in main.py).
 Per-User MCP-Keys mit Tool-Berechtigungen werden unterstuetzt.
 
-Verfuegbare MCP-Tools (51):
+Verfuegbare MCP-Tools:
   Wiki-Verwaltung:
     okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_delete_wiki
 
@@ -47,9 +47,9 @@ Verfuegbare MCP-Tools (51):
     okf_tailscale_status, okf_tailscale_save, okf_tailscale_setup
     okf_tailscale_apply, okf_tailscale_cert, okf_tailscale_reset
 
-Verfuegbare MCP-Prompts (48 Slash-Commands):
-  Wiki-Verwaltung   : /wikis /wiki-create /wiki-update /wiki-delete
-  Seiten-Verwaltung : /pages /read /write /page-delete /export /pending /ingest /ingest-text
+Available MCP prompts:
+  Wiki management   : /wikis /wiki-create /wiki-update /wiki-delete
+  Page management   : /pages /read /write /page-delete /export /pending /ingest /ingest-text /sources-audit
   Suche & Analyse   : /search /matrix-search /matrix-ingest /stats /graph /lint
   Rohquellen        : /raw-list /raw-read
   System            : /status /sync /audit /cache /cache-clear
@@ -834,6 +834,19 @@ Willkommen im Wiki **{name}**.
         from services.sources import list_pages_missing_sources
         result = await run_blocking(
             list_pages_missing_sources, wiki, limit=limit, offset=offset,
+        )
+        return json.dumps(result, ensure_ascii=False)
+
+    @mcp_server.tool()
+    @_require_tool("okf_audit_sources")
+    async def okf_audit_sources(
+        wiki: str = "all", limit: int = 100, offset: int = 0,
+    ) -> str:
+        """Audit source metadata/footer coverage for every eligible page."""
+        from services.sources import list_pages_missing_sources
+        result = await run_blocking(
+            list_pages_missing_sources, wiki, limit=limit, offset=offset,
+            include_complete=True,
         )
         return json.dumps(result, ensure_ascii=False)
 
@@ -2769,6 +2782,35 @@ if _MCP_AVAILABLE and mcp_server is not None:
                 f"Bitte lies die Wiki-Seite '{slug}' im Wiki '{wiki}':\n"
                 f"`okf_read_concept(slug='{slug}', wiki='{wiki}')`\n"
                 f"Zeige den vollstaendigen Inhalt inkl. Frontmatter."
+            )))]
+
+        @mcp_server.prompt(name="sources-audit", description="Audits source coverage across wikis and adds only evidence-backed citations.")
+        async def prompt_sources_audit(wiki: str = "all") -> list[PromptMessage]:
+            """Slash-Command: /sources-audit [wiki|all]"""
+            return [PromptMessage(role="user", content=TextContent(type="text", text=(
+                f"Run a complete source attribution audit for wiki '{wiki}'. "
+                "When wiki='all', include every wiki and every eligible page.\n\n"
+                "If the MCP key cannot read pages/raw sources or cannot update page sources, report the exact "
+                "missing permission and do not claim the audit was repaired.\n"
+                "1. Call `okf_audit_sources(wiki='" + wiki + "', limit=100, offset=0)`. Read `total`, "
+                "`scanned_total`, and `status_counts`. Fetch every following page by increasing offset by limit "
+                "until all records have been reviewed. Do not skip pages.\n"
+                "2. Work on pages with source_status `missing`, `missing_metadata`, or `missing_footer`. Read each "
+                "full page using `okf_read_concept`. Find candidate originals with `okf_list_raw(wiki=...)` and read "
+                "relevant files using `okf_read_raw`. For `missing_metadata`, recover exact links and titles from an "
+                "existing final Sources section when present. Reuse metadata and raw originals only when you can "
+                "confirm they are relevant and support the page content.\n"
+                "3. Save all evidence-backed references for a page together using `okf_update_page_sources(slug=..., "
+                "wiki=..., sources=[{'title':'...','resource':'...'}, ...])`. Preserve the original URL or exact "
+                "`/raw/<wiki>/<filename>` resource path. A page may have multiple sources.\n"
+                "4. Never invent or guess sources, and never infer a citation from a page title alone. If no matching "
+                "source can be verified, leave the page unchanged and report it as unresolved. Do not claim factual "
+                "verification unless you have read the supporting source.\n"
+                "5. Run `okf_audit_sources(wiki='" + wiki + "', limit=100, offset=0)` again and paginate to the end. "
+                "Verify each changed page is `complete`. Report pages scanned, status counts, pages updated, "
+                "unresolved pages, and errors.\n\n"
+                "This audit checks source metadata and the distinct final Sources section; structural completeness "
+                "does not by itself prove every claim is accurate."
             )))]
 
         @mcp_server.prompt(name="write", description="Erstellt oder aktualisiert eine Wiki-Seite.")

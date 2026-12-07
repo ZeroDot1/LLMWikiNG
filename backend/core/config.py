@@ -541,6 +541,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_list_wikis", "okf_list_pages", "okf_read_concept",
             "okf_wiki_stats", "okf_graph", "okf_search", "okf_export_page",
             "okf_matrix_search", "okf_list_tags", "okf_list_pages_without_sources",
+            "okf_audit_sources",
         ],
     },
     "wiki_write": {

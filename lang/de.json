@@ -566,9 +566,10 @@
     "page_title": "Ausstehender Ingest",
     "heading": "⏳ Ausstehender Ingest",
     "ingest_all": "📥 Alle einspielen (Ingest All)",
-    "subtitle": "Dies sind Dateien im Ordner raw/, die manuell dort abgelegt, aber noch nicht in das Wiki eingepflegt (ingestiert) wurden. Du kannst sie einzeln oder alle zusammen einspielen.",
+    "subtitle": "Diese Dateien warten im Ordner raw/ auf den Ingest. Jede Datei ist ihrem Ziel-Wiki zugeordnet; du kannst einzelne Dateien oder die gesamte Warteschlange verarbeiten.",
     "success_prefix": "Erfolg:",
     "error_prefix": "Fehler:",
+    "table_wiki": "Wiki",
     "table_filename": "Dateiname",
     "table_size": "Größe",
     "table_added": "Hinzugefügt am",
@@ -578,7 +579,7 @@
     "delete_button": "🗑️ Löschen",
     "delete_confirm": "Möchtest du diese Rohdatei wirklich unwiderruflich löschen?",
     "empty_title": "Keine ausstehenden Dateien vorhanden. Alle Rohquellen sind bereits eingepflegt!",
-    "loading_text": "Ingest läuft und das LLM generiert die Zusammenfassungen... Bitte warten..."
+    "loading_text": "Ingest läuft und aktualisiert das Wiki... Bitte warten..."
   },
   "briefing": {
     "page_title": "Wöchentliche Briefings",

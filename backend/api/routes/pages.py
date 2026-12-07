@@ -849,8 +849,8 @@ def raw_page(filename: str, request: Request):
 
 
 @router.get("/pending")
-def pending_list(request: Request):
-    files = get_pending_files()
+async def pending_list(request: Request):
+    files = await run_blocking(get_pending_files, "all")
     return render(
         request, "pending_list.html",
         active_page="pending_list",
@@ -862,14 +862,26 @@ def pending_list(request: Request):
 
 @router.get("/pending/ingest/{filename}")
 async def pending_ingest_single(filename: str, request: Request):
-    filepath = RAW_DIR / filename
-    if not await run_blocking(filepath.exists) or not await run_blocking(filepath.is_file):
+    wiki = slugify_wiki(request.query_params.get("wiki") or "main")
+    pending = await run_blocking(get_pending_files, wiki)
+    item = next((entry for entry in pending if entry["name"] == filename), None)
+    if not item:
         abort(404, f"Datei '{filename}' nicht im raw/ Ordner gefunden.")
+    filepath = RAW_DIR / item["name"]
 
     try:
         backend = os.environ.get("LLM_BACKEND", "ollama")
         env = os.environ.copy()
         env["LLM_BACKEND"] = backend
+        env["WIKI_DIR"] = str(wiki_path(wiki))
+        env["RAW_DIR"] = str(RAW_DIR)
+        env["PROJECT_ROOT"] = str(PROJECT_ROOT)
+        from services.sources import archive_ingest_source
+        source_name = item.get("source_name", filename)
+        env["INGEST_SOURCE_TITLE"] = source_name
+        env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+            archive_ingest_source, filepath, wiki, display_name=source_name,
+        )
         result = await run_ingest_async(filepath, timeout=120, env=env)
         if result.returncode != 0:
             raise RuntimeError(result.stderr.strip() or f"Ingest fehlgeschlagen (Exitcode {result.returncode})")
@@ -880,7 +892,7 @@ async def pending_ingest_single(filename: str, request: Request):
         except Exception:
             pass
 
-        await run_sync_async("main")
+        await run_sync_async(wiki)
         success_msg = f"Datei '{filename}' wurde erfolgreich ingestiert!"
         return redirect(f"{BASE_PATH}/pending?success_msg={urlencode(success_msg)}")
     except Exception as e:
@@ -912,23 +924,35 @@ def pending_delete_single(filename: str, request: Request):
 
 @router.get("/pending/ingest-all")
 async def pending_ingest_all(request: Request):
-    files = await run_blocking(get_pending_files)
+    files = await run_blocking(get_pending_files, "all")
     if not files:
         return redirect(f"{BASE_PATH}/pending?error_msg=" + urlencode("Keine ausstehenden Dateien zum Ingestieren gefunden."))
 
     success_count = 0
     errors = []
     backend = os.environ.get("LLM_BACKEND", "ollama")
+    synced_wikis: set[str] = set()
 
     for file in files:
         filename = file["name"]
+        wiki = file.get("wiki", "main")
         filepath = RAW_DIR / filename
         try:
             env = os.environ.copy()
             env["LLM_BACKEND"] = backend
+            env["WIKI_DIR"] = str(wiki_path(wiki))
+            env["RAW_DIR"] = str(RAW_DIR)
+            env["PROJECT_ROOT"] = str(PROJECT_ROOT)
+            from services.sources import archive_ingest_source
+            source_name = file.get("source_name", filename)
+            env["INGEST_SOURCE_TITLE"] = source_name
+            env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                archive_ingest_source, filepath, wiki, display_name=source_name,
+            )
             result = await run_ingest_async(filepath, timeout=120, env=env)
             if result.returncode == 0:
                 success_count += 1
+                synced_wikis.add(wiki)
                 try:
                     if await run_blocking(filepath.exists) and await run_blocking(filepath.is_file):
                         await run_blocking(filepath.unlink)
@@ -939,7 +963,8 @@ async def pending_ingest_all(request: Request):
         except Exception as e:
             errors.append(f"{filename}: {e}")
 
-    await run_sync_async("main")
+    for wiki in synced_wikis:
+        await run_sync_async(wiki)
 
     if success_count > 0:
         msg = f"{success_count} Datei(en) erfolgreich ingestiert!"

@@ -256,7 +256,10 @@ def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, t
               "content": "Unique isolated tool regression content.", "wiki": "main",
               "username": "isolated-mcp-user", "password": "isolated-test-password",
               "query": "isolated", "text": "Isolated text ingest content", "filepath": str(tmp_project / "missing.epub"),
-              "filename": "missing-source.txt", "key_id": "missing-key"}
+              "filename": "missing-source.txt", "key_id": "missing-key",
+              "sources": [{"title": "Test source", "resource": "https://example.org/source"}],
+              # Reserved loopback is rejected before any external network request.
+              "url": "http://127.0.0.1/"}
     arguments = {name: values[name] for name, parameter in inspect.signature(getattr(mcp_mod, tool_name)).parameters.items()
                  if parameter.default is inspect.Parameter.empty}
     if tool_name == "okf_matrix_ingest":

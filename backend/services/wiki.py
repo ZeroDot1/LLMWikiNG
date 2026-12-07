@@ -685,25 +685,36 @@ def find_wiki_slug_for_raw(filename: str, wiki: str = "main") -> str | None:
     return _build_raw_source_index(wiki).get(filename)
 
 
-def get_pending_files() -> list[dict]:
-    """Gibt eine Liste aller un-ingestierten Dateien in raw/ zurück."""
+def get_pending_files(wiki: str | None = None) -> list[dict]:
+    """List un-ingested raw files, preserving wiki ownership for queued uploads.
+
+    Legacy files directly inside ``raw/`` belong to ``main``. New API uploads
+    encode the wiki in a unique queue filename so one wiki cannot consume
+    another wiki's pending source.
+    """
     from datetime import UTC
     files: list[dict] = []
     if RAW_DIR.exists():
         source_index = _build_raw_source_index()
         for f in sorted(RAW_DIR.iterdir()):
             if f.is_file() and f.name != ".gitkeep":
-                if f.name not in source_index:
-                    stat = f.stat()
-                    size_kb = stat.st_size / 1024
-                    size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-                    mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
-                    files.append({
-                        "name": f.name,
-                        "size": stat.st_size,
-                        "size_formatted": size_formatted,
-                        "mtime_formatted": mtime_formatted,
-                    })
+                queued = re.match(r"^pending__([a-z0-9-]+)__[0-9a-f]{32}__(.+)$", f.name)
+                owner = queued.group(1) if queued else "main"
+                source_name = queued.group(2) if queued else f.name
+                if (wiki not in (None, "", "all") and owner != wiki) or (not queued and f.name in source_index):
+                    continue
+                stat = f.stat()
+                size_kb = stat.st_size / 1024
+                size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
+                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+                files.append({
+                    "name": f.name,
+                    "source_name": source_name,
+                    "wiki": owner,
+                    "size": stat.st_size,
+                    "size_formatted": size_formatted,
+                    "mtime_formatted": mtime_formatted,
+                })
     return files
 
 

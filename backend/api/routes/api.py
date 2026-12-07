@@ -718,7 +718,9 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
     await run_blocking(RAW_DIR.mkdir, parents=True, exist_ok=True)
     for upload in files:
         if hasattr(upload, "filename") and upload.filename:
-            dest = RAW_DIR / Path(upload.filename).name
+            original_name = Path(upload.filename).name
+            safe_name = re.sub(r"[^A-Za-z0-9._-]+", "_", original_name).strip("._") or "source.bin"
+            dest = RAW_DIR / f"pending__{slugify_wiki(wiki)}__{uuid4().hex}__{safe_name}"
             await run_blocking(dest.write_bytes, await upload.read())
             saved.append(upload.filename)
     if saved:
@@ -729,13 +731,13 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
 @router.get("/wikis/{wiki}/pending")
 def api_pending(wiki: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
-    return {"wiki": wiki, "pending": get_pending_files()}
+    return {"wiki": wiki, "pending": get_pending_files(wiki)}
 
 
 @router.post("/wikis/{wiki}/ingest/process")
 async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
-    pending = await run_blocking(get_pending_files)
+    pending = await run_blocking(get_pending_files, wiki)
     processed = []
     errors = []
     backend = os.environ.get("LLM_BACKEND", "ollama")
@@ -754,9 +756,10 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
             from services.sources import archive_ingest_source
             env["WIKI_DIR"] = str(wiki_path(wiki))
             env["COLLECTION_NAME"] = f"wiki_{wiki}"
-            env["INGEST_SOURCE_TITLE"] = filepath.name
+            source_name = item.get("source_name", filepath.name)
+            env["INGEST_SOURCE_TITLE"] = source_name
             env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
-                archive_ingest_source, filepath, wiki,
+                archive_ingest_source, filepath, wiki, display_name=source_name,
             )
             result = await run_ingest_async(filepath, timeout=120, env=env)
             if result.returncode == 0:

@@ -838,7 +838,7 @@ Once enabled, file watchers index changes incrementally and `/search` (UI + API 
 | POST | `/rebuild?wiki_id=all` | Full background re-index (admin) |
 | POST | `/prune` | Remove registry entries whose files are gone (admin) |
 
-MCP tools: `okf_matrix_search` (wiki_read) and `okf_matrix_ingest` (wiki_write).
+MCP tools: `okf_matrix_search` (wiki_read) and `okf_matrix_ingest` (wiki_write). Matrix ingest requires one or more verifiable `sources` and indexes a final `## Sources` block with the document.
 
 ---
 

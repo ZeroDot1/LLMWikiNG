@@ -566,9 +566,10 @@
     "page_title": "Pending Ingest",
     "heading": "⏳ Pending Ingest",
     "ingest_all": "📥 Ingest All",
-    "subtitle": "These are files in the raw/ folder that have been placed there manually but not yet ingested into the wiki. You can ingest them individually or all at once.",
+    "subtitle": "These files are waiting in raw/ for ingestion. Each file is assigned to its target wiki; ingest one item or process the full queue.",
     "success_prefix": "Success:",
     "error_prefix": "Error:",
+    "table_wiki": "Wiki",
     "table_filename": "Filename",
     "table_size": "Size",
     "table_added": "Added on",
@@ -578,7 +579,7 @@
     "delete_button": "🗑️ Delete",
     "delete_confirm": "Do you really want to permanently delete this raw file?",
     "empty_title": "No pending files. All raw sources have been ingested!",
-    "loading_text": "Ingest is running and the LLM is generating summaries... Please wait..."
+    "loading_text": "Ingest is running and updating the wiki... Please wait..."
   },
   "briefing": {
     "page_title": "Weekly Briefings",

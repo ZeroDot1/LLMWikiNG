@@ -313,6 +313,23 @@ class TestGetPendingFiles:
             assert "size_formatted" in f
             assert "mtime_formatted" in f
 
+    def test_api_queue_files_are_unique_and_filtered_by_wiki(self, raw_files):
+        from services.wiki import get_pending_files
+
+        raw_dir = raw_files / "raw"
+        alpha = raw_dir / ("pending__alpha__" + "a" * 32 + "__same-name.txt")
+        beta = raw_dir / ("pending__beta__" + "b" * 32 + "__same-name.txt")
+        alpha.write_text("alpha source", encoding="utf-8")
+        beta.write_text("beta source", encoding="utf-8")
+
+        assert [(item["wiki"], item["source_name"]) for item in get_pending_files("alpha")] == [
+            ("alpha", "same-name.txt"),
+        ]
+        assert [(item["wiki"], item["source_name"]) for item in get_pending_files("beta")] == [
+            ("beta", "same-name.txt"),
+        ]
+        assert {item["wiki"] for item in get_pending_files("all")} == {"alpha", "beta", "main"}
+
     def test_excludes_raw_file_referenced_by_a_wiki_page(self, raw_files):
         from pathlib import Path
         from services.wiki import find_wiki_slug_for_raw, get_pending_files

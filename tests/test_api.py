@@ -1166,6 +1166,97 @@ class TestRawIngest:
         data = resp.json()
         assert data["ok"] is True
         assert len(data["saved"]) > 0
+        pending = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{slug}/pending",
+            headers={"X-API-Key": admin_key},
+        ).json()["pending"]
+        assert len(pending) == 1
+        assert pending[0]["source_name"] == "raw-doc.txt"
+        assert pending[0]["wiki"] == slug
+
+    def test_pending_uploads_stay_with_their_wiki_and_keep_provenance(self, api_env, monkeypatch):
+        tmp_path, admin_key, _, client = api_env
+        wiki_a = _create_test_wiki(client, tmp_path, "queue-alpha")
+        wiki_b = _create_test_wiki(client, tmp_path, "queue-beta")
+        for wiki, name in ((wiki_a, "same.txt"), (wiki_b, "same.txt")):
+            response = client.post(
+                f"/LLMWikiNG/api/v1/wikis/{wiki}/ingest",
+                headers={"X-API-Key": admin_key},
+                files={"file": (name, io.BytesIO(f"Source for {wiki}".encode()), "text/plain")},
+            )
+            assert response.status_code == 200
+
+        pending_a = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{wiki_a}/pending", headers={"X-API-Key": admin_key},
+        ).json()["pending"]
+        pending_b = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{wiki_b}/pending", headers={"X-API-Key": admin_key},
+        ).json()["pending"]
+        assert len(pending_a) == len(pending_b) == 1
+        assert pending_a[0]["name"] != pending_b[0]["name"]
+
+        async def fake_ingest(filepath, **kwargs):
+            from services.sources import ensure_source_attribution
+            env = kwargs["env"]
+            assert env["INGEST_SOURCE_TITLE"] == "same.txt"
+            page = tmp_path / "wikis" / wiki_a / "from-pending.md"
+            page.write_text(ensure_source_attribution(
+                "---\ntype: Concept\ntitle: Pending\n---\n\n# Pending\n\nSummary.\n",
+                [{"title": env["INGEST_SOURCE_TITLE"], "resource": env["INGEST_SOURCE_RESOURCE"]}],
+            ), encoding="utf-8")
+            return SimpleNamespace(returncode=0, stderr="")
+
+        from types import SimpleNamespace
+        monkeypatch.setattr("api.routes.api.run_ingest_async", fake_ingest)
+        result = client.post(
+            f"/LLMWikiNG/api/v1/wikis/{wiki_a}/ingest/process",
+            headers={"X-API-Key": admin_key},
+        )
+        assert result.status_code == 200
+        assert result.json()["processed"] == [pending_a[0]["name"]]
+        page = (tmp_path / "wikis" / wiki_a / "from-pending.md").read_text(encoding="utf-8")
+        assert "## Sources" in page and "/raw/queue-alpha/" in page
+        still_pending_b = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{wiki_b}/pending", headers={"X-API-Key": admin_key},
+        ).json()["pending"]
+        assert [item["name"] for item in still_pending_b] == [pending_b[0]["name"]]
+
+    def test_matrix_ingest_requires_and_indexes_source_footer(self, api_env, monkeypatch):
+        _, admin_key, _, client = api_env
+        captured = {}
+        class FakeIndexer:
+            async def index_document_async(self, **kwargs):
+                captured.update(kwargs)
+                return True
+        monkeypatch.setattr("api.routes.matrix._get_indexer", lambda request: FakeIndexer())
+        endpoint = "/LLMWikiNG/api/v1/matrix/ingest"
+        headers = {"X-API-Key": admin_key}
+        payload = {"doc_id": "matrix-source-test", "content": "# Source test\n\nBody."}
+        missing = client.post(endpoint, headers=headers, json=payload)
+        assert missing.status_code == 400
+        payload["sources"] = [{"title": "Original document", "resource": "https://example.org/source"}]
+        saved = client.post(endpoint, headers=headers, json=payload)
+        assert saved.status_code == 202
+        assert "## Sources" in captured["content"]
+        assert "https://example.org/source" in captured["content"]
+
+    def test_pending_webui_shows_target_wiki_and_original_filename(self, api_env):
+        tmp_path, admin_key, _, client = api_env
+        import core.storage as storage
+        from core.security import create_session
+        admin = next(user for user in storage.list_users() if user["role"] == "admin")
+        client.cookies.set("session", create_session(admin["id"]))
+        slug = _create_test_wiki(client, tmp_path, "pending-ui-wiki")
+        uploaded = client.post(
+            f"/LLMWikiNG/api/v1/wikis/{slug}/ingest",
+            headers={"X-API-Key": admin_key},
+            files={"file": ("human-name.html", io.BytesIO(b"<p>Text</p>"), "text/html")},
+        )
+        assert uploaded.status_code == 200
+        page = client.get("/LLMWikiNG/pending")
+        assert page.status_code == 200
+        assert "human-name.html" in page.text
+        assert slug in page.text
 
     def test_list_pending(self, api_env):
         tmp_path, admin_key, _, client = api_env

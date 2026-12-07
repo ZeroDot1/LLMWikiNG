@@ -79,6 +79,7 @@ import yaml
 from core.config import (
     RAW_DIR,
     EXPORT_DIR,
+    SCRATCH_DIR,
     PROJECT_ROOT,
     DATA_DIR,
     WIKIS_ROOT,
@@ -672,6 +673,7 @@ Willkommen im Wiki **{name}**.
             concept_type: OKF-Typ (Concept, Playbook, API-Doc, Reference).
             agent_name: Name des schreibenden Agenten/Systems.
             force: Bei True wird der Konflikt ignoriert und ueberschrieben.
+            sources: Ueberpruefbare Quellen als title/resource-Liste; keine Quellen erfinden.
             extra_fields: Weitere OKF-Frontmatter-Felder. Unbekannte Erweiterungen bleiben erhalten.
 
         Returns:
@@ -972,7 +974,7 @@ Willkommen im Wiki **{name}**.
             Liste der ausstehenden Dateien.
         """
         from services.wiki import get_pending_files
-        pending = get_pending_files()
+        pending = get_pending_files(slugify_wiki(wiki))
         if not pending:
             return "Keine ausstehenden Dateien."
         lines = ["# Ausstehende Dateien (raw/)\n"]
@@ -1001,7 +1003,7 @@ Willkommen im Wiki **{name}**.
         if error:
             return error
         from services.wiki import get_pending_files
-        pending = await run_blocking(get_pending_files)
+        pending = await run_blocking(get_pending_files, slug)
         if not pending:
             return "Keine ausstehenden Dateien zum Verarbeiten."
 
@@ -1022,6 +1024,12 @@ Willkommen im Wiki **{name}**.
             if not await run_blocking(filepath.exists):
                 continue
             try:
+                from services.sources import archive_ingest_source
+                source_name = item.get("source_name", filepath.name)
+                env["INGEST_SOURCE_TITLE"] = source_name
+                env["INGEST_SOURCE_RESOURCE"] = await run_blocking(
+                    archive_ingest_source, filepath, slug, display_name=source_name,
+                )
                 proc = await asyncio.create_subprocess_exec(
                     "./wiki.sh", "ingest", str(filepath),
                     stdout=asyncio.subprocess.PIPE,
@@ -1032,6 +1040,7 @@ Willkommen im Wiki **{name}**.
                     stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=120)
                     if proc.returncode == 0:
                         processed.append(item["name"])
+                        await run_blocking(filepath.unlink, missing_ok=True)
                     else:
                         errors.append(f"{item['name']}: {stderr.decode().strip() or 'Fehler'}")
                 except asyncio.TimeoutError:
@@ -1293,6 +1302,7 @@ Willkommen im Wiki **{name}**.
         tags: str = "",
         md_path: str = "",
         wiki: str = "",
+        sources: list[dict] | None = None,
     ) -> str:
 
 
@@ -1306,6 +1316,7 @@ Willkommen im Wiki **{name}**.
             tags: Komma-getrennte Tags.
             md_path: Relativer Markdown-Pfad im Wiki (optional).
             wiki: Alias fuer wiki_id.
+            sources: Verifiable references as title/resource objects; required unless the content already contains OKF sources metadata.
 
         Returns:
             Bestaetigung oder Fehlermeldung.
@@ -1314,6 +1325,11 @@ Willkommen im Wiki **{name}**.
         if not doc_id or not content:
             return "doc_id und content sind erforderlich."
         try:
+            from services.sources import ensure_source_attribution, read_source_metadata
+            content = ensure_source_attribution(content, sources)
+            _metadata, normalized_sources = read_source_metadata(content)
+            if not normalized_sources:
+                return "ERROR: At least one verifiable source is required. Pass sources=[{title, resource}] or include OKF sources metadata."
             from services.matrix_indexer import MatrixIndexer
 
             indexer = MatrixIndexer()
@@ -2838,8 +2854,8 @@ if _MCP_AVAILABLE and mcp_server is not None:
             """Slash-Command: /matrix-ingest <doc_id> [wiki_id] [title]"""
             return [PromptMessage(role="user", content=TextContent(type="text", text=(
                 f"Bitte indexiere das Dokument '{doc_id}' in den Matrix-Index von Wiki '{wiki_id}' (Titel: {title or '(auto)'}):\n"
-                f"`okf_matrix_ingest(wiki_id='{wiki_id}', doc_id='{doc_id}', title='{title}', content=...)`\n"
-                f"Bestaetige die Indexierung."
+                f"`okf_matrix_ingest(wiki_id='{wiki_id}', doc_id='{doc_id}', title='{title}', content=..., sources=[{{'title': '...', 'resource': '...'}}])`\n"
+                f"Füge nur überprüfbare Quellen ein. Bestaetige die Indexierung."
             )))]
 
         @mcp_server.prompt(name="stats", description="Zeigt Wiki-Statistiken (Seiten, Woerter, Typen etc.).")

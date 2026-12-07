@@ -51,6 +51,23 @@ class IngestPayload(BaseModel):
     tags: str = ""
     md_path: str = ""
     doc_type: str = "concept"
+    sources: list[dict] | None = None
+
+
+def _content_with_sources(payload: IngestPayload) -> str:
+    from services.sources import ensure_source_attribution, read_source_metadata
+
+    try:
+        content = ensure_source_attribution(payload.content, payload.sources)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _metadata, normalized = read_source_metadata(content)
+    if not normalized:
+        raise HTTPException(
+            status_code=400,
+            detail="At least one source is required for Matrix ingestion; include sources[] or OKF sources metadata.",
+        )
+    return content
 
 
 class SearchQuery(BaseModel):
@@ -268,11 +285,12 @@ async def matrix_ingest(
     indexer = _get_indexer(request)
     if not payload.doc_id:
         raise HTTPException(status_code=400, detail="doc_id ist erforderlich")
+    content = _content_with_sources(payload)
     accepted = await indexer.index_document_async(
         wiki_id=payload.wiki_id,
         doc_id=payload.doc_id,
         title=payload.title,
-        content=payload.content,
+        content=content,
         tags=payload.tags,
         md_path=payload.md_path,
         doc_type=payload.doc_type,
@@ -297,15 +315,22 @@ async def matrix_ingest_bulk(
     indexer = _get_indexer(request)
     if not payloads:
         raise HTTPException(status_code=400, detail="Leere Bulk-Anfrage")
+    try:
+        contents = [_content_with_sources(payload) for payload in payloads]
+    except HTTPException as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"message": exc.detail, "requirement": "Every Matrix document must include one or more verifiable sources."},
+        ) from exc
     accepted = 0
-    for payload in payloads:
+    for payload, content in zip(payloads, contents):
         if not payload.doc_id:
             continue
         if await indexer.index_document_async(
             wiki_id=payload.wiki_id,
             doc_id=payload.doc_id,
             title=payload.title,
-            content=payload.content,
+            content=content,
             tags=payload.tags,
             md_path=payload.md_path,
             doc_type=payload.doc_type,

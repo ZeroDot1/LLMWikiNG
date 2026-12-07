@@ -353,53 +353,41 @@ echo -e "  ${YELLOW}Starte Webserver neu, damit der neue Code aktiv wird...${NC}
 
 RESTART_DONE=0
 
-# 1) Docker-Container: docker restart (Container hat restart: always / start.sh)
-if [ -f "/.dockerenv" ] && command -v docker &>/dev/null; then
-    CONTAINER_ID=$(cat /proc/self/cgroup 2>/dev/null | grep -oP 'docker[/-]\K[0-9a-f]{12,}' | head -1)
-    if [ -n "$CONTAINER_ID" ]; then
-        echo -e "  -> Docker-Container erkannt, starte neu..."
-        docker restart "$CONTAINER_ID" >/dev/null 2>&1 && RESTART_DONE=1 || true
-    fi
-fi
-
-# 2) uvicorn-PID-Datei (sofern start.sh/main.py eine schreibt)
-if [ "$RESTART_DONE" -eq 0 ] && [ -f "$PROJECT_DIR/llmwiking.pid" ]; then
-    OLD_PID=$(cat "$PROJECT_DIR/llmwiking.pid" 2>/dev/null || echo "")
-    if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
-        echo -e "  -> Beende laufenden uvicorn (PID $OLD_PID)..."
-        kill -TERM "$OLD_PID" 2>/dev/null || true
-        sleep 2
-        # Neu starten im Hintergrund (nohup, damit es das Terminal überlebt)
-        if [ -f "$PROJECT_DIR/start.sh" ]; then
-            ( cd "$PROJECT_DIR" && nohup ./start.sh >/dev/null 2>&1 & )
-            RESTART_DONE=1
-        fi
-    fi
-fi
-
-# 3) Fallback: laufenden uvicorn/gunicorn-Prozess ueber den Port oder Prozessname finden
-if [ "$RESTART_DONE" -eq 0 ]; then
-    UVICORN_PID=$(pgrep -f "uvicorn.*main:main\|uvicorn.*app:app\|gunicorn.*main\|run.py" 2>/dev/null | head -1 || true)
-    if [ -n "$UVICORN_PID" ]; then
-        echo -e "  -> Beende laufenden Server-Prozess (PID $UVICORN_PID)..."
-        kill -TERM "$UVICORN_PID" 2>/dev/null || true
-        sleep 2
-        if [ -f "$PROJECT_DIR/start.sh" ]; then
-            ( cd "$PROJECT_DIR" && nohup ./start.sh >/dev/null 2>&1 & )
-            RESTART_DONE=1
-        fi
-    fi
-fi
-
-# 4) Container-Modus: uvicorn laeuft als PID 1 (CMD python run.py).
-#    Ein kill von PID 1 beendet den Container; docker-compose (restart:
-#    unless-stopped) baut ihn mit dem NEUEN Code automatisch wieder auf.
-if [ "$RESTART_DONE" -eq 0 ] && [ -f "/.dockerenv" ]; then
+# In einem Container nur PID 1 beenden. Die Container-Restart-Policy startet
+# den aktualisierten Container erneut; ein verschachteltes start.sh koennte
+# parallel zum Supervisor einen zweiten Server/Port starten.
+if [ "$IN_CONTAINER" -eq 1 ]; then
     if kill -0 1 2>/dev/null; then
-        echo -e "  -> Container-Modus erkannt: beende PID 1 (uvicorn) -> Container restartet."
-        # Kurze Pause, damit update.sh sauber beenden kann
-        ( sleep 2; kill -TERM 1 2>/dev/null || kill -KILL 1 2>/dev/null ) &
+        echo -e "  -> Container erkannt: beende PID 1 verzoegert; Docker startet neu."
+        ( sleep 2; kill -TERM 1 2>/dev/null ) &
         RESTART_DONE=1
+    fi
+else
+    # Host-Installation: beende den vorhandenen Server und starte start.sh.
+    if [ -f "$PROJECT_DIR/llmwiking.pid" ]; then
+        OLD_PID=$(cat "$PROJECT_DIR/llmwiking.pid" 2>/dev/null || echo "")
+        if [ -n "$OLD_PID" ] && kill -0 "$OLD_PID" 2>/dev/null; then
+            echo -e "  -> Beende laufenden uvicorn (PID $OLD_PID)..."
+            kill -TERM "$OLD_PID" 2>/dev/null || true
+            sleep 2
+            if [ -f "$PROJECT_DIR/start.sh" ]; then
+                ( cd "$PROJECT_DIR" && nohup ./start.sh >/dev/null 2>&1 & )
+                RESTART_DONE=1
+            fi
+        fi
+    fi
+
+    if [ "$RESTART_DONE" -eq 0 ]; then
+        UVICORN_PID=$(pgrep -f "uvicorn.*main:main\|uvicorn.*app:app\|gunicorn.*main\|run.py" 2>/dev/null | head -1 || true)
+        if [ -n "$UVICORN_PID" ]; then
+            echo -e "  -> Beende laufenden Server-Prozess (PID $UVICORN_PID)..."
+            kill -TERM "$UVICORN_PID" 2>/dev/null || true
+            sleep 2
+            if [ -f "$PROJECT_DIR/start.sh" ]; then
+                ( cd "$PROJECT_DIR" && nohup ./start.sh >/dev/null 2>&1 & )
+                RESTART_DONE=1
+            fi
+        fi
     fi
 fi
 

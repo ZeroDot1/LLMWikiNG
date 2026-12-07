@@ -2044,6 +2044,12 @@ def _is_containerized_runtime() -> bool:
         return False
 
 
+def _schedule_update_restart() -> None:
+    """Let the container supervisor restart containers; signal standalone hosts."""
+    if not _is_containerized_runtime():
+        _trigger_server_restart()
+
+
 @router.post("/settings")
 async def settings_post(request: Request):
     form = await request.form()
@@ -2101,8 +2107,7 @@ async def settings_post(request: Request):
                     # update.sh already schedules PID 1 termination in a
                     # container. A second signal here races the container
                     # supervisor and can cut off the update response.
-                    if not _is_containerized_runtime():
-                        _trigger_server_restart()
+                    _schedule_update_restart()
                 else:
                     update_log_output += (
                         "\n\n[FEHLER] Update fehlgeschlagen – der Server wurde NICHT neu gestartet. "

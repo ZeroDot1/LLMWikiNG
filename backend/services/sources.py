@@ -6,11 +6,13 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import frontmatter
 
@@ -79,14 +81,21 @@ def read_source_metadata(content: str) -> tuple[dict[str, Any], list[dict[str, A
 
 
 def _footer_text(sources: list[dict[str, Any]]) -> str:
+    from core.config import BASE_PATH
+
     lines = ["## Sources", ""]
     for source in sources:
-        title = str(source.get("title") or source["resource"]).replace("\n", " ").strip()
+        raw_title = str(source.get("title") or source["resource"]).replace("\n", " ").strip()
+        title = html.escape(raw_title, quote=False).replace("[", r"\[").replace("]", r"\]")
         resource = str(source["resource"]).replace("\n", " ").strip()
         if resource.startswith(("https://", "http://")):
-            lines.append(f"- [{title}]({resource})")
+            target = quote(resource, safe="/:?&=#%+@;$,!~*'-._")
+            lines.append(f"- [{title}]({target})")
+        elif resource.startswith("/raw/"):
+            target = quote(resource, safe="/:%@+$,!~*'-._")
+            lines.append(f"- [{title}]({BASE_PATH}{target})")
         else:
-            lines.append(f"- {title} — `{resource}`")
+            lines.append(f"- {title} — `{resource.replace('`', '')}`")
     return "\n".join(lines)
 
 

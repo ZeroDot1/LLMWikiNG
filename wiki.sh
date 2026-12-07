@@ -532,14 +532,16 @@ print(clean_ingest_content(text, sys.argv[2]))
     YAML_SOURCE_RESOURCE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_RESOURCE")
     YAML_DESCRIPTION=$(python3 -c 'import json,sys; print(json.dumps("Ingested source: " + sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
     INGESTED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-    mapfile -t _SOURCE_RENDERED < <(python3 - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" <<'PY'
+mapfile -t _SOURCE_RENDERED < <(python3 - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" "${LLMWIKI_BASE_PATH:-/LLMWikiNG}" <<'PY'
 import base64
 import hashlib
+import html
 import json
 import sys
+from urllib.parse import quote
 import yaml
 
-title, resource, timestamp, supplied = sys.argv[1:]
+title, resource, timestamp, supplied, base_path = sys.argv[1:]
 try:
     sources = json.loads(supplied) if supplied else []
 except json.JSONDecodeError:
@@ -565,10 +567,18 @@ if not normalized:
     raise SystemExit("No valid source resources provided")
 yaml_sources = yaml.safe_dump(normalized, allow_unicode=True, sort_keys=False).rstrip().splitlines()
 footer = []
+http_safe = "/:?&=#%+@;$,!~*'-._"
+raw_safe = "/:%@+$,!~*'-._"
 for item in normalized:
-    label = str(item["title"]).replace("\n", " ").strip()
+    label = html.escape(str(item["title"]).replace("\n", " ").strip(), quote=False)
+    label = label.replace("[", r"\[").replace("]", r"\]")
     uri = item["resource"]
-    footer.append(f"- [{label}]({uri})" if uri.startswith(("http://", "https://")) else f"- {label} — `{uri}`")
+    if uri.startswith(("http://", "https://")):
+        footer.append(f"- [{label}]({quote(uri, safe=http_safe)})")
+    elif uri.startswith("/raw/"):
+        footer.append(f"- [{label}]({base_path.rstrip('/')}{quote(uri, safe=raw_safe)})")
+    else:
+        footer.append(f"- {label} — `{uri.replace('`', '')}`")
 footer.append(f"- Ingested at (UTC): {timestamp}")
 print(base64.b64encode("\n".join("  " + line for line in yaml_sources).encode()).decode())
 print(base64.b64encode("\n".join(footer).encode()).decode())

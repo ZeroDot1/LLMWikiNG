@@ -20,7 +20,7 @@ def test_source_footer_is_final_and_supports_multiple_sources():
 
     updated = ensure_source_attribution(content, sources)
 
-    assert updated.rstrip().endswith("- Book archive — `/raw/main/book.pdf`")
+    assert updated.rstrip().endswith("- [Book archive](/LLMWikiNG/raw/main/book.pdf)")
     assert updated.count("## Sources") == 1
     assert "- [Article](https://example.org/article)" in updated
     assert read_source_metadata(updated)[1] == normalize_sources(sources)
@@ -36,6 +36,21 @@ def test_source_footer_update_is_idempotent_and_replaces_old_footer():
     assert second.count("## Sources") == 1
     assert "old.example" not in second
     assert "new.example" in second and "other.example" in second
+
+
+def test_source_footer_escapes_untrusted_titles_and_link_destinations():
+    content = "---\ntype: Concept\ntitle: Safe\n---\n\n# Safe\n\nBody.\n"
+
+    updated = ensure_source_attribution(content, [{
+        "title": "<img src=x onerror=alert(1)> [source]",
+        "resource": "https://example.org/a(b)",
+    }])
+
+    footer = updated.split("## Sources", 1)[1]
+    assert "<img" not in footer
+    assert "&lt;img" in footer
+    assert r"\[source\]" in footer
+    assert "a%28b%29" in footer
 
 
 def test_source_finder_scans_all_wikis_and_detects_both_failure_modes(tmp_project):
@@ -136,3 +151,23 @@ def test_editor_exposes_source_field_and_global_audit_page(client, auth_cookie, 
     assert audit.status_code == 200
     assert "sources.heading" in audit.text or "Pages missing source attribution" in audit.text
     assert "python" in audit.text
+
+
+def test_archived_nested_source_is_readable_and_path_traversal_is_rejected(
+    client, auth_cookie, tmp_project,
+):
+    client.cookies.update(auth_cookie)
+    archived = tmp_project / "raw" / "main" / "source.txt"
+    archived.parent.mkdir(parents=True)
+    archived.write_text("Archived original source", encoding="utf-8")
+
+    response = client.get("/LLMWikiNG/raw/main/source.txt")
+    traversal = client.get("/LLMWikiNG/raw/../secrets.txt")
+
+    assert response.status_code == 200
+    assert "Archived original source" in response.text
+    assert traversal.status_code in (400, 404)
+
+    source_list = client.get("/LLMWikiNG/raw")
+    assert source_list.status_code == 200
+    assert "main/source.txt" in source_list.text

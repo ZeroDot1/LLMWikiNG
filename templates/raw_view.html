@@ -7,7 +7,7 @@
     <h1 class="text-2xl font-bold">{{ _('raw_view.heading_prefix') }} {{ filename }}</h1>
     <div class="flex flex-wrap gap-2">
         <a href="{{ base_path }}/raw" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-bg-sunken">{{ _('raw_view.back_button') }}</a>
-        {% if is_text %}
+        {% if is_text and '/' not in filename and '\\' not in filename %}
         <a href="{{ base_path }}/edit?filename={{ filename }}&folder=raw" class="rounded-lg bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover">{{ _('raw_view.edit_button') }}</a>
         {% endif %}
         {% if wiki_slug %}

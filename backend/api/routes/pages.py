@@ -781,38 +781,53 @@ def raw_list(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     files = []
     if RAW_DIR.exists():
-        for f in sorted(RAW_DIR.iterdir()):
-            if f.is_file() and f.name != ".gitkeep":
+        raw_root = RAW_DIR.resolve()
+        for f in sorted(RAW_DIR.rglob("*")):
+            if not f.is_file() or f.name == ".gitkeep" or any(part.startswith(".") for part in f.relative_to(RAW_DIR).parts):
+                continue
+            try:
+                if not f.resolve().is_relative_to(raw_root):
+                    continue
                 stat = f.stat()
-                size_kb = stat.st_size / 1024
-                size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
-                mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
-                wiki_slug = find_wiki_slug_for_raw(f.name, wiki)
-                files.append({
-                    "name": f.name,
-                    "size_formatted": size_formatted,
-                    "mtime_formatted": mtime_formatted,
-                    "wiki_slug": wiki_slug,
-                })
+            except OSError:
+                continue
+            relative_name = f.relative_to(RAW_DIR).as_posix()
+            size_kb = stat.st_size / 1024
+            size_formatted = f"{size_kb:.1f} KB" if size_kb >= 1 else f"{stat.st_size} Bytes"
+            mtime_formatted = datetime.fromtimestamp(stat.st_mtime, tz=UTC).strftime("%Y-%m-%d %H:%M:%S")
+            wiki_slug = find_wiki_slug_for_raw(f.name, wiki)
+            files.append({
+                "name": relative_name,
+                "size_formatted": size_formatted,
+                "mtime_formatted": mtime_formatted,
+                "wiki_slug": wiki_slug,
+            })
     return render(request, "raw_list.html", active_page="raw_list", files=files, wiki=wiki)
 
 
-@router.get("/raw/{filename}")
+@router.get("/raw/{filename:path}")
 def raw_page(filename: str, request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
-    filepath = RAW_DIR / filename
-    if not filepath.exists() or not filepath.is_file():
-        wiki_filepath = wiki_path(wiki) / filename
-        if wiki_filepath.exists() and wiki_filepath.is_file():
-            filepath = wiki_filepath
-        else:
+    relative = Path(filename)
+    if relative.is_absolute() or not relative.parts or any(part in (".", "..") for part in relative.parts):
+        abort(404, "Rohdatei wurde nicht gefunden.")
+    raw_root = RAW_DIR.resolve()
+    filepath = (raw_root / relative).resolve()
+    if not filepath.is_relative_to(raw_root) or not filepath.is_file():
+        # Preserve the legacy wiki-root lookup for a single filename only.
+        if len(relative.parts) != 1:
             abort(404, f"Rohdatei '{filename}' wurde nicht gefunden.")
+        wiki_root = wiki_path(wiki, create=False).resolve()
+        wiki_filepath = (wiki_root / relative).resolve()
+        if not wiki_filepath.is_relative_to(wiki_root) or not wiki_filepath.is_file():
+            abort(404, f"Rohdatei '{filename}' wurde nicht gefunden.")
+        filepath = wiki_filepath
 
     download_requested = request.query_params.get("download", "0") == "1"
     is_text = is_text_file(filename)
 
     if download_requested or not is_text:
-        return FileResponse(str(filepath), filename=filename, media_type="application/octet-stream")
+        return FileResponse(str(filepath), filename=filepath.name, media_type="application/octet-stream")
 
     try:
         content = filepath.read_text(encoding="utf-8", errors="replace")
@@ -2019,6 +2034,16 @@ def _trigger_server_restart() -> None:
     threading.Thread(target=_kill, daemon=True).start()
 
 
+def _is_containerized_runtime() -> bool:
+    """Use the updater's container detection to avoid scheduling a second stop."""
+    if Path("/.dockerenv").is_file() or Path("/run/.containerenv").is_file():
+        return True
+    try:
+        return bool(re.search(r"/(?:docker|lxc|containerd)/", Path("/proc/1/cgroup").read_text(encoding="utf-8")))
+    except OSError:
+        return False
+
+
 @router.post("/settings")
 async def settings_post(request: Request):
     form = await request.form()
@@ -2073,7 +2098,11 @@ async def settings_post(request: Request):
                 # keinen Neustart ausgeloest; der alte Server bleibt erreichbar.
                 if proc.returncode == 0:
                     update_restart_ok = True
-                    _trigger_server_restart()
+                    # update.sh already schedules PID 1 termination in a
+                    # container. A second signal here races the container
+                    # supervisor and can cut off the update response.
+                    if not _is_containerized_runtime():
+                        _trigger_server_restart()
                 else:
                     update_log_output += (
                         "\n\n[FEHLER] Update fehlgeschlagen – der Server wurde NICHT neu gestartet. "

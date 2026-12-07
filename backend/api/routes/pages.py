@@ -1741,7 +1741,8 @@ async def admin_update_check(request: Request):
 @router.get("/status")
 def status_dashboard(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
-    snapshot = get_status_snapshot(wiki)
+    from services.status import get_status_snapshot_for_ui
+    snapshot = get_status_snapshot_for_ui(wiki)
     readiness = get_all_wikis_readiness(list_wikis(include_stats=False))
 
     tools = {}
@@ -1771,6 +1772,9 @@ def status_dashboard(request: Request):
         magma_stats=snapshot.get("magma_stats", {}),
         readiness=readiness,
         sync_needed=snapshot["sync_needed"],
+        snapshot_refreshing=snapshot.get("snapshot_refreshing", False),
+        snapshot_last_checked=snapshot.get("snapshot_last_checked"),
+        snapshot_refresh_error=snapshot.get("snapshot_refresh_error", False),
         app_version=app_version_text,
         update_available=update_available,
     )

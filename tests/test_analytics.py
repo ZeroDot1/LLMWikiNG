@@ -149,6 +149,8 @@ class TestMcpAndMagmaStats:
         assert documented_stats.json()["analytics"]["page_count"] == 4
 
         client.cookies.update(auth_cookie)
+        from services.status import get_status_snapshot
+        get_status_snapshot("main")
         resp_ui = client.get("/LLMWikiNG/status", params={"wiki": "main"})
         assert resp_ui.status_code == 200
         assert "MCP-Nutzung" in resp_ui.text or "status.mcp_heading" in resp_ui.text
@@ -232,6 +234,48 @@ class TestMcpAndMagmaStats:
             assert stale["ready"] is True
             assert stale["refreshing"] is True
             assert stale["last_checked"] is not None
+        finally:
+            release.set()
+
+    def test_status_ui_snapshot_refresh_runs_in_background(self, tmp_project, monkeypatch):
+        import threading
+        import time
+        from services import status
+
+        wiki = "status-snapshot-background"
+        started = threading.Event()
+        release = threading.Event()
+        status._snapshots.pop(wiki, None)
+        status._status_snapshot_refreshing.discard(wiki)
+
+        def delayed_snapshot(_slug):
+            started.set()
+            release.wait(timeout=2)
+            return {
+                "stats": {"page_count": 9, "word_count": 90, "raw_count": 2, "export_count": 1},
+                "analytics": {}, "mcp_stats": {}, "magma_stats": {}, "sync_needed": True,
+                "readiness": {"ready": False, "issues": 1, "changed_sources": 0, "usage": {}},
+            }
+
+        monkeypatch.setattr(status, "_build_status_snapshot", delayed_snapshot)
+        before = time.perf_counter()
+        initial = status.get_status_snapshot_for_ui(wiki)
+        elapsed = time.perf_counter() - before
+        try:
+            assert elapsed < 0.1
+            assert initial["snapshot_refreshing"] is True
+            assert initial["snapshot_last_checked"] is None
+            assert initial["stats"]["page_count"] == 0
+            assert started.wait(timeout=1)
+
+            release.set()
+            deadline = time.monotonic() + 2
+            refreshed = status.get_status_snapshot_for_ui(wiki)
+            while refreshed.get("snapshot_last_checked") is None and time.monotonic() < deadline:
+                time.sleep(0.005)
+                refreshed = status.get_status_snapshot_for_ui(wiki)
+            assert refreshed["stats"]["page_count"] == 9
+            assert refreshed["sync_needed"] is True
         finally:
             release.set()
 

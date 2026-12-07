@@ -272,6 +272,12 @@
     "link_karpathy": "Original Karpathy LLM-Wiki Gist"
   },
   "status": {
+    "snapshot_refreshing": "Statuskennzahlen werden vorbereitet …",
+    "snapshot_refreshing_detail": "Der vollständige Status wird im Hintergrund aktualisiert. Diese Seite lädt das Ergebnis automatisch.",
+    "snapshot_refreshing_stale": "Statuskennzahlen werden im Hintergrund aktualisiert · letzter vollständiger Stand wird angezeigt",
+    "snapshot_refresh_error": "Der Status konnte nicht aktualisiert werden.",
+    "snapshot_refresh_error_stale": "Die Aktualisierung ist fehlgeschlagen; der letzte vollständige Stand bleibt sichtbar.",
+    "snapshot_retry": "Statusprüfung erneut starten",
     "readiness_heading": "✅ Wissensbereitschaft",
     "readiness_all_wikis": "Alle Wikis",
     "readiness_attention_wikis": "Wikis mit Handlungsbedarf",

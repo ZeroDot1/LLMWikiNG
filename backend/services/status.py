@@ -27,6 +27,9 @@ _aggregate_readiness_refreshing = False
 _aggregate_readiness_generation = 0
 _aggregate_readiness_cache_generation = -1
 _aggregate_readiness_refresh_error = False
+_status_snapshot_generations: dict[str, int] = {}
+_status_snapshot_refreshing: set[str] = set()
+_status_snapshot_refresh_errors: set[str] = set()
 _readiness_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wiki-readiness")
 _aggregate_readiness_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wiki-readiness-refresh")
 
@@ -237,11 +240,87 @@ def get_status_snapshot(wiki: str) -> dict:
     return snapshot
 
 
+def _build_status_snapshot(wiki: str) -> dict:
+    """Compute the full selected-wiki dashboard snapshot in a worker."""
+    lint = run_lint(wiki)
+    try:
+        sync_needed = is_sync_needed(wiki)
+    except OSError:
+        sync_needed = True
+    return {
+        "stats": get_wiki_stats(wiki),
+        "analytics": get_wiki_analytics(wiki),
+        "mcp_stats": get_mcp_usage_stats(wiki),
+        "magma_stats": get_magma_graph_stats(wiki),
+        "sync_needed": sync_needed,
+        "readiness": {
+            "ready": not sync_needed and lint.get("issue_count", 0) == 0,
+            "issues": lint.get("issue_count", 0),
+            "changed_sources": len(lint.get("changed_sources", [])),
+            "usage": usage_summary(wiki),
+        },
+    }
+
+
+def _refresh_status_snapshot(wiki: str, generation: int) -> None:
+    try:
+        snapshot = _build_status_snapshot(wiki)
+        with _lock:
+            if generation == _status_snapshot_generations.get(wiki, 0):
+                _snapshots[wiki] = (time.monotonic(), snapshot)
+                _status_snapshot_refresh_errors.discard(wiki)
+    except Exception:
+        import logging
+        logging.getLogger("llmwiking.status").exception("Status snapshot refresh failed for wiki %s", wiki)
+        with _lock:
+            _status_snapshot_refresh_errors.add(wiki)
+    finally:
+        with _lock:
+            _status_snapshot_refreshing.discard(wiki)
+
+
+def get_status_snapshot_for_ui(wiki: str) -> dict:
+    """Serve the last complete status snapshot and refresh stale data off-request."""
+    now = time.monotonic()
+    with _lock:
+        cached = _snapshots.get(wiki)
+        generation = _status_snapshot_generations.get(wiki, 0)
+        fresh = bool(cached and now - cached[0] < _TTL_SECONDS)
+        if not fresh and wiki not in _status_snapshot_refreshing:
+            _status_snapshot_refreshing.add(wiki)
+            _status_snapshot_refresh_errors.discard(wiki)
+            try:
+                _aggregate_readiness_workers.submit(_refresh_status_snapshot, wiki, generation)
+            except RuntimeError:
+                _status_snapshot_refreshing.discard(wiki)
+                _status_snapshot_refresh_errors.add(wiki)
+        refreshing = wiki in _status_snapshot_refreshing
+        refresh_error = wiki in _status_snapshot_refresh_errors
+    if cached:
+        result = dict(cached[1])
+        result.update(snapshot_refreshing=refreshing, snapshot_last_checked=cached[0], snapshot_refresh_error=refresh_error)
+        return result
+    return {
+        "stats": {"page_count": 0, "word_count": 0, "raw_count": 0, "export_count": 0},
+        "analytics": {"page_count": 0, "tag_coverage": 0, "unique_tags": 0, "link_count": 0, "isolated_pages": 0, "type_counts": [], "top_tags": [], "hubs": [], "bridges": [], "dead_ends": []},
+        "mcp_stats": {"total_calls": 0, "top_tools": [], "top_pages": [], "active_keys": 0, "total_keys": 0, "mcp_reads": 0, "web_reads": 0, "api_reads": 0},
+        "magma_stats": {"nodes": 0, "causal": 0, "entity": 0, "semantic": 0, "temporal": 0},
+        "sync_needed": False,
+        "readiness": {"ready": False, "issues": 0, "changed_sources": 0, "usage": {}},
+        "snapshot_refreshing": refreshing,
+        "snapshot_last_checked": None,
+        "snapshot_refresh_error": refresh_error,
+    }
+
+
 def invalidate_status_snapshot(wiki: str) -> None:
     """Drop a wiki snapshot after a mutation when immediate freshness matters."""
     global _aggregate_readiness_generation
     with _lock:
-        _snapshots.pop(wiki, None)
+        if wiki in _snapshots:
+            _, snapshot = _snapshots[wiki]
+            _snapshots[wiki] = (time.monotonic() - _TTL_SECONDS - 1, snapshot)
+        _status_snapshot_generations[wiki] = _status_snapshot_generations.get(wiki, 0) + 1
         _health_snapshots.pop(wiki, None)
     with _aggregate_readiness_lock:
         _aggregate_readiness_generation += 1

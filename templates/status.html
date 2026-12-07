@@ -9,6 +9,24 @@
     <p class="mt-2 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary-subtle px-3 py-1 text-xs font-semibold text-primary"><span aria-hidden="true">◉</span>{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }} · {{ _('status.readiness_all_wikis') }}</p>
 </div>
 
+{% if snapshot_last_checked is none %}
+<div role="status" class="rounded-xl border border-primary/20 bg-primary-subtle p-5 text-sm text-primary">
+    {% if snapshot_refresh_error %}
+    <p class="font-semibold">{{ _('status.snapshot_refresh_error') }}</p>
+    <a class="mt-2 inline-block underline" href="{{ request.url }}">{{ _('status.snapshot_retry') }}</a>
+    {% else %}
+    <p class="font-semibold">{{ _('status.snapshot_refreshing') }}</p>
+    <p class="mt-1">{{ _('status.snapshot_refreshing_detail') }}</p>
+    <script>window.setTimeout(() => window.location.reload(), 2000);</script>
+    {% endif %}
+</div>
+{% else %}
+{% if snapshot_refreshing %}
+<p role="status" class="mb-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm text-primary">{{ _('status.snapshot_refreshing_stale') }} <script>window.setTimeout(() => window.location.reload(), 2000);</script></p>
+{% elif snapshot_refresh_error %}
+<p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-2 text-sm text-warning">{{ _('status.snapshot_refresh_error_stale') }}</p>
+{% endif %}
+
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6" aria-label="{{ _('status.scope_wiki') }}: {{ current_wiki|default(wiki) }}">
     <div class="metric-card rounded-xl border border-border bg-surface p-5 text-center" style="--metric-order:0">
         <span class="metric-value block text-3xl font-bold text-primary">{{ stats.page_count }}</span>
@@ -323,4 +341,5 @@ async function runSync() {
     </div>
     {% else %}<p class="text-text-muted mt-2"><em>{{ _('status.update_not_available') }}</em></p>{% endif %}
 </div>
+{% endif %}
 {% endblock %}

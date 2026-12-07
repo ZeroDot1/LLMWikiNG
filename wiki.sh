@@ -21,7 +21,7 @@
 
 set -euo pipefail
 
-VERSION="3.3.0.5 Beta"
+VERSION="3.3.1.0"
 
 
 WIKI_SLUG="${WIKI_SLUG:-main}"

@@ -7,6 +7,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.1.0] - 2026-12-07
+
+### Changed
+- Updated the application, Python package, frontend package, Docker Compose image, and release documentation to version **3.3.1.0**.
+- Set the release tag to **v3.3.1.0**.
+
 ### Added
 - Added a cross-wiki missing-source report with paginated REST API, MCP, and WebUI editing; pages can retain multiple source records in OKF metadata and a distinct final citation section.
 - The browser editor now exposes source records directly, and uploaded originals are archived once and cited from every generated chunk.

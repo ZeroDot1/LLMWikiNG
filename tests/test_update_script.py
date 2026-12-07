@@ -136,7 +136,7 @@ case "$1:$2:$3" in
     echo 'From https://github.com/ZeroDot1/LLMWikiNG'
     exit 0
     ;;
-  show:origin/main:VERSION:) printf '3.3.0.5 Beta\n' ;;
+  show:origin/main:VERSION:) printf '3.3.1.0\n' ;;
   *) exit 0 ;;
 esac
 """,
@@ -148,7 +148,7 @@ esac
     env["GIT_CALLS"] = str(git_calls)
     env["AUTH_FILE"] = str(auth_value)
     env["LLMWIKING_BACKUP_DIR"] = str(tmp_path / "backup")
-    (tmp_path / "VERSION").write_text("3.3.0.5 Beta\n", encoding="utf-8")
+    (tmp_path / "VERSION").write_text("3.3.1.0\n", encoding="utf-8")
 
     result = subprocess.run(
         ["bash", str(update_script), "--check"],
@@ -161,7 +161,7 @@ esac
 
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
-    assert "LLMWikiNG ist aktuell (3.3.0.5 Beta)" in output
+    assert "LLMWikiNG ist aktuell (3.3.1.0)" in output
     assert "test-secret-token" not in output
     assert auth_value.exists(), "Expected transient Git authorization header during fetch"
     assert "remote set-url" not in git_calls.read_text(encoding="utf-8")

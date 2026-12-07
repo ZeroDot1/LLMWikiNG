@@ -7,6 +7,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Added an auditable, cross-wiki queue for reported claim/source discrepancies in the Web UI, REST API, and MCP. Agents can correct or qualify a claim only after reading its original evidence, updating and rereading the page, and recording the supporting source IDs; unresolved conflicts remain open for human review.
+- Added `/sources-review` agent guidance and extended ingestion prompts to compare generated claims with their archived originals. The workflow records agent actions without presenting them as human verification.
+
 ## [3.3.1.0] - 2026-12-07
 
 ### Added

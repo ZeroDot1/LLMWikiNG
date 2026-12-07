@@ -2,6 +2,8 @@
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import pytest
+
 from services.sources import (
     ensure_source_attribution,
     has_source_footer,
@@ -194,6 +196,99 @@ def test_source_audit_api_can_list_complete_and_incomplete_pages(sample_api_keys
     assert report["scanned_total"] >= 2
     assert report["status_counts"]["complete"] >= 1
     assert {page["source_status"] for page in report["pages"]} >= {"complete", "missing"}
+
+
+def test_source_review_flags_and_resolves_only_after_evidence_backed_edit(
+    sample_api_keys, tmp_project, monkeypatch,
+):
+    from fastapi.testclient import TestClient
+    from main import create_app
+    from services.source_reviews import flag_source_review, list_source_reviews, resolve_source_review
+
+    root = tmp_project / "wikis" / "main"
+    page_path = root / "reviewable.md"
+    page_path.write_text(
+        ensure_source_attribution(
+            "---\ntype: Concept\ntitle: Reviewable\nsources:\n  - id: source-a\n    resource: https://example.org/a\n    title: Primary source\n---\n\n# Reviewable\n\nOriginal claim.\n",
+            [{"id": "source-a", "resource": "https://example.org/a", "title": "Primary source"}],
+        ),
+        encoding="utf-8",
+    )
+
+    finding, created = flag_source_review(
+        "main", "reviewable", claim="Original claim.", reason="The cited text appears to differ.",
+        source_ids=["source-a"], flagged_by="test-agent",
+    )
+    assert created is True
+    duplicate, created_again = flag_source_review(
+        "main", "reviewable", claim="Original claim.", reason="Duplicate report.",
+        source_ids=["source-a"], flagged_by="test-agent",
+    )
+    assert created_again is False
+    assert duplicate["id"] == finding["id"]
+
+    with pytest.raises(ValueError, match="Update the page"):
+        resolve_source_review(
+            "main", "reviewable", finding["id"], resolution="Corrected from source.",
+            resolved_by="test-agent", source_ids=["source-a"],
+        )
+    page_path.write_text(page_path.read_text(encoding="utf-8").replace("Original claim.", "Qualified claim."), encoding="utf-8")
+    with pytest.raises(ValueError, match="At least one recorded source ID"):
+        resolve_source_review(
+            "main", "reviewable", finding["id"], resolution="Qualified from source.",
+            resolved_by="test-agent", source_ids=[],
+        )
+    resolved = resolve_source_review(
+        "main", "reviewable", finding["id"], resolution="Qualified from source text.",
+        resolved_by="test-agent", resolution_type="qualified", source_ids=["source-a"],
+    )
+    assert resolved["status"] == "resolved"
+    assert resolved["resolution_source_ids"] == ["source-a"]
+    assert list_source_reviews("main", status="resolved")["total"] == 1
+
+
+def test_source_review_rest_and_webui_routes_render_and_record(tmp_project, sample_api_keys, client, auth_cookie):
+    import json
+    from fastapi.testclient import TestClient
+    from main import create_app
+
+    (tmp_project / "data" / "wikis.json").write_text(
+        json.dumps([{"slug": "main", "name": "Main"}]), encoding="utf-8",
+    )
+    _, key_data = sample_api_keys
+    from core.storage import create_key
+    _, read_only_raw = create_key(key_data["admin"]["id"], "Read-only review test", scopes=["read"])
+    page_path = tmp_project / "wikis" / "main" / "review-route.md"
+    page_path.write_text(
+        ensure_source_attribution(
+            "---\ntype: Concept\ntitle: Route review\nsources:\n  - id: source-route\n    resource: https://example.org/route\n---\n\n# Route review\n\nRoute claim.\n",
+            [{"id": "source-route", "resource": "https://example.org/route"}],
+        ), encoding="utf-8",
+    )
+    api_client = TestClient(create_app(), raise_server_exceptions=False)
+    headers = {"X-API-Key": key_data["raw_key"]}
+    queued = api_client.get("/LLMWikiNG/api/v1/sources/reviews?wiki=all", headers=headers)
+    assert queued.status_code == 200
+    assert queued.json()["total"] == 0
+    denied = api_client.post(
+        "/LLMWikiNG/api/v1/wikis/main/pages/review-route/source-reviews",
+        headers={"X-API-Key": read_only_raw},
+        json={"claim": "Route claim.", "reason": "Check wording", "source_ids": ["source-route"]},
+    )
+    assert denied.status_code == 403
+    flagged = api_client.post(
+        "/LLMWikiNG/api/v1/wikis/main/pages/review-route/source-reviews",
+        headers=headers,
+        json={"claim": "Route claim.", "reason": "Check wording", "source_ids": ["source-route"]},
+    )
+    assert flagged.status_code == 200
+    finding = flagged.json()["review"]
+    assert finding["status"] == "needs_human_review"
+
+    client.cookies.update(auth_cookie)
+    page = client.get("/LLMWikiNG/sources/review")
+    assert page.status_code == 200
+    assert "Route claim." in page.text
 
 
 def test_editor_exposes_source_field_and_global_audit_page(client, auth_cookie, wiki_with_pages):

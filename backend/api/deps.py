@@ -99,6 +99,20 @@ def get_api_user(request: Request, background_tasks: BackgroundTasks) -> dict:
     raise HTTPException(status_code=401, detail="API-Key erforderlich")
 
 
+def require_api_write(request: Request, background_tasks: BackgroundTasks) -> dict:
+    """Authenticate an API/session caller and enforce write scope for API keys."""
+    user = get_api_user(request, background_tasks)
+    raw = request.headers.get("X-API-Key")
+    if raw:
+        key = get_key_by_hash(hashlib.sha256(raw.encode()).hexdigest())
+        scopes = set((key or {}).get("scopes") or ["read", "write"])
+        if not scopes.intersection({"write", "admin"}):
+            raise HTTPException(status_code=403, detail="API key requires write scope")
+    elif user.get("role") not in {"admin", "editor"}:
+        raise HTTPException(status_code=403, detail="Write permission required")
+    return user
+
+
 def require_wiki(wiki_name: str) -> str:
     """Normalisiert den Wiki-Namen und prüft Existenz."""
     slug = slugify_wiki(wiki_name)

@@ -186,6 +186,9 @@ curl -X POST \
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |
 | `GET`  | `/api/v1/sources/missing?wiki=all&limit=100&offset=0` | API key (find missing source metadata/footer; set `include_complete=true` to audit every page and get coverage counts) |
 | `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/sources` | API key (+ scope `write`, update multiple page sources) |
+| `GET` | `/api/v1/sources/reviews?wiki=all&status=needs_human_review&limit=100&offset=0` | API key (list claim/source discrepancy reports) |
+| `POST` | `/api/v1/wikis/<wiki>/pages/<slug>/source-reviews` | API key (flag an exact claim, reason, and affected source IDs) |
+| `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/source-reviews/<review-id>` | API key (record an evidence-linked resolution after page content or source metadata changed) |
 | `GET`  | `/api/v1/wikis/<wiki>/tags` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/pages` | API key (+ scope `write`) |
 | `POST` | `/api/v1/wikis/<wiki>/pages/<slug>/export` | API key |
@@ -450,6 +453,9 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_list_pages_without_sources` | Finds pages missing source metadata or the final Sources section across wikis |
 | `okf_audit_sources` | Audits every eligible page and returns complete/incomplete counts plus paginated source records |
 | `okf_update_page_sources` | Updates multiple source references on an existing page |
+| `okf_list_source_reviews` | Lists open or resolved claim/source discrepancies across one or all wikis |
+| `okf_flag_source_review` | Records a specific claim/source mismatch with its reason and source IDs |
+| `okf_resolve_source_review` | Records an evidence-linked correction after the page has been updated and read back |
 | `okf_search` | Full-text search across wiki pages |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |
@@ -547,6 +553,22 @@ Call okf_audit_sources(wiki="all", limit=100, offset=0), then fetch every page o
 
 The agent needs MCP read access, page-source write access, and raw-source read access. `/sources-audit all` provides the same workflow as an MCP prompt.
 
+#### Reviewing claim/source mismatches
+
+The source coverage audit above checks whether source metadata and a final Sources section exist. It does **not** determine whether each claim agrees with its citation. Claim-level reconciliation is a separate, evidence-driven workflow. Open **Claim review** (`/sources/review`) in the Web UI to inspect the queue, file a specific report, or record a resolution. The API exposes a paginated queue and page-level flag/resolve operations; MCP exposes queue, flag, and resolve tools plus `/sources-review [wiki|all]` for agents.
+
+See [the administrator and agent workflow](docs/source-review-workflow.md) for request examples, permissions, and resolution limits.
+
+Each report stores the exact claim, why it may conflict with the source, source IDs, UTC flag time, and reporting actor in the page's `source_reviews` OKF extension field. To resolve one, an agent must read the page and original source, correct or qualify the page only with facts the source supports, preserve the source references (use their IDs in claim footnotes where practical), save and read the page again, then record the resolution type, explanation, actor, and supporting source IDs. The resolver rejects a report if page content and source metadata are both unchanged since flagging or the evidence IDs are not attached to that page. Resolved reports remain in page metadata and can be retrieved with `status=resolved` or `status=all`.
+
+If the source does not support a reliable correction, or credible sources conflict, the agent must leave the report open and state what remains uncertain for a person to decide. A machine resolution is recorded as an agent action; it is not represented as a human review or a guarantee that every claim on the page is correct.
+
+Example agent workflow:
+
+```text
+Call okf_list_source_reviews(wiki="all", status="needs_human_review", limit=100, offset=0) and paginate through all findings. For each one, read the full concept and the cited original with okf_read_raw. Compare the exact claim with the source. If the source supports a correction or qualification, update only that claim, preserve all valid source records, and add the source ID as a claim footnote where appropriate. Read the saved page back, then call okf_resolve_source_review with resolution_type="corrected" or "qualified", a concise explanation of the change, and the supporting source IDs. If evidence is insufficient or conflicting, do not resolve it; leave it open and report the uncertainty for human review. Report agent resolutions separately from unresolved findings and human decisions.
+```
+
 ### ⚡ MCP Prompts — Slash Commands
 
 MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, OpenCode, Cursor, Claude Code). Prompt availability depends on the client; all underlying MCP tools can also be called directly.
@@ -581,6 +603,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/ingest-file` | `<server-path> [wiki] [title]` | `okf_ingest_file()` |
 | `/ingest-url` | `<url> [wiki] [title]` | `okf_ingest_url()` |
 | `/sources-audit` | `[wiki or all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
+| `/sources-review` | `[wiki or all]` | `okf_list_source_reviews()` and evidence-based reconciliation tools |
 
 **🔍 Search & Analysis**
 
@@ -919,3 +942,11 @@ enabled. Other categories can still be disabled through
 `audit_disabled_categories`. For the correct client IP behind a reverse proxy,
 set `LLMWIKI_TRUSTED_PROXY_IPS` to a comma-separated list of IPs or CIDRs.
 Without this variable, `X-Forwarded-For` and `X-Real-IP` are not trusted.
+
+---
+
+### 💛 Support this project
+
+I invest a lot of **time, money, and passion** into the development of LLMWikiNG. Since this project is completely open-source, local, and ad-free, any support — no matter how small — helps me tremendously to continue development and implement new features!
+
+If you would like to support my work, feel free to take a look at my **[Amazon wishlist](https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/)**. Every contribution is greatly appreciated! Thank you!

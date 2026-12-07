@@ -131,6 +131,78 @@ async def sources_missing_update(request: Request):
     )
 
 
+@router.get("/sources/review")
+async def sources_review_page(request: Request):
+    from services.source_reviews import list_source_reviews
+
+    wiki = request.query_params.get("wiki", "all")
+    status = request.query_params.get("status", "needs_human_review")
+    if status not in {"needs_human_review", "resolved", "all"}:
+        status = "needs_human_review"
+    try:
+        limit = min(max(int(request.query_params.get("limit", "100")), 1), 500)
+    except ValueError:
+        limit = 100
+    try:
+        offset = max(int(request.query_params.get("offset", "0")), 0)
+    except ValueError:
+        offset = 0
+    report = await run_blocking(
+        list_source_reviews, wiki, status=status, limit=limit, offset=offset,
+    )
+    return render(
+        request, "sources_review.html", active_page="sources_review", wiki=wiki,
+        wikis=list_wikis(include_stats=False), report=report, status=status,
+        success_msg=request.query_params.get("success_msg"),
+    )
+
+
+@router.post("/sources/review")
+async def sources_review_action(request: Request):
+    form = await request.form()
+    wiki = str(form.get("wiki") or "main").strip()
+    slug = str(form.get("slug") or "").strip()
+    try:
+        offset = max(int(str(form.get("offset") or "0")), 0)
+    except ValueError:
+        offset = 0
+    current_user = get_current_user(request) or {}
+    actor = f"human:{current_user.get('username') or current_user.get('id') or 'user'}"
+    action = str(form.get("action") or "flag")
+    try:
+        if action == "resolve":
+            from services.source_reviews import resolve_source_review
+
+            await run_blocking(
+                resolve_source_review, wiki, slug, str(form.get("review_id") or ""),
+                resolution=str(form.get("resolution") or ""), resolved_by=actor,
+                resolution_type=str(form.get("resolution_type") or "corrected"),
+                source_ids=[line.strip() for line in str(form.get("source_ids") or "").splitlines() if line.strip()],
+            )
+            action_name = "resolved"
+        else:
+            from services.source_reviews import flag_source_review
+
+            source_ids = [line.strip() for line in str(form.get("source_ids") or "").splitlines() if line.strip()]
+            await run_blocking(
+                flag_source_review, wiki, slug,
+                claim=str(form.get("claim") or ""), reason=str(form.get("reason") or ""),
+                source_ids=source_ids, flagged_by=actor,
+            )
+            action_name = "flagged"
+        request_sync_background(wiki, force=True)
+        await log_action_async(
+            action="source_claim_review", details=f"Source review {action_name} for '{slug}' in '{wiki}'",
+            username=current_user.get("username"), user_id=current_user.get("id"), request=request,
+        )
+        message = "Review saved."
+    except ValueError as exc:
+        message = str(exc)
+    return redirect(
+        f"{BASE_PATH}/sources/review?wiki={urlencode(wiki)}&offset={offset}&success_msg={urlencode(message)}"
+    )
+
+
 def _read_version() -> str:
     version_file = PROJECT_ROOT / "VERSION"
     if version_file.exists():

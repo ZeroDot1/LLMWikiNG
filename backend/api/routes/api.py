@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write
-from api.deps import get_api_user, require_api_admin
+from api.deps import get_api_user, require_api_admin, require_api_write
 from core.storage import (
     list_users,
     create_user,
@@ -189,6 +189,67 @@ async def api_pages_missing_sources(
         list_pages_missing_sources, wiki, limit=limit, offset=offset,
         include_complete=include_complete,
     )
+
+
+@router.get("/sources/reviews")
+async def api_list_source_reviews(
+    wiki: str = "all", status: str = "needs_human_review", limit: int = 100, offset: int = 0,
+    user: dict = Depends(get_api_user),
+):
+    if wiki not in ("all", "__all__"):
+        _wiki_or_404(wiki)
+    from services.source_reviews import list_source_reviews
+    try:
+        return await run_blocking(
+            list_source_reviews, wiki, status=status, limit=limit, offset=offset,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/wikis/{wiki}/pages/{slug:path}/source-reviews")
+async def api_flag_source_review(
+    wiki: str, slug: str, request: Request, user: dict = Depends(require_api_write),
+):
+    _wiki_or_404(wiki)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("JSON object required")
+        from services.source_reviews import flag_source_review
+        finding, created = await run_blocking(
+            flag_source_review, wiki, slug,
+            claim=body.get("claim"), reason=body.get("reason"),
+            source_ids=body.get("source_ids"), flagged_by=f"api:{user.get('username', 'unknown')}",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    request_sync_background(wiki, force=True)
+    return {"ok": True, "created": created, "wiki": wiki, "slug": slug, "review": finding}
+
+
+@router.patch("/wikis/{wiki}/pages/{slug:path}/source-reviews/{review_id}")
+async def api_resolve_source_review(
+    wiki: str, slug: str, review_id: str, request: Request,
+    user: dict = Depends(require_api_write),
+):
+    _wiki_or_404(wiki)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("JSON object required")
+        resolution = body.get("resolution")
+        from services.source_reviews import resolve_source_review
+        finding = await run_blocking(
+            resolve_source_review, wiki, slug, review_id,
+            resolution=resolution, resolved_by=f"api:{user.get('username', 'unknown')}",
+            resolution_type=body.get("resolution_type", "corrected"),
+            source_ids=body.get("source_ids"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    request_sync_background(wiki, force=True)
+    return {"ok": True, "wiki": wiki, "slug": slug, "review": finding}
 
 
 @router.patch("/wikis/{wiki}/pages/{slug:path}/sources")

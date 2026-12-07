@@ -542,6 +542,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_wiki_stats", "okf_graph", "okf_search", "okf_export_page",
             "okf_matrix_search", "okf_list_tags", "okf_list_pages_without_sources",
             "okf_audit_sources",
+            "okf_list_source_reviews",
         ],
     },
     "wiki_write": {
@@ -551,7 +552,8 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_create_wiki", "okf_update_wiki", "okf_delete_wiki",
             "okf_write_concept", "okf_delete_page", "okf_ingest_text",
             "okf_process_pending", "okf_list_pending", "okf_matrix_ingest", "okf_ingest_file",
-            "okf_update_page_sources", "okf_ingest_url",
+            "okf_update_page_sources", "okf_ingest_url", "okf_flag_source_review",
+            "okf_resolve_source_review",
         ],
     },
     "raw_sources": {

@@ -127,6 +127,49 @@ def test_sources_audit_tool_and_prompt_cover_all_pages(rpc_client, tmp_project):
     assert "Never invent or guess sources" in prompt_text
 
 
+def test_source_review_tools_are_discoverable_and_prompt_requires_evidence(rpc_client):
+    tools = rpc(rpc_client, "tools/list")["tools"]
+    names = {tool["name"] for tool in tools}
+    assert {"okf_list_source_reviews", "okf_flag_source_review", "okf_resolve_source_review"} <= names
+    prompt = rpc(rpc_client, "prompts/get", {"name": "sources-review", "arguments": {"wiki": "all"}})
+    prompt_text = str(prompt)
+    assert "original" in prompt_text.lower()
+    assert "leave it open" in prompt_text.lower()
+    assert "human" in prompt_text.lower()
+
+
+def test_source_review_tools_flag_list_and_resolve_over_http(rpc_client, tmp_project, monkeypatch):
+    import api.routes.mcp as mcp_mod
+    from services.sources import ensure_source_attribution
+
+    monkeypatch.setattr(mcp_mod, "request_sync_background", lambda *a, **k: None)
+    (tmp_project / "data" / "wikis.json").write_text('[{"slug":"main","name":"Main"}]', encoding="utf-8")
+    page_path = tmp_project / "wikis" / "main" / "mcp-review.md"
+    page_path.write_text(ensure_source_attribution(
+        "---\ntype: Concept\ntitle: MCP review\n---\n\n# MCP review\n\nClaim to verify.\n",
+        [{"id": "source-mcp", "resource": "https://example.org/mcp", "title": "MCP source"}],
+    ), encoding="utf-8")
+    flagged = rpc(rpc_client, "tools/call", {"name": "okf_flag_source_review", "arguments": {
+        "wiki": "main", "slug": "mcp-review", "claim": "Claim to verify.",
+        "reason": "Check against original", "source_ids": ["source-mcp"],
+    }})
+    assert not flagged.get("isError", flagged.get("is_error", False)), flagged
+    listing = rpc(rpc_client, "tools/call", {"name": "okf_list_source_reviews", "arguments": {
+        "wiki": "all", "status": "needs_human_review", "limit": 20, "offset": 0,
+    }})
+    assert "Claim to verify." in str(listing)
+    import frontmatter
+    post = frontmatter.loads(page_path.read_text(encoding="utf-8"))
+    review_id = post.metadata["source_reviews"][0]["id"]
+    page_path.write_text(page_path.read_text(encoding="utf-8").replace("Claim to verify.", "Qualified claim."), encoding="utf-8")
+    resolved = rpc(rpc_client, "tools/call", {"name": "okf_resolve_source_review", "arguments": {
+        "wiki": "main", "slug": "mcp-review", "review_id": review_id,
+        "resolution_type": "qualified", "resolution": "Qualified to match source scope.",
+        "source_ids": ["source-mcp"],
+    }})
+    assert not resolved.get("isError", resolved.get("is_error", False)), resolved
+
+
 def test_wiki_rename_over_http(rpc_client, tmp_project):
     rpc(rpc_client, "tools/call", {"name": "okf_create_wiki", "arguments": {
         "name": "Transport rename", "slug": "rename-source",

@@ -176,6 +176,29 @@ Knowledge
     assert result["stale"] is True
 
 
+def test_okf_v03_malformed_generated_metadata_does_not_make_old_verification_current():
+    document = """---
+type: Reference
+generated: {by: agent/editor, at: not-a-timestamp}
+verified: {by: 'human:reviewer', at: '2026-12-05T00:00:00Z'}
+---
+Knowledge
+"""
+    result = assess_concept(document, now=datetime(2026, 12, 6, tzinfo=UTC))
+    assert result["trust_tier"] == "unverified"
+    assert result["current_verifications"] == 0
+
+
+def test_okf_v03_verification_is_current_when_generated_is_absent():
+    document = """---
+type: Reference
+verified: {by: 'human:reviewer', at: '2026-12-05T00:00:00Z'}
+---
+Knowledge
+"""
+    assert assess_concept(document)["trust_tier"] == "human-reviewed"
+
+
 def test_okf_v03_malformed_freshness_is_not_reported_fresh_and_unknown_status_survives():
     document = "---\ntype: Reference\nstatus: review-needed\nstale_after: someday\n---\nKnowledge"
     result = assess_concept(document, now=datetime(2026, 12, 6, tzinfo=UTC))
@@ -225,6 +248,14 @@ time_like: 1:20
         "flag": "on", "legacy_yes": "yes", "leading_zero": "01",
         "octal": 8, "boolean": True, "merge_marker": "<<", "time_like": "1:20",
     }
+    # YAML 1.2 Core has no implicit timestamp type. RFC 3339 values remain
+    # strings, which OKF timestamp fields parse according to their semantics.
+    assert load_okf_yaml("date: 2026-12-01\ntime: 2026-12-01T10:00:00Z\n") == {
+        "date": "2026-12-01", "time": "2026-12-01T10:00:00Z",
+    }
+    # Explicit YAML-native date values remain consumable by OKF timestamp fields.
+    explicit_date = load_okf_yaml("date: !!timestamp 2026-12-01\n")
+    assert explicit_date["date"].isoformat() == "2026-12-01"
     try:
         load_okf_yaml("key: first\nkey: second\n")
     except Exception as exc:

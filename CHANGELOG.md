@@ -9,6 +9,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - Completed the OKF v0.3 consumer path across YAML parsing, concept discovery, nested links/assets, path-field graph edges, Web UI/REST/MCP reads, lint, search, tags, sync, and export. Existing v0.2 and unversioned bundles retain the specification's permitted path-field fallback.
+- Aligned frontmatter resolution with YAML 1.2 Core by treating timestamps as strings unless explicitly tagged; corrected trust assessment so verification events are current only when generated metadata is absent or has a valid timestamp no later than the event.
+- Corrected the English and German product introductions to identify OKF v0.3.
 - Attested Computation pages now show contract readiness and explicitly state that LLMWikiNG did not execute or attest a run. Runtime receipt and attester protocols remain outside OKF v0.3's specified scope.
 - Updated current OKF guidance and examples to v0.3 in the README, product help, system prompt, and MCP integration guide.
 - Documented a weekly five-page human source spot-check as a separate measure of factual agreement; it is explicitly not presented as an automated lint result or corpus-wide error rate.

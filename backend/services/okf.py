@@ -29,6 +29,9 @@ for _first, _resolvers in tuple(_OKFLoader.yaml_implicit_resolvers.items()):
         if _tag not in {
             "tag:yaml.org,2002:bool", "tag:yaml.org,2002:int", "tag:yaml.org,2002:float",
             "tag:yaml.org,2002:merge", "tag:yaml.org,2002:value",
+            # Timestamps are not part of YAML 1.2's Core Schema. OKF still
+            # accepts explicit YAML-native timestamp tags and RFC 3339 strings.
+            "tag:yaml.org,2002:timestamp",
         }
     ]
 _OKFLoader.add_implicit_resolver(
@@ -413,7 +416,12 @@ def assess_concept(
         actor = event.get("by")
         if event_at is None or not is_valid_actor(actor):
             continue
-        if generated_at is None or event_at >= generated_at:
+        # OKF considers all valid events current only when `generated` is
+        # absent. A present but malformed generated record cannot establish
+        # that older verification applies to the current content.
+        if "generated" not in metadata or (
+            generated_at is not None and event_at >= generated_at
+        ):
             current_verifiers.append(actor)
     if any(actor.startswith("human:") for actor in current_verifiers):
         trust_tier = "human-reviewed"

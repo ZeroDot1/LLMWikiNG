@@ -254,7 +254,7 @@
   "about": {
     "page_title": "About LLMWikiNG",
     "heading": "ℹ️ About LLMWikiNG",
-    "intro": "LLMWikiNG (OKF Edition) is a local, privacy-friendly wiki platform developed by ZeroDot1, based on the standardized Open Knowledge Format (OKF) v0.2 and inspired by the Karpathy LLM-Wiki-Pattern. The wiki is maintained and expanded by intelligent AI assistants – and you can comfortably read, search, and manage it in your browser.",
+    "intro": "LLMWikiNG is a local, privacy-friendly wiki platform developed by ZeroDot1. It reads and writes the Open Knowledge Format (OKF) v0.3 and is inspired by the Karpathy LLM-Wiki pattern. People and AI assistants can maintain the wiki, while you read, search, and manage it in your browser.",
     "thanks": "Special thanks go to tevsa for the great idea and excellent support in implementing this project!",
     "features_heading": "📋 Features",
     "feature_markdown": "📦 Open Knowledge Format (OKF) – Reads and writes OKF v0.3 concepts with YAML 1.2 frontmatter, provenance and trust metadata, lifecycle fields, nested paths, and preserved extension keys.",

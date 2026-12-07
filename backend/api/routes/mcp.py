@@ -924,6 +924,41 @@ Willkommen im Wiki **{name}**.
         return json.dumps(result, ensure_ascii=False)
 
     @mcp_server.tool()
+    @_require_tool("okf_list_weekly_claim_spot_check")
+    async def okf_list_weekly_claim_spot_check(week: str = "") -> str:
+        """List this week's five-page claim/source sample and recorded outcomes."""
+        from services.source_spot_checks import get_weekly_claim_sample
+        try:
+            result = await run_blocking(get_weekly_claim_sample, week or None)
+        except ValueError as exc:
+            return f"ERROR: {exc}"
+        return json.dumps(result, ensure_ascii=False)
+
+    @mcp_server.tool()
+    @_require_tool("okf_record_weekly_claim_spot_check")
+    async def okf_record_weekly_claim_spot_check(
+        item_id: str, outcome: str, claim_locator: str,
+        notes: str = "", existing_review_id: str = "", claim: str = "",
+        reason: str = "", source_ids: list[str] | None = None,
+        agent_name: str = "MCP agent",
+    ) -> str:
+        """Record a source comparison; newly observed mismatches are opened for review."""
+        from services.source_spot_checks import record_weekly_claim_result
+        try:
+            result = await run_blocking(
+                record_weekly_claim_result, item_id,
+                outcome=outcome, claim_locator=claim_locator, notes=notes,
+                existing_review_id=existing_review_id, claim=claim, reason=reason,
+                source_ids=source_ids, reviewed_by=f"agent:{agent_name}",
+            )
+        except ValueError as exc:
+            return f"ERROR: {exc}"
+        recorded = next((item for item in result["items"] if item.get("item_id") == item_id), None)
+        if recorded and recorded.get("new_review_id"):
+            request_sync_background(recorded["wiki"], force=True)
+        return json.dumps(result, ensure_ascii=False)
+
+    @mcp_server.tool()
     @_require_tool("okf_flag_source_review")
     async def okf_flag_source_review(
         slug: str, claim: str, reason: str, wiki: str = "main", source_ids: list[str] | None = None,
@@ -2948,6 +2983,29 @@ if _MCP_AVAILABLE and mcp_server is not None:
                 "Finally list resolved and still-open findings separately, with wiki/page, claim, evidence IDs, action, "
                 "and any remaining uncertainty. A source coverage audit is structural; this workflow compares only the "
                 "specific claims in flagged reports and does not certify every page statement."
+            )))]
+
+        @mcp_server.prompt(name="weekly-claim-spot-check", description="Reviews this week's random source-backed page sample against archived originals.")
+        async def prompt_weekly_claim_spot_check() -> list[PromptMessage]:
+            return [PromptMessage(role="user", content=TextContent(type="text", text=(
+                "WARNING: Agentic fact-checking can produce false positives, miss errors, or misread a source. "
+                "Treat every result as provisional; a human should inspect the original before relying on it. "
+                "This is a small sample, not a corpus-wide accuracy estimate.\n\n"
+                "Call okf_list_weekly_claim_spot_check() and review each selected item. If the list reports "
+                "building or not_started, wait briefly and call it again. For every page, call okf_read_concept "
+                "and read each relevant archived original using okf_read_raw. Compare at least one material, "
+                "verifiable claim with the original itself and record a short claim_locator; do not rely on titles, summaries, or other "
+                "agents' conclusions. First check whether an existing review ID refers to this exact claim. Record "
+                "one outcome per sampled page using okf_record_weekly_claim_spot_check: supported, "
+                "mismatch_already_flagged, mismatch_unflagged, or inconclusive. Cite only source IDs included in "
+                "that sample item. If okf_read_raw truncates before the relevant passage, or the original is "
+                "unavailable, ambiguous, or conflicting, use inconclusive "
+                "and explain the uncertainty. For mismatch_unflagged, provide the exact claim and reason; this "
+                "creates an evidence-linked open review for follow-up when you pass explicit source_ids from the item. "
+                "Do not rewrite claim content or resolve "
+                "reports during this sampling pass; recording the mismatch intentionally adds review metadata. "
+                "Report counts and sample-only observed unflagged mismatches; never "
+                "describe them as a measured automated detector false-negative rate."
             )))]
 
         @mcp_server.prompt(name="write", description="Erstellt oder aktualisiert eine Wiki-Seite.")

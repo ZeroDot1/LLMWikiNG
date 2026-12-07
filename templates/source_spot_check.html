@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ _('source_spot_check.title') }}{% endblock %}
+{% block content %}
+<h1 class="text-2xl font-bold mb-2">{{ _('source_spot_check.heading') }}</h1>
+<p class="text-text-secondary mb-4">{{ _('source_spot_check.intro') }}</p>
+<div role="alert" class="rounded-lg border border-warning/40 bg-warning-subtle p-4 mb-5 text-sm">
+  <strong>{{ _('source_spot_check.warning_title') }}</strong>
+  <p>{{ _('source_spot_check.warning') }}</p>
+</div>
+{% if success_msg %}<div role="status" class="rounded-lg border border-border bg-surface p-3 mb-4">{{ success_msg }}</div>{% endif %}
+
+<section class="rounded-xl border border-border bg-surface p-4 mb-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-lg font-semibold">{{ _('source_spot_check.agent_heading') }}</h2>
+    <button type="button" data-copy-spot-prompt data-copied="{{ _('source_spot_check.copied') }}" class="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover">{{ _('source_spot_check.copy_prompt') }}</button>
+  </div>
+  <p class="text-sm text-text-secondary my-3">{{ _('source_spot_check.agent_warning') }}</p>
+  <label class="sr-only" for="claim-spot-agent-prompt">{{ _('source_spot_check.agent_heading') }}</label>
+  <textarea id="claim-spot-agent-prompt" readonly rows="9" class="w-full rounded-lg border border-border bg-bg-sunken p-3 text-sm">{{ _('source_spot_check.agent_prompt')|trim }}</textarea>
+  <p data-copy-spot-status role="status" aria-live="polite" class="mt-2 text-sm text-text-muted"></p>
+</section>
+
+<section data-spot-check-state="{{ sample.state }}" data-spot-check-poll="{{ '1' if is_current_week else '0' }}" data-spot-check-api="{{ base_path }}/api/v1/sources/spot-checks/current?week={{ week|urlencode }}" class="rounded-xl border border-border bg-surface p-4 mb-5">
+  <h2 class="text-lg font-semibold">{{ _('source_spot_check.week') }}: {{ sample.week }}</h2>
+  <form method="get" class="mt-3 flex flex-wrap items-end gap-2">
+    <label class="text-sm">{{ _('source_spot_check.choose_week') }}<input name="week" value="{{ week }}" pattern="[0-9]{4}-W[0-9]{2}" class="mt-1 block rounded-lg border border-border bg-bg-sunken px-3 py-2 font-mono"></label>
+    <button class="rounded-lg border border-border px-4 py-2">{{ _('source_spot_check.load_week') }}</button>
+  </form>
+  <p class="mt-2 text-sm text-text-secondary">{{ _('source_spot_check.state') }}: <strong>{{ sample.state }}</strong>
+    · {{ _('source_spot_check.eligible') }}: {{ sample.eligible_count }}
+    · {{ _('source_spot_check.reviewed') }}: {{ sample.reviewed|default(0) }}/{{ sample.items|length }}
+  </p>
+  {% if sample.error %}<p role="alert" class="mt-2 text-sm text-danger">{{ sample.error }}</p>{% endif %}
+  {% if sample.state == 'building' %}<p class="mt-3 text-sm text-text-secondary">{{ _('source_spot_check.building') }}</p>{% endif %}
+  {% if sample.state == 'empty' %}<p class="mt-3 text-sm">{{ _('source_spot_check.empty') }}</p>{% endif %}
+  {% if sample.state == 'not_started' %}<p class="mt-3 text-sm">{{ _('source_spot_check.not_started') }}</p>{% endif %}
+  {% if sample.items %}
+  <dl class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    {% for code,label in [('supported','supported'),('mismatch_already_flagged','already_flagged'),('mismatch_unflagged','unflagged'),('inconclusive','inconclusive')] %}
+    <div class="rounded-lg bg-bg-sunken p-3"><dt class="text-xs text-text-muted">{{ _('source_spot_check.' ~ label) }}</dt><dd class="text-xl font-semibold">{{ sample.counts[code] }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% if sample.unflagged_share is not none %}
+  <p class="mt-3 text-sm">{{ _('source_spot_check.sample_rate') }}: {{ '%.0f'|format(sample.unflagged_share * 100) }}% ({{ _('source_spot_check.sample_rate_limit') }})</p>
+  {% endif %}
+  {% if sample.unflagged_mismatch_share is not none %}
+  <p class="mt-1 text-sm">{{ _('source_spot_check.unflagged_mismatch_rate') }}: {{ '%.0f'|format(sample.unflagged_mismatch_share * 100) }}% ({{ _('source_spot_check.sample_rate_limit') }})</p>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% for item in sample.items %}
+<article class="rounded-xl border border-border bg-surface p-4 mb-4 space-y-4">
+  <div class="flex flex-wrap items-start justify-between gap-2">
+    <div><h2 class="font-semibold"><a class="text-primary underline" href="{{ base_path }}/wiki/{{ item.wiki }}/{{ item.slug|urlencode }}">{{ item.title }}</a></h2>
+      <p class="text-xs text-text-muted">{{ item.wiki }} / {{ item.slug }}</p></div>
+    {% if item.outcome %}<span class="rounded-full bg-bg-sunken px-3 py-1 text-xs">{{ _('source_spot_check.' ~ item.outcome) }}</span>{% endif %}
+  </div>
+  <div>
+    <h3 class="text-sm font-semibold">{{ _('source_spot_check.originals') }}</h3>
+    <ul class="list-disc pl-5 text-sm">
+      {% for source in item.sources %}
+      <li><code>{{ source.id }}</code> · {% if source.resource.startswith('/raw/') %}
+        <a class="text-primary underline" href="{{ base_path }}/raw/{{ source.resource[5:]|urlencode }}">{{ source.title or source.resource }}</a>
+        {% elif source.resource.startswith('https://') or source.resource.startswith('http://') %}<a class="text-primary underline" href="{{ source.resource }}" rel="noopener noreferrer">{{ source.title or source.resource }}</a>
+        {% else %}{{ source.title or source.resource }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% if item.existing_reviews %}
+  <div class="rounded-lg border border-border p-3">
+    <h3 class="text-sm font-semibold">{{ _('source_spot_check.prior_flags') }}</h3>
+    <ul class="list-disc pl-5 text-sm">{% for review in item.existing_reviews %}
+      <li><a class="text-primary underline" href="{{ base_path }}/sources/review?wiki={{ item.wiki|urlencode }}&status=all">{{ review.id }}</a> · {{ review.status }} · {{ review.claim }}</li>
+    {% endfor %}</ul>
+  </div>
+  {% endif %}
+  {% if item.reviewed_at %}<p class="text-xs text-text-muted">{{ item.reviewed_by }} · {{ item.reviewed_at }}
+    {% if item.new_review_id %} · {{ _('source_spot_check.created_review') }}: <a class="text-primary underline" href="{{ base_path }}/sources/review?wiki={{ item.wiki|urlencode }}&status=all">{{ item.new_review_id }}</a>{% endif %}
+  </p>{% endif %}
+  <form method="post" action="{{ base_path }}/sources/spot-check" class="grid gap-3 border-t border-border pt-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="item_id" value="{{ item.item_id }}">
+    <label class="text-sm">{{ _('source_spot_check.outcome') }}
+      <select required name="outcome" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2">
+        {% for code,label in [('supported','supported'),('mismatch_already_flagged','already_flagged'),('mismatch_unflagged','unflagged'),('inconclusive','inconclusive')] %}
+        <option value="{{ code }}" {% if item.outcome == code %}selected{% endif %}>{{ _('source_spot_check.' ~ label) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="text-sm">{{ _('source_spot_check.claim_locator') }}<input required maxlength="500" name="claim_locator" value="{{ item.claim_locator }}" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2"></label>
+    <label class="text-sm">{{ _('source_spot_check.existing_review_id') }}<input name="existing_review_id" value="{{ item.existing_review_id }}" placeholder="review-…" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 font-mono"></label>
+    <details class="rounded-lg border border-border p-3">
+      <summary class="cursor-pointer text-sm font-semibold">{{ _('source_spot_check.new_flag_fields') }}</summary>
+      <div class="grid gap-3 pt-3">
+        <label class="text-sm">{{ _('source_spot_check.claim') }}<textarea name="claim" rows="2" maxlength="4000" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2"></textarea></label>
+        <label class="text-sm">{{ _('source_spot_check.reason') }}<textarea name="reason" rows="2" maxlength="4000" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2"></textarea></label>
+        <label class="text-sm">{{ _('source_spot_check.source_ids') }}<textarea name="source_ids" rows="2" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 font-mono">{% for source in item.sources %}{{ source.id }}{% if not loop.last %}&#10;{% endif %}{% endfor %}</textarea></label>
+      </div>
+    </details>
+    <label class="text-sm">{{ _('source_spot_check.notes') }}<textarea name="notes" rows="2" maxlength="2000" class="mt-1 block w-full rounded-lg border border-border bg-bg-sunken px-3 py-2">{{ item.notes }}</textarea></label>
+    <button class="justify-self-start rounded-lg bg-primary px-4 py-2 text-white">{{ _('source_spot_check.save') }}</button>
+  </form>
+</article>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script type="module" src="{{ base_path }}/static/js/source-spot-check.js?v={{ app_version }}"></script>
+{% endblock %}

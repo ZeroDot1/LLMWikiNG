@@ -157,6 +157,60 @@ async def sources_review_page(request: Request):
     )
 
 
+@router.get("/sources/spot-check")
+async def sources_spot_check_page(request: Request):
+    from services.source_spot_checks import current_week, get_weekly_claim_sample
+    week = request.query_params.get("week") or current_week()
+    if not re.fullmatch(r"\d{4}-W\d{2}", week):
+        week = current_week()
+    try:
+        sample = await run_blocking(get_weekly_claim_sample, week)
+    except ValueError:
+        week = current_week()
+        sample = await run_blocking(get_weekly_claim_sample, week)
+    return render(
+        request, "source_spot_check.html", active_page="sources_spot_check",
+        sample=sample, week=week, is_current_week=week == current_week(),
+        success_msg=request.query_params.get("success_msg"),
+    )
+
+
+@router.post("/sources/spot-check")
+async def sources_spot_check_action(request: Request):
+    form = await request.form()
+    current_user = require_login(request)
+    verify_request_csrf(request, current_user, str(form.get("csrf_token") or ""))
+    reviewer = str(current_user.get("username") or current_user.get("id") or "user")
+    item_id = str(form.get("item_id") or "")
+    outcome = str(form.get("outcome") or "")
+    saved_week = ""
+    try:
+        from services.source_spot_checks import record_weekly_claim_result
+        result = await run_blocking(
+            record_weekly_claim_result, item_id,
+            outcome=outcome, claim_locator=str(form.get("claim_locator") or ""),
+            notes=str(form.get("notes") or ""),
+            existing_review_id=str(form.get("existing_review_id") or ""),
+            claim=str(form.get("claim") or ""), reason=str(form.get("reason") or ""),
+            source_ids=[line.strip() for line in str(form.get("source_ids") or "").splitlines() if line.strip()],
+            reviewed_by=f"human:{reviewer}",
+        )
+        saved_week = result.get("week", "")
+        item = next((entry for entry in result["items"] if entry.get("item_id") == item_id), None)
+        if item and item.get("new_review_id"):
+            request_sync_background(item["wiki"], force=True)
+        await log_action_async(
+            action="claim_source_spot_check",
+            details=f"Weekly claim spot-check {outcome} for sample item {item_id}",
+            username=current_user.get("username"), user_id=current_user.get("id"), request=request,
+        )
+        message = "Spot-check result saved."
+    except ValueError as exc:
+        message = str(exc)
+    week_query = f"&week={urlencode(saved_week)}" if saved_week else ""
+    return redirect(f"{BASE_PATH}/sources/spot-check?success_msg={urlencode(message)}{week_query}")
+
+
 @router.post("/sources/review")
 async def sources_review_action(request: Request):
     form = await request.form()

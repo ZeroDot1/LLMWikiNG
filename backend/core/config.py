@@ -543,6 +543,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_matrix_search", "okf_list_tags", "okf_list_pages_without_sources",
             "okf_audit_sources",
             "okf_list_source_reviews",
+            "okf_list_weekly_claim_spot_check",
         ],
     },
     "wiki_write": {
@@ -554,6 +555,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_process_pending", "okf_list_pending", "okf_matrix_ingest", "okf_ingest_file",
             "okf_update_page_sources", "okf_ingest_url", "okf_flag_source_review",
             "okf_resolve_source_review",
+            "okf_record_weekly_claim_spot_check",
         ],
     },
     "raw_sources": {

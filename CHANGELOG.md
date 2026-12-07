@@ -16,6 +16,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Documented a weekly five-page human source spot-check as a separate measure of factual agreement; it is explicitly not presented as an automated lint result or corpus-wide error rate.
 
 ### Added
+- Added an asynchronous weekly five-page claim/source sample across WebUI, REST, and MCP, with persistent results, a copyable agent prompt and visible accuracy warning, bounded-memory selection, and automatic Claim review creation for newly observed unflagged mismatches.
 - Added an auditable, cross-wiki queue for reported claim/source discrepancies in the Web UI, REST API, and MCP. Agents can correct or qualify a claim only after reading its original evidence, updating and rereading the page, and recording the supporting source IDs; unresolved conflicts remain open for human review.
 - Added `/sources-review` agent guidance and extended ingestion prompts to compare generated claims with their archived originals. The workflow records agent actions without presenting them as human verification.
 

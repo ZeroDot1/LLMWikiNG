@@ -207,6 +207,45 @@ async def api_list_source_reviews(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/sources/spot-checks/current")
+async def api_current_source_spot_check(
+    week: str | None = None, user: dict = Depends(get_api_user),
+):
+    from services.source_spot_checks import get_weekly_claim_sample
+    try:
+        return await run_blocking(get_weekly_claim_sample, week)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/sources/spot-checks/{item_id}/result")
+async def api_record_source_spot_check(
+    item_id: str, request: Request, user: dict = Depends(require_api_write),
+):
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("JSON object required")
+        from services.source_spot_checks import record_weekly_claim_result
+        result = await run_blocking(
+            record_weekly_claim_result, item_id,
+            outcome=body.get("outcome"),
+            claim_locator=body.get("claim_locator", ""),
+            notes=body.get("notes", ""),
+            existing_review_id=body.get("existing_review_id", ""),
+            claim=body.get("claim", ""),
+            reason=body.get("reason", ""),
+            source_ids=body.get("source_ids"),
+            reviewed_by=f"api:{user.get('username', 'unknown')}",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    matching = next((item for item in result["items"] if item.get("item_id") == item_id), None)
+    if matching and matching.get("new_review_id"):
+        request_sync_background(matching["wiki"], force=True)
+    return {"ok": True, **result}
+
+
 @router.post("/wikis/{wiki}/pages/{slug:path}/source-reviews")
 async def api_flag_source_review(
     wiki: str, slug: str, request: Request, user: dict = Depends(require_api_write),

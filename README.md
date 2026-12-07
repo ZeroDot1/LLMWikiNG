@@ -432,7 +432,7 @@ You can copy and paste the following instruction directly into your AI assistant
 Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable HTTP at http://localhost:8080/LLMWikiNG/mcp/http or SSE at http://localhost:8080/LLMWikiNG/mcp/sse. Include the headers 'X-MCP-Key' set to '<YOUR_MCP_SERVER_KEY>' and 'X-API-Key' set to '<YOUR_AGENT_API_KEY>'. In OpenCode, add the remote server under 'mcp' with 'headers'. In Antigravity (agy), add it under 'mcpServers' with type 'http'.
 ```
 
-### 📋 Available MCP Tools (50 Tools)
+### 📋 Available MCP Tools (52 Tools)
 
 | Tool | Description |
 |------|-------------|
@@ -456,6 +456,8 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_list_source_reviews` | Lists open or resolved claim/source discrepancies across one or all wikis |
 | `okf_flag_source_review` | Records a specific claim/source mismatch with its reason and source IDs |
 | `okf_resolve_source_review` | Records an evidence-linked correction after the page has been updated and read back |
+| `okf_list_weekly_claim_spot_check` | Reads the current or historical weekly random sample and its recorded outcomes |
+| `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
 | `okf_search` | Full-text search across wiki pages |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |
@@ -563,7 +565,7 @@ Each report stores the exact claim, why it may conflict with the source, source 
 
 If the source does not support a reliable correction, or credible sources conflict, the agent must leave the report open and state what remains uncertain for a person to decide. A machine resolution is recorded as an agent action; it is not represented as a human review or a guarantee that every claim on the page is correct.
 
-For ongoing quality monitoring, administrators can manually select five pages at random each week, open each archived original, and compare the page's material claims with the source. Record the sample date, wiki and concept IDs, source IDs, outcomes (supported, mismatch, or inconclusive), and any follow-up. This human spot-check can reveal disagreements that automated structure checks do not detect. Five pages provide a small observed sample, not a reliable corpus-wide error rate; compare trends over time and keep agent resolutions distinct from human findings.
+LLMWikiNG now prepares a random weekly five-page sample in a bounded background worker and stores the sample and outcomes in persistent SQLite data. Open **Weekly spot-check** in the Web UI to inspect archived originals, record human findings, and copy an MCP fact-check prompt. REST clients can read GET /api/v1/sources/spot-checks/current and submit results to POST /api/v1/sources/spot-checks/{item_id}/result. MCP provides okf_list_weekly_claim_spot_check and okf_record_weekly_claim_spot_check. An unflagged mismatch recorded through these interfaces opens an evidence-linked Claim review item. See the [weekly claim spot-check procedure](docs/weekly-claim-spot-check.md) for sampling limits and interpretation.
 
 Example agent workflow:
 
@@ -606,6 +608,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/ingest-url` | `<url> [wiki] [title]` | `okf_ingest_url()` |
 | `/sources-audit` | `[wiki or all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
 | `/sources-review` | `[wiki or all]` | `okf_list_source_reviews()` and evidence-based reconciliation tools |
+| `/weekly-claim-spot-check` | — | Samples five pages, compares claims with archived originals, and records provisional outcomes |
 
 **🔍 Search & Analysis**
 

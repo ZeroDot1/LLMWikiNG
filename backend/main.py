@@ -35,6 +35,22 @@ from web import templates, render
 STATIC_DIR = PROJECT_ROOT / "static"
 
 
+async def _weekly_claim_spot_check_worker():
+    """Prepare the weekly sample off the request loop and retry periodically."""
+    from services.async_utils import run_blocking
+    from services.source_spot_checks import ensure_weekly_claim_sample
+    from services.errorlog import append_error
+
+    while True:
+        try:
+            await run_blocking(ensure_weekly_claim_sample)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            append_error("claim_spot_check", "Weekly sample generation failed", exc=exc)
+        await asyncio.sleep(6 * 60 * 60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """App-Lebenszyklus: beim Start alle Wiki-Indizes neu aufbauen.
@@ -123,9 +139,17 @@ async def lifespan(app: FastAPI):
         print(f"[lifespan] WARN: MCP session_manager: {e}", flush=True)
         mcp_cm = None
 
+    spot_check_worker = asyncio.create_task(
+        _weekly_claim_spot_check_worker(), name="weekly-claim-spot-check",
+    )
     try:
         yield
     finally:
+        spot_check_worker.cancel()
+        try:
+            await spot_check_worker
+        except asyncio.CancelledError:
+            pass
         try:
             from services.sync import register_background_sync_runtime
             register_background_sync_runtime(None, None)

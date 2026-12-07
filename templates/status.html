@@ -34,12 +34,13 @@
     </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
         <div><span class="text-text-secondary">{{ _('status.readiness_state') }}</span><br>
-            {% if readiness.ready %}<strong class="text-success">✅ {{ _('status.readiness_ready') }}</strong>{% else %}<strong class="text-warning">⚠️ {{ _('status.readiness_attention') }}</strong>{% endif %}
+            {% if readiness.refreshing and not readiness.last_checked %}<strong class="text-primary">{{ _('status.readiness_refreshing') }}</strong>{% elif readiness.refresh_error and not readiness.last_checked %}<strong class="text-error">{{ _('status.readiness_refresh_error') }}</strong>{% elif readiness.ready %}<strong class="text-success">✅ {{ _('status.readiness_ready') }}</strong>{% else %}<strong class="text-warning">⚠️ {{ _('status.readiness_attention') }}</strong>{% endif %}
         </div>
-        <div><span class="text-text-secondary">{{ _('status.readiness_issues') }}</span><br><strong>{{ readiness.issues }}</strong></div>
-        <div><span class="text-text-secondary">{{ _('status.readiness_attention_wikis') }}</span><br><strong>{{ readiness.attention_wikis|length if readiness.attention_wikis else 0 }}</strong></div>
-        <div><span class="text-text-secondary">{{ _('status.readiness_usage') }}</span><br><strong>{{ readiness.usage.total_reads }}</strong></div>
+        <div><span class="text-text-secondary">{{ _('status.readiness_issues') }}</span><br><strong>{{ readiness.issues if readiness.last_checked else '—' }}</strong></div>
+        <div><span class="text-text-secondary">{{ _('status.readiness_attention_wikis') }}</span><br><strong>{{ readiness.attention_wikis|length if readiness.last_checked and readiness.attention_wikis else ('0' if readiness.last_checked else '—') }}</strong></div>
+        <div><span class="text-text-secondary">{{ _('status.readiness_usage') }}</span><br><strong>{{ readiness.usage.total_reads if readiness.last_checked and readiness.usage else ('0' if readiness.last_checked else '—') }}</strong></div>
     </div>
+    {% if readiness.refreshing or readiness.refresh_error %}<p role="status" class="mt-3 text-sm text-text-muted">{% if readiness.refresh_error %}{{ _('status.readiness_refresh_error') }}{% elif readiness.last_checked %}{{ _('status.readiness_refreshing_stale') }}{% else %}{{ _('status.readiness_refreshing') }}{% endif %}</p>{% endif %}
     {% if readiness.changed_sources %}<p class="mt-3 text-sm text-warning">{{ readiness.changed_sources }} {{ _('status.readiness_changed_sources') }}</p>{% endif %}
     {% if readiness.attention_wikis %}
     <div class="mt-4 border-t border-border pt-3">

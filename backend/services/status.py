@@ -22,7 +22,13 @@ _health_locks = tuple(threading.Lock() for _ in range(32))
 _lock = threading.RLock()
 _aggregate_readiness_cache: tuple[float, tuple[str, ...], dict] | None = None
 _aggregate_readiness_lock = threading.Lock()
+_aggregate_readiness_worker_lock = threading.Lock()
+_aggregate_readiness_refreshing = False
+_aggregate_readiness_generation = 0
+_aggregate_readiness_cache_generation = -1
+_aggregate_readiness_refresh_error = False
 _readiness_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wiki-readiness")
+_aggregate_readiness_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wiki-readiness-refresh")
 
 
 def get_wiki_health_snapshot(wiki: str) -> dict:
@@ -113,39 +119,91 @@ def _readiness_for_wiki(wiki: str) -> dict:
     }
 
 
+def _compute_all_wikis_readiness(wiki_items: list[tuple[str, str]]) -> dict:
+    """Compute full readiness serially to avoid competing filesystem scans."""
+    states = [_readiness_for_wiki(slug) for slug, _ in wiki_items]
+    by_slug = {state["wiki"]: state for state in states}
+    attention = [
+        {"slug": slug, "name": name, **by_slug[slug]}
+        for slug, name in wiki_items
+        if not by_slug[slug]["ready"]
+    ]
+    return {
+        "ready": bool(states) and len(attention) == 0,
+        "issues": sum(state["issues"] for state in states),
+        "changed_sources": sum(state["changed_sources"] for state in states),
+        "usage": usage_summary("all"),
+        "wiki_count": len(states),
+        "attention_wikis": attention,
+        "_computed_at": time.monotonic(),
+    }
+
+
+def _empty_usage_summary() -> dict:
+    """Keep the complete usage shape without reading its file in the request."""
+    return {"pages_tracked": 0, "total_reads": 0, "mcp_reads": 0, "channels": {}, "top_pages": []}
+
+
+def _refresh_all_wikis_readiness(wiki_items: list[tuple[str, str]], cache_key: tuple[str, ...], generation: int) -> None:
+    global _aggregate_readiness_cache, _aggregate_readiness_cache_generation, _aggregate_readiness_refreshing, _aggregate_readiness_refresh_error
+    try:
+        result = _compute_all_wikis_readiness(wiki_items)
+        with _aggregate_readiness_lock:
+            if generation == _aggregate_readiness_generation:
+                _aggregate_readiness_cache = (result.pop("_computed_at"), cache_key, result)
+                _aggregate_readiness_cache_generation = generation
+                _aggregate_readiness_refresh_error = False
+    except Exception:
+        # Keep the last complete snapshot available if a refresh fails.
+        import logging
+        logging.getLogger("llmwiking.status").exception("All-wiki readiness refresh failed")
+        with _aggregate_readiness_lock:
+            _aggregate_readiness_refresh_error = True
+    finally:
+        with _aggregate_readiness_worker_lock:
+            _aggregate_readiness_refreshing = False
+
+
 def get_all_wikis_readiness(wikis: list[dict]) -> dict:
-    """Aggregate readiness over every supplied wiki using a bounded worker pool."""
-    global _aggregate_readiness_cache
+    """Return the last full readiness result immediately; refresh it in background."""
+    global _aggregate_readiness_refreshing
     wiki_items = [(str(item.get("slug", "")), str(item.get("name") or item.get("slug", ""))) for item in wikis]
     wiki_items = [(slug, name) for slug, name in wiki_items if slug]
     cache_key = tuple(f"{slug}\0{name}" for slug, name in wiki_items)
-    now = time.monotonic()
-    cached = _aggregate_readiness_cache
-    if cached and now - cached[0] < _TTL_SECONDS and cached[1] == cache_key:
-        return cached[2]
-
     with _aggregate_readiness_lock:
-        now = time.monotonic()
         cached = _aggregate_readiness_cache
-        if cached and now - cached[0] < _TTL_SECONDS and cached[1] == cache_key:
-            return cached[2]
-        states = list(_readiness_workers.map(_readiness_for_wiki, (slug for slug, _ in wiki_items)))
-        by_slug = {state["wiki"]: state for state in states}
-        attention = [
-            {"slug": slug, "name": name, **by_slug[slug]}
-            for slug, name in wiki_items
-            if not by_slug[slug]["ready"]
-        ]
-        result = {
-            "ready": bool(states) and len(attention) == 0,
-            "issues": sum(state["issues"] for state in states),
-            "changed_sources": sum(state["changed_sources"] for state in states),
-            "usage": usage_summary("all"),
-            "wiki_count": len(states),
-            "attention_wikis": attention,
-        }
-        _aggregate_readiness_cache = (now, cache_key, result)
+        generation = _aggregate_readiness_generation
+        cache_generation = _aggregate_readiness_cache_generation
+        refresh_error = _aggregate_readiness_refresh_error
+    fresh = bool(
+        cached
+        and time.monotonic() - cached[0] < _TTL_SECONDS
+        and cached[1] == cache_key
+        and cache_generation == generation
+    )
+    with _aggregate_readiness_worker_lock:
+        if not fresh and not _aggregate_readiness_refreshing:
+            _aggregate_readiness_refreshing = True
+            try:
+                _aggregate_readiness_workers.submit(_refresh_all_wikis_readiness, wiki_items, cache_key, generation)
+            except RuntimeError:
+                _aggregate_readiness_refreshing = False
+        refreshing = _aggregate_readiness_refreshing
+    if cached and cached[1] == cache_key:
+        result = dict(cached[2])
+        result.update(refreshing=refreshing, last_checked=cached[0], refresh_error=refresh_error)
         return result
+    return {
+        "ready": False,
+        "issues": 0,
+        "changed_sources": 0,
+        "usage": _empty_usage_summary(),
+        "wiki_count": len(wiki_items),
+        "attention_wikis": [],
+        "refreshing": refreshing,
+        "last_checked": None,
+        "refresh_error": refresh_error,
+    }
 
 
 def get_status_snapshot(wiki: str) -> dict:
@@ -181,9 +239,9 @@ def get_status_snapshot(wiki: str) -> dict:
 
 def invalidate_status_snapshot(wiki: str) -> None:
     """Drop a wiki snapshot after a mutation when immediate freshness matters."""
-    global _aggregate_readiness_cache
+    global _aggregate_readiness_generation
     with _lock:
         _snapshots.pop(wiki, None)
         _health_snapshots.pop(wiki, None)
     with _aggregate_readiness_lock:
-        _aggregate_readiness_cache = None
+        _aggregate_readiness_generation += 1

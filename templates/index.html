@@ -127,22 +127,23 @@
         <p class="text-xs text-text-muted -mt-2 mb-3">{{ _('index.readiness_all_wikis') }} · {{ readiness.wiki_count|default(0) }}</p>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-sm font-bold {% if readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.ready %}{{ _('index.readiness_ready') }}{% else %}{{ _('index.readiness_check') }}{% endif %}</span>
+                <span class="block text-sm font-bold {% if readiness.refreshing and not readiness.last_checked %}text-primary{% elif readiness.refresh_error and not readiness.last_checked %}text-error{% elif readiness.ready %}text-success{% else %}text-warning{% endif %}">{% if readiness.refreshing and not readiness.last_checked %}{{ _('index.readiness_refreshing') }}{% elif readiness.refresh_error and not readiness.last_checked %}{{ _('index.readiness_refresh_error') }}{% elif readiness.ready %}{{ _('index.readiness_ready') }}{% else %}{{ _('index.readiness_check') }}{% endif %}</span>
                 <span class="block text-[11px] text-text-muted mt-0.5">{{ _('index.readiness_state') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-lg font-bold text-text">{{ readiness.issues|default(0) }}</span>
+                <span class="block text-lg font-bold text-text">{{ readiness.issues if readiness.last_checked else '—' }}</span>
                 <span class="block text-[11px] text-text-muted">{{ _('index.readiness_issues') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-lg font-bold text-text">{{ readiness.attention_wikis|length if readiness.attention_wikis else 0 }}</span>
+                <span class="block text-lg font-bold text-text">{{ readiness.attention_wikis|length if readiness.last_checked and readiness.attention_wikis else ('0' if readiness.last_checked else '—') }}</span>
                 <span class="block text-[11px] text-text-muted">{{ _('index.readiness_attention_wikis') }}</span>
             </div>
             <div class="rounded-lg bg-bg-sunken p-2.5">
-                <span class="block text-lg font-bold text-text">{{ readiness.usage.total_reads if readiness.usage else 0 }}</span>
+                <span class="block text-lg font-bold text-text">{{ readiness.usage.total_reads if readiness.last_checked and readiness.usage else ('0' if readiness.last_checked else '—') }}</span>
                 <span class="block text-[11px] text-text-muted">{{ _('index.readiness_reads') }}</span>
             </div>
         </div>
+        {% if readiness.refreshing or readiness.refresh_error %}<p role="status" class="mt-3 text-xs text-text-muted">{% if readiness.refresh_error %}{{ _('index.readiness_refresh_error') }}{% elif readiness.last_checked %}{{ _('index.readiness_refreshing_stale') }}{% else %}{{ _('index.readiness_refreshing') }}{% endif %}</p>{% endif %}
     </div>
 
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">

@@ -86,7 +86,14 @@
           const card = document.createElement("a");
           card.href = `?category=${encodeURIComponent(category)}`;
           card.className = "rounded-lg border border-border bg-surface p-2 text-center hover:border-primary transition-colors flex flex-col justify-center";
-          card.innerHTML = `<div class="text-lg font-bold text-text">${count}</div><div class="text-[10px] font-semibold uppercase tracking-wider text-text-muted mt-1 truncate" title="${category}">${category}</div>`;
+          const countEl = document.createElement("div");
+          countEl.className = "text-lg font-bold text-text";
+          countEl.textContent = String(count);
+          const categoryEl = document.createElement("div");
+          categoryEl.className = "text-[10px] font-semibold uppercase tracking-wider text-text-muted mt-1 truncate";
+          categoryEl.title = category;
+          categoryEl.textContent = category;
+          card.append(countEl, categoryEl);
           summaryContainer.appendChild(card);
         });
 

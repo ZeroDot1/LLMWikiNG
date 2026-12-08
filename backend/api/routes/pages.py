@@ -16,6 +16,7 @@ import shutil
 import subprocess
 from datetime import date, datetime, UTC
 from pathlib import Path
+from urllib.parse import quote
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile as FastAPIUploadFile
@@ -288,6 +289,27 @@ def _default_wiki() -> str:
     if "main" in slugs:
         return "main"
     return slugs[0] if slugs else "main"
+
+
+def _existing_bundle_link_slugs(content: str, source_path: str, bundle_root: Path) -> set[str]:
+    """Return app slugs for existing in-bundle files, including non-concepts/assets."""
+    from core.paths import is_safe_bundle_file
+    from services.wiki import extract_link_paths_from_content
+
+    existing: set[str] = set()
+    for target in extract_link_paths_from_content(
+        content, source_path, bundle_root=bundle_root,
+    ):
+        candidate = bundle_root / target
+        if not candidate.exists() and not Path(target).suffix:
+            candidate = candidate.with_suffix(".md")
+        if not candidate.is_file() or not is_safe_bundle_file(candidate, bundle_root):
+            continue
+        relative = candidate.relative_to(bundle_root).as_posix()
+        if relative.lower().endswith(".md"):
+            relative = relative[:-3]
+        existing.add(relative.lower().replace(" ", "-").replace("_", "-"))
+    return existing
 
 
 def _wiki_root_or_404(wiki: str) -> Path:
@@ -645,7 +667,10 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     wikilinks_slugs = set(await run_blocking(
         extract_links_from_content, data["content"], bundle_path, bundle_root=wiki_root,
     ))
-    missing_links = sorted(wikilinks_slugs - all_page_slugs)
+    existing_bundle_links = await run_blocking(
+        _existing_bundle_link_slugs, data["content"], bundle_path, wiki_root,
+    )
+    missing_links = sorted(wikilinks_slugs - all_page_slugs - existing_bundle_links)
 
     # Give every concept page a lightweight, deterministic path through its
     # wiki. This makes pages discoverable even when ingested source pages have
@@ -653,7 +678,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     # every page request.
     page_navigation = None
     current_page_index = next(
-        (i for i, page in enumerate(wiki_pages) if page["slug"] == page_name),
+        (i for i, page in enumerate(wiki_pages) if page["slug"] == data["slug"]),
         None,
     )
     if current_page_index is not None and len(wiki_pages) > 1:
@@ -664,15 +689,15 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             "total": len(wiki_pages),
         }
 
-    is_index = page_name == "index"
-    is_log = page_name == "log"
+    reserved_basename = Path(bundle_path).name.casefold()
+    is_index = reserved_basename == "index.md"
+    is_log = reserved_basename == "log.md"
+    is_system_page = reserved_basename in {"index.md", "log.md", "ingestlater.md"}
 
     raw_content = data["content"]
     from services.okf import assess_concept
-    okf_assessment = await run_blocking(
-        lambda: assess_concept(
-            raw_content, bundle_root=wiki_root, source_path=bundle_path,
-        )
+    okf_assessment = None if is_system_page else await run_blocking(
+        lambda: assess_concept(raw_content, bundle_root=wiki_root, source_path=bundle_path)
     )
     if is_log:
         first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
@@ -726,8 +751,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     trails = await run_blocking(get_wiki_trails, wiki_name)
     for trail in trails:
         slugs_only = [item[1] for item in trail["path"]]
-        if page_name in slugs_only:
-            idx = slugs_only.index(page_name)
+        if data["slug"] in slugs_only:
+            idx = slugs_only.index(data["slug"])
             prev_item = trail["path"][idx - 1] if idx > 0 else None
             next_item = trail["path"][idx + 1] if idx < len(trail["path"]) - 1 else None
             trail_info = {
@@ -747,7 +772,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     if not is_log:
         try:
             from services.magma_retrieval import get_page_magma_relations
-            magma_relations = await run_blocking(get_page_magma_relations, wiki_name, data["name"])
+            magma_relations = await run_blocking(get_page_magma_relations, wiki_name, data["slug"])
         except Exception:
             magma_relations = {}
 
@@ -763,7 +788,13 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         page_navigation=page_navigation,
         show_source=bool(source_path),
         source_path=source_path,
-        raw_page_name=data["name"],
+        raw_page_name=data["concept_id"],
+        page_route_path="/".join(quote(part, safe="") for part in data["concept_id"].split("/")),
+        edit_page_url=(
+            f"{BASE_PATH}/edit?filename={quote(data['concept_id'], safe='')}&folder=wiki"
+            f"&wiki={quote(wiki_name, safe='')}"
+        ),
+        is_system_page=is_system_page,
         magma_relations=magma_relations,
         success_msg=request.query_params.get("success_msg"),
         error_msg=request.query_params.get("error_msg"),
@@ -796,13 +827,18 @@ ul,ol{margin:.5em 0 .5em 1.5em}
 """
 
 
-@router.get("/wiki/{wiki_name}/{page_name}/export")
+@router.get("/wiki/{wiki_name}/{page_name:path}/export")
 def wiki_export(wiki_name: str, page_name: str, request: Request):
     user = require_login(request)
     page_name = re.sub(r"\.md$", "", page_name)
-    src_file = wiki_path(wiki_name) / f"{page_name}.md"
-    if not src_file.exists():
+    page_data = read_wiki_file(f"{page_name}.md", wiki_name)
+    if not page_data:
         abort(404, f"Seite '{page_name}' existiert nicht.")
+    src_file = (PROJECT_ROOT / page_data["path"]).resolve()
+    wiki_root = wiki_path(wiki_name, create=False).resolve()
+    if not src_file.is_relative_to(wiki_root) or not src_file.is_file():
+        abort(404, f"Seite '{page_name}' existiert nicht.")
+    export_stem = page_name.replace("/", "__")
 
     export_format = request.query_params.get("format", "md").lower()
     EXPORT_DIR.mkdir(exist_ok=True)
@@ -835,7 +871,7 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
 {rendered}
 </body>
 </html>"""
-            dest_file = EXPORT_DIR / f"{wiki_name}__{page_name}.html"
+            dest_file = EXPORT_DIR / f"{wiki_name}__{export_stem}.html"
             dest_file.write_text(html, encoding="utf-8")
             try:
                 append_okf_log("export", page_name, f"HTML exportiert nach {dest_file.relative_to(PROJECT_ROOT)}", wiki_name)
@@ -844,7 +880,7 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
                 pass
             success_msg = f"Seite '{page_name}.html' erfolgreich nach output_docs/ exportiert!"
         else:
-            dest_file = EXPORT_DIR / f"{wiki_name}__{page_name}.md"
+            dest_file = EXPORT_DIR / f"{wiki_name}__{export_stem}.md"
             dest_file.write_text(src_file.read_text(encoding="utf-8"), encoding="utf-8")
             try:
                 append_okf_log("export", page_name, f"Seite exportiert nach {dest_file.relative_to(PROJECT_ROOT)}", wiki_name)
@@ -919,15 +955,18 @@ hr{{margin:2rem 0;border:none;border-top:1px solid #e2e8f0}}
     return redirect(f"{BASE_PATH}/export?success_msg={urlencode(success_msg)}")
 
 
-@router.get("/wiki/{wiki_name}/{page_name}/delete")
+@router.get("/wiki/{wiki_name}/{page_name:path}/delete")
 async def wiki_delete(wiki_name: str, page_name: str, request: Request):
     user = require_login(request)
     page_name = re.sub(r"\.md$", "", page_name)
-    if page_name in ("index", "log", "ingestlater"):
+    if Path(page_name).name.casefold() in {"index", "log", "ingestlater"}:
         abort(403, "System-Dateien können nicht gelöscht werden.")
-
-    src_file = wiki_path(wiki_name) / f"{page_name}.md"
-    if not await run_blocking(src_file.exists):
+    page_data = await run_blocking(read_wiki_file, f"{page_name}.md", wiki_name)
+    if not page_data:
+        abort(404, f"Seite '{page_name}' existiert nicht.")
+    src_file = (PROJECT_ROOT / page_data["path"]).resolve()
+    wiki_root = wiki_path(wiki_name, create=False).resolve()
+    if not src_file.is_relative_to(wiki_root) or not await run_blocking(src_file.is_file):
         abort(404, f"Seite '{page_name}' existiert nicht.")
 
     try:
@@ -3124,7 +3163,7 @@ def audit_export(
 
 
 
-@router.get("/wiki/{wiki_name}/{page_name}/history")
+@router.get("/wiki/{wiki_name}/{page_name:path}/history")
 async def wiki_page_history(wiki_name: str, page_name: str, request: Request):
     user = require_login(request)
     from services.history import list_versions
@@ -3132,7 +3171,7 @@ async def wiki_page_history(wiki_name: str, page_name: str, request: Request):
     return JSONResponse(content={"wiki": wiki_name, "slug": page_name, "versions": versions})
 
 
-@router.get("/wiki/{wiki_name}/{page_name}/history/{version_id}")
+@router.get("/wiki/{wiki_name}/{page_name:path}/history/{version_id}")
 async def wiki_page_version(wiki_name: str, page_name: str, version_id: str, request: Request):
     user = require_login(request)
     from services.history import get_version

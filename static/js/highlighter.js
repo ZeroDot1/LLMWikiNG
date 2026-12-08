@@ -36,6 +36,61 @@ const languages = {
     js: 'javascript',
     typescript: 'javascript',
     ts: 'javascript',
+    jsx: 'javascript',
+    tsx: 'javascript',
+    java: [
+        { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
+        { type: 'string', regex: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g },
+        { type: 'keyword', regex: /\b(abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|return|short|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|void|volatile|while|true|false|null|var|record|sealed|permits|yield)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_$][\w$]*(?=\s*\()/g },
+        { type: 'type', regex: /\b(String|Object|Integer|Boolean|List|Map|Set|Optional|System|Override|Deprecated)\b/g }
+    ],
+    csharp: [
+        { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
+        { type: 'string', regex: /\$@"(?:""|[^"])*"|@\$"(?:""|[^"])*"|@"(?:""|[^"])*"|\$"(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/g },
+        { type: 'keyword', regex: /\b(abstract|as|async|await|base|bool|break|byte|case|catch|char|checked|class|const|continue|decimal|default|delegate|do|double|else|enum|event|explicit|extern|false|finally|fixed|float|for|foreach|goto|if|implicit|in|int|interface|internal|is|lock|long|namespace|new|null|object|operator|out|override|params|private|protected|public|readonly|ref|return|sbyte|sealed|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|typeof|uint|ulong|unchecked|unsafe|ushort|using|virtual|void|volatile|while|var|record|required|init|yield|global|partial|where)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_]\w*(?=\s*\()/g },
+        { type: 'type', regex: /\b(Console|String|Int32|Boolean|Task|List|Dictionary|DateTime|Guid|HttpClient)\b/g },
+        { type: 'decorator', regex: /\[[A-Za-z_]\w*(?:\([^\]]*\))?\]/g }
+    ],
+    cs: 'csharp',
+    'c#': 'csharp',
+    'c-sharp': 'csharp',
+    dotnet: 'csharp',
+    kotlin: [
+        { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
+        { type: 'string', regex: /"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/g },
+        { type: 'keyword', regex: /\b(as|break|class|continue|do|else|false|for|fun|if|in|interface|is|null|object|package|return|super|this|throw|true|try|typealias|typeof|val|var|when|while|by|catch|constructor|delegate|dynamic|field|file|finally|get|import|init|param|property|receiver|set|where|abstract|annotation|companion|const|crossinline|data|enum|external|final|infix|inline|inner|internal|lateinit|noinline|open|operator|out|override|private|protected|public|reified|sealed|suspend|tailrec|vararg|expect|actual)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_]\w*(?=\s*\()/g }
+    ],
+    go: [
+        { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
+        { type: 'string', regex: /`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/g },
+        { type: 'keyword', regex: /\b(break|case|chan|const|continue|default|defer|else|fallthrough|for|func|go|goto|if|import|interface|map|package|range|return|select|struct|switch|type|var|true|false|nil|iota)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_]\w*(?=\s*\()/g },
+        { type: 'type', regex: /\b(bool|byte|complex64|complex128|error|float32|float64|int|int8|int16|int32|int64|rune|string|uint|uint8|uint16|uint32|uint64|uintptr)\b/g }
+    ],
+    golang: 'go',
+    ruby: [
+        { type: 'comment', regex: /#.*/g },
+        { type: 'string', regex: /%[qQwWiIxr]?\{[\s\S]*?\}|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g },
+        { type: 'keyword', regex: /\b(alias|and|begin|break|case|class|def|defined|do|else|elsif|end|ensure|false|for|if|in|module|next|nil|not|or|redo|rescue|retry|return|self|super|then|true|undef|unless|until|when|while|yield|puts|require)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_]\w*[!?]?(?=\s*\()/g },
+        { type: 'decorator', regex: /@[a-zA-Z_]\w*/g }
+    ],
+    rb: 'ruby',
+    swift: [
+        { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
+        { type: 'string', regex: /"""[\s\S]*?"""|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/g },
+        { type: 'keyword', regex: /\b(associatedtype|class|deinit|enum|extension|fileprivate|func|import|init|inout|internal|let|open|operator|private|protocol|public|rethrows|static|struct|subscript|typealias|var|break|case|continue|default|defer|do|else|fallthrough|for|guard|if|in|repeat|return|switch|where|while|as|Any|catch|false|is|nil|super|self|Self|throw|throws|true|try|async|await|actor|nonisolated|some)\b/g },
+        { type: 'number', regex: rxNumbers },
+        { type: 'function', regex: /\b[a-zA-Z_]\w*(?=\s*\()/g }
+    ],
     html: [
         { type: 'comment', regex: /<!--[\s\S]*?-->/g },
         { type: 'string', regex: rxStrings },
@@ -43,6 +98,7 @@ const languages = {
         { type: 'attribute', regex: /\s[a-zA-Z0-9\-]+(?=\s*=)/g }
     ],
     xml: 'html',
+    htm: 'html',
     css: [
         { type: 'comment', regex: /\/\*[\s\S]*?\*\//g },
         { type: 'string', regex: rxStrings },
@@ -50,6 +106,9 @@ const languages = {
         { type: 'property', regex: /[a-zA-Z\-]+(?=\s*\:)/g },
         { type: 'value', regex: /\:\s*([^\;\}]+)/g }
     ],
+    scss: 'css',
+    sass: 'css',
+    less: 'css',
     json: [
         { type: 'string', regex: rxStrings },
         { type: 'number', regex: rxNumbers },
@@ -64,6 +123,7 @@ const languages = {
     ],
     sh: 'bash',
     shell: 'bash',
+    zsh: 'bash',
     rust: [
         { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\//g },
         { type: 'string', regex: rxStrings },
@@ -79,7 +139,7 @@ const languages = {
         { type: 'number', regex: rxNumbers },
         { type: 'decorator', regex: /#(include|define|ifdef|ifndef|endif|pragma|if|else|elif)\b.*/g }
     ],
-    'c++': 'cpp', 'c+': 'cpp', c: 'cpp', h: 'cpp', hpp: 'cpp',
+    'c++': 'cpp', 'c+': 'cpp', c: 'cpp', h: 'cpp', hpp: 'cpp', cc: 'cpp', cxx: 'cpp', 'c-header': 'cpp',
     php: [
         { type: 'comment', regex: /\/\/.*|\/\*[\s\S]*?\*\/|#.*/g },
         { type: 'string', regex: rxStrings },
@@ -87,12 +147,15 @@ const languages = {
         { type: 'decorator', regex: /\$[a-zA-Z_]\w*/g },
         { type: 'number', regex: rxNumbers }
     ],
+    phtml: 'php',
     sql: [
         { type: 'comment', regex: /--.*|\/\*[\s\S]*?\*\//g },
         { type: 'string', regex: rxStrings },
         { type: 'keyword', regex: /\b(SELECT|FROM|WHERE|INSERT|INTO|UPDATE|SET|DELETE|CREATE|TABLE|DROP|ALTER|ADD|INDEX|JOIN|INNER|LEFT|RIGHT|FULL|ON|GROUP|BY|ORDER|HAVING|LIMIT|UNION|ALL|AND|OR|NOT|IN|LIKE|BETWEEN|IS|NULL|TRUE|FALSE)\b/gi },
         { type: 'number', regex: rxNumbers }
     ],
+    mysql: 'sql',
+    postgresql: 'sql',
     yaml: [
         { type: 'comment', regex: /#.*/g },
         { type: 'string', regex: rxStrings },
@@ -250,7 +313,7 @@ export function highlightAllPending(root = document) {
         // Determine language from class="language-xxx" or class="xxx"
         let lang = '';
         const cls = (codeEl.className || '');
-        const m = cls.match(/language-([\w+#]+)/) || cls.match(/^([\w+#]+)$/);
+        const m = cls.match(/language-([\w+#-]+)/) || cls.match(/^([\w+#-]+)$/);
         if (m) lang = m[1];
         const rawText = codeEl.textContent;
         if (!rawText.trim()) return;

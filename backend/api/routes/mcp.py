@@ -649,11 +649,20 @@ Willkommen im Wiki **{name}**.
                     lines.append(f"- ... und {len(all_pages) - 10} weitere Seiten.")
             return "\n".join(lines)
         content = data.get("content", "")
-        record_usage(wiki_slug, raw_slug, "mcp")
         raw_slug = data.get("concept_id", raw_slug)
         from services.okf import load_okf_frontmatter
         post = load_okf_frontmatter(content)
-        lines = [f"# OKF-Concept: {raw_slug}\n"]
+        reserved_name = Path(data.get("bundle_path", "")).name.casefold()
+        is_reserved = reserved_name in {"index.md", "log.md"}
+        is_concept = (
+            not is_reserved
+            and isinstance(post.metadata.get("type"), str)
+            and bool(post.metadata["type"].strip())
+        )
+        if is_concept:
+            record_usage(wiki_slug, raw_slug, "mcp")
+        document_label = "OKF-Concept" if is_concept else "Bundle document (not an OKF concept)"
+        lines = [f"# {document_label}: {raw_slug}\n"]
         lines.append("## Metadaten (YAML-Frontmatter)\n")
         # Return the complete frontmatter so MCP consumers can use every OKF
         # v0.3 field (including provenance, trust, lifecycle, and attestations).
@@ -664,27 +673,28 @@ Willkommen im Wiki **{name}**.
         lines.append(metadata)
         lines.append("```")
         lines.append("")
-        from services.okf import assess_concept
         from core.config import wiki_path
         bundle_root = wiki_path(wiki_slug)
         from core.config import PROJECT_ROOT
         source_path = Path(data["path"]).relative_to(bundle_root.relative_to(PROJECT_ROOT)).as_posix()
-        assessment = assess_concept(content, bundle_root=bundle_root, source_path=source_path)
-        lines.append("## OKF v0.3 Assessment\n")
-        lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
-        lines.append(f"- Lifecycle status: `{assessment['status']}`")
-        lines.append(f"- Current: `{str(assessment['current']).lower()}`")
-        lines.append(f"- Stale: `{str(assessment['stale']).lower()}`")
-        if assessment.get("superseded_by"):
-            lines.append(f"- Superseded by: `{assessment['superseded_by']}`")
-        if assessment.get("malformed_stale_after"):
-            lines.append("- Warning: `stale_after` is malformed; content is not considered fresh.")
-        if assessment.get("attestation_readiness"):
-            lines.append(f"- Attested Computation contract: `{assessment['attestation_readiness']}`")
-            lines.append("- Execution/attestation: `not performed by this consumer`")
-            for reason in assessment.get("attestation_readiness_reasons", []):
-                lines.append(f"- Readiness gap: {reason}")
-        lines.append("")
+        if is_concept:
+            from services.okf import assess_concept
+            assessment = assess_concept(content, bundle_root=bundle_root, source_path=source_path)
+            lines.append("## OKF v0.3 Assessment\n")
+            lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
+            lines.append(f"- Lifecycle status: `{assessment['status']}`")
+            lines.append(f"- Current: `{str(assessment['current']).lower()}`")
+            lines.append(f"- Stale: `{str(assessment['stale']).lower()}`")
+            if assessment.get("superseded_by"):
+                lines.append(f"- Superseded by: `{assessment['superseded_by']}`")
+            if assessment.get("malformed_stale_after"):
+                lines.append("- Warning: `stale_after` is malformed; content is not considered fresh.")
+            if assessment.get("attestation_readiness"):
+                lines.append(f"- Attested Computation contract: `{assessment['attestation_readiness']}`")
+                lines.append("- Execution/attestation: `not performed by this consumer`")
+                for reason in assessment.get("attestation_readiness_reasons", []):
+                    lines.append(f"- Readiness gap: {reason}")
+            lines.append("")
         lines.append("## Inhalt (Markdown)\n")
         lines.append(post.content.strip())
         from services.wiki import extract_link_paths_from_content

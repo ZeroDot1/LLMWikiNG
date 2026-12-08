@@ -368,14 +368,26 @@ def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
     from core.config import wiki_path, PROJECT_ROOT
     wiki_root = wiki_path(wiki)
     bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
+    reserved_name = Path(bundle_path).name.casefold()
+    is_reserved = reserved_name in {"index.md", "log.md"}
+    is_concept = (
+        not is_reserved
+        and isinstance(parsed.metadata.get("type"), str)
+        and bool(parsed.metadata["type"].strip())
+    )
     return {
         "wiki": wiki,
         "slug": slug,
         "content": data["content"],
         "frontmatter": dict(parsed.metadata),
+        "document_kind": (
+            "bundle-index" if reserved_name == "index.md" else
+            "bundle-log" if reserved_name == "log.md" else
+            "concept" if is_concept else "markdown-document"
+        ),
         "okf_assessment": assess_concept(
             data["content"], bundle_root=wiki_root, source_path=bundle_path,
-        ),
+        ) if is_concept else None,
     }
 
 

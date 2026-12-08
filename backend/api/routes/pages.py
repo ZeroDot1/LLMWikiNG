@@ -68,6 +68,7 @@ from services.status import get_all_wikis_readiness
 from services.editor import ensure_okf_frontmatter, detect_conflict
 from services.sources import (
     editor_source_lines, ensure_source_attribution, list_pages_missing_sources,
+    read_source_metadata,
 )
 from services.okf import build_bundle_index_frontmatter
 from services.email_sender import load_smtp_config, save_smtp_config, send_real_email
@@ -2674,6 +2675,9 @@ def edit_get(request: Request):
         filename=filename,
         content=content,
         sources_text=editor_source_lines(content),
+        sources_json=json.dumps(
+            read_source_metadata(content)[1], ensure_ascii=False, indent=2, default=str,
+        ),
         folder=folder,
         editor_folder=folder,
         editor_wiki=wiki,

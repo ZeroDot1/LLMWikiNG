@@ -978,6 +978,8 @@
     "wysiwyg_list": "Aufzählung",
     "sources_label": "Quellen (eine URL oder ein Pfad pro Zeile)",
     "sources_help": "Quellen werden in den OKF-Metadaten gespeichert und am Seitenende in einem eigenen Abschnitt angezeigt. Alle überprüften Quellen eintragen, jeweils eine pro Zeile.",
+    "sources_advanced": "Erweiterte OKF-Quellenmetadaten (JSON)",
+    "sources_advanced_help": "Hier lassen sich vollständige Quellenobjekte bearbeiten, einschließlich stabiler IDs, Vertrauenssignale, Nutzungszeiträume und herstellerspezifischer Erweiterungsfelder. Unverändert lassen, um die gespeicherten Metadaten zu erhalten.",
     "save_btn": "Speichern"
   },
   "sources": {

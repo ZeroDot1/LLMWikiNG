@@ -54,6 +54,12 @@
         <label for="editor-sources" class="block font-bold text-text">{{ _('editor.sources_label') }}</label>
         <p class="text-sm text-text-secondary">{{ _('editor.sources_help') }}</p>
         <textarea id="editor-sources" name="sources" rows="3" placeholder="https://example.org/article&#10;/raw/main/source.pdf" class="w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">{{ sources_text }}</textarea>
+        <details class="rounded-lg border border-border bg-surface p-3">
+            <summary class="cursor-pointer text-sm font-semibold text-text">{{ _('editor.sources_advanced') }}</summary>
+            <p class="my-2 text-sm text-text-secondary">{{ _('editor.sources_advanced_help') }}</p>
+            <label for="editor-sources-json" class="sr-only">{{ _('editor.sources_advanced') }}</label>
+            <textarea id="editor-sources-json" name="sources_json" rows="8" spellcheck="false" class="w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 font-mono text-xs text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">{{ sources_json }}</textarea>
+        </details>
     </section>
     {% endif %}
 

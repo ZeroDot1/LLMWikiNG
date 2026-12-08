@@ -141,6 +141,7 @@
       const wikiInput = form.querySelector("[name=wiki]");
       const clientHashInput = form.querySelector("[name=client_hash]");
       const sourcesInput = form.querySelector("[name=sources]");
+      const sourcesJsonInput = form.querySelector("[name=sources_json]");
       const selectedWiki = new URLSearchParams(window.location.search).get("wiki");
 
       const payload = {
@@ -150,9 +151,28 @@
         // editor form predates the hidden wiki field.
         wiki: (wikiInput && wikiInput.value) || selectedWiki || "",
         content: edM.value,
-        sources: sourcesInput ? sourcesInput.value : undefined,
         client_hash: clientHashInput ? clientHashInput.value : null,
       };
+
+      // Do not turn a no-op save into a source-metadata rewrite. The compact
+      // textarea cannot represent OKF credibility signals or producer fields.
+      // When it is edited, the server merges omitted fields by resource.
+      if (sourcesJsonInput && sourcesJsonInput.value !== sourcesJsonInput.defaultValue) {
+        try {
+          const parsedSources = JSON.parse(sourcesJsonInput.value);
+          if (!Array.isArray(parsedSources) || parsedSources.some(function (item) {
+            return !item || typeof item !== "object" || Array.isArray(item);
+          })) {
+            throw new Error("Sources must be a JSON array of objects.");
+          }
+          payload.sources = parsedSources;
+        } catch (err) {
+          alert("Invalid source metadata JSON: " + err.message);
+          return;
+        }
+      } else if (sourcesInput && sourcesInput.value !== sourcesInput.defaultValue) {
+        payload.sources = sourcesInput.value;
+      }
       window.savePage(payload);
     });
 

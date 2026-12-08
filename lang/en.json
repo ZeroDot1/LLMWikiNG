@@ -978,6 +978,8 @@
     "wysiwyg_list": "Bullet List",
     "sources_label": "Sources (one URL or path per line)",
     "sources_help": "Sources are saved in OKF metadata and shown in a separate section at the bottom of the page. Enter all verified sources; use one per line.",
+    "sources_advanced": "Advanced OKF source metadata (JSON)",
+    "sources_advanced_help": "Edit complete source objects here, including stable IDs, credibility signals, usage windows, and producer extension fields. Leave unchanged to preserve the stored metadata.",
     "save_btn": "Save"
   },
   "sources": {

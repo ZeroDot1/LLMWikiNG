@@ -205,6 +205,46 @@ def normalize_sources(value: Any) -> list[dict[str, Any]]:
     return normalized
 
 
+def _explicit_source_fields(value: Any) -> dict[str, set[str]]:
+    """Return fields the caller actually supplied for each resource.
+
+    ``normalize_sources`` adds convenience defaults such as an ID and title.
+    Those defaults must not overwrite richer OKF source metadata when the
+    editor submits its simple one-source-per-line representation.
+    """
+    if isinstance(value, dict):
+        items = [value]
+    elif isinstance(value, list):
+        items = value
+    elif isinstance(value, str):
+        items = []
+        for line in value.splitlines():
+            line = line.strip().lstrip("-• ").strip()
+            if not line:
+                continue
+            md_link = re.fullmatch(r"\[([^]]+)\]\(([^)]+)\)", line)
+            items.append(
+                {"title": md_link.group(1).strip(), "resource": md_link.group(2).strip()}
+                if md_link else {"resource": line}
+            )
+    else:
+        return {}
+
+    fields_by_resource: dict[str, set[str]] = {}
+    for item in items:
+        if isinstance(item, str):
+            resource = item.strip()
+            fields = {"resource"}
+        elif isinstance(item, dict) and isinstance(item.get("resource"), str):
+            resource = item["resource"].strip()
+            fields = set(item)
+        else:
+            continue
+        if resource:
+            fields_by_resource.setdefault(resource, fields)
+    return fields_by_resource
+
+
 def read_source_metadata(content: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Return frontmatter and its normalized sources, tolerating legacy fields."""
     try:
@@ -254,7 +294,24 @@ def has_source_footer(content_or_tail: str) -> bool:
 def ensure_source_attribution(content: str, sources: Any = None) -> str:
     """Store OKF source metadata and render one clearly separated final footer."""
     metadata, existing = read_source_metadata(content)
-    normalized = normalize_sources(sources) if sources is not None else existing
+    if sources is None:
+        normalized = existing
+    else:
+        incoming = normalize_sources(sources)
+        explicit_fields = _explicit_source_fields(sources)
+        existing_by_resource = {source["resource"]: source for source in existing}
+        normalized = []
+        for source in incoming:
+            previous = existing_by_resource.get(source["resource"])
+            if previous is None:
+                normalized.append(source)
+                continue
+            merged = dict(previous)
+            fields = explicit_fields.get(source["resource"], set(source))
+            for field in fields:
+                if field in source:
+                    merged[field] = source[field]
+            normalized.append(merged)
     if not normalized:
         # A caller explicitly supplying an empty source list clears both the
         # metadata and visible footer; omission preserves existing attribution.

@@ -143,6 +143,47 @@ class TestAISettingsPath:
         assert write_response.status_code == 403
 
 
+class TestUpdateCheckCredentials:
+    def test_update_check_accepts_token_in_csrf_protected_post_only(self, client, auth_cookie, monkeypatch):
+        import subprocess
+        import api.routes.pages as pages
+        from core.security import create_csrf_token
+        from core.storage import list_users
+
+        admin = next(user for user in list_users() if user["role"] == "admin")
+        token = "ghp-update-check-test-token"
+        remote_hash = "a" * 40
+        calls = []
+
+        async def fake_run_blocking(func, *args, **kwargs):
+            if func is not subprocess.run:
+                return func(*args, **kwargs)
+            command = args[0]
+            calls.append((command, kwargs))
+            if command[1:3] == ["rev-parse", "--git-dir"]:
+                return subprocess.CompletedProcess(command, 0, stdout=".git\n", stderr="")
+            if command[1:3] == ["ls-remote", "origin"]:
+                return subprocess.CompletedProcess(command, 0, stdout=f"{remote_hash}\trefs/heads/main\n", stderr="")
+            if command[1:3] == ["rev-parse", "HEAD"]:
+                return subprocess.CompletedProcess(command, 0, stdout=f"{remote_hash}\n", stderr="")
+            raise AssertionError(f"Unexpected git command: {command}")
+
+        monkeypatch.setattr(pages, "run_blocking", fake_run_blocking)
+        client.cookies.update(auth_cookie)
+        headers = {"X-CSRF-Token": create_csrf_token(admin["id"])}
+
+        response = client.post("/LLMWikiNG/admin/update/check", json={"github_token": token}, headers=headers)
+        legacy_get = client.get("/LLMWikiNG/admin/update/check?github_token=" + token)
+
+        assert response.status_code == 200
+        assert response.json()["up_to_date"] is True
+        assert legacy_get.status_code == 405
+        ls_call = next(kwargs for command, kwargs in calls if command[1:3] == ["ls-remote", "origin"])
+        assert token not in " ".join(ls_call.get("args", ()))
+        assert token not in str(ls_call.get("env", {}).get("GIT_CONFIG_VALUE_0", ""))
+        assert all("remote" not in command or "set-url" not in command for command, _ in calls)
+
+
 class TestRegisterPage:
     """Tests für Registrierung."""
 

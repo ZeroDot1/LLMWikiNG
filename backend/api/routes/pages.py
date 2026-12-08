@@ -1800,11 +1800,28 @@ def admin_update_run(request: Request):
     return redirect(f"{BASE_PATH}/settings?tab=update")
 
 
-@router.get("/admin/update/check")
+@router.post("/admin/update/check")
 async def admin_update_check(request: Request):
     from fastapi.responses import JSONResponse
-    raw_token = request.query_params.get("github_token", "").strip()
+    admin = require_admin(request)
+    verify_request_csrf(request, admin)
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    raw_token = str(payload.get("github_token", "")).strip() if isinstance(payload, dict) else ""
     github_token = "" if raw_token in ("ghp_xxxxxxxxxxxx", "ghp_...") else raw_token
+
+    # Keep optional credentials in the subprocess environment. Never write
+    # them to .git/config or include them in a process argument/URL.
+    git_env = None
+    if github_token:
+        import base64
+        git_env = os.environ.copy()
+        encoded = base64.b64encode(f"x-access-token:{github_token}".encode("utf-8")).decode("ascii")
+        git_env["GIT_CONFIG_COUNT"] = "1"
+        git_env["GIT_CONFIG_KEY_0"] = "http.extraHeader"
+        git_env["GIT_CONFIG_VALUE_0"] = f"AUTHORIZATION: basic {encoded}"
 
     version_file = PROJECT_ROOT / "VERSION"
 
@@ -1833,45 +1850,14 @@ async def admin_update_check(request: Request):
             capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
         )
 
-    original_url = None
     github_version = None
     try:
-        if github_token:
-            # Origin-URL merken, um spaeter wieder herzustellen
-            orig = (await run_blocking(
-                subprocess.run,
-                ["git", "remote", "get-url", "origin"],
-                capture_output=True, text=True, timeout=5, cwd=str(PROJECT_ROOT),
-            )).stdout.strip()
-            import re as _re
-            clean_url = _re.sub(r"https://[^@]+@", "https://", orig)
-            auth_url = clean_url.replace("https://", f"https://{github_token}@")
-            await run_blocking(
-                subprocess.run,
-                ["git", "remote", "set-url", "origin", auth_url],
-                timeout=5, cwd=str(PROJECT_ROOT),
-            )
-            original_url = orig
-
         # git ls-remote ist read-only – prueft ob Remote-Ref auf neuerem Commit liegt
         ls_proc = await run_blocking(
             subprocess.run,
             ["git", "ls-remote", "origin", "main"],
-            capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT),
+            capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT), env=git_env,
         )
-
-        # Fallback: Falls Token angegeben war aber mit Auth-Fehler scheiterte, ohne Token versuchen
-        if (ls_proc.returncode != 0 or not ls_proc.stdout.strip()) and original_url:
-            await run_blocking(
-                subprocess.run,
-                ["git", "remote", "set-url", "origin", original_url],
-                timeout=5, cwd=str(PROJECT_ROOT),
-            )
-            ls_proc = await run_blocking(
-                subprocess.run,
-                ["git", "ls-remote", "origin", "main"],
-                capture_output=True, text=True, timeout=15, cwd=str(PROJECT_ROOT),
-            )
 
         if ls_proc.returncode == 0 and ls_proc.stdout.strip():
             remote_hash = ls_proc.stdout.strip().split()[0]
@@ -1894,7 +1880,7 @@ async def admin_update_check(request: Request):
             await run_blocking(
                 subprocess.run,
                 ["git", "fetch", "origin"],
-                capture_output=True, text=True, timeout=30, cwd=str(PROJECT_ROOT),
+                capture_output=True, text=True, timeout=30, cwd=str(PROJECT_ROOT), env=git_env,
             )
             show_proc = await run_blocking(
                 subprocess.run,
@@ -1917,18 +1903,7 @@ async def admin_update_check(request: Request):
                 pass
 
     except Exception as e:
-        return JSONResponse({"success": False, "error": f"Fehler bei der Versionsprüfung: {e}"})
-    finally:
-        # GitHub-Token aus remote URL entfernen (Sicherheit!)
-        if original_url:
-            try:
-                await run_blocking(
-                    subprocess.run,
-                    ["git", "remote", "set-url", "origin", original_url],
-                    timeout=5, cwd=str(PROJECT_ROOT),
-                )
-            except Exception:
-                pass
+        return JSONResponse({"success": False, "error": "Fehler bei der Versionsprüfung."})
 
     if github_version is None:
         return JSONResponse({"success": False, "error": "Konnte Version von GitHub nicht abrufen."})

@@ -21,11 +21,17 @@
     var tokenInput = document.getElementById("github_token_input");
     var token = tokenInput ? tokenInput.value.trim() : "";
     var checkUrl = BASE + "/admin/update/check";
-    if (token) {
-      checkUrl += "?github_token=" + encodeURIComponent(token);
-    }
+    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
 
-    fetch(checkUrl)
+    fetch(checkUrl, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfMeta ? csrfMeta.content : ""
+      },
+      body: JSON.stringify({ github_token: token })
+    })
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.success) {

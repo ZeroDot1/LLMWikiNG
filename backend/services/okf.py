@@ -611,19 +611,43 @@ def _frontmatter(text: str) -> tuple[bool, dict[str, Any] | None, str | None]:
 
 
 def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
-    """Validate reserved index rules while preserving bundle metadata."""
+    """Validate reserved index rules and defined bundle metadata fields."""
     has_frontmatter, metadata, parse_error = _frontmatter(text)
     if parse_error:
         return [f"invalid YAML frontmatter: {parse_error}"]
-    if not has_frontmatter:
-        return []
-    if not is_bundle_root:
-        return ["index.md below the bundle root must not contain frontmatter"]
-    if metadata is None:
-        return ["invalid YAML frontmatter"]
-    # Bundle-root index metadata is extensible. Consumers should attempt
-    # best-effort reading for unknown versions instead of rejecting a bundle.
-    return []
+    errors = []
+    if has_frontmatter:
+        if not is_bundle_root:
+            errors.append("index.md below the bundle root must not contain frontmatter")
+        elif metadata is None:
+            errors.append("invalid YAML frontmatter")
+        else:
+            # Bundle-root index metadata is extensible. Consumers should
+            # attempt best-effort reading for unknown versions instead of
+            # rejecting a bundle.
+            for key in ("okf_version", "title", "description", "license"):
+                value = metadata.get(key)
+                if value in (None, "", []):
+                    continue
+                if not isinstance(value, str) or not value.strip():
+                    errors.append(f"bundle index {key} must be a non-empty string when present")
+
+    body = text
+    if has_frontmatter:
+        match = _OKFYAMLHandler.FM_BOUNDARY.match(text)
+        body = text[match.end():] if match else ""
+    lines = body.splitlines()
+    has_section = any(re.match(r"^ {0,3}#{1,6}[ \t]+\S", line) for line in lines)
+    if not has_section:
+        has_section = any(
+            line.strip()
+            and index + 1 < len(lines)
+            and re.match(r"^ {0,3}(?:={3,}|-{3,})[ \t]*$", lines[index + 1])
+            for index, line in enumerate(lines)
+        )
+    if not has_section:
+        errors.append("index.md body must contain at least one Markdown section heading")
+    return errors
 
 
 def validate_log(text: str) -> list[str]:

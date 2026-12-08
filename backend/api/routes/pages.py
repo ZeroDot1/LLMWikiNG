@@ -2641,6 +2641,7 @@ def edit_get(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     filename = request.query_params.get("filename", "")
     folder = request.query_params.get("folder", "wiki")
+    editor_is_index = folder == "wiki" and Path(filename.replace("\\", "/")).name.casefold() == "index.md"
     content = ""
 
     target_dir = _wiki_root_or_404(wiki) if folder == "wiki" else RAW_DIR
@@ -2678,6 +2679,7 @@ def edit_get(request: Request):
         sources_json=json.dumps(
             read_source_metadata(content)[1], ensure_ascii=False, indent=2, default=str,
         ),
+        editor_is_index=editor_is_index,
         folder=folder,
         editor_folder=folder,
         editor_wiki=wiki,
@@ -2724,6 +2726,10 @@ async def edit_save(request: Request):
     if not filename.endswith(".md"):
         filename += ".md"
 
+    normalized_filename = filename.replace("\\", "/")
+    is_reserved_index = folder == "wiki" and Path(normalized_filename).name.casefold() == "index.md"
+    is_bundle_root_index = is_reserved_index and str(Path(normalized_filename).parent) == "."
+
     if ".." in filename.split("/") or ".." in filename.split("\\"):
         if is_json:
             return JSONResponse(status_code=400, content={"detail": "Path-Traversal blockiert"})
@@ -2746,21 +2752,33 @@ async def edit_save(request: Request):
     try:
         if folder == "wiki":
             page_title = filename[:-3]
-            content = ensure_okf_frontmatter(content, title=page_title)
-            supplied_sources = payload.get("sources")
-            if supplied_sources is None:
-                supplied_sources = payload.get("sources_text")
-            try:
-                content = ensure_source_attribution(content, supplied_sources)
-            except ValueError as exc:
-                if is_json:
-                    return JSONResponse(status_code=400, content={"detail": str(exc)})
-                return redirect(
-                    f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
-                    f"&folder={urlencode(folder)}&error_msg={urlencode(str(exc))}"
-                )
+            if is_reserved_index:
+                from services.okf import validate_index
+                index_errors = validate_index(content, is_bundle_root=is_bundle_root_index)
+                if index_errors:
+                    detail = "; ".join(index_errors)
+                    if is_json:
+                        return JSONResponse(status_code=400, content={"detail": detail})
+                    return redirect(
+                        f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
+                        f"&folder={urlencode(folder)}&error_msg={urlencode(detail)}"
+                    )
+            else:
+                content = ensure_okf_frontmatter(content, title=page_title)
+                supplied_sources = payload.get("sources")
+                if supplied_sources is None:
+                    supplied_sources = payload.get("sources_text")
+                try:
+                    content = ensure_source_attribution(content, supplied_sources)
+                except ValueError as exc:
+                    if is_json:
+                        return JSONResponse(status_code=400, content={"detail": str(exc)})
+                    return redirect(
+                        f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
+                        f"&folder={urlencode(folder)}&error_msg={urlencode(str(exc))}"
+                    )
             filepath_exists = await run_blocking(filepath.exists)
-            if not filepath_exists and not force:
+            if not filepath_exists and not force and not is_reserved_index:
                 from services.quality import find_similar_pages
                 similar = await run_blocking(find_similar_pages, wiki, page_title, content, exclude_slug=page_title)
                 if similar:

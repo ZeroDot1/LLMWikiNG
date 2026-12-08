@@ -2046,13 +2046,13 @@ def settings_get(request: Request):
     is_admin = current_user.get("role") == "admin"
     app_version_text = _read_version()
     update_available_flag = (PROJECT_ROOT / "update.sh").exists()
-    update_log_output = request.query_params.get("update_log")
+    update_log_output = request.query_params.get("update_log") if is_admin else None
     # WICHTIG: update.log wird bewusst NIE geloescht, damit Fehler eines
     # fehlgeschlagenen Updates auch nachtraeglich nachvollziehbar bleiben.
     # reloaded=1 steuert nur noch, ob der Auto-Reload-Countdown laufen darf
     # (Log -> Countdown -> Refresh -> Log -> ... Endlosschleife vermeiden).
     reloaded = request.query_params.get("reloaded") == "1"
-    if not update_log_output:
+    if is_admin and not update_log_output:
         update_log_file = DATA_DIR / "update.log"
         if update_log_file.exists():
             _raw_log = update_log_file.read_text(encoding="utf-8").strip()
@@ -2084,8 +2084,8 @@ def settings_get(request: Request):
         request, "settings.html",
         active_page="settings",
         smtp_config=smtp_config_data,
-        env_user=env_user,
-        env_pass_exists=env_pass_exists,
+        env_user=env_user if is_admin else "",
+        env_pass_exists=env_pass_exists if is_admin else False,
         audit_config=cfg,
         mcp_config=cfg,
         # Never render configured credentials into the settings HTML. The

@@ -9,6 +9,7 @@ Each version is a full-page snapshot with a UTC timestamp filename.
 
 from datetime import datetime, UTC
 from pathlib import Path
+import re
 
 from core.config import wiki_path
 
@@ -16,7 +17,17 @@ MAX_VERSIONS = 30
 
 
 def history_dir(wiki: str, slug: str) -> Path:
-    d = wiki_path(wiki) / ".history" / slug
+    root = wiki_path(wiki).resolve()
+    history_root = root / ".history"
+    if not history_root.resolve().is_relative_to(root):
+        raise ValueError("History directory must remain inside the wiki bundle")
+    normalized = slug.removesuffix(".md").replace("\\", "/")
+    parts = normalized.split("/")
+    if not normalized or any(part in {"", ".", ".."} for part in parts):
+        raise ValueError("Invalid concept ID for page history")
+    d = history_root.joinpath(*parts).resolve()
+    if not d.is_relative_to(history_root.resolve()):
+        raise ValueError("Page history path leaves the wiki history directory")
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -44,6 +55,8 @@ def list_versions(wiki: str, slug: str) -> list[dict]:
 
 
 def get_version(wiki: str, slug: str, version_id: str) -> str | None:
+    if not re.fullmatch(r"\d{8}T\d{6}Z", version_id):
+        return None
     p = history_dir(wiki, slug) / f"{version_id}.md"
     if p.exists():
         return p.read_text(encoding="utf-8")

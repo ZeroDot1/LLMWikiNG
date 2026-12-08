@@ -550,7 +550,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
         "label_de": "Wikis schreiben",
         "label_en": "Write Wikis",
         "tools": [
-            "okf_create_wiki", "okf_update_wiki", "okf_delete_wiki",
+            "okf_create_wiki", "okf_update_wiki", "okf_update_bundle_metadata", "okf_delete_wiki",
             "okf_write_concept", "okf_delete_page", "okf_ingest_text",
             "okf_process_pending", "okf_list_pending", "okf_matrix_ingest", "okf_ingest_file",
             "okf_update_page_sources", "okf_ingest_url", "okf_flag_source_review",

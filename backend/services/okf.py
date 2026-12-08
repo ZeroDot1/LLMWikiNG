@@ -652,6 +652,47 @@ def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
     return errors
 
 
+def update_bundle_metadata(wiki: str, updates: dict[str, Any]) -> dict[str, Any]:
+    """Update declared OKF bundle-root fields while retaining extensions/body."""
+    from core.config import wiki_path, _atomic_write
+    from core.paths import is_safe_bundle_file
+
+    allowed = {"okf_version", "title", "description", "license"}
+    unknown = set(updates) - allowed
+    if unknown:
+        raise ValueError(f"Unsupported bundle metadata fields: {', '.join(sorted(unknown))}")
+    root = wiki_path(wiki, create=False)
+    index = root / "index.md"
+    if not root.is_dir() or not index.is_file() or not is_safe_bundle_file(index, root):
+        raise ValueError("Bundle-root index.md not found")
+    original = index.read_text(encoding="utf-8")
+    errors = validate_index(original, is_bundle_root=True)
+    if errors:
+        raise ValueError("Existing bundle index is invalid: " + "; ".join(errors))
+    match = _OKFYAMLHandler.FM_BOUNDARY.match(original)
+    if match:
+        metadata = load_okf_yaml(match.group(1))
+        body = original[match.end():]
+    else:
+        metadata, body = {}, original
+    for key, value in updates.items():
+        if value is None:
+            metadata.pop(key, None)
+        elif not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{key} must be a non-empty string or null")
+        else:
+            metadata[key] = value.strip()
+    if "type" in metadata:
+        raise ValueError("Bundle root index.md must not declare a concept type")
+    serialized = yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True).rstrip()
+    content = f"---\n{serialized}\n---{body}" if metadata else body
+    errors = validate_index(content, is_bundle_root=True)
+    if errors:
+        raise ValueError("Updated bundle index is invalid: " + "; ".join(errors))
+    _atomic_write(index, content)
+    return metadata
+
+
 def validate_log(text: str) -> list[str]:
     """Validate the reserved log-file rules from OKF v0.3."""
     has_frontmatter, _, parse_error = _frontmatter(text)

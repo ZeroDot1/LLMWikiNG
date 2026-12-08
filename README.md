@@ -181,6 +181,7 @@ curl -X POST \
 | `GET`  | `/api/v1/wikis` | API key |
 | `POST` | `/api/v1/wikis` | API key (admin) |
 | `PUT`  | `/api/v1/wikis/<slug>` | API key (admin) |
+| `PATCH` | `/api/v1/wikis/<slug>/okf-metadata` | API key (admin; update root OKF `okf_version`, `title`, `description`, or `license`; unknown extension fields and index body are retained) |
 | `DELETE` | `/api/v1/wikis/<slug>` | API key (admin) |
 | `GET`  | `/api/v1/wikis/<wiki>/pages` | API key |
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |

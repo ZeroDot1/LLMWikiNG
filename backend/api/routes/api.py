@@ -68,6 +68,30 @@ def api_list_wikis(user: dict = Depends(get_api_user)):
     return {"wikis": list_wikis()}
 
 
+@router.patch("/wikis/{wiki}/okf-metadata")
+async def api_update_okf_bundle_metadata(
+    wiki: str, request: Request, user: dict = Depends(require_api_admin),
+):
+    """Update OKF bundle-root metadata without replacing the index document."""
+    _wiki_or_404(wiki)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict) or not body:
+            raise ValueError("A non-empty JSON object is required")
+        from services.okf import update_bundle_metadata
+        metadata = await run_blocking(update_bundle_metadata, wiki, body)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    append_okf_log("api-okf-metadata", "index.md", "OKF bundle metadata updated via API", wiki)
+    request_sync_background(wiki, force=True)
+    await log_action_async(
+        action="api_okf_bundle_metadata_update",
+        details=f"OKF bundle metadata updated for wiki '{wiki}'",
+        username=user.get("username"), user_id=user.get("id"), request=request,
+    )
+    return {"ok": True, "wiki": wiki, "metadata": metadata}
+
+
 @router.post("/wikis")
 async def api_create_wiki(request: Request, admin: dict = Depends(require_api_admin)):
     try:

@@ -14,7 +14,7 @@ Per-User MCP-Keys mit Tool-Berechtigungen werden unterstuetzt.
 
 Verfuegbare MCP-Tools:
   Wiki-Verwaltung:
-    okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_delete_wiki
+    okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_update_bundle_metadata, okf_delete_wiki
 
   Seiten-Verwaltung:
     okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page
@@ -479,6 +479,55 @@ Willkommen im Wiki **{name}**.
             return f"Fehler beim Aktualisieren: {e}"
 
     @mcp_server.tool()
+    @_require_tool("okf_update_bundle_metadata")
+    def okf_update_bundle_metadata(
+        wiki: str,
+        okf_version: str | None = None,
+        title: str | None = None,
+        description: str | None = None,
+        license: str | None = None,
+        clear_fields: list[str] | None = None,
+    ) -> str:
+        """Safely updates optional OKF metadata in the bundle-root index.
+
+        Omitted values remain unchanged; ``clear_fields`` removes named fields. Unknown
+        producer extension fields and the Markdown index body are preserved.
+        """
+        root = wiki_path(wiki, create=False)
+        if not root.is_dir():
+            return f"Wiki '{wiki}' not found."
+        updates = {
+            key: value for key, value in {
+                "okf_version": okf_version, "title": title,
+                "description": description, "license": license,
+            }.items() if value is not None
+        }
+        for key in clear_fields or []:
+            if key not in {"okf_version", "title", "description", "license"}:
+                return f"ERROR: Unsupported bundle metadata field: {key}"
+            updates[key] = None
+        if not updates:
+            return "No bundle metadata fields supplied."
+        try:
+            from services.okf import update_bundle_metadata
+            metadata = update_bundle_metadata(wiki, updates)
+            append_okf_log("mcp-okf-metadata", "index.md", "OKF bundle metadata updated via MCP", wiki)
+            request_sync_background(wiki, force=True)
+            try:
+                from services.audit import log_action
+                user = mcp_user_ctx.get() or {}
+                log_action(
+                    action="mcp_okf_bundle_metadata_update",
+                    details=f"OKF bundle metadata updated for wiki '{wiki}'",
+                    username=user.get("username", "mcp-agent"), user_id=user.get("id"),
+                )
+            except Exception:
+                pass
+            return "OKF bundle metadata updated:\n" + json.dumps(metadata, ensure_ascii=False, indent=2)
+        except ValueError as exc:
+            return f"ERROR: {exc}"
+
+    @mcp_server.tool()
     @_require_tool("okf_delete_wiki")
     def okf_delete_wiki(wiki: str) -> str:
         """Loescht ein Wiki und alle zugehoerigen Dateien.
@@ -708,6 +757,8 @@ Willkommen im Wiki **{name}**.
             return f"Wiki '{wiki}' not found."
 
         raw_slug = re.sub(r"\.md$", "", slug)
+        if raw_slug.replace("\\", "/").split("/")[-1].casefold() in {"index", "log", "ingestlater"}:
+            return "ERROR: Reserved OKF/system documents cannot be written as concepts. Use okf_update_bundle_metadata for the bundle-root index."
         try:
             from core.paths import safe_page_path
             filepath = safe_page_path(wiki_slug, raw_slug)
@@ -2901,6 +2952,25 @@ if _MCP_AVAILABLE and mcp_server is not None:
                 f"Bitte aktualisiere das Wiki '{wiki}':\n"
                 f"`okf_update_wiki(wiki='{wiki}', name='{name}', description='{description}', new_slug='{new_slug}')`\n"
                 f"Bestatige die Aenderungen."
+            )))]
+
+        @mcp_server.prompt(name="wiki-okf-metadata", description="Bearbeitet OKF-Bundle-Metadaten der Wurzel-index.md.")
+        async def prompt_wiki_okf_metadata(
+            wiki: str, okf_version: str = "", title: str = "",
+            description: str = "", license: str = "",
+        ) -> list[PromptMessage]:
+            """Slash-Command: /wiki-okf-metadata <wiki> [version] [title] [description] [license]"""
+            values = {
+                key: value for key, value in {
+                    "okf_version": okf_version, "title": title,
+                    "description": description, "license": license,
+                }.items() if value
+            }
+            tool_args = ", ".join(f"{key}={value!r}" for key, value in values.items())
+            return [PromptMessage(role="user", content=TextContent(type="text", text=(
+                f"Aktualisiere nur die angegebenen OKF-Bundle-Metadaten für Wiki '{wiki}'. "
+                "Lass alle nicht angegebenen Felder unverändert und prüfe das Ergebnis.\n"
+                f"`okf_update_bundle_metadata(wiki='{wiki}', {tool_args})`"
             )))]
 
         @mcp_server.prompt(name="wiki-delete", description="Loescht ein Wiki (ausser 'main').")

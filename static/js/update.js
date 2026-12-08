@@ -16,7 +16,7 @@
     btn.disabled = true;
     btn.textContent = btn.dataset.checking || "…";
     result.classList.remove("hidden");
-    result.innerHTML = '<p class="text-text-muted text-sm">' + (cfg.checkingText || "") + "</p>";
+    result.replaceChildren(makeTextElement("p", "text-text-muted text-sm", cfg.checkingText || ""));
 
     var tokenInput = document.getElementById("github_token_input");
     var token = tokenInput ? tokenInput.value.trim() : "";
@@ -35,29 +35,63 @@
       .then(function (r) { return r.json(); })
       .then(function (data) {
         if (!data.success) {
-          result.innerHTML = '<div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-sm"><strong>' + (cfg.errorPrefix || "") + "</strong> " + data.error + "</div>";
+          showMessage(result, "rounded-lg border border-warning/40 bg-warning-subtle p-3 text-sm", cfg.errorPrefix || "", data.error || "");
           return;
         }
         if (data.up_to_date) {
-          result.innerHTML =
-            '<div class="rounded-lg border border-success/40 bg-success-subtle p-4 text-sm">' +
-            '<strong class="text-success">' + (cfg.upToDate || "") + "</strong><br>" +
-            '<span class="text-text-secondary">' + (cfg.localLabel || "") + " <strong>" + data.local_version + "</strong> – " + (cfg.githubLabel || "") + " <strong>" + data.github_version + "</strong></span></div>";
+          showVersionStatus(result, "rounded-lg border border-success/40 bg-success-subtle p-4 text-sm", "text-success", cfg.upToDate || "", cfg, data);
         } else {
-          result.innerHTML =
-            '<div class="rounded-lg border border-warning/40 bg-warning-subtle p-4 text-sm">' +
-            '<strong class="text-warning">' + (cfg.updateAvailable || "") + "</strong><br>" +
-            '<span class="text-text-secondary">' + (cfg.localLabel || "") + " <strong>" + data.local_version + "</strong> → " + (cfg.githubLabel || "") + " <strong>" + data.github_version + "</strong></span>" +
-            '<br><br><a href="' + BASE + '/settings?tab=update" class="rounded-lg bg-success px-3 py-1.5 text-white no-underline">' + (cfg.runButton || "") + "</a></div>";
+          var box = showVersionStatus(result, "rounded-lg border border-warning/40 bg-warning-subtle p-4 text-sm", "text-warning", cfg.updateAvailable || "", cfg, data);
+          var link = document.createElement("a");
+          link.href = BASE + "/settings?tab=update";
+          link.className = "rounded-lg bg-success px-3 py-1.5 text-white no-underline";
+          link.textContent = cfg.runButton || "";
+          box.appendChild(document.createElement("br"));
+          box.appendChild(document.createElement("br"));
+          box.appendChild(link);
         }
       })
       .catch(function (err) {
-        result.innerHTML = '<div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 text-sm"><strong>' + (cfg.errorPrefix || "") + "</strong> " + err.message + "</div>";
+        showMessage(result, "rounded-lg border border-warning/40 bg-warning-subtle p-3 text-sm", cfg.errorPrefix || "", err && err.message ? err.message : "");
       })
       .finally(function () {
         btn.disabled = false;
         btn.textContent = btn.dataset.label || cfg.checkButton || "Check for Update";
       });
+  }
+
+  function makeTextElement(tag, className, value) {
+    var element = document.createElement(tag);
+    element.className = className;
+    element.textContent = String(value);
+    return element;
+  }
+
+  function showMessage(result, className, heading, message) {
+    var box = document.createElement("div");
+    box.className = className;
+    var strong = makeTextElement("strong", "", heading);
+    box.appendChild(strong);
+    box.appendChild(document.createTextNode(" " + String(message)));
+    result.replaceChildren(box);
+  }
+
+  function showVersionStatus(result, boxClass, headingClass, heading, cfg, data) {
+    var box = document.createElement("div");
+    box.className = boxClass;
+    box.appendChild(makeTextElement("strong", headingClass, heading));
+    box.appendChild(document.createElement("br"));
+
+    var versions = document.createElement("span");
+    versions.className = "text-text-secondary";
+    versions.appendChild(document.createTextNode((cfg.localLabel || "") + " "));
+    versions.appendChild(makeTextElement("strong", "", data.local_version || ""));
+    versions.appendChild(document.createTextNode(" " + (data.up_to_date ? "–" : "→") + " " + (cfg.githubLabel || "") + " "));
+    versions.appendChild(makeTextElement("strong", "", data.github_version || ""));
+    box.appendChild(versions);
+
+    result.replaceChildren(box);
+    return box;
   }
 
   window.checkUpdate = checkUpdate;

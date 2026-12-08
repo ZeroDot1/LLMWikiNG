@@ -2042,6 +2042,8 @@ async def config_post(request: Request):
 
 @router.get("/settings")
 def settings_get(request: Request):
+    current_user = get_current_user(request) or {}
+    is_admin = current_user.get("role") == "admin"
     app_version_text = _read_version()
     update_available_flag = (PROJECT_ROOT / "update.sh").exists()
     update_log_output = request.query_params.get("update_log")
@@ -2058,7 +2060,7 @@ def settings_get(request: Request):
                 # ANSI-Farbcodes entfernen (falls update.sh das Log selbst geschrieben hat)
                 update_log_output = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", _raw_log)
 
-    health_run_check = request.query_params.get("run") == "1"
+    health_run_check = is_admin and request.query_params.get("run") == "1"
     if health_run_check:
         h = run_lint(_default_wiki())
         health = {
@@ -2068,14 +2070,16 @@ def settings_get(request: Request):
     else:
         health = {"orphans": [], "missing": [], "stale": [], "missing_raw": [], "issue_count": 0}
 
-    smtp_config_data = load_smtp_config()
+    # Other roles use settings for personal language/theme preferences only.
+    # Do not expose system credentials or admin records in their response.
+    smtp_config_data = load_smtp_config() if is_admin else {}
     env_user = os.environ.get("GMAIL_USER", "")
     env_pass_exists = bool(os.environ.get("GMAIL_APP_PASSWORD"))
 
     from core.config import load_app_config
     from services.backup import list_server_backups
     from services.ai_config import load_ai_config
-    cfg = load_app_config()
+    cfg = load_app_config() if is_admin else {}
     return render(
         request, "settings.html",
         active_page="settings",
@@ -2087,39 +2091,41 @@ def settings_get(request: Request):
         # Never render configured credentials into the settings HTML. The
         # password field is intentionally blank; the save handler preserves
         # the stored secret when the field is left empty.
-        ai_config={**load_ai_config(), "ollama_password": ""},
+        ai_config={**load_ai_config(), "ollama_password": ""} if is_admin else {},
         syntax_highlighting=cfg.get("syntax_highlighting", True),
         all_audit_categories=ALL_CATEGORIES,
         config_success_msg=None,
         config_error_msg=None,
         health_run_check=health_run_check,
-        health_orphans=health["orphans"],
-        health_missing=health["missing"],
-        health_stale=health["stale"],
-        health_missing_raw=health["missing_raw"],
-        health_issue_count=health["issue_count"],
+        health_orphans=health["orphans"] if is_admin else [],
+        health_missing=health["missing"] if is_admin else [],
+        health_stale=health["stale"] if is_admin else [],
+        health_missing_raw=health["missing_raw"] if is_admin else [],
+        health_issue_count=health["issue_count"] if is_admin else 0,
         app_version=app_version_text,
-        update_available=update_available_flag,
-        update_log=update_log_output,
+        update_available=update_available_flag if is_admin else False,
+        update_log=update_log_output if is_admin else None,
         update_show_countdown=not reloaded,
-        users=list_users(),
-        keys=list_keys(),
+        users=list_users() if is_admin else [],
+        keys=list_keys() if is_admin else [],
         new_key=None,
         new_generated_mcp_key=None,
         new_generated_api_key=None,
         syntax_msg=request.query_params.get("syntax_msg"),
-        registration_enabled=cfg.get("registration_enabled", True),
-        server_backups=list_server_backups(),
-        mcp_keys=list_mcp_keys(),
+        registration_enabled=cfg.get("registration_enabled", True) if is_admin else False,
+        server_backups=list_server_backups() if is_admin else [],
+        mcp_keys=list_mcp_keys() if is_admin else [],
         mcp_tool_groups=MCP_TOOL_GROUPS,
-        lang=get_current_user(request).get("language", "de"),
+        lang=current_user.get("language", "de"),
+        is_admin=is_admin,
     )
 
 
 @router.post("/settings/syntax-highlighting/set")
 async def settings_syntax_highlighting_set(request: Request):
     """Speichert die globale Option für Syntax-Highlighting in config.json."""
-    user = require_login(request)
+    user = require_admin(request)
+    verify_request_csrf(request, user)
     form = await request.form()
     enabled = form.get("value") == "1" or form.get("enabled") == "1" or form.get("value") == "on"
     from core.config import save_app_config
@@ -2147,7 +2153,8 @@ def settings_ai_config_json(request: Request):
 @router.post("/settings/ai-config")
 async def settings_ai_config_post(request: Request):
     """Speichert die AI-Integrations-Konfiguration in ai.config.json."""
-    require_admin(request)
+    admin = require_admin(request)
+    verify_request_csrf(request, admin)
     from services.ai_config import load_ai_config, save_ai_config
 
     form = await request.form()
@@ -2232,6 +2239,8 @@ def _schedule_update_restart() -> None:
 
 @router.post("/settings")
 async def settings_post(request: Request):
+    admin = require_admin(request)
+    verify_request_csrf(request, admin)
     form = await request.form()
     action = form.get("action", "")
 

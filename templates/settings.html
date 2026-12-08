@@ -13,6 +13,7 @@
     <div class="flex flex-wrap gap-1 mb-6 border-b border-border overflow-x-auto select-none">
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-primary text-primary transition-all" data-tab="tab-language">{{ _('settings.tab_language') }}</button>
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-theme">{{ _('settings.tab_theme') }}</button>
+        {% if is_admin %}
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-config">{{ _('settings.tab_config') }}</button>
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-health">{{ _('settings.tab_health') }}</button>
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-update">{{ _('settings.tab_update') }}</button>
@@ -25,6 +26,7 @@
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-tailscale">{{ _('settings.tab_tailscale') }}</button>
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-matrix">{{ _('settings.tab_matrix') }}</button>
         <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-ai">{{ _('settings.tab_ai') }}</button>
+        {% endif %}
     </div>
 
     <!-- Language Section -->
@@ -37,6 +39,7 @@
         {% include "settings/theme.html" %}
     </div>
 
+    {% if is_admin %}
     <!-- SMTP Email Configuration Section -->
     <div id="tab-config" class="settings-tab-content hidden">
         {% include "settings/smtp.html" %}
@@ -96,8 +99,10 @@
     <div id="tab-ai" class="settings-tab-content hidden">
         {% include "settings/ai.html" %}
     </div>
+    {% endif %}
 </div>
 
+{% if is_admin %}
 <!-- Modal für Passwortabfrage zum Anzeigen von Schlüsseln -->
 <div id="revealModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/60 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-2xl animate-fade-in">
@@ -124,10 +129,13 @@
         </form>
     </div>
 </div>
+{% endif %}
 
+{% if is_admin %}
 <script type="module" src="{{ base_path }}/static/js/presets.js?v={{ app_version }}"></script>
 <script type="module" src="{{ base_path }}/static/js/update.js?v={{ app_version }}"></script>
 <script src="{{ base_path }}/static/js/tailscale.js?v={{ app_version }}"></script>
+{% endif %}
 <script>
 (function () {
   "use strict";
@@ -207,6 +215,7 @@
   });
 })();
 
+{% if is_admin %}
 function copySettingsApiKey() {
   var keyElement = document.getElementById('newKey');
   if (!keyElement) return;
@@ -429,5 +438,6 @@ function regenerateSystemSecret() {
     errorEl.classList.remove("hidden");
   });
 }
+{% endif %}
 </script>
 {% endblock %}

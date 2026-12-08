@@ -4,6 +4,7 @@
     <p class="text-text-secondary text-sm mb-4">{{ _('settings.audit_subtitle') }}</p>
     
     <form action="{{ base_path }}/settings" method="post" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="action" value="save_audit_config">
         
         <label class="flex items-center gap-2 mb-4 cursor-pointer select-none">

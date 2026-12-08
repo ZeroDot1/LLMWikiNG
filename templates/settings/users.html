@@ -17,6 +17,7 @@
     <p class="text-text-secondary text-sm mb-4">{{ _('users.registration_section_hint') }}</p>
 
     <form action="{{ base_path }}/settings?tab=users" method="post" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <input type="hidden" name="action" value="save_registration">
         <label class="flex items-center gap-3 cursor-pointer select-none text-sm text-text-secondary">
             <input type="checkbox" name="registration_enabled" value="1" {% if registration_enabled %}checked{% endif %}

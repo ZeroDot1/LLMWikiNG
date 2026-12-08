@@ -143,6 +143,46 @@ class TestAISettingsPath:
         assert write_response.status_code == 403
 
 
+class TestSettingsAuthorization:
+    def test_editor_sees_personal_settings_without_admin_data(self, client, sample_users):
+        client.post(
+            "/LLMWikiNG/login",
+            data={"username": "editor", "password": "Editor123!@#"},
+            follow_redirects=False,
+        )
+
+        response = client.get("/LLMWikiNG/settings?tab=ai")
+
+        assert response.status_code == 200
+        assert 'id="tab-language"' in response.text
+        assert 'id="tab-theme"' in response.text
+        assert 'data-tab="tab-ai"' not in response.text
+        assert 'id="tab-apikeys"' not in response.text
+        assert "smtp_pass" not in response.text
+        assert "ollama_password" not in response.text
+
+    def test_editor_cannot_submit_system_settings_or_restart_actions(self, client, sample_users):
+        client.post(
+            "/LLMWikiNG/login",
+            data={"username": "editor", "password": "Editor123!@#"},
+            follow_redirects=False,
+        )
+
+        settings_response = client.post(
+            "/LLMWikiNG/settings",
+            data={"action": "generate_mcp_keys"},
+            follow_redirects=False,
+        )
+        syntax_response = client.post(
+            "/LLMWikiNG/settings/syntax-highlighting/set",
+            data={"value": "0"},
+            follow_redirects=False,
+        )
+
+        assert settings_response.status_code == 403
+        assert syntax_response.status_code == 403
+
+
 class TestUpdateCheckCredentials:
     def test_update_check_accepts_token_in_csrf_protected_post_only(self, client, auth_cookie, monkeypatch):
         import subprocess

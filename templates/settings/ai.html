@@ -17,6 +17,7 @@
 <div id="ai-msg" class="rounded-lg border border-success/40 bg-success-subtle p-3.5 mt-4 text-sm hidden"></div>
 
 <form id="ai-config-form" action="{{ base_path }}/settings/ai-config" method="post" class="mt-4 space-y-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
         <h3 class="font-semibold text-text mb-3 border-b border-border pb-2">{{ _('settings.ai_ollama_heading') }}</h3>
         <div class="ai-grid">

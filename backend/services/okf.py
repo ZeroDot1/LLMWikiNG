@@ -289,6 +289,7 @@ def _computation_section_has_code(body: str) -> bool:
 def _has_fenced_code(lines: list[str]) -> bool:
     fence_char = None
     fence_size = 0
+    code_lines: list[str] = []
     for line in lines:
         if fence_char is None:
             opener = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
@@ -299,10 +300,17 @@ def _has_fenced_code(lines: list[str]) -> bool:
             if marker[0] == "`" and "`" in opener.group(2):
                 continue
             fence_char, fence_size = marker[0], len(marker)
+            code_lines = []
             continue
         closer = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", line)
         if closer and closer.group(1)[0] == fence_char and len(closer.group(1)) >= fence_size:
-            return True
+            if any(code_line.strip() for code_line in code_lines):
+                return True
+            fence_char = None
+            fence_size = 0
+            code_lines = []
+            continue
+        code_lines.append(line)
     return False
 
 

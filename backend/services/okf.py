@@ -638,7 +638,9 @@ def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
     if has_frontmatter:
         match = _OKFYAMLHandler.FM_BOUNDARY.match(text)
         body = text[match.end():] if match else ""
-    lines = body.splitlines()
+    # A heading-looking string inside a code sample is not an index section.
+    from services.wiki import strip_markdown_code
+    lines = strip_markdown_code(body, strip_inline=False).splitlines()
     has_section = any(re.match(r"^ {0,3}#{1,6}[ \t]+\S", line) for line in lines)
     if not has_section:
         has_section = any(
@@ -704,16 +706,19 @@ def validate_log(text: str) -> list[str]:
     headings = re.findall(r"(?m)^##\s+(.+?)\s*$", text)
     dates = [value for value in headings if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value)]
     invalid = [value for value in headings if value not in dates]
+    errors = []
+    if text.strip() and not dates:
+        errors.append("log entries must be grouped under ISO date headings")
     for value in dates:
         try:
             date.fromisoformat(value)
         except ValueError:
             invalid.append(value)
     if invalid:
-        return ["log date headings must use YYYY-MM-DD"]
+        errors.append("log date headings must use YYYY-MM-DD")
     if dates != sorted(dates, reverse=True):
-        return ["log date headings must be newest first"]
-    return []
+        errors.append("log date headings must be newest first")
+    return errors
 
 
 def normalize_concept(text: str) -> str:

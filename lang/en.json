@@ -172,7 +172,10 @@
     "okf_computation_contract": "Computation contract",
     "okf_contract_complete": "Contract complete; no computation was executed.",
     "okf_contract_incomplete": "Contract incomplete",
-    "okf_computation_missing": "Computation file or fenced block is missing."
+    "okf_computation_missing": "Computation file or fenced block is missing.",
+    "wiki_navigation": "Browse this wiki",
+    "wiki_navigation_position": "Page {position} of {total}",
+    "wiki_index": "Wiki index"
   },
   "search": {
     "page_title": "Full Text Search",

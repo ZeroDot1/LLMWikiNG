@@ -172,7 +172,10 @@
     "okf_computation_contract": "Berechnungsvertrag",
     "okf_contract_complete": "Vertrag vollständig; es wurde nichts ausgeführt.",
     "okf_contract_incomplete": "Vertrag unvollständig",
-    "okf_computation_missing": "Berechnungsdatei oder Codeblock fehlt."
+    "okf_computation_missing": "Berechnungsdatei oder Codeblock fehlt.",
+    "wiki_navigation": "Dieses Wiki durchstöbern",
+    "wiki_navigation_position": "Seite {position} von {total}",
+    "wiki_index": "Wiki-Index"
   },
   "search": {
     "page_title": "Volltextsuche",

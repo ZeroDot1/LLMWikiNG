@@ -355,8 +355,7 @@ def extract_link_paths_from_content(content: str, source_path: str = "", *, bund
         body = load_okf_frontmatter(content).content
     except Exception:
         body = content
-    body = re.sub(r"(?ms)^\s*(`{3,}|~{3,}).*?^\s*\1[^\n]*$", "", body)
-    body = re.sub(r"`+[^`\n]*`+", "", body)
+    body = strip_markdown_code(body)
     definitions = {}
     for match in re.finditer(r"(?im)^ {0,3}\[([^\]]+)\]:\s*(?:<([^>\n]+)>|(\S+))", body):
         definitions[match.group(1).strip().casefold()] = match.group(2) or match.group(3)
@@ -387,6 +386,43 @@ def extract_link_paths_from_content(content: str, source_path: str = "", *, bund
             continue
         paths.append(clean)
     return paths
+
+
+def strip_markdown_code(text: str, *, strip_inline: bool = True) -> str:
+    """Remove fenced code and optionally inline code before prose/link analysis.
+
+    A closing fence must use the same marker and at least as many characters
+    as its opener. Keeping this parser shared prevents lint, graph, and page
+    navigation from interpreting source examples as live wiki links.
+    """
+    cleaned_lines: list[str] = []
+    fence_char: str | None = None
+    fence_size = 0
+    for line in text.splitlines(keepends=True):
+        if fence_char is not None:
+            closing = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*(?:\r?\n)?$", line)
+            if closing and closing.group(1)[0] == fence_char and len(closing.group(1)) >= fence_size:
+                fence_char = None
+                fence_size = 0
+            continue
+
+        opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*?)(?:\r?\n)?$", line)
+        if opening:
+            marker, info = opening.groups()
+            if marker[0] != "`" or "`" not in info:
+                fence_char = marker[0]
+                fence_size = len(marker)
+                continue
+        cleaned_lines.append(line)
+
+    cleaned = "".join(cleaned_lines)
+    if strip_inline:
+        cleaned = re.sub(
+            r"(?<!`)(?P<fence>`+)(?!`)[^\n]*?(?<!`)(?P=fence)(?!`)",
+            "",
+            cleaned,
+        )
+    return cleaned
 
 
 def get_all_wiki_pages(wiki: str = "main") -> list[dict]:

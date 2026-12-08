@@ -634,7 +634,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     from services.quality import record_usage
     await run_blocking(record_usage, wiki_name, page_name, "web")
 
-    all_page_slugs = {p["slug"] for p in await run_blocking(get_all_wiki_pages, wiki_name)}
+    wiki_pages = await run_blocking(get_all_wiki_pages, wiki_name)
+    all_page_slugs = {p["slug"] for p in wiki_pages}
     wiki_root = wiki_path(wiki_name, create=False)
     for sys_slug in ("index", "log", "ingestlater"):
         if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
@@ -644,6 +645,23 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         extract_links_from_content, data["content"], bundle_path, bundle_root=wiki_root,
     ))
     missing_links = sorted(wikilinks_slugs - all_page_slugs)
+
+    # Give every concept page a lightweight, deterministic path through its
+    # wiki. This makes pages discoverable even when ingested source pages have
+    # no semantic links of their own, without building the expensive graph on
+    # every page request.
+    page_navigation = None
+    current_page_index = next(
+        (i for i, page in enumerate(wiki_pages) if page["slug"] == page_name),
+        None,
+    )
+    if current_page_index is not None and len(wiki_pages) > 1:
+        page_navigation = {
+            "previous": wiki_pages[current_page_index - 1] if current_page_index > 0 else None,
+            "next": wiki_pages[current_page_index + 1] if current_page_index + 1 < len(wiki_pages) else None,
+            "position": current_page_index + 1,
+            "total": len(wiki_pages),
+        }
 
     is_index = page_name == "index"
     is_log = page_name == "log"
@@ -741,6 +759,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
         is_index=is_index,
         is_log=is_log,
         wikilinks_missing=missing_links,
+        page_navigation=page_navigation,
         show_source=bool(source_path),
         source_path=source_path,
         raw_page_name=data["name"],

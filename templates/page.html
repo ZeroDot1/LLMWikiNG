@@ -86,6 +86,24 @@
     {{ content|safe }}
 </div>
 
+{% if page_navigation %}
+<nav class="mt-8 rounded-xl border border-border bg-bg-sunken/40 p-4" aria-label="{{ _('page.wiki_navigation') }}">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-text-muted">{{ _('page.wiki_navigation') }}</h2>
+        <span class="text-xs text-text-muted">{{ _('page.wiki_navigation_position', position=page_navigation.position, total=page_navigation.total) }}</span>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+        {% if page_navigation.previous %}
+        <a class="max-w-full rounded-lg border border-border bg-surface px-3 py-2 text-primary hover:border-primary hover:bg-primary-subtle" href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page_navigation.previous.slug }}" rel="prev">← {{ page_navigation.previous.title }}</a>
+        {% else %}<span></span>{% endif %}
+        <a class="rounded-lg px-3 py-2 text-text-muted underline decoration-dotted hover:text-primary" href="{{ base_path }}/wiki/{{ current_wiki }}/">{{ _('page.wiki_index') }}</a>
+        {% if page_navigation.next %}
+        <a class="max-w-full rounded-lg border border-border bg-surface px-3 py-2 text-primary hover:border-primary hover:bg-primary-subtle" href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page_navigation.next.slug }}" rel="next">{{ page_navigation.next.title }} →</a>
+        {% else %}<span></span>{% endif %}
+    </div>
+</nav>
+{% endif %}
+
 <div class="mt-8 pt-4 border-t border-border/80 bg-bg-sunken/40 rounded-xl p-4 shadow-sm wikipedia-tags-box">
     <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-text-muted mb-2.5">
         <svg class="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">

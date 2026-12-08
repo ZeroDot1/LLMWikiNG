@@ -17,49 +17,12 @@ from services.tags import extract_tags
 from services.wiki import (
     scan_wiki_pages,
     extract_link_paths_from_content,
+    strip_markdown_code as _strip_code_blocks,
     SYSTEM_PAGES,
 )
 from services.okf import validate_concept, validate_index, validate_log
 
 _MAX_LINK_SUGGESTIONS = 5000
-
-
-def _strip_code_blocks(text: str, strip_inline: bool = True) -> str:
-    """Remove CommonMark fenced blocks and optionally inline code before link scanning.
-
-    Fences may use three or more backticks or tildes, and a closing fence may
-    be longer than its opener. Source snapshots often need longer fences to
-    embed Markdown containing triple-backtick examples; treating those
-    examples as live wiki links creates false lint failures.
-    """
-    cleaned_lines = []
-    fence_char = None
-    fence_size = 0
-    for line in text.splitlines(keepends=True):
-        if fence_char is not None:
-            closing = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*(?:\r?\n)?$", line)
-            if closing and closing.group(1)[0] == fence_char and len(closing.group(1)) >= fence_size:
-                fence_char = None
-                fence_size = 0
-            continue
-
-        opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*?)(?:\r?\n)?$", line)
-        if opening:
-            marker, info = opening.groups()
-            if marker[0] != "`" or "`" not in info:
-                fence_char = marker[0]
-                fence_size = len(marker)
-                continue
-        cleaned_lines.append(line)
-
-    cleaned = "".join(cleaned_lines)
-    if strip_inline:
-        cleaned = re.sub(
-            r"(?<!`)(?P<fence>`+)(?!`)[^\n]*?(?<!`)(?P=fence)(?!`)",
-            "",
-            cleaned,
-        )
-    return cleaned
 
 
 def _find_link_suggestions(

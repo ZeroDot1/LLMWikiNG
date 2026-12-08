@@ -131,18 +131,23 @@
     // Submit: sync WYSIWYG -> markdown & send via window.savePage for 409 conflict handling
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (currentMode === "wysiwyg") {
-        const mdContent = htmlToMarkdown(edW.innerHTML);
-        const fm = edM.value.match(/^---.*?---\s*/s);
-        edM.value = (fm ? fm[0] : wrapFrontmatter("")) + mdContent;
-      }
       const filenameInput = form.querySelector("[name=filename]");
       const folderInput = form.querySelector("[name=folder]");
       const wikiInput = form.querySelector("[name=wiki]");
       const clientHashInput = form.querySelector("[name=client_hash]");
+      const selectedWiki = new URLSearchParams(window.location.search).get("wiki");
+      const filename = filenameInput ? filenameInput.value.replace(/\\/g, "/") : "";
+      const baseFilename = filename.split("/").pop().toLowerCase();
+      const isSystemPage = (folderInput ? folderInput.value : "wiki") === "wiki"
+        && ["index", "index.md", "log", "log.md", "ingestlater", "ingestlater.md"].includes(baseFilename);
+
+      if (currentMode === "wysiwyg") {
+        const mdContent = htmlToMarkdown(edW.innerHTML);
+        const fm = edM.value.match(/^---.*?---\s*/s);
+        edM.value = (fm ? fm[0] : (isSystemPage ? "" : wrapFrontmatter(""))) + mdContent;
+      }
       const sourcesInput = form.querySelector("[name=sources]");
       const sourcesJsonInput = form.querySelector("[name=sources_json]");
-      const selectedWiki = new URLSearchParams(window.location.search).get("wiki");
 
       const payload = {
         filename: filenameInput ? filenameInput.value : "",

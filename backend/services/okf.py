@@ -622,6 +622,8 @@ def validate_index(text: str, *, is_bundle_root: bool = True) -> list[str]:
         elif metadata is None:
             errors.append("invalid YAML frontmatter")
         else:
+            if metadata.get("type") not in (None, "", []):
+                errors.append("bundle root index.md must not declare a concept type")
             # Bundle-root index metadata is extensible. Consumers should
             # attempt best-effort reading for unknown versions instead of
             # rejecting a bundle.

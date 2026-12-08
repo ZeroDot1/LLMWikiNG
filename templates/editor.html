@@ -49,7 +49,7 @@
         <div id="preview" class="wiki-content mt-3 p-4 border border-border rounded-lg bg-bg-sunken"></div>
     </div>
 
-    {% if editor_folder == 'wiki' and not editor_is_index %}
+    {% if editor_folder == 'wiki' and not editor_is_system_page %}
     <section class="rounded-lg border border-border bg-bg-sunken p-4 space-y-2">
         <label for="editor-sources" class="block font-bold text-text">{{ _('editor.sources_label') }}</label>
         <p class="text-sm text-text-secondary">{{ _('editor.sources_help') }}</p>

@@ -2641,7 +2641,11 @@ def edit_get(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     filename = request.query_params.get("filename", "")
     folder = request.query_params.get("folder", "wiki")
-    editor_is_index = folder == "wiki" and Path(filename.replace("\\", "/")).name.casefold() == "index.md"
+    editor_filename = filename if not filename or filename.endswith(".md") else f"{filename}.md"
+    editor_is_system_page = (
+        folder == "wiki"
+        and Path(editor_filename.replace("\\", "/")).name.casefold() in {"index.md", "log.md", "ingestlater.md"}
+    )
     content = ""
 
     target_dir = _wiki_root_or_404(wiki) if folder == "wiki" else RAW_DIR
@@ -2679,7 +2683,7 @@ def edit_get(request: Request):
         sources_json=json.dumps(
             read_source_metadata(content)[1], ensure_ascii=False, indent=2, default=str,
         ),
-        editor_is_index=editor_is_index,
+        editor_is_system_page=editor_is_system_page,
         folder=folder,
         editor_folder=folder,
         editor_wiki=wiki,
@@ -2727,8 +2731,11 @@ async def edit_save(request: Request):
         filename += ".md"
 
     normalized_filename = filename.replace("\\", "/")
-    is_reserved_index = folder == "wiki" and Path(normalized_filename).name.casefold() == "index.md"
+    reserved_name = Path(normalized_filename).name.casefold() if folder == "wiki" else ""
+    is_reserved_index = reserved_name == "index.md"
     is_bundle_root_index = is_reserved_index and str(Path(normalized_filename).parent) == "."
+    is_reserved_log = reserved_name == "log.md"
+    is_ingestlater = reserved_name == "ingestlater.md"
 
     if ".." in filename.split("/") or ".." in filename.split("\\"):
         if is_json:
@@ -2763,7 +2770,18 @@ async def edit_save(request: Request):
                         f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
                         f"&folder={urlencode(folder)}&error_msg={urlencode(detail)}"
                     )
-            else:
+            elif is_reserved_log:
+                from services.okf import validate_log
+                log_errors = validate_log(content)
+                if log_errors:
+                    detail = "; ".join(log_errors)
+                    if is_json:
+                        return JSONResponse(status_code=400, content={"detail": detail})
+                    return redirect(
+                        f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
+                        f"&folder={urlencode(folder)}&error_msg={urlencode(detail)}"
+                    )
+            elif not is_ingestlater:
                 content = ensure_okf_frontmatter(content, title=page_title)
                 supplied_sources = payload.get("sources")
                 if supplied_sources is None:

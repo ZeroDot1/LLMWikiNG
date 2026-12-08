@@ -108,6 +108,40 @@ class TestAISettingsPath:
         assert endpoint.status_code == 200
         assert endpoint.headers["content-type"].startswith("application/json")
 
+    def test_ai_credentials_are_not_rendered_or_returned(self, client, auth_cookie, tmp_project):
+        from services.ai_config import save_ai_config
+
+        secret = "ollama-password-sentinel-should-never-leak"
+        assert save_ai_config({"ollama_password": secret})
+        client.cookies.update(auth_cookie)
+
+        page = client.get("/LLMWikiNG/settings?tab=ai")
+        endpoint = client.get("/LLMWikiNG/settings/ai-config/json")
+
+        assert page.status_code == 200
+        assert secret not in page.text
+        assert endpoint.status_code == 200
+        assert secret not in endpoint.text
+        assert "ollama_password" not in endpoint.json()
+
+    def test_editor_cannot_read_or_change_ai_configuration(self, client, sample_users):
+        login = client.post(
+            "/LLMWikiNG/login",
+            data={"username": "editor", "password": "Editor123!@#"},
+            follow_redirects=False,
+        )
+        assert login.status_code in (302, 303, 307)
+
+        read_response = client.get("/LLMWikiNG/settings/ai-config/json")
+        write_response = client.post(
+            "/LLMWikiNG/settings/ai-config",
+            data={"ollama_host": "attacker.example", "ollama_password": "changed"},
+            follow_redirects=False,
+        )
+
+        assert read_response.status_code == 403
+        assert write_response.status_code == 403
+
 
 class TestRegisterPage:
     """Tests für Registrierung."""

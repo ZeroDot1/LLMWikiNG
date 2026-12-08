@@ -2109,7 +2109,10 @@ def settings_get(request: Request):
         env_pass_exists=env_pass_exists,
         audit_config=cfg,
         mcp_config=cfg,
-        ai_config=load_ai_config(),
+        # Never render configured credentials into the settings HTML. The
+        # password field is intentionally blank; the save handler preserves
+        # the stored secret when the field is left empty.
+        ai_config={**load_ai_config(), "ollama_password": ""},
         syntax_highlighting=cfg.get("syntax_highlighting", True),
         all_audit_categories=ALL_CATEGORIES,
         config_success_msg=None,
@@ -2154,8 +2157,8 @@ async def settings_syntax_highlighting_set(request: Request):
 
 @router.get("/settings/ai-config/json")
 def settings_ai_config_json(request: Request):
-    """Gibt die AI-Konfiguration samt Verfügbarkeit der Tools als JSON zurück."""
-    require_login(request)
+    """Gibt nur nicht-sensitive Statusinformationen zur AI-Konfiguration zurück."""
+    require_admin(request)
     from services.ai_config import load_ai_config, in_docker
 
     cfg = load_ai_config()
@@ -2163,16 +2166,14 @@ def settings_ai_config_json(request: Request):
     for key in ("opencode_path", "hermes_path", "agy_path"):
         path = cfg.get(key, "")
         availability[key] = bool(path) and Path(path).is_file()
-    cfg["docker"] = in_docker()
-    cfg["availability"] = availability
-    return JSONResponse(cfg)
+    return JSONResponse({"docker": in_docker(), "availability": availability})
 
 
 @router.post("/settings/ai-config")
 async def settings_ai_config_post(request: Request):
     """Speichert die AI-Integrations-Konfiguration in ai.config.json."""
-    require_login(request)
-    from services.ai_config import save_ai_config
+    require_admin(request)
+    from services.ai_config import load_ai_config, save_ai_config
 
     form = await request.form()
 
@@ -2187,12 +2188,16 @@ async def settings_ai_config_post(request: Request):
         "ollama_host": (form.get("ollama_host") or "127.0.0.1").strip(),
         "ollama_port": _int("ollama_port", 11434),
         "ollama_username": (form.get("ollama_username") or "").strip(),
-        "ollama_password": (form.get("ollama_password") or "").strip(),
         "ollama_model": (form.get("ollama_model") or "").strip(),
         "opencode_path": (form.get("opencode_path") or "").strip(),
         "hermes_path": (form.get("hermes_path") or "").strip(),
         "agy_path": (form.get("agy_path") or "").strip(),
     }
+    # A blank password field means “keep the current secret”. This lets the
+    # UI avoid sending or rendering the stored credential on every save.
+    submitted_password = (form.get("ollama_password") or "").strip()
+    if submitted_password:
+        updates["ollama_password"] = submitted_password
     ok = save_ai_config(updates)
     msg = "AI-Integration gespeichert." if ok else "Fehler beim Speichern der AI-Integration."
     return redirect(f"{BASE_PATH}/settings?tab=ai&ai_msg={urlencode(msg)}")

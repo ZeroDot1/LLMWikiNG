@@ -29,6 +29,7 @@
 <section class="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-xs" aria-label="{{ _('page.okf_assessment') }}">
     <span class="font-semibold text-text">{{ _('page.okf_assessment') }}</span>
     <span class="rounded-full bg-primary-subtle px-2.5 py-1 text-primary">{{ _('page.okf_trust') }}: {{ okf_assessment.trust_tier }}</span>
+    <span class="text-text-muted">{{ _('page.okf_trust_reason_' ~ okf_assessment.trust_reason) }}</span>
     <span class="rounded-full bg-bg-sunken px-2.5 py-1 text-text">{{ _('page.okf_status') }}: {{ okf_assessment.status }}</span>
     {% if okf_assessment.stale %}
     <span class="rounded-full bg-warning-subtle px-2.5 py-1 text-warning">{{ _('page.okf_stale') }}</span>

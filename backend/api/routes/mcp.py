@@ -682,6 +682,7 @@ Willkommen im Wiki **{name}**.
             assessment = assess_concept(content, bundle_root=bundle_root, source_path=source_path)
             lines.append("## OKF v0.3 Assessment\n")
             lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
+            lines.append(f"- Trust interpretation: `{assessment['trust_reason']}`")
             lines.append(f"- Lifecycle status: `{assessment['status']}`")
             lines.append(f"- Current: `{str(assessment['current']).lower()}`")
             lines.append(f"- Stale: `{str(assessment['stale']).lower()}`")

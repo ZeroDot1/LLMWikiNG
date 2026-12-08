@@ -420,17 +420,20 @@ def assess_concept(
     except Exception:
         return {"trust_tier": "unverified", "current": False, "stale": None,
                 "status": None, "current_status": False, "superseded_by": None,
-                "malformed_stale_after": False}
+                "malformed_stale_after": False, "trust_reason": "no_valid_verification_events",
+                "current_verifications": 0, "valid_verifications": 0}
     metadata = post.metadata if isinstance(post.metadata, dict) else {}
     generated = metadata.get("generated")
     generated_at = _parse_timestamp(generated.get("at")) if isinstance(generated, dict) else None
     verifications = metadata.get("verified")
     if isinstance(verifications, dict):
         verifications = [verifications]
+    raw_verifications = verifications
     if not isinstance(verifications, list):
         verifications = []
 
     current_verifiers: list[str] = []
+    valid_verification_count = 0
     for event in verifications:
         if not isinstance(event, dict):
             continue
@@ -438,6 +441,7 @@ def assess_concept(
         actor = event.get("by")
         if event_at is None or not is_valid_actor(actor):
             continue
+        valid_verification_count += 1
         # OKF considers all valid events current only when `generated` is
         # absent. A present but malformed generated record cannot establish
         # that older verification applies to the current content.
@@ -451,6 +455,17 @@ def assess_concept(
         trust_tier = "machine-confirmed"
     else:
         trust_tier = "unverified"
+
+    if current_verifiers:
+        trust_reason = "current_human_verification" if trust_tier == "human-reviewed" else "current_machine_verification"
+    elif not raw_verifications:
+        trust_reason = "no_verification_events"
+    elif valid_verification_count == 0:
+        trust_reason = "no_valid_verification_events"
+    elif "generated" in metadata and generated_at is None:
+        trust_reason = "invalid_generation_timestamp"
+    else:
+        trust_reason = "verification_predates_generation"
 
     status_value = metadata.get("status")
     status = status_value if isinstance(status_value, str) and status_value else (
@@ -469,6 +484,7 @@ def assess_concept(
     superseded_by = metadata.get("superseded_by")
     return {
         "trust_tier": trust_tier,
+        "trust_reason": trust_reason,
         "current": current,
         "stale": stale,
         "status": status,
@@ -476,6 +492,7 @@ def assess_concept(
         "superseded_by": superseded_by,
         "malformed_stale_after": malformed_stale,
         "current_verifications": len(current_verifiers),
+        "valid_verifications": valid_verification_count,
         **_assess_computation(metadata, post.content, bundle_root, source_path),
     }
 

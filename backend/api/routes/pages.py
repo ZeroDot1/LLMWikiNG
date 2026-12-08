@@ -695,8 +695,18 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     is_system_page = reserved_basename in {"index.md", "log.md", "ingestlater.md"}
 
     raw_content = data["content"]
-    from services.okf import assess_concept
-    okf_assessment = None if is_system_page else await run_blocking(
+    from services.okf import assess_concept, load_okf_frontmatter
+    is_okf_concept = False
+    if not is_system_page:
+        try:
+            concept_metadata = (await run_blocking(load_okf_frontmatter, raw_content)).metadata
+            concept_type = concept_metadata.get("type") if isinstance(concept_metadata, dict) else None
+            is_okf_concept = isinstance(concept_type, str) and bool(concept_type.strip())
+        except Exception:
+            # Ordinary Markdown and malformed documents remain readable; only
+            # parsed OKF concepts receive trust/lifecycle indicators.
+            is_okf_concept = False
+    okf_assessment = None if not is_okf_concept else await run_blocking(
         lambda: assess_concept(raw_content, bundle_root=wiki_root, source_path=bundle_path)
     )
     if is_log:

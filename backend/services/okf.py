@@ -206,7 +206,13 @@ def resolve_bundle_reference(
     """Resolve an OKF URI reference to a safe bundle-relative path."""
     if not isinstance(reference, str) or not reference:
         return None
-    parsed = urlsplit(reference)
+    try:
+        parsed = urlsplit(reference)
+    except ValueError:
+        # Malformed URI references are user-authored bundle data. Treat them
+        # as unresolved diagnostics instead of letting a page render or lint
+        # request fail with an exception (for example ``https://[``).
+        return None
     if parsed.scheme or parsed.netloc:
         return None
     path = unquote(parsed.path)
@@ -281,7 +287,23 @@ def _computation_section_has_code(body: str) -> bool:
 
 
 def _has_fenced_code(lines: list[str]) -> bool:
-    return any(re.match(r"^\s*(`{3,}|~{3,})", line) for line in lines)
+    fence_char = None
+    fence_size = 0
+    for line in lines:
+        if fence_char is None:
+            opener = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+            if opener is None:
+                continue
+            marker = opener.group(1)
+            # CommonMark disallows backticks in a backtick fence's info string.
+            if marker[0] == "`" and "`" in opener.group(2):
+                continue
+            fence_char, fence_size = marker[0], len(marker)
+            continue
+        closer = re.match(r"^ {0,3}(`{3,}|~{3,})[ \t]*$", line)
+        if closer and closer.group(1)[0] == fence_char and len(closer.group(1)) >= fence_size:
+            return True
+    return False
 
 
 def _assess_computation(metadata: dict[str, Any], body: str, bundle_root, source_path: str) -> dict[str, Any]:

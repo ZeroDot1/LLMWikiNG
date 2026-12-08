@@ -28,13 +28,13 @@
   </form>
   <p class="mt-2 text-sm text-text-secondary">{{ _('source_spot_check.state') }}: <strong>{{ sample.state }}</strong>
     · {{ _('source_spot_check.eligible') }}: {{ sample.eligible_count }}
-    · {{ _('source_spot_check.reviewed') }}: {{ sample.reviewed|default(0) }}/{{ sample.items|length }}
+    · {{ _('source_spot_check.reviewed') }}: {{ sample.reviewed|default(0) }}/{{ sample["items"]|length }}
   </p>
   {% if sample.error %}<p role="alert" class="mt-2 text-sm text-danger">{{ sample.error }}</p>{% endif %}
   {% if sample.state == 'building' %}<p class="mt-3 text-sm text-text-secondary">{{ _('source_spot_check.building') }}</p>{% endif %}
   {% if sample.state == 'empty' %}<p class="mt-3 text-sm">{{ _('source_spot_check.empty') }}</p>{% endif %}
   {% if sample.state == 'not_started' %}<p class="mt-3 text-sm">{{ _('source_spot_check.not_started') }}</p>{% endif %}
-  {% if sample.items %}
+  {% if sample["items"] %}
   <dl class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
     {% for code,label in [('supported','supported'),('mismatch_already_flagged','already_flagged'),('mismatch_unflagged','unflagged'),('inconclusive','inconclusive')] %}
     <div class="rounded-lg bg-bg-sunken p-3"><dt class="text-xs text-text-muted">{{ _('source_spot_check.' ~ label) }}</dt><dd class="text-xl font-semibold">{{ sample.counts[code] }}</dd></div>
@@ -49,7 +49,7 @@
   {% endif %}
 </section>
 
-{% for item in sample.items %}
+{% for item in sample["items"] %}
 <article class="rounded-xl border border-border bg-surface p-4 mb-4 space-y-4">
   <div class="flex flex-wrap items-start justify-between gap-2">
     <div><h2 class="font-semibold"><a class="text-primary underline" href="{{ base_path }}/wiki/{{ item.wiki }}/{{ item.slug|urlencode }}">{{ item.title }}</a></h2>

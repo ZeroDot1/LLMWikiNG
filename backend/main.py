@@ -18,6 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import HTTPException
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import HTMLResponse, RedirectResponse, JSONResponse, Response
+from services.async_utils import run_blocking
 
 from core.config import (
     PROJECT_ROOT,
@@ -308,6 +309,8 @@ def create_app() -> FastAPI:
                         from core.storage import get_user as _gu
                         from core.storage import get_mcp_key_by_hash as _gmkbh
                         from core.storage import update_mcp_key as _umk
+                        from core.storage import claim_last_used_update as _claim_lu
+                        from core.storage import finish_last_used_update as _finish_lu
                         from api.routes.mcp import mcp_allowed_tools_ctx as _mac
                         from api.routes.mcp import mcp_user_ctx as _muc
                         from datetime import datetime as _dt
@@ -319,6 +322,8 @@ def create_app() -> FastAPI:
                         self._get_user = _gu
                         self._get_mcp_key_by_hash = _gmkbh
                         self._update_mcp_key = _umk
+                        self._claim_last_used_update = _claim_lu
+                        self._finish_last_used_update = _finish_lu
                         self._mcp_allowed_tools_ctx = _mac
                         self._mcp_user_ctx = _muc
                         self._datetime = _dt
@@ -327,7 +332,7 @@ def create_app() -> FastAPI:
                         path = scope.get("path", "")
                         if scope["type"] == "http" and ("/mcp/" in path or path.endswith("/mcp")) and "/api/" not in path:
                             import core.config as _cfg
-                            if not _cfg.ENABLE_MCP_SERVER:
+                            if not await run_blocking(lambda: _cfg.ENABLE_MCP_SERVER):
                                 res = self._json_response({"detail": "MCP-Server deaktiviert"}, status_code=503)
                                 await res(scope, receive, send)
                                 return
@@ -350,29 +355,48 @@ def create_app() -> FastAPI:
 
                             # 1. Prüfe per-User MCP-Key
                             if mcp_key:
-                                mcp_key_obj = self._get_mcp_key_by_hash(self._hashlib.sha256(mcp_key.encode()).hexdigest())
+                                mcp_key_obj = await run_blocking(
+                                    self._get_mcp_key_by_hash,
+                                    self._hashlib.sha256(mcp_key.encode()).hexdigest(),
+                                )
                                 if mcp_key_obj:
                                     if api_key:
                                         api_h = self._hashlib.sha256(api_key.encode()).hexdigest()
-                                        api_key_obj = self._get_key_by_hash(api_h)
+                                        api_key_obj = await run_blocking(self._get_key_by_hash, api_h)
                                         if not api_key_obj or not api_key_obj.get("active", True) or api_key_obj["user_id"] != mcp_key_obj["user_id"]:
                                             res = self._json_response({"detail": "API-Key und MCP-Key gehoeren nicht demselben Benutzer"}, status_code=403)
                                             await res(scope, receive, send)
                                             return
-                                    user = self._get_user(mcp_key_obj["user_id"])
+                                    user = await run_blocking(self._get_user, mcp_key_obj["user_id"])
                                     if not user or not user.get("active", True):
                                         res = self._json_response({"detail": "Benutzer inaktiv"}, status_code=403)
                                         await res(scope, receive, send)
                                         return
                                     allowed_tools = mcp_key_obj.get("allowed_tools") or []
-                                    from datetime import timezone as _tz
-                                    self._update_mcp_key(mcp_key_obj["id"], last_used=self._datetime.now(_tz.utc).isoformat(timespec="seconds"))
-                                elif _cfg.LLMWIKING_MCP_KEY and mcp_key == _cfg.LLMWIKING_MCP_KEY:
+                                    key_id = mcp_key_obj["id"]
+                                    if self._claim_last_used_update("mcp", key_id):
+                                        from datetime import timezone as _tz
+                                        try:
+                                            updated = await run_blocking(
+                                                self._update_mcp_key,
+                                                key_id,
+                                                last_used=self._datetime.now(_tz.utc).isoformat(timespec="seconds"),
+                                            )
+                                        except Exception:
+                                            self._finish_last_used_update("mcp", key_id, saved=False)
+                                            updated = None
+                                        else:
+                                            self._finish_last_used_update(
+                                                "mcp", key_id, saved=updated is not None
+                                            )
+                                elif (legacy_mcp_key := await run_blocking(
+                                    lambda: _cfg.LLMWIKING_MCP_KEY
+                                )) and mcp_key == legacy_mcp_key:
                                     if api_key:
                                         api_h = self._hashlib.sha256(api_key.encode()).hexdigest()
-                                        api_key_obj = self._get_key_by_hash(api_h)
+                                        api_key_obj = await run_blocking(self._get_key_by_hash, api_h)
                                         if api_key_obj and api_key_obj.get("active", True):
-                                            user = self._get_user(api_key_obj["user_id"])
+                                            user = await run_blocking(self._get_user, api_key_obj["user_id"])
                                     allowed_tools = []
                                 else:
                                     res = self._json_response({"detail": "Ungültiger MCP-Key"}, status_code=401)
@@ -386,12 +410,12 @@ def create_app() -> FastAPI:
                                 if _hmac.compare_digest(mcp_key, self._mcp_global_key):
                                     if api_key:
                                         api_h = self._hashlib.sha256(api_key.encode()).hexdigest()
-                                        db_key = self._get_key_by_hash(api_h)
+                                        db_key = await run_blocking(self._get_key_by_hash, api_h)
                                         if not db_key or not db_key.get("active", True):
                                             res = self._json_response({"detail": "Ungueltiger API-Key (X-API-Key)"}, status_code=401)
                                             await res(scope, receive, send)
                                             return
-                                        user = self._get_user(db_key["user_id"])
+                                        user = await run_blocking(self._get_user, db_key["user_id"])
                                     else:
                                         user = {"id": "global_mcp", "username": "mcp_admin", "role": "admin"}
                                     allowed_tools = []
@@ -399,9 +423,9 @@ def create_app() -> FastAPI:
                             # 3. Fallback: Reiner API-Key (z.B. von REST/Standard Clients)
                             if not user and api_key and not mcp_key:
                                 api_h = self._hashlib.sha256(api_key.encode()).hexdigest()
-                                db_key = self._get_key_by_hash(api_h)
+                                db_key = await run_blocking(self._get_key_by_hash, api_h)
                                 if db_key and db_key.get("active", True):
-                                    user = self._get_user(db_key["user_id"])
+                                    user = await run_blocking(self._get_user, db_key["user_id"])
                                     allowed_tools = []
 
                             if not user or not user.get("active", True):

@@ -12,6 +12,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, UTC
 from pathlib import Path
@@ -23,13 +24,47 @@ USERS_FILE = DATA_DIR / "users.json"
 KEYS_FILE = DATA_DIR / "api_keys.json"
 MCP_KEYS_FILE = DATA_DIR / "mcp_keys.json"
 
-_storage_thread_lock = threading.Lock()
+_storage_lock_guard = threading.Lock()
+_storage_thread_locks: dict[str, threading.Lock] = {}
+_last_used_lock = threading.Lock()
+_last_used_state: dict[tuple[str, str], tuple[float, bool]] = {}
+_LAST_USED_WRITE_INTERVAL_SECONDS = 60.0
+
+
+def _thread_lock_for(path: Path) -> threading.Lock:
+    key = os.fspath(path.absolute())
+    with _storage_lock_guard:
+        return _storage_thread_locks.setdefault(key, threading.Lock())
+
+
+def claim_last_used_update(kind: str, key_id: str) -> bool:
+    """Coalesce last-used writes so concurrent requests do not rewrite key JSON."""
+    now = time.monotonic()
+    state_key = (kind, key_id)
+    with _last_used_lock:
+        last_write, pending = _last_used_state.get(state_key, (0.0, False))
+        if pending or now - last_write < _LAST_USED_WRITE_INTERVAL_SECONDS:
+            return False
+        _last_used_state[state_key] = (last_write, True)
+        if len(_last_used_state) > 4096:
+            cutoff = now - 3600
+            for old_key, (written, is_pending) in tuple(_last_used_state.items()):
+                if not is_pending and written < cutoff:
+                    _last_used_state.pop(old_key, None)
+        return True
+
+
+def finish_last_used_update(kind: str, key_id: str, *, saved: bool) -> None:
+    state_key = (kind, key_id)
+    with _last_used_lock:
+        previous, _pending = _last_used_state.get(state_key, (0.0, False))
+        _last_used_state[state_key] = (time.monotonic() if saved else previous, False)
 
 
 @contextmanager
 def _locked_write(path: Path):
     """Atomares Schreiben mit Process- und Thread-Lock."""
-    with _storage_thread_lock:
+    with _thread_lock_for(path):
         lock_path = path.with_suffix(".lock")
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -158,16 +193,29 @@ def create_key(user_id: str, name: str, require_password: bool = False,
 
 
 def delete_key(key_id: str) -> None:
-    keys = [k for k in list_keys() if k["id"] != key_id]
-    save_keys(keys)
+    with _locked_write(KEYS_FILE):
+        keys = [k for k in list_keys() if k["id"] != key_id]
+        _write(KEYS_FILE, keys)
+
+
+def update_key(key_id: str, **changes) -> dict | None:
+    """Update one API-key record atomically across threads and processes."""
+    with _locked_write(KEYS_FILE):
+        keys = list_keys()
+        for key in keys:
+            if key.get("id") == key_id:
+                key.update(changes)
+                _write(KEYS_FILE, keys)
+                return key
+    return None
 
 
 def delete_all_keys() -> int:
     """Löscht alle REST-API-Keys. Gibt die Anzahl gelöschter Keys zurück."""
-    keys = list_keys()
-    count = len(keys)
-    save_keys([])
-    return count
+    with _locked_write(KEYS_FILE):
+        keys = list_keys()
+        _write(KEYS_FILE, [])
+        return len(keys)
 
 
 def get_key_by_hash(h: str) -> dict | None:
@@ -224,40 +272,44 @@ def create_mcp_key(user_id: str, name: str, allowed_tools: list[str] | None = No
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "last_used": None,
     }
-    data = _load_mcp_data()
-    data.setdefault("mcp_keys", []).append(key)
-    _save_mcp_data(data)
+    with _locked_write(MCP_KEYS_FILE):
+        data = _load_mcp_data()
+        data.setdefault("mcp_keys", []).append(key)
+        _write(MCP_KEYS_FILE, data)
     return key, raw
 
 
 def delete_mcp_key(key_id: str) -> bool:
     """Löscht einen MCP-Key anhand der ID. Gibt True zurück wenn gefunden und gelöscht."""
-    data = _load_mcp_data()
-    old_len = len(data.get("mcp_keys", []))
-    data["mcp_keys"] = [k for k in data.get("mcp_keys", []) if k["id"] != key_id]
-    deleted = len(data["mcp_keys"]) < old_len
-    if deleted:
-        _save_mcp_data(data)
-    return deleted
+    with _locked_write(MCP_KEYS_FILE):
+        data = _load_mcp_data()
+        old_len = len(data.get("mcp_keys", []))
+        data["mcp_keys"] = [k for k in data.get("mcp_keys", []) if k["id"] != key_id]
+        deleted = len(data["mcp_keys"]) < old_len
+        if deleted:
+            _write(MCP_KEYS_FILE, data)
+        return deleted
 
 
 def delete_all_mcp_keys() -> int:
     """Löscht alle MCP-Keys. Gibt Anzahl gelöschter Keys zurück."""
-    data = _load_mcp_data()
-    count = len(data.get("mcp_keys", []))
-    data["mcp_keys"] = []
-    _save_mcp_data(data)
-    return count
+    with _locked_write(MCP_KEYS_FILE):
+        data = _load_mcp_data()
+        count = len(data.get("mcp_keys", []))
+        data["mcp_keys"] = []
+        _write(MCP_KEYS_FILE, data)
+        return count
 
 
 def update_mcp_key(key_id: str, **changes) -> dict | None:
     """Aktualisiert ein MCP-Key-Feld. Gibt das aktualisierte Objekt zurück."""
-    data = _load_mcp_data()
-    for k in data.get("mcp_keys", []):
-        if k["id"] == key_id:
-            k.update(changes)
-            _save_mcp_data(data)
-            return k
+    with _locked_write(MCP_KEYS_FILE):
+        data = _load_mcp_data()
+        for k in data.get("mcp_keys", []):
+            if k["id"] == key_id:
+                k.update(changes)
+                _write(MCP_KEYS_FILE, data)
+                return k
     return None
 
 
@@ -268,6 +320,7 @@ def get_legacy_mcp_key() -> str:
 
 def set_legacy_mcp_key(key: str) -> None:
     """Speichert den legacy globalen MCP-Key."""
-    data = _load_mcp_data()
-    data["legacy_mcp_key"] = key
-    _save_mcp_data(data)
+    with _locked_write(MCP_KEYS_FILE):
+        data = _load_mcp_data()
+        data["legacy_mcp_key"] = key
+        _write(MCP_KEYS_FILE, data)

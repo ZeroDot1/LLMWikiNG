@@ -17,14 +17,15 @@ from core.storage import get_user, get_key_by_hash, list_users
 
 
 def update_key_last_used(key_id: str):
-    from core.storage import list_keys, save_keys
+    from core.storage import update_key, finish_last_used_update
     from datetime import datetime, UTC
-    keys = list_keys()
-    for k in keys:
-        if k["id"] == key_id:
-            k["last_used"] = datetime.now(UTC).isoformat(timespec="seconds")
-            save_keys(keys)
-            break
+    saved = False
+    try:
+        saved = update_key(
+            key_id, last_used=datetime.now(UTC).isoformat(timespec="seconds")
+        ) is not None
+    finally:
+        finish_last_used_update("api", key_id, saved=saved)
 
 def get_current_user(request: Request) -> dict | None:
     uid = read_session(request.cookies.get("session"))
@@ -40,6 +41,7 @@ def require_login(request: Request) -> dict:
         no_users = len(list_users()) == 0
         target = f"{BASE_PATH}/register" if no_users else f"{BASE_PATH}/login"
         raise HTTPException(status_code=303, headers={"Location": target})
+    request.state.current_user = user
     return user
 
 
@@ -89,7 +91,9 @@ def get_api_user(request: Request, background_tasks: BackgroundTasks) -> dict:
             pw = request.headers.get("X-API-Password") or request.query_params.get("api_password")
             if not (pw and verify_password(pw, user["password_hash"])):
                 raise HTTPException(status_code=401, detail="API-Passwort erforderlich")
-        background_tasks.add_task(update_key_last_used, key["id"])
+        from core.storage import claim_last_used_update
+        if claim_last_used_update("api", key["id"]):
+            background_tasks.add_task(update_key_last_used, key["id"])
         return user
 
     session_user = get_current_user(request)

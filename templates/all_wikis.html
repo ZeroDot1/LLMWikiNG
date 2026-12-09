@@ -49,19 +49,19 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
         <div class="rounded-lg border border-border bg-bg-sunken p-3">
             <span class="block text-lg font-bold" style="color:#f56c6c">{{ magma_summary.causal }}</span>
-            <span class="block text-xs font-mono text-text-muted">Causal</span>
+            <span class="block text-xs font-mono text-text-muted">{{ _('all_wikis.causal_label') }}</span>
         </div>
         <div class="rounded-lg border border-border bg-bg-sunken p-3">
             <span class="block text-lg font-bold text-primary">{{ magma_summary.entity }}</span>
-            <span class="block text-xs font-mono text-text-muted">Entity</span>
+            <span class="block text-xs font-mono text-text-muted">{{ _('all_wikis.entity_label') }}</span>
         </div>
         <div class="rounded-lg border border-border bg-bg-sunken p-3">
             <span class="block text-lg font-bold" style="color:#60a5fa">{{ magma_summary.semantic }}</span>
-            <span class="block text-xs font-mono text-text-muted">Semantic</span>
+            <span class="block text-xs font-mono text-text-muted">{{ _('all_wikis.semantic_label') }}</span>
         </div>
         <div class="rounded-lg border border-border bg-bg-sunken p-3">
             <span class="block text-lg font-bold" style="color:#10b981">{{ magma_summary.temporal }}</span>
-            <span class="block text-xs font-mono text-text-muted">Temporal</span>
+            <span class="block text-xs font-mono text-text-muted">{{ _('all_wikis.temporal_label') }}</span>
         </div>
     </div>
 </div>
@@ -145,7 +145,7 @@
 
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-border pb-3">
-        <h2 class="text-lg font-semibold">📄 Alle Seiten &amp; Ingestierte Dokumente (<span id="all-pages-count">{{ aggregated_pages|length }}</span>)</h2>
+        <h2 class="text-lg font-semibold">{{ _('all_wikis.pages_heading') }} (<span id="all-pages-count">{{ aggregated_pages|length }}</span>)</h2>
         <div class="flex flex-wrap gap-2">
             <label class="sr-only" for="all-pages-search">{{ _('all_wikis.filter_search') }}</label>
             <input type="search" id="all-pages-search" placeholder="{{ _('all_wikis.filter_search') }}" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text focus:border-border-focus">
@@ -209,7 +209,7 @@
         {% endfor %}
     </div>
     {% else %}
-    <p class="text-text-muted text-sm">Keine Wiki-Seiten gefunden.</p>
+    <p class="text-text-muted text-sm">{{ _('all_wikis.empty') }}</p>
     {% endif %}
 </div>
 

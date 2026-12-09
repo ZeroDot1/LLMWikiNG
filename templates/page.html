@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-border/60 text-xs text-text-muted">
-    <nav class="flex flex-wrap items-center gap-1.5" aria-label="Breadcrumb">
+    <nav class="flex flex-wrap items-center gap-1.5" aria-label="{{ _('page.breadcrumb') }}">
         <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors">🌍 {{ _('search.all_wikis') }}</a>
         <span>/</span>
         <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors">📚 {{ current_wiki }}</a>
@@ -12,7 +12,7 @@
         <span class="font-mono text-text">{{ raw_page_name }}</span>
     </nav>
     <div class="flex items-center gap-2">
-        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">🕸️ Graph</a>
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">🕸️ {{ _('page.graph_label') }}</a>
         <a href="{{ edit_page_url }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">✏️ {{ _('page.edit_page') }}</a>
     </div>
 </div>
@@ -135,7 +135,7 @@
         <svg class="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
         </svg>
-        <span>Kategorien & Tags</span>
+        <span>{{ _('page.tags_heading') }}</span>
     </div>
     {% if page_tags %}
     <div class="flex flex-wrap gap-2">
@@ -144,13 +144,13 @@
         {% endfor %}
     </div>
     {% else %}
-    <div class="text-xs text-text-muted italic">Keine Tags zugewiesen</div>
+    <div class="text-xs text-text-muted italic">{{ _('page.no_tags_assigned') }}</div>
     {% endif %}
 </div>
 
 {% if magma_relations %}
 <div class="mt-4 rounded-xl border border-border/80 bg-bg-sunken/40 p-4 shadow-sm" id="magma-page-relations">
-    <div class="text-xs font-bold uppercase tracking-wider text-text-muted mb-2.5">MAGMA Multi-Graph Relationen</div>
+    <div class="text-xs font-bold uppercase tracking-wider text-text-muted mb-2.5">{{ _('page.magma_relations_heading') }}</div>
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
         {% for rel, items in magma_relations.items() %}
         <div class="rounded-lg border border-border bg-surface p-3">

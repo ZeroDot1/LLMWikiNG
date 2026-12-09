@@ -14,7 +14,7 @@
             <div id="ts-status-badge-container" class="flex items-center gap-2">
                 <span id="ts-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-bg-sunken text-text-secondary border border-border">
                     <span class="w-2 h-2 rounded-full bg-text-secondary animate-pulse"></span>
-                    <span>Status wird geladen...</span>
+                    <span>{{ _('settings.tailscale_status_loading') }}</span>
                 </span>
             </div>
         </div>
@@ -97,7 +97,7 @@
                     <label for="ts-auth-key" class="block text-xs font-medium text-text mb-1 flex items-center justify-between">
                         <span>{{ _('settings.tailscale_field_auth_key') }}</span>
                         <button type="button" id="ts-reveal-key-btn" onclick="openTsRevealModal()" class="text-primary hover:underline text-[11px] font-normal cursor-pointer hidden">
-                            🔑 Key anzeigen
+                            🔑 {{ _('settings.tailscale_reveal_key') }}
                         </button>
                     </label>
                     <input type="password" id="ts-auth-key" name="auth_key"
@@ -258,12 +258,12 @@
 <!-- Modal for Revealing Tailscale Auth Key -->
 <div id="tsRevealModal" class="fixed inset-0 z-50 flex items-center justify-center hidden bg-black/60 backdrop-blur-sm">
     <div class="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-2xl animate-fade-in">
-        <h3 class="text-lg font-bold mb-2 text-text">Sicherheitsüberprüfung</h3>
-        <p class="text-xs text-text-secondary mb-4">Bitte gib dein Passwort ein, um den Tailscale Auth-Key anzuzeigen:</p>
+        <h3 class="text-lg font-bold mb-2 text-text">{{ _('settings.tailscale_security_check') }}</h3>
+        <p class="text-xs text-text-secondary mb-4">{{ _('settings.tailscale_reveal_password_prompt') }}</p>
         
         <form id="tsRevealForm" onsubmit="submitTsRevealKey(event)" class="space-y-4">
             <div>
-                <label for="tsRevealPassword" class="block text-sm font-medium mb-1">Passwort</label>
+                <label for="tsRevealPassword" class="block text-sm font-medium mb-1">{{ _('settings.tailscale_password_label') }}</label>
                 <input type="password" id="tsRevealPassword" required class="w-full rounded-lg border border-border bg-bg-sunken px-3 py-2 text-text focus:outline-none focus:ring-2 focus:ring-primary">
                 <p id="tsRevealError" class="text-error text-xs mt-1 hidden"></p>
             </div>

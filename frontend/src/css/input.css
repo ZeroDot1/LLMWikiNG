@@ -370,6 +370,14 @@ html { scroll-behavior: smooth; }
 .global-search-form { min-width: 0; }
 .wiki-content { min-width: 0; overflow-wrap: anywhere; }
 .wiki-content a, .wiki-content code, .raw-code { overflow-wrap: anywhere; }
+
+/* Large ingested code samples should not block first paint when below the fold. */
+@supports (content-visibility: auto) {
+  .wiki-content pre {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 14rem;
+  }
+}
 .wiki-content table { display: block; max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
 .codehilite pre, .raw-code { max-width: 100%; overscroll-behavior-inline: contain; }
 :where(input, select, textarea, button) { color-scheme: inherit; }

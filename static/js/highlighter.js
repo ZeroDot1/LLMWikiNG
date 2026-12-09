@@ -271,7 +271,10 @@ function _attachCopyButton(pre) {
     }
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.textContent = 'Copy';
+    const labels = window.LLMWIKI_COPY_LABELS || {
+        copy: 'Copy', copied: 'Copied!', error: 'Error'
+    };
+    btn.textContent = labels.copy;
     btn.className = 'hl-copy-btn';
     btn.style.cssText = 'position:absolute;top:6px;right:8px;font-size:11px;padding:2px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.65);color:#e2e8f0;cursor:pointer;z-index:5;opacity:0.8;';
     btn.addEventListener('click', async () => {
@@ -280,19 +283,28 @@ function _attachCopyButton(pre) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 await navigator.clipboard.writeText(text);
             }
-            btn.textContent = 'Copied!';
-            setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+            btn.textContent = labels.copied;
+            setTimeout(() => { btn.textContent = labels.copy; }, 1400);
         } catch (e) {
-            btn.textContent = 'Error';
-            setTimeout(() => { btn.textContent = 'Copy'; }, 1400);
+            btn.textContent = labels.error;
+            setTimeout(() => { btn.textContent = labels.copy; }, 1400);
         }
     });
     wrapper.appendChild(btn);
 }
 
 export function highlightAllPending(root = document) {
-    const blocks = root.querySelectorAll('pre > code, pre code, pre:not(:has(code))');
-    blocks.forEach(codeEl => {
+    codeBlocks(root).forEach(highlightOne);
+}
+
+function codeBlocks(root) {
+    const selector = 'pre > code, pre code, pre:not(:has(code))';
+    const blocks = Array.from(root.querySelectorAll(selector));
+    if (root.matches && root.matches(selector)) blocks.unshift(root);
+    return blocks;
+}
+
+function highlightOne(codeEl) {
         const pre = codeEl.closest('pre');
         if (pre) _attachCopyButton(pre);
         // Preserve server-side Pygments (.codehilite) or already-processed blocks
@@ -318,7 +330,35 @@ export function highlightAllPending(root = document) {
         const rawText = codeEl.textContent;
         if (!rawText.trim()) return;
         codeEl.innerHTML = highlightCode(rawText, lang);
-    });
+}
+
+let lazyCodeObserver;
+
+function observePending(root = document) {
+    const blocks = codeBlocks(root);
+    if (!('IntersectionObserver' in window)) {
+        blocks.forEach(highlightOne);
+        return;
+    }
+    lazyCodeObserver ||= new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            lazyCodeObserver.unobserve(entry.target);
+            highlightOne(entry.target);
+        }
+    }, { rootMargin: '480px 0px' });
+    for (const codeEl of blocks) {
+        const pre = codeEl.closest('pre');
+        if (pre) _attachCopyButton(pre);
+        if (
+            codeEl.classList.contains('hl-processed') ||
+            codeEl.querySelector('span[class]') ||
+            (pre && pre.classList.contains('hl-processed'))
+        ) {
+            continue;
+        }
+        lazyCodeObserver.observe(codeEl);
+    }
 }
 
 // Backward compatibility for classic-script consumers
@@ -332,26 +372,15 @@ function init() {
     // Respect the global setting from config.json (window.SYNTAX_HIGHLIGHTING).
     // When disabled, we leave code blocks untouched.
     if (window.SYNTAX_HIGHLIGHTING === false) return;
-    highlightAllPending(document);
+    observePending(document);
     if ('MutationObserver' in window) {
         const observer = new MutationObserver((mutations) => {
-            let shouldRun = false;
             for (const mut of mutations) {
-                let hasExternalAdd = false;
                 mut.addedNodes.forEach(node => {
                     if (node.nodeType === Node.ELEMENT_NODE) {
-                        const isHlSpan = node.tagName === 'SPAN' && Array.from(node.classList).some(c => c.startsWith('hl-'));
-                        if (!isHlSpan) {
-                            hasExternalAdd = true;
-                        }
+                        observePending(node);
                     }
                 });
-                if (hasExternalAdd) { shouldRun = true; break; }
-            }
-            if (shouldRun) {
-                observer.disconnect();
-                highlightAllPending(document);
-                observer.observe(document.body, { childList: true, subtree: true });
             }
         });
         observer.observe(document.body, { childList: true, subtree: true });

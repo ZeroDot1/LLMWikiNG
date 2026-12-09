@@ -88,7 +88,7 @@
     <ul class="space-y-2">
         {% for ref in health_missing_raw %}
         <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center gap-2 text-sm">
-            <span>Seite <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ ref.page_slug }}" class="text-primary no-underline border-b border-dotted border-primary hover:text-primary-hover">{{ ref.page_title }}</a> {{ _('lint.raw_refs_refers_to') }}</span>
+            <span>{{ _('lint.raw_refs_page') }} <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ ref.page_slug }}" class="text-primary no-underline border-b border-dotted border-primary hover:text-primary-hover">{{ ref.page_title }}</a> {{ _('lint.raw_refs_refers_to') }}</span>
             <code class="text-xs font-mono text-error bg-error-subtle px-2 py-0.5 rounded border border-error/25">{{ ref.raw_file }}</code>
         </li>
         {% endfor %}

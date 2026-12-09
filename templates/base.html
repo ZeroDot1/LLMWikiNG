@@ -25,6 +25,13 @@
     </script>
     <script>window.CSRF_TOKEN = "{{ csrf_token }}";</script>
     <script>window.SYNTAX_HIGHLIGHTING = {% if syntax_highlighting %}true{% else %}false{% endif %};</script>
+    <script>
+      window.LLMWIKI_COPY_LABELS = {
+        copy: {{ _('global.code_copy')|tojson }},
+        copied: {{ _('global.code_copied')|tojson }},
+        error: {{ _('global.code_copy_error')|tojson }}
+      };
+    </script>
     {% block head %}{% endblock %}
 </head>
 <body class="bg-bg text-text font-sans min-h-screen antialiased">

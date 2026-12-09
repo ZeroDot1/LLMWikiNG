@@ -284,7 +284,14 @@ def test_generated_keys_render_valid_copy_buttons(client, auth_cookie):
     from lxml import html
 
     client.cookies.update(auth_cookie)
-    response = client.post("/LLMWikiNG/settings?tab=mcp", data={"action": "generate_mcp_keys"})
+    settings = client.get("/LLMWikiNG/settings?tab=mcp")
+    assert settings.status_code == 200
+    csrf_token = html.fromstring(settings.text).xpath("string(//meta[@name='csrf-token']/@content)")
+    assert csrf_token
+    response = client.post(
+        "/LLMWikiNG/settings?tab=mcp",
+        data={"action": "generate_mcp_keys", "csrf_token": csrf_token},
+    )
     assert response.status_code == 200
     document = html.fromstring(response.text)
     for key_id in ("gen-mcp-key", "gen-api-key"):

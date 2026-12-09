@@ -2371,8 +2371,8 @@ def _schedule_update_restart() -> None:
 @router.post("/settings")
 async def settings_post(request: Request):
     admin = require_admin(request)
-    verify_request_csrf(request, admin)
     form = await request.form()
+    verify_request_csrf(request, admin, str(form.get("csrf_token") or ""))
     action = form.get("action", "")
 
     app_version_text = await run_blocking(_read_version)
@@ -2571,6 +2571,7 @@ async def settings_post(request: Request):
     return render(
         request, "settings.html",
         active_page="settings",
+        is_admin=True,
         smtp_config=smtp_config_data,
         env_user=env_user,
         env_pass_exists=env_pass_exists,

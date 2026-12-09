@@ -432,20 +432,21 @@ async def settings_wikis_update(slug: str, request: Request):
         import shutil
         await run_blocking(shutil.move, str(old_root), str(new_root))
         # Alten slug aus wikis.json entfernen + neuen eintragen
-        from core.config import DATA_DIR, _atomic_write
+        from core.config import DATA_DIR, _atomic_write, invalidate_wiki_list
         wikis_file = DATA_DIR / "wikis.json"
         if await run_blocking(wikis_file.exists):
             wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
             wikis = [w for w in wikis if w.get("slug") != slug]
             wikis.append({"slug": new_slug, "name": new_name, "description": description})
             await run_blocking(_atomic_write, wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+            invalidate_wiki_list()
         else:
             await run_blocking(save_wiki_meta, new_slug, new_name, description)
         await log_action_async(action="wiki_rename", details=f"Wiki '{slug}' → '{new_slug}' umbenannt",
                    username=user.get("username"), user_id=user.get("id"), request=request)
     else:
         # Nur Name/Description aktualisieren
-        from core.config import DATA_DIR, _atomic_write
+        from core.config import DATA_DIR, _atomic_write, invalidate_wiki_list
         wikis_file = DATA_DIR / "wikis.json"
         if await run_blocking(wikis_file.exists):
             wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
@@ -455,6 +456,7 @@ async def settings_wikis_update(slug: str, request: Request):
                     w["description"] = description
                     break
             await run_blocking(_atomic_write, wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+            invalidate_wiki_list()
         await log_action_async(action="wiki_update", details=f"Wiki '{slug}' aktualisiert",
                    username=user.get("username"), user_id=user.get("id"), request=request)
 

@@ -21,7 +21,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write
+from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write, invalidate_wiki_list
 from api.deps import get_api_user, require_api_admin, require_api_write
 from core.storage import (
     list_users,
@@ -189,6 +189,7 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
                 )
             except Exception:
                 pass
+            invalidate_wiki_list()
             return {"ok": True, "slug": new_slug}
 
     await run_blocking(save_wiki_meta, wiki, name, description)

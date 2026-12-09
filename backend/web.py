@@ -102,7 +102,11 @@ def base_context(request: Request, wiki: str = "main") -> dict:
     """Globaler Template-Context (Sprache, App-Infos, Wiki-Liste, Sync-Status)."""
     from core.config import wiki_path
 
-    current_user = get_current_user(request)
+    # Page routers already authenticate the request. Reuse that verified
+    # snapshot instead of rereading users.json synchronously during rendering.
+    current_user = getattr(request.state, "current_user", None)
+    if current_user is None:
+        current_user = get_current_user(request)
     app_config = load_app_config()
     if current_user and not current_user.get("active", True):
         current_user = None
@@ -135,7 +139,7 @@ def base_context(request: Request, wiki: str = "main") -> dict:
             sync_needed = any(_cached_sync_needed(w["slug"]) for w in wikis)
         else:
             all_pages = []
-            wiki_exists = wiki_path(wiki, create=False).exists()
+            wiki_exists = any(item.get("slug") == wiki for item in wikis)
             sync_needed = _cached_sync_needed(wiki)
     else:
         # Public auth pages must not enumerate or expose private wiki metadata.

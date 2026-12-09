@@ -43,6 +43,16 @@ DATA_DIR = PROJECT_ROOT / "data"
 _WIKI_STATS_TTL_SECONDS = 60.0
 _wiki_stats_lock = threading.RLock()
 _wiki_stats_cache: dict[tuple[str, Path], tuple[float, dict[str, int | str]]] = {}
+_WIKI_LIST_TTL_SECONDS = 2.0
+_wiki_list_lock = threading.RLock()
+_wiki_list_cache: tuple[float, Path, Path, list[dict]] | None = None
+
+
+def invalidate_wiki_list() -> None:
+    """Refresh the small navigation/API catalog after wiki metadata changes."""
+    global _wiki_list_cache
+    with _wiki_list_lock:
+        _wiki_list_cache = None
 
 
 def invalidate_wiki_stats(slug: str | None = None) -> None:
@@ -246,29 +256,43 @@ def list_wikis(*, include_stats: bool = True) -> list[dict]:
     prevents every HTML request from walking every wiki tree just to render
     the sidebar.
     """
-    from datetime import UTC, datetime
+    global _wiki_list_cache
+    now = time.monotonic()
     wikis_file = DATA_DIR / "wikis.json"
+    with _wiki_list_lock:
+        cached = _wiki_list_cache
+        if (
+            cached
+            and cached[1] == WIKIS_ROOT
+            and cached[2] == wikis_file
+            and now - cached[0] < _WIKI_LIST_TTL_SECONDS
+        ):
+            result = [dict(wiki) for wiki in cached[3]]
+        else:
+            if not wikis_file.exists():
+                stored_wikis = _discover_wikis_from_filesystem()
+            else:
+                try:
+                    stored_wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
+                except Exception:
+                    stored_wikis = []
 
-    if not wikis_file.exists():
-        stored_wikis = _discover_wikis_from_filesystem()
-    else:
-        try:
-            stored_wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
-        except Exception:
-            stored_wikis = []
+            result = []
+            for wiki in stored_wikis:
+                slug = wiki.get("slug", "")
+                if not slug or slug in ("all", "__all__"):
+                    continue
+                directory = WIKIS_ROOT / slug
+                if directory.exists() and directory.is_dir():
+                    wiki["status"] = "online"
+                    result.append(wiki)
+            _wiki_list_cache = (
+                time.monotonic(), WIKIS_ROOT, wikis_file, [dict(wiki) for wiki in result]
+            )
 
-    result = []
-    for w in stored_wikis:
-        slug = w.get("slug", "")
-        if not slug or slug in ("all", "__all__"):
-            continue
-        d = WIKIS_ROOT / slug
-        if d.exists() and d.is_dir():
-            if include_stats:
-                w.update(_get_wiki_stats(slug, d))
-            w["status"] = "online"
-            result.append(w)
-
+    if include_stats:
+        for wiki in result:
+            wiki.update(_get_wiki_stats(wiki["slug"], WIKIS_ROOT / wiki["slug"]))
     return result
 
 
@@ -304,6 +328,7 @@ def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
     invalidate_wiki_stats(name)
+    invalidate_wiki_list()
     
     # Also save to old wiki.json for backwards compatibility if needed
     meta = wiki_path(name) / "wiki.json"
@@ -331,6 +356,7 @@ def delete_wiki(slug: str) -> bool:
     if existed:
         shutil.rmtree(d)
     invalidate_wiki_stats(slug)
+    invalidate_wiki_list()
     wikis_file = DATA_DIR / "wikis.json"
     in_json = False
     if wikis_file.exists():
@@ -360,66 +386,69 @@ def get_default_lang() -> str:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 _app_config_lock = threading.RLock()
-_app_config_cache: tuple[float, int, dict[str, Any]] | None = None
+_app_config_cache: tuple[float, Path, int, dict[str, Any]] | None = None
 _APP_CONFIG_CACHE_TTL_SECONDS = 2.0
 
 
 def load_app_config() -> dict[str, Any]:
     """Lädt die globale App-Konfiguration aus config.json (inkl. SMTP + Sprache)."""
     global _app_config_cache
-    try:
-        config_mtime = CONFIG_FILE.stat().st_mtime_ns
-    except OSError:
-        config_mtime = -1
     now = time.monotonic()
     with _app_config_lock:
         cached = _app_config_cache
-        if cached and cached[1] == config_mtime and now - cached[0] < _APP_CONFIG_CACHE_TTL_SECONDS:
-            return dict(cached[2])
+        if (
+            cached
+            and cached[1] == CONFIG_FILE
+            and now - cached[0] < _APP_CONFIG_CACHE_TTL_SECONDS
+        ):
+            return dict(cached[3])
 
-    default_config = {
-        "language": "en",
-        "theme": "dark",
-        "smtp_host": "smtp.gmail.com",
-        "smtp_port": 587,
-        "smtp_user": "",
-        "smtp_pass": "",
-        "use_tls": True,
-        "recipients": "",
-        "registration_enabled": True,
-        "audit_enabled": True,
-        "audit_disabled_categories": [],
-        "ollama_host": "http://localhost:11434",
-        "ollama_model": "llama3.2:3b",
-        "enable_mcp_server": os.getenv("ENABLE_MCP_SERVER", "true").lower() == "true",
-        "llmwiking_mcp_key": os.getenv("LLMWIKING_MCP_KEY", ""),
-        "syntax_highlighting": True,
-        "enable_watcher": False,
-        "enable_matrix": True,
-        "matrix": {
+        try:
+            config_mtime = CONFIG_FILE.stat().st_mtime_ns
+        except OSError:
+            config_mtime = -1
+        if cached and cached[1] == CONFIG_FILE and cached[2] == config_mtime:
+            _app_config_cache = (now, CONFIG_FILE, config_mtime, cached[3])
+            return dict(cached[3])
 
-            "shards": 256,
-            "max_concurrent_reads": 32,
-            "write_batch_size": 16,
-            "sqlite_journal_mode": "WAL",
-            "sqlite_synchronous": "FULL",
-            "sqlite_mmap_size": 0,
-            "sqlite_busy_timeout": 5000,
-        },
-    }
-    if CONFIG_FILE.exists():
+        default_config = {
+            "language": "en",
+            "theme": "dark",
+            "smtp_host": "smtp.gmail.com",
+            "smtp_port": 587,
+            "smtp_user": "",
+            "smtp_pass": "",
+            "use_tls": True,
+            "recipients": "",
+            "registration_enabled": True,
+            "audit_enabled": True,
+            "audit_disabled_categories": [],
+            "ollama_host": "http://localhost:11434",
+            "ollama_model": "llama3.2:3b",
+            "enable_mcp_server": os.getenv("ENABLE_MCP_SERVER", "true").lower() == "true",
+            "llmwiking_mcp_key": os.getenv("LLMWIKING_MCP_KEY", ""),
+            "syntax_highlighting": True,
+            "enable_watcher": False,
+            "enable_matrix": True,
+            "matrix": {
+                "shards": 256,
+                "max_concurrent_reads": 32,
+                "write_batch_size": 16,
+                "sqlite_journal_mode": "WAL",
+                "sqlite_synchronous": "FULL",
+                "sqlite_mmap_size": 0,
+                "sqlite_busy_timeout": 5000,
+            },
+        }
         try:
             data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-            for k, v in default_config.items():
-                data.setdefault(k, v)
+            for key, value in default_config.items():
+                data.setdefault(key, value)
             result = data
-        except json.JSONDecodeError, Exception:
+        except (OSError, json.JSONDecodeError, TypeError):
             result = default_config
-    else:
-        result = default_config
-    with _app_config_lock:
-        _app_config_cache = (now, config_mtime, dict(result))
-    return dict(result)
+        _app_config_cache = (now, CONFIG_FILE, config_mtime, dict(result))
+        return dict(result)
 
 
 def save_app_config(config_dict: dict[str, Any]) -> bool:

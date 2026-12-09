@@ -22,6 +22,7 @@ Verfuegbare MCP-Tools:
 
   Suche & Analyse:
     okf_search, okf_matrix_search, okf_matrix_ingest, okf_wiki_stats, okf_graph, okf_lint, okf_list_tags
+    okf_maintenance_audit_status
 
   Rohquellen:
     okf_read_raw, okf_list_raw, okf_delete_raw
@@ -50,7 +51,7 @@ Verfuegbare MCP-Tools:
 Available MCP prompts:
   Wiki management   : /wikis /wiki-create /wiki-update /wiki-delete
   Page management   : /pages /read /write /page-delete /export /pending /ingest /ingest-text /ingest-file /ingest-url /sources-audit /sources-review
-  Suche & Analyse   : /search /matrix-search /matrix-ingest /stats /graph /lint
+  Suche & Analyse   : /search /matrix-search /matrix-ingest /stats /graph /lint /maintenance-audit
   Rohquellen        : /raw-list /raw-read
   System            : /status /sync /audit /cache /cache-clear
   Benutzer          : /users /user-create /user-edit /user-delete
@@ -1516,6 +1517,8 @@ Willkommen im Wiki **{name}**.
     ) -> str:
         """Pack relevant wiki excerpts and their source provenance into a bounded agent context.
 
+        This uses indexed search without full-graph traversal. ``hops`` remains
+        accepted for compatibility and is reported as requested but not applied.
         Token count is an estimate, not a model-specific tokenizer. Read cited
         originals before relying on excerpts for factual edits.
         """
@@ -1530,6 +1533,18 @@ Willkommen im Wiki **{name}**.
             return json.dumps(packed, ensure_ascii=False, indent=2)
         except (ValueError, TypeError) as exc:
             return f"Invalid context-pack request: {exc}"
+
+    @mcp_server.tool()
+    @_require_tool("okf_maintenance_audit_status")
+    async def okf_maintenance_audit_status(wiki: str = "") -> str:
+        """Read the latest scheduled structural/freshness audit across wikis."""
+        if wiki:
+            err = _ensure_wiki_exists(wiki)
+            if err:
+                return err
+        from services.maintenance_audit import get_latest_maintenance_audit
+        result = await run_blocking(get_latest_maintenance_audit, wiki or None)
+        return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()
     @_require_tool("okf_matrix_search")
@@ -3314,6 +3329,22 @@ if _MCP_AVAILABLE and mcp_server is not None:
                 f"`okf_graph(wiki='{wiki}')`\n"
                 f"Erklaere die wichtigsten Knoten und Verbindungen."
             )))]
+
+        @mcp_server.prompt(
+            name="maintenance-audit",
+            description="Reads the latest scheduled all-wiki structure and source-freshness audit.",
+        )
+        async def prompt_maintenance_audit() -> list[PromptMessage]:
+            return [PromptMessage(role="user", content=TextContent(
+                type="text",
+                text=(
+                    "Read okf_maintenance_audit_status() for the latest daily all-wiki audit. "
+                    "Use okf_lint for complete findings on affected wikis. Structural, orphan, and "
+                    "source-date signals are leads, not proof that a claim is false. Compare claims "
+                    "with archived originals, record evidence-linked discrepancies, and leave "
+                    "uncertain conflicts open for human review."
+                ),
+            ))]
 
         @mcp_server.prompt(name="lint", description="Gesundheitspruefung des Wikis (verwaiste Seiten, defekte Links etc.).")
         async def prompt_lint(wiki: str = "main") -> list[PromptMessage]:

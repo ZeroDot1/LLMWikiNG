@@ -399,6 +399,12 @@
   "lint": {
     "page_title": "Wiki-Gesundheitscheck (Lint)",
     "heading": "🏥 Wiki-Gesundheitscheck (Lint)",
+    "scheduled_audit_heading": "Tägliche Prüfung aller Wikis",
+    "scheduled_audit_completed": "Zuletzt abgeschlossen:",
+    "scheduled_audit_pages": "Seiten:",
+    "scheduled_audit_issues": "Mögliche Hinweise:",
+    "scheduled_audit_limit": "Automatische Prüfungen melden Struktur- und Quelldatum-Signale. Sie entscheiden nicht über Faktenwahrheit oder semantische Widersprüche.",
+    "scheduled_audit_pending": "Die erste Prüfung startet nach dem Serverstart im Hintergrund. Ergebnisse werden für dieses Wiki gespeichert.",
     "run_check": "🔍 Check jetzt ausführen",
     "subtitle": "Der Gesundheitscheck analysiert dein Wiki auf strukturelle Mängel, wie z. B. verwaiste Seiten (ohne eingehende Links) oder Links auf Seiten, die noch gar nicht existieren.",
     "no_issues": "🎉 Keine Probleme gefunden!",

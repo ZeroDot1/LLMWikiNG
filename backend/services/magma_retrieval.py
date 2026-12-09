@@ -253,6 +253,11 @@ async def pack_context_for_query(
         "pages": pages,
         "neighbors": [],
         "retrieval_source": retrieval.get("source", "matrix"),
+        "graph_traversal": {
+            "requested_hops": hops,
+            "used_hops": 0,
+            "reason": "Full-graph traversal is excluded from bounded context packing.",
+        },
         "context_markdown": context,
     }
 

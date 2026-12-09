@@ -590,9 +590,18 @@ def api_mcp_stats(wiki: str = "", user: dict = Depends(get_api_user)):
 
 
 @router.get("/wikis/{wiki}/lint")
-def api_lint(wiki: str, user: dict = Depends(get_api_user)):
+async def api_lint(wiki: str, user: dict = Depends(get_api_user)):
     _wiki_or_404(wiki)
-    return run_lint(wiki)
+    return await run_blocking(run_lint, wiki)
+
+
+@router.get("/maintenance/audit")
+async def api_maintenance_audit(wiki: str = "", user: dict = Depends(get_api_user)):
+    """Return the latest scheduled all-wiki structural/source-freshness audit."""
+    if wiki:
+        _wiki_or_404(wiki)
+    from services.maintenance_audit import get_latest_maintenance_audit
+    return await run_blocking(get_latest_maintenance_audit, wiki or None)
 
 
 @router.get("/wikis/{wiki}/tags")

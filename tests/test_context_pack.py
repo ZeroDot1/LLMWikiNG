@@ -61,6 +61,11 @@ def test_context_pack_clamps_budget_and_result_limits(tmp_path, monkeypatch):
     assert packed["max_tokens"] == 12000
     assert packed["used_tokens"] <= 12000
     assert packed["pages"] == []
+    assert packed["graph_traversal"] == {
+        "requested_hops": 3,
+        "used_hops": 0,
+        "reason": "Full-graph traversal is excluded from bounded context packing.",
+    }
 
 
 def test_context_pack_keeps_source_provenance_when_excerpt_exceeds_budget(tmp_path, monkeypatch):

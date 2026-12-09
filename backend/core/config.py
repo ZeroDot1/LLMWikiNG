@@ -544,6 +544,7 @@ MCP_TOOL_GROUPS: dict[str, dict] = {
             "okf_audit_sources",
             "okf_list_source_reviews",
             "okf_list_weekly_claim_spot_check",
+            "okf_maintenance_audit_status",
         ],
     },
     "wiki_write": {

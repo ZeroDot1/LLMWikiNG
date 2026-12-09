@@ -51,6 +51,24 @@ async def _weekly_claim_spot_check_worker():
         await asyncio.sleep(6 * 60 * 60)
 
 
+async def _daily_maintenance_audit_worker():
+    """Run the persistent structural/source-freshness audit off the request loop."""
+    from services.async_utils import run_blocking
+    from services.maintenance_audit import run_due_maintenance_audit
+    from services.errorlog import append_error
+
+    # Let the server finish startup and accept traffic before scanning the corpus.
+    await asyncio.sleep(45)
+    while True:
+        try:
+            await run_blocking(run_due_maintenance_audit)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            append_error("maintenance_audit", "Daily all-wiki audit failed", exc=exc)
+        await asyncio.sleep(60 * 60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """App-Lebenszyklus: beim Start alle Wiki-Indizes neu aufbauen.
@@ -142,14 +160,18 @@ async def lifespan(app: FastAPI):
     spot_check_worker = asyncio.create_task(
         _weekly_claim_spot_check_worker(), name="weekly-claim-spot-check",
     )
+    maintenance_audit_worker = asyncio.create_task(
+        _daily_maintenance_audit_worker(), name="daily-wiki-maintenance-audit",
+    )
     try:
         yield
     finally:
-        spot_check_worker.cancel()
-        try:
-            await spot_check_worker
-        except asyncio.CancelledError:
-            pass
+        for worker in (spot_check_worker, maintenance_audit_worker):
+            worker.cancel()
+            try:
+                await worker
+            except asyncio.CancelledError:
+                pass
         try:
             from services.sync import register_background_sync_runtime
             register_background_sync_runtime(None, None)

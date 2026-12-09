@@ -2090,21 +2090,24 @@ def status_dashboard(request: Request):
 
 
 @router.get("/lint")
-def lint_dashboard(request: Request):
+async def lint_dashboard(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     run_check = request.query_params.get("run", "0") == "1"
     if run_check:
-        res = run_lint(wiki)
+        res = await run_blocking(run_lint, wiki)
     else:
         res = {
             "orphans": [], "missing": [], "stale": [], "missing_raw": [],
             "changed_sources": [], "outdated_citations": [], "missing_type": [], "broken_links": [], "no_tags": [],
             "okf_format_issues": [], "short_pages": [], "link_suggestions": [], "issue_count": 0,
         }
+    from services.maintenance_audit import get_latest_maintenance_audit
+    maintenance_audit = await run_blocking(get_latest_maintenance_audit, wiki)
     return render(
         request, "lint.html",
         active_page="lint", wiki=wiki, wikis=list_wikis(include_stats=False),
         run_check=run_check,
+        maintenance_audit=maintenance_audit,
         orphans=res.get("orphans", []),
         missing=res.get("missing", []),
         stale=res.get("stale", []),

@@ -399,6 +399,12 @@
   "lint": {
     "page_title": "Wiki Health Check (Lint)",
     "heading": "🏥 Wiki Health Check (Lint)",
+    "scheduled_audit_heading": "Daily all-wiki audit",
+    "scheduled_audit_completed": "Last completed:",
+    "scheduled_audit_pages": "Pages:",
+    "scheduled_audit_issues": "Potential signals:",
+    "scheduled_audit_limit": "Automated checks report structural and source-date signals. They do not determine factual truth or semantic contradictions.",
+    "scheduled_audit_pending": "The first audit runs in the background after startup. Results are saved for this wiki.",
     "run_check": "🔍 Run Check Now",
     "subtitle": "The health check analyzes your wiki for structural issues, such as orphaned pages (with no incoming links) or links to pages that don't exist yet.",
     "no_issues": "🎉 No issues found!",

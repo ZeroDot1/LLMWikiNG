@@ -172,6 +172,29 @@ def test_context_pack_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypat
     assert "okf_context_pack" in str(prompt)
 
 
+def test_maintenance_audit_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypatch):
+    monkeypatch.setattr(
+        "services.maintenance_audit.get_latest_maintenance_audit",
+        lambda wiki=None: {"status": "complete", "wikis": [{"wiki": wiki or "main"}]},
+    )
+    tools = rpc(rpc_client, "tools/list")["tools"]
+    assert "okf_maintenance_audit_status" in {tool["name"] for tool in tools}
+    result = rpc(rpc_client, "tools/call", {"name": "okf_maintenance_audit_status", "arguments": {"wiki": "main"}})
+    assert "complete" in str(result)
+    prompt = rpc(rpc_client, "prompts/get", {"name": "maintenance-audit", "arguments": {}})
+    assert "archived originals" in str(prompt).lower()
+    assert "human review" in str(prompt).lower()
+
+    monkeypatch.setattr("api.routes.mcp.run_lint", lambda wiki: {
+        "orphans": [], "missing": [], "broken_links": [], "stale": [],
+        "missing_raw": [], "missing_type": [], "no_tags": [], "short_pages": [],
+        "changed_sources": [], "outdated_citations": [], "okf_format_issues": [],
+        "issue_count": 0,
+    })
+    lint = rpc(rpc_client, "tools/call", {"name": "okf_lint", "arguments": {"wiki": "main"}})
+    assert "Lint" in str(lint)
+
+
 def test_source_review_tools_flag_list_and_resolve_over_http(rpc_client, tmp_project, monkeypatch):
     import api.routes.mcp as mcp_mod
     from services.sources import ensure_source_attribution

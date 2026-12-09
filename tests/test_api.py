@@ -850,6 +850,19 @@ class TestStatsLintApi:
         # Lint-Ergebnis Should have expected fields
         assert isinstance(data, dict)
 
+    def test_scheduled_maintenance_audit_endpoint(self, api_env, monkeypatch):
+        _, admin_key, _, client = api_env
+        monkeypatch.setattr(
+            "services.maintenance_audit.get_latest_maintenance_audit",
+            lambda wiki=None: {"status": "complete", "wikis": [{"wiki": wiki or "main"}]},
+        )
+        response = client.get(
+            "/LLMWikiNG/api/v1/maintenance/audit?wiki=main",
+            headers={"X-API-Key": admin_key},
+        )
+        assert response.status_code == 200
+        assert response.json()["wikis"][0]["wiki"] == "main"
+
 
 # I. USER MANAGEMENT (Admin-only)
 

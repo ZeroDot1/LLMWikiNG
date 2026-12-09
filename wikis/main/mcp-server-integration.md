@@ -29,9 +29,9 @@ LLMWikiNG reads and writes concepts using **Open Knowledge Format (OKF v0.3)**: 
 5. [Connect Cursor (and other SSE clients)](#5-connect-cursor-and-other-sse-clients)
 6. [Copy-paste "self-configuration" prompt](#6-copy-paste-self-configuration-prompt)
 7. [How agents use the wiki automatically (workflows)](#7-how-agents-use-the-wiki-automatically-workflows)
-8. [Full tool reference (61 tools)](#8-full-tool-reference-61-tools)
+8. [Full tool reference (62 tools)](#8-full-tool-reference-62-tools)
 9. [OKF v0.3 page format](#9-okf-v03-page-format)
-10. [MCP Prompts (55 prompts)](#10-mcp-prompts-55-prompts)
+10. [MCP Prompts (56 prompts)](#10-mcp-prompts-56-prompts)
 11. [Troubleshooting](#11-troubleshooting)
 
 ---
@@ -89,7 +89,7 @@ Add the following config block (replace `<host>:<port>` and the keys with your o
 
 ### Wie du Remote-Slashcommands in `agy` nutzt:
 
-Sobald die Konfiguration gespeichert ist, kann `agy` die **61 MCP-Tools** und **55 MCP-Prompts** vom Server abrufen. Welche Prompts als Slash-Commands angezeigt werden, hängt von der Client-Version ab:
+Sobald die Konfiguration gespeichert ist, kann `agy` die **62 MCP-Tools** und **56 MCP-Prompts** vom Server abrufen. Welche Prompts als Slash-Commands angezeigt werden, hängt von der Client-Version ab:
 
 1. **Intellisense / Autocomplete:** Tippe `/` in der `agy`-Interaktionszeile. `agy` zeigt dir das Autocomplete-Menü aller Remote-Commands an.
 2. **Direkte Ausführung:**
@@ -190,9 +190,9 @@ After any write or ingest, ask:
 
 ---
 
-## 8. Full tool reference (61 tools)
+## 8. Full tool reference (62 tools)
 
-The server currently registers 61 MCP tools. This list is checked against the application registration; MCP clients can query `tools/list` for argument schemas and current server-provided descriptions.
+The server currently registers 62 MCP tools. This list is checked against the application registration; MCP clients can query `tools/list` for argument schemas and current server-provided descriptions.
 
 | Tool | Description |
 |------|-------------|
@@ -220,12 +220,13 @@ The server currently registers 61 MCP tools. This list is checked against the ap
 | `okf_list_weekly_claim_spot_check` | Reads the current or historical weekly random sample and its recorded outcomes |
 | `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
 | `okf_search` | Full-text search across wiki pages |
-| `okf_context_pack` | Builds a bounded, source-attributed context from query-relevant pages and MAGMA links |
+| `okf_context_pack` | Builds a bounded, source-attributed context from Matrix/FTS-ranked pages; avoids full-graph traversal |
 | `okf_matrix_search` | Searches the persistent Matrix full-text index |
 | `okf_matrix_ingest` | Adds or updates a document directly in the Matrix index |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |
 | `okf_lint` | Runs a wiki health check (orphans, tag checks, word count, and cross-linking suggestions) |
+| `okf_maintenance_audit_status` | Reads the latest persisted daily all-wiki structural and source-freshness audit |
 | `okf_list_tags` | Lists tags used in a wiki |
 | `okf_read_raw` | Reads a raw source from raw/ |
 | `okf_list_raw` | Lists all raw source files |
@@ -293,7 +294,7 @@ Required field: `type`. Unknown types and extension keys are preserved. Relative
 
 ---
 
-## 10. MCP Prompts (55 prompts)
+## 10. MCP Prompts (56 prompts)
 
 The server currently registers 55 MCP prompts. A prompt is an agent instruction/template, not necessarily a one-to-one wrapper around a tool; whether a client displays prompts as slash commands depends on that client. Use MCP `prompts/list` to query the live catalog and `prompts/get` to retrieve a prompt.
 
@@ -324,6 +325,7 @@ The server currently registers 55 MCP prompts. A prompt is an agent instruction/
 | `/stats` | Zeigt Wiki-Statistiken (Seiten, Woerter, Typen etc.). |
 | `/graph` | Liefert Wissensgraph-Daten (Knoten und Kanten). |
 | `/lint` | Gesundheitspruefung des Wikis (verwaiste Seiten, defekte Links etc.). |
+| `/maintenance-audit` | Reads the latest scheduled all-wiki audit; follow signals with full lint and original-source review. |
 | `/raw-list` | Listet alle Rohquellen-Dateien im raw/-Verzeichnis auf. |
 | `/raw-read` | Liest den Inhalt einer Rohquellen-Datei. |
 | `/status` | Zeigt Systemstatus (Version, Wikis, Nutzer, API-Keys). |
@@ -331,6 +333,8 @@ The server currently registers 55 MCP prompts. A prompt is an agent instruction/
 | `/audit` | Zeigt Audit-Logs (mit Filter und Pagination). |
 | `/cache` | Zeigt Cache-Statistiken. |
 | `/cache-clear` | Leert den gesamten In-Memory-Cache. |
+
+The daily maintenance worker runs lint serially for every wiki off the request loop and persists bounded summaries in `data/maintenance_audits.sqlite3`. Read its latest result with `okf_maintenance_audit_status()`. The report covers structure and recorded freshness signals; it does not prove or automatically detect all semantic contradictions. Compare claims with archived originals and leave uncertain conflicts open for human review.
 | `/users` | Listet alle registrierten Benutzer auf. |
 | `/user-create` | Erstellt einen neuen Systembenutzer. |
 | `/user-edit` | Bearbeitet einen Systembenutzer (Name, Passwort, Rolle, Status). |

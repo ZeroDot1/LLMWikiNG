@@ -912,3 +912,21 @@ class TestSecurityHeaders:
         assert resp.headers.get("x-content-type-options") == "nosniff"
         assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
         assert resp.headers.get("x-frame-options") == "SAMEORIGIN"
+
+
+def test_lint_dashboard_renders_latest_scheduled_audit(client, auth_cookie, monkeypatch):
+    client.cookies.update(auth_cookie)
+    monkeypatch.setattr(
+        "services.maintenance_audit.get_latest_maintenance_audit",
+        lambda wiki=None: {
+            "status": "complete", "completed_at": "2026-12-09T10:00:00+00:00",
+            "wikis": [{"wiki": wiki or "main", "concept_count": 7, "issue_count": 2,
+                       "counts": {"orphan_pages": 1, "stale_page_signals": 1,
+                                  "changed_archived_sources": 0, "newer_source_date_signals": 0,
+                                  "broken_markdown_links": 0}}],
+        },
+    )
+    response = client.get("/LLMWikiNG/lint?wiki=main")
+    assert response.status_code == 200
+    assert 'id="scheduled-audit-heading"' in response.text
+    assert "2026-12-09T10:00:00+00:00" in response.text

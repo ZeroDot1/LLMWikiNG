@@ -11,6 +11,24 @@
     <a href="{{ base_path }}/lint?run=1" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover">{{ _('lint.run_check') }}</a>
 </div>
 
+{% set scheduled_audit = maintenance_audit.wikis|first if maintenance_audit.wikis else none %}
+<section class="mb-6 rounded-xl border border-border bg-surface p-4" aria-labelledby="scheduled-audit-heading">
+    <h2 id="scheduled-audit-heading" class="font-semibold">{{ _('lint.scheduled_audit_heading') }}</h2>
+    {% if scheduled_audit %}
+    <p class="mt-1 text-sm text-text-secondary">{{ _('lint.scheduled_audit_completed') }} {{ maintenance_audit.completed_at }} · {{ _('lint.scheduled_audit_pages') }} {{ scheduled_audit.concept_count }} · {{ _('lint.scheduled_audit_issues') }} {{ scheduled_audit.issue_count }}</p>
+    <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <div><dt class="inline text-text-secondary">{{ _('lint.orphans_heading') }} </dt><dd class="inline font-semibold">{{ scheduled_audit.counts.orphan_pages }}</dd></div>
+      <div><dt class="inline text-text-secondary">{{ _('lint.stale_heading') }} </dt><dd class="inline font-semibold">{{ scheduled_audit.counts.stale_page_signals }}</dd></div>
+      <div><dt class="inline text-text-secondary">{{ _('lint.changed_sources_heading') }} </dt><dd class="inline font-semibold">{{ scheduled_audit.counts.changed_archived_sources }}</dd></div>
+      <div><dt class="inline text-text-secondary">{{ _('lint.outdated_citations_heading') }} </dt><dd class="inline font-semibold">{{ scheduled_audit.counts.newer_source_date_signals }}</dd></div>
+      <div><dt class="inline text-text-secondary">{{ _('lint.okf_links_heading') }} </dt><dd class="inline font-semibold">{{ scheduled_audit.counts.broken_markdown_links }}</dd></div>
+    </dl>
+    <p class="mt-1 text-xs text-text-muted">{{ _('lint.scheduled_audit_limit') }}</p>
+    {% else %}
+    <p class="mt-1 text-sm text-text-secondary">{{ _('lint.scheduled_audit_pending') }}</p>
+    {% endif %}
+</section>
+
 {% if run_check %}
     <div class="rounded-lg border p-3 mb-6 text-sm {% if issue_count == 0 %}border-success/40 bg-success-subtle{% else %}border-warning/40 bg-warning-subtle{% endif %}">
         {% if issue_count == 0 %}

@@ -3,7 +3,7 @@
 {% block title %}{{ _('graph.page_title') }}{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="{{ base_path }}/static/css/graph.css?v={{ app_version }}">
+<link rel="stylesheet" href="{{ base_path }}/static/css/graph.css?v={{ asset_revision }}">
 {% endblock %}
 
 {% block content %}
@@ -155,5 +155,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script type="module" src="{{ base_path }}/static/js/graph.js?v={{ app_version }}"></script>
+<script type="module" src="{{ base_path }}/static/js/graph.js?v={{ asset_revision }}"></script>
 {% endblock %}

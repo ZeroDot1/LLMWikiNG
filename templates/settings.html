@@ -135,9 +135,9 @@
 {% endif %}
 
 {% if is_admin %}
-<script type="module" src="{{ base_path }}/static/js/presets.js?v={{ app_version }}"></script>
-<script type="module" src="{{ base_path }}/static/js/update.js?v={{ app_version }}"></script>
-<script src="{{ base_path }}/static/js/tailscale.js?v={{ app_version }}"></script>
+<script type="module" src="{{ base_path }}/static/js/presets.js?v={{ asset_revision }}"></script>
+<script type="module" src="{{ base_path }}/static/js/update.js?v={{ asset_revision }}"></script>
+<script src="{{ base_path }}/static/js/tailscale.js?v={{ asset_revision }}"></script>
 {% endif %}
 <script>
 (function () {

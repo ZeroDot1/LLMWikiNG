@@ -143,7 +143,7 @@
     </div>
     {% endif %}
     
-    <script type="module" src="{{ base_path }}/static/js/search.js"></script>
+    <script type="module" src="{{ base_path }}/static/js/search.js?v={{ asset_revision }}"></script>
 {% elif query %}
     <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
         <p class="text-4xl mb-2">🔎</p>

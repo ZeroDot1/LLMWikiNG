@@ -9,6 +9,7 @@ den globalen Template-Context bereit, der jedem Render-Call mitgegeben wird
 """
 
 from datetime import datetime
+import hashlib
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,27 @@ from api.deps import get_current_user
 
 
 templates = Jinja2Templates(directory=str(PROJECT_ROOT / "templates"))
+
+
+def _compute_asset_revision() -> str:
+    """Fingerprint shipped assets once so every deployment invalidates stale URLs."""
+    digest = hashlib.sha256(APP_VERSION.encode("utf-8"))
+    static_root = PROJECT_ROOT / "static"
+    try:
+        for path in sorted(static_root.rglob("*")):
+            if not path.is_file():
+                continue
+            digest.update(path.relative_to(static_root).as_posix().encode("utf-8"))
+            with path.open("rb") as asset:
+                for chunk in iter(lambda: asset.read(65536), b""):
+                    digest.update(chunk)
+    except OSError:
+        # A partial/static-less installation remains usable with version cache keys.
+        return APP_VERSION
+    return digest.hexdigest()[:16]
+
+
+ASSET_REVISION = _compute_asset_revision()
 _SYNC_BADGE_TTL_SECONDS = 30.0
 _sync_badge_cache: dict[str, tuple[float, bool]] = {}
 _sync_badge_refreshing: set[str] = set()
@@ -159,6 +181,7 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         "app_name": APP_NAME,
         "app_edition": APP_EDITION,
         "app_version": APP_VERSION,
+        "asset_revision": ASSET_REVISION,
         "base_path": BASE_PATH,
         "theme": (
             current_user.get("theme")

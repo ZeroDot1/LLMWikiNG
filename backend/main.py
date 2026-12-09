@@ -611,7 +611,15 @@ def create_app() -> FastAPI:
                         headers.append((b"x-frame-options", b"SAMEORIGIN"))
                     if b"cache-control" not in existing_keys:
                         if _req_path.startswith(f"{BASE_PATH}/static/"):
-                            headers.append((b"cache-control", b"no-cache, must-revalidate"))
+                            query = scope.get("query_string", b"").decode("latin-1")
+                            has_asset_revision = any(
+                                item.partition("=")[0] == "v" for item in query.split("&")
+                            )
+                            cache_policy = (
+                                b"public, max-age=31536000, immutable"
+                                if has_asset_revision else b"public, max-age=300"
+                            )
+                            headers.append((b"cache-control", cache_policy))
                         elif any(
                             k.lower() == b"content-type" and b"text/html" in v.lower()
                             for k, v in headers

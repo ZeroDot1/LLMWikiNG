@@ -62,6 +62,33 @@
   --color-info-subtle: oklch(24% 0.05 245);
 }
 
+/* User-selected OLED mode: true-black canvas with readable, low-luminance surfaces. */
+.oled {
+  color-scheme: dark;
+  --color-bg: #000;
+  --color-surface: #050505;
+  --color-bg-sunken: #000;
+  --color-border: #292929;
+  --color-border-focus: #8ab8ff;
+  --color-text: #f3f5f8;
+  --color-text-secondary: #c3c8d0;
+  --color-text-muted: #9299a4;
+  --color-primary: #8ab8ff;
+  --color-primary-hover: #b1d0ff;
+  --color-primary-subtle: #101b2c;
+  --color-accent: #d3b3ff;
+  --color-accent-hover: #e2d0ff;
+  --color-accent-subtle: #20152d;
+  --color-success: #67dda0;
+  --color-success-subtle: #0c2116;
+  --color-warning: #ffd27b;
+  --color-warning-subtle: #251b09;
+  --color-error: #ff8c86;
+  --color-error-subtle: #2a1010;
+  --color-info: #8ab8ff;
+  --color-info-subtle: #101b2c;
+}
+
 html:not(.dark) { color-scheme: light; }
 
 /* System-Präferenz als Fallback nur, wenn weder .dark noch .light gesetzt ist
@@ -541,6 +568,142 @@ main#main-content {
 @media (prefers-reduced-motion: reduce) {
   main#main-content, .metric-card, .metric-card::after { animation: none !important; }
   .analytics-meter > span { transform: none; animation: none !important; }
+}
+
+/* Shared application polish: the base template carries these rules to every route. */
+:root {
+  color-scheme: light;
+  --ui-ease: cubic-bezier(.2,.72,.25,1);
+  --ui-card-shadow: 0 1px 2px rgb(15 23 42 / .045), 0 10px 26px rgb(15 23 42 / .035);
+}
+.dark { color-scheme: dark; --ui-card-shadow: 0 10px 28px rgb(0 0 0 / .18); }
+.oled { color-scheme: dark; --ui-card-shadow: none; }
+body {
+  min-height: 100dvh;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 220ms var(--ui-ease), color 220ms var(--ui-ease);
+}
+body::after {
+  position: fixed;
+  z-index: 100;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--color-primary), var(--color-accent));
+}
+body.is-navigating::after {
+  opacity: 1;
+  animation: navigation-progress 1.15s var(--ui-ease) both;
+}
+@keyframes navigation-progress {
+  0% { transform: scaleX(0); }
+  18% { transform: scaleX(.28); }
+  65% { transform: scaleX(.72); }
+  100% { transform: scaleX(.94); }
+}
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: route-out 120ms ease-in both; }
+::view-transition-new(root) { animation: route-in 220ms var(--ui-ease) both; }
+@keyframes route-out { to { opacity: 0; transform: translateY(-3px); } }
+@keyframes route-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+#primary-navigation {
+  box-shadow: 8px 0 30px rgb(15 23 42 / .035);
+}
+#primary-navigation nav a {
+  position: relative;
+  transition: color 160ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms var(--ui-ease);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  #primary-navigation nav a:hover { transform: translateX(2px); }
+}
+.global-search-bar { box-shadow: 0 5px 18px rgb(15 23 42 / .025); }
+main#main-content > :first-child { animation: ui-enter 300ms var(--ui-ease) both; }
+main#main-content > :nth-child(2) { animation: ui-enter 360ms var(--ui-ease) 35ms both; }
+main#main-content > :nth-child(3) { animation: ui-enter 420ms var(--ui-ease) 65ms both; }
+main#main-content > h1:first-child,
+main#main-content > div:first-child h1,
+.graph-page-title,
+.tag-page-header h1 {
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+main#main-content > :where(.rounded-xl, section.rounded-xl, .bg-surface.rounded-xl) {
+  border-color: color-mix(in oklch, var(--color-border) 84%, var(--color-primary));
+}
+.rounded-xl.border.bg-surface:not(.metric-card),
+.rounded-lg.border.bg-surface:not(.metric-card) {
+  box-shadow: var(--ui-card-shadow);
+  transition: border-color 180ms ease, box-shadow 220ms var(--ui-ease), transform 220ms var(--ui-ease);
+}
+.wiki-content :where(h1, h2, h3) { scroll-margin-top: 6rem; text-wrap: pretty; }
+.wiki-content h2 { margin-top: 2rem; }
+.wiki-content :where(th, td) { vertical-align: top; }
+.wiki-content tbody tr { transition: background-color 140ms ease; }
+:where(button:not(:disabled), [role="button"], .graph-btn, .wiki-btn) { -webkit-tap-highlight-color: transparent; }
+:where(button:not(:disabled), [role="button"], .graph-btn, .wiki-btn):active { transform: scale(.985); }
+:where(input, select, textarea) {
+  accent-color: var(--color-primary);
+  transition: border-color 160ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+::selection { color: var(--color-text); background: color-mix(in oklch, var(--color-primary) 30%, transparent); }
+.dark body { background-image: radial-gradient(ellipse 52rem 30rem at 100% -8rem, color-mix(in oklch, var(--color-primary) 6%, transparent), transparent 72%); }
+.oled body { background: #000; background-image: none; }
+.oled .global-search-bar { background-color: rgb(0 0 0 / .96); backdrop-filter: none; }
+.oled .metric-card,
+.oled .matrix-stat,
+.oled .matrix-stats-card,
+.oled .analytics-panel { background: var(--color-surface); box-shadow: none; }
+.oled .metric-card::after { display: none; }
+.oled #primary-navigation { box-shadow: none; }
+.oled .bg-primary.text-white,
+.oled .wiki-btn-primary,
+.oled .graph-detail-link,
+.oled .tag-chip:hover,
+.oled .tag-chip:focus-visible { color: #07111f; }
+
+/* Audit badges used fixed light-palette text colors; map them to theme tokens. */
+.dark .badge-action { background: color-mix(in oklch, currentColor 12%, var(--color-surface)); border-color: color-mix(in oklch, currentColor 30%, transparent); }
+.dark .badge-action[data-action="login"],
+.dark .badge-action[data-action="login_success"],
+.dark .badge-action[data-action="setup_admin"],
+.dark .badge-action[data-action="user_create"],
+.dark .badge-action[data-action="page_upload"],
+.dark .badge-action[data-action="system_startup"] { color: var(--color-success); }
+.dark .badge-action[data-action="login_failed"],
+.dark .badge-action[data-action="user_delete"],
+.dark .badge-action[data-action="page_delete"],
+.dark .badge-action[data-action="wiki_delete"],
+.dark .badge-action[data-action="system_shutdown"] { color: var(--color-error); }
+.dark .badge-action[data-action="user_edit"],
+.dark .badge-action[data-action="user_change_password"],
+.dark .badge-action[data-action="page_save"],
+.dark .badge-action[data-action="api_key_create"],
+.dark .badge-action[data-action="wiki_create"] { color: var(--color-primary); }
+.dark .badge-action[data-action="api_key_reveal"],
+.dark .badge-action[data-action="mcp_key_reveal"],
+.dark .badge-action[data-action="system_secret_reveal"],
+.dark .badge-action[data-action="activity_log_clear"],
+.dark .badge-action[data-action="ingest"],
+.dark .badge-action[data-action="ingest_save_later"] { color: var(--color-warning); }
+.dark .badge-action[data-action^="mcp_"] { color: var(--color-accent); }
+.dark .badge-action[data-action="theme_change"],
+.dark .badge-action[data-action="logout"],
+.dark .badge-action[data-action="search"] { color: var(--color-text-secondary); }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+  body.is-navigating::after { animation: none; opacity: 0; }
+  main#main-content > :first-child,
+  main#main-content > :nth-child(2),
+  main#main-content > :nth-child(3) { animation: none !important; }
 }
 
 

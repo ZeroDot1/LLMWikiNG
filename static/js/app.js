@@ -89,10 +89,45 @@
     };
   }
 
+  function initNavigationMotion() {
+    let resetTimer;
+    function showProgress() {
+      document.body.classList.add("is-navigating");
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(function () {
+        document.body.classList.remove("is-navigating");
+      }, 2400);
+    }
+
+    document.addEventListener("click", function (event) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : event.target && event.target.parentElement;
+      const link = target && target.closest("a[href]");
+      if (!link || link.hasAttribute("download") || link.target && link.target !== "_self") return;
+      let destination;
+      try { destination = new URL(link.href, window.location.href); } catch (_) { return; }
+      if (destination.origin !== window.location.origin || destination.protocol !== "http:" && destination.protocol !== "https:") return;
+      if (destination.pathname === window.location.pathname && destination.search === window.location.search && destination.hash) return;
+      showProgress();
+    });
+
+    document.addEventListener("submit", function (event) {
+      const form = event.target;
+      if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.target && form.target !== "_self") return;
+      showProgress();
+    });
+    window.addEventListener("pagehide", function () { window.clearTimeout(resetTimer); });
+    window.addEventListener("pageshow", function () {
+      document.body.classList.remove("is-navigating");
+      window.clearTimeout(resetTimer);
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     initMenu();
     initBackToTop();
     initSearchShortcut();
     initShowLoading();
+    initNavigationMotion();
   });
 })();

@@ -1,17 +1,17 @@
 ---
 type: Reference
 title: "LLMWikiNG MCP Server — Integration & Tool Reference"
-description: "Complete guide to embedding the LLMWikiNG MCP (Model Context Protocol) server into Antigravity agy, Claude Desktop, Cursor, OpenCode, and other agents, plus a per-tool reference with copy-paste prompts. Replace the example host/keys with your own."
+description: "Guide to connecting the LLMWikiNG MCP (Model Context Protocol) server to Antigravity agy, Claude Desktop, Cursor, OpenCode, and other agents, with the current tool reference. Replace the example host/keys with your own."
 tags: [mcp, okf, opencode, agy, integration, reference, ai-agent]
 generated:
-  by: llmwiking/documentation
-  at: 2026-07-27T16:50:00Z
+  by: codex/documentation
+  at: 2026-12-09T11:21:47Z
 status: stable
 ---
 
 # LLMWikiNG MCP Server — Integration & Tool Reference
 
-This page explains exactly how to connect the LLMWikiNG **MCP (Model Context Protocol)** server to AI coding agents such as **Antigravity `agy`**, **Claude Desktop**, **Cursor**, **OpenCode**, and any other MCP-compatible client. It also documents **every one of the 47 MCP tools** with ready-to-use prompts you can paste into your agent so it reads from and writes to your wiki automatically.
+This page explains exactly how to connect the LLMWikiNG **MCP (Model Context Protocol)** server to AI coding agents such as **Antigravity `agy`**, **Claude Desktop**, **Cursor**, **OpenCode**, and any other MCP-compatible client. It includes the current reference for all **61 registered MCP tools** and all **55 server prompts**. Query `tools/list` and `prompts/list` on your deployed server to confirm its live catalog.
 
 LLMWikiNG reads and writes concepts using **Open Knowledge Format (OKF v0.3)**: human-readable Markdown with YAML 1.2 frontmatter. Reserved `index.md` and `log.md` files follow their own rules, and legacy unversioned/v0.2 bundles remain supported.
 
@@ -29,9 +29,9 @@ LLMWikiNG reads and writes concepts using **Open Knowledge Format (OKF v0.3)**: 
 5. [Connect Cursor (and other SSE clients)](#5-connect-cursor-and-other-sse-clients)
 6. [Copy-paste "self-configuration" prompt](#6-copy-paste-self-configuration-prompt)
 7. [How agents use the wiki automatically (workflows)](#7-how-agents-use-the-wiki-automatically-workflows)
-8. [Full tool reference (47 tools)](#8-full-tool-reference-47-tools)
-10. [MCP Prompts (46 Remote Slash Commands)](#10-mcp-prompts-46-remote-slash-commands)
+8. [Full tool reference (61 tools)](#8-full-tool-reference-61-tools)
 9. [OKF v0.3 page format](#9-okf-v03-page-format)
+10. [MCP Prompts (55 prompts)](#10-mcp-prompts-55-prompts)
 11. [Troubleshooting](#11-troubleshooting)
 
 ---
@@ -89,7 +89,7 @@ Add the following config block (replace `<host>:<port>` and the keys with your o
 
 ### Wie du Remote-Slashcommands in `agy` nutzt:
 
-Sobald die Konfiguration gespeichert ist, werden alle **47 MCP Tools** und **46 Remote Slash-Commands** automatisch in `agy` geladen:
+Sobald die Konfiguration gespeichert ist, kann `agy` die **61 MCP-Tools** und **55 MCP-Prompts** vom Server abrufen. Welche Prompts als Slash-Commands angezeigt werden, hängt von der Client-Version ab:
 
 1. **Intellisense / Autocomplete:** Tippe `/` in der `agy`-Interaktionszeile. `agy` zeigt dir das Autocomplete-Menü aller Remote-Commands an.
 2. **Direkte Ausführung:**
@@ -180,130 +180,83 @@ You do **not** need the terminal. Just tell the agent what to ingest:
 > **Prompt C — pasted text:**
 > "Take the following text and ingest it into the `main` wiki as a Concept page titled 'Meeting Notes 2026-07-19': <paste your text here>"
 
-Under the hood, the agent uses `okf_ingest_text` (for text/URL content) or writes a raw file and calls `okf_process_pending` (for batch ingestion). After ingesting, it runs `okf_system_sync` so the search index and embeddings are up to date.
+Under the hood, the agent uses `okf_ingest_text` for supplied text and `okf_ingest_url` for public webpages or writes a raw file and calls `okf_process_pending` (for batch ingestion). After ingesting, it runs `okf_system_sync` so the persistent Matrix search index and generated wiki index/log are synchronized.
 
 ### 7.3 Keep the wiki in sync
 After any write or ingest, ask:
-> "Sync the main wiki so the index and embeddings are refreshed."
+> "Sync the main wiki so the Matrix search index and generated wiki index/log are refreshed."
 
 → `okf_system_sync({ wiki: "main" })`.
 
 ---
 
-## 8. Full tool reference (47 tools)
+## 8. Full tool reference (61 tools)
 
-Each entry shows the tool, what it does, and a **copy-paste prompt** you can give your agent.
+The server currently registers 61 MCP tools. This list is checked against the application registration; MCP clients can query `tools/list` for argument schemas and current server-provided descriptions.
 
-### Wikis
-*   **`okf_list_wikis`** — List all wikis with metadata.
-    > "List all wikis."
-*   **`okf_create_wiki`** — Create a new wiki (slug auto-generated).
-    > "Create a wiki called 'Project Phoenix'."
-*   **`okf_update_wiki`** — Rename / re-describe / re-slug a wiki.
-    > "Rename the wiki 'phoenix' to 'Project Phoenix'."
-*   **`okf_delete_wiki`** — Delete a wiki (never `main`).
-    > "Delete the wiki 'old-draft'."
-
-### Pages
-*   **`okf_list_pages`** — List pages in a wiki (with type info).
-    > "List all pages in the main wiki."
-*   **`okf_read_concept`** — Read a page (frontmatter + Markdown body).
-    > "Read the page 'python' from the main wiki."
-*   **`okf_write_concept`** — Create or update a page in OKF format.
-    > "Create a Reference page 'API Design' in main with tags [api, design] and this content: <text>."
-*   **`okf_delete_page`** — Delete a page (system pages protected).
-    > "Delete the page 'draft-notes' from main."
-*   **`okf_export_page`** — Export a page to `output_docs/`.
-    > "Export the page 'python' to a file."
-
-### Ingestion & Raw sources
-*   **`okf_list_pending`** — List raw sources waiting for ingest.
-    > "What raw files are waiting to be ingested?"
-*   **`okf_process_pending`** — Ingest all pending raw sources.
-    > "Process all pending raw sources in the main wiki."
-*   **`okf_ingest_text`** — Ingest raw text/URL into a wiki.
-    > "Ingest this text into main as a Concept titled 'Daily Log': <text>."
-    > "Ingest the URL https://example.com/article into main as a Reference."
-*   **`okf_read_raw`** — Read a raw source file from `raw/`.
-    > "Show me the raw file 'spec.txt'."
-*   **`okf_list_raw`** — List all raw source files.
-    > "List the raw sources."
-
-### Search & Knowledge
-*   **`okf_search`** — Full-text + semantic search across pages.
-    > "Search the main wiki for 'deployment pipeline'."
-*   **`okf_wiki_stats`** — Wiki statistics (pages, words, types).
-    > "Show stats for the main wiki."
-*   **`okf_graph`** — Knowledge graph (nodes + edges / links).
-    > "Show the knowledge graph of the main wiki."
-*   **`okf_lint`** — Wiki health check (orphans, missing links, stale).
-    > "Run a lint/health check on the main wiki."
-
-### System
-*   **`okf_system_status`** — System status (version, users, wikis).
-    > "What's the system status?"
-*   **`okf_system_sync`** — Synchronize a wiki (index + embeddings).
-    > "Sync the main wiki."
-*   **`okf_audit_logs`** — Show audit logs (optionally filtered by action).
-    > "Show the audit logs."
-*   **`okf_cache_stats`** — Cache statistics.
-    > "Show cache stats."
-*   **`okf_cache_clear`** — Clear the cache.
-    > "Clear the cache."
-
-### Users & API Keys
-*   **`okf_list_users`** — List users.
-    > "List all users."
-*   **`okf_create_user`** — Create a user.
-    > "Create a user 'ci-bot' with role 'user'."
-*   **`okf_update_user`** — Edit a user (name, password, role, active status). Blocks self-deactivation, self role-demotion, and removal of the last admin.
-    > "Rename the user 'ci-bot' to 'cicd-bot' and set role to 'viewer'."
-*   **`okf_delete_user`** — Delete a user.
-    > "Delete the user 'ci-bot'."
-*   **`okf_list_api_keys`** — List API keys (no secrets shown).
-    > "List API keys."
-*   **`okf_create_api_key`** — Create an API key.
-    > "Create an API key for user 'ci-bot' named 'ci-key'."
-*   **`okf_delete_api_key`** — Delete an API key.
-    > "Delete the API key 'ci-key'."
-*   **`okf_list_mcp_keys`** — List per-user MCP keys with tool permissions.
-    > "List all MCP keys."
-*   **`okf_create_mcp_key`** — Create a per-user MCP key with allowed tool groups.
-    > "Create an MCP key 'agent-key' with tool permissions."
-*   **`okf_delete_mcp_key`** — Revoke an MCP key.
-    > "Delete the MCP key 'agent-key'."
-
-### Backups
-*   **`okf_list_backups`** — List stored `.tar.xz` server backups.
-    > "List all server backups."
-*   **`okf_create_backup`** — Create a full `.tar.xz` system backup tarball.
-    > "Create a server backup."
-*   **`okf_restore_backup`** — Restore a server backup.
-    > "Restore the backup 'backup_2026.tar.xz'."
-
-### Updates
-*   **`okf_check_update`** — Check GitHub for a newer version (Slash-Command: `/check-update`).
-    > "Is there an update available?"
-*   **`okf_run_update`** — Run the Git-based system update (Slash-Command: `/update`, `/update-lwk` or `/updatelwk`).
-    > "Run the system update."
-*   **`okf_run_update_stream`** — Run update with live progress stream output.
-    > "Run the system update with live streaming logs."
-
-### Tailscale & Funnel
-*   **`okf_tailscale_status`** — Show Tailscale status & configuration (serve/funnel URLs, cert state).
-    > "What is the current Tailscale status?"
-*   **`okf_tailscale_save`** — Save the Tailscale configuration (hostname, auth key, ports, funnel/serve flags).
-    > "Save the Tailscale config with hostname 'llmwiking' and funnel enabled."
-*   **`okf_tailscale_setup`** — Run the One-Click setup (Tailscale up + serve/funnel + certificate).
-    > "Run the full Tailscale setup with my auth key."
-*   **`okf_tailscale_apply`** — Apply the serve/funnel configuration.
-    > "Apply the Tailscale serve and funnel config."
-*   **`okf_tailscale_cert`** — Request the HTTPS certificate via `tailscale cert`.
-    > "Fetch the Tailscale HTTPS certificate."
-*   **`okf_tailscale_reset`** — Reset Tailscale funnel & serve.
-    > "Reset Tailscale funnel and serve."
-
----
+| Tool | Description |
+|------|-------------|
+| `okf_list_wikis` | Lists all wikis with metadata |
+| `okf_create_wiki` | Creates a new wiki (updates metadata if slug exists) |
+| `okf_update_wiki` | Edits name/description/slug of a wiki |
+| `okf_delete_wiki` | Deletes a wiki (except main) |
+| `okf_list_pages` | Lists all pages in a wiki (supports type filtering and pagination) |
+| `okf_read_concept` | Reads an OKF concept (frontmatter + markdown) |
+| `okf_write_concept` | Creates/updates an OKF concept |
+| `okf_delete_page` | Deletes a wiki page |
+| `okf_delete_raw` | Deletes an archived raw source file |
+| `okf_export_page` | Exports a page to output_docs/ |
+| `okf_list_pending` | Lists raw sources waiting for ingest |
+| `okf_process_pending` | Processes all pending raw sources |
+| `okf_ingest_text` | Ingests raw text into a wiki |
+| `okf_ingest_file` | Ingests Markdown, text, HTML, PDF, or EPUB from a local path |
+| `okf_ingest_url` | Fetches and ingests a webpage without requiring an LLM; preserves URL and archived original as sources |
+| `okf_list_pages_without_sources` | Finds pages missing source metadata or the final Sources section across wikis |
+| `okf_audit_sources` | Audits every eligible page and returns complete/incomplete counts plus paginated source records |
+| `okf_update_page_sources` | Updates multiple source references on an existing page |
+| `okf_list_source_reviews` | Lists open or resolved claim/source discrepancies across one or all wikis |
+| `okf_flag_source_review` | Records a specific claim/source mismatch with its reason and source IDs |
+| `okf_resolve_source_review` | Records an evidence-linked correction after the page has been updated and read back |
+| `okf_list_weekly_claim_spot_check` | Reads the current or historical weekly random sample and its recorded outcomes |
+| `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
+| `okf_search` | Full-text search across wiki pages |
+| `okf_context_pack` | Builds a bounded, source-attributed context from query-relevant pages and MAGMA links |
+| `okf_matrix_search` | Searches the persistent Matrix full-text index |
+| `okf_matrix_ingest` | Adds or updates a document directly in the Matrix index |
+| `okf_wiki_stats` | Shows wiki statistics |
+| `okf_graph` | Visualizes the knowledge graph |
+| `okf_lint` | Runs a wiki health check (orphans, tag checks, word count, and cross-linking suggestions) |
+| `okf_list_tags` | Lists tags used in a wiki |
+| `okf_read_raw` | Reads a raw source from raw/ |
+| `okf_list_raw` | Lists all raw source files |
+| `okf_system_status` | Shows system status |
+| `okf_system_sync` | Synchronizes wikis |
+| `okf_audit_logs` | Shows system audit logs (supports pagination via limit/offset) |
+| `okf_cache_stats` | Shows cache statistics |
+| `okf_cache_clear` | Clears the cache |
+| `okf_list_users` | Lists all users |
+| `okf_create_user` | Creates a user |
+| `okf_update_user` | Edits a user (name, password, role, active status) |
+| `okf_delete_user` | Deletes a user |
+| `okf_list_api_keys` | Lists all API keys |
+| `okf_create_api_key` | Creates an API key |
+| `okf_delete_api_key` | Deletes an API key |
+| `okf_list_mcp_keys` | Lists all per-user MCP keys |
+| `okf_create_mcp_key` | Creates a per-user MCP key with tool permissions |
+| `okf_delete_mcp_key` | Deletes a per-user MCP key |
+| `okf_list_backups` | Lists available server backups |
+| `okf_create_backup` | Creates a new server backup |
+| `okf_restore_backup` | Restores a server backup |
+| `okf_check_update` | Checks for update via Git |
+| `okf_run_update` | Runs the system update |
+| `okf_run_update_stream` | Runs an update and streams progress events |
+| `okf_tailscale_status` | Shows Tailscale status & configuration |
+| `okf_tailscale_save` | Saves the Tailscale configuration |
+| `okf_tailscale_setup` | Runs the Tailscale one-click setup (up + serve/funnel) |
+| `okf_tailscale_apply` | Applies the Tailscale serve/funnel configuration |
+| `okf_tailscale_cert` | Requests the HTTPS certificate via `tailscale cert` |
+| `okf_tailscale_reset` | Resets Tailscale funnel & serve |
+| `okf_update_bundle_metadata` | Updates the root OKF bundle metadata while preserving extension fields |
 
 ## 9. OKF v0.3 page format
 
@@ -340,56 +293,67 @@ Required field: `type`. Unknown types and extension keys are preserved. Relative
 
 ---
 
-## 10. MCP Prompts (46 Remote Slash Commands)
+## 10. MCP Prompts (55 prompts)
 
-Every MCP tool has a corresponding **MCP Prompt (Slash Command)** registered on the server. When connected to LLMWikiNG via MCP, type `/` in your client chat (AGY, OpenCode, Cursor, Claude Code) to invoke commands directly:
+The server currently registers 55 MCP prompts. A prompt is an agent instruction/template, not necessarily a one-to-one wrapper around a tool; whether a client displays prompts as slash commands depends on that client. Use MCP `prompts/list` to query the live catalog and `prompts/get` to retrieve a prompt.
 
-| Slash Command | Arguments | Underlying Tool |
-|:---|:---|:---|
-| `/wikis` | — | `okf_list_wikis` |
-| `/wiki-create` | `<name> [slug] [description]` | `okf_create_wiki` |
-| `/wiki-update` | `<wiki> [name] [description] [new_slug]` | `okf_update_wiki` |
-| `/wiki-delete` | `<wiki>` | `okf_delete_wiki` |
-| `/pages` | `[wiki] [type_filter]` | `okf_list_pages` |
-| `/read` | `<slug> [wiki]` | `okf_read_concept` |
-| `/write` | `<slug> <title> <content> [wiki]` | `okf_write_concept` |
-| `/page-delete` | `<slug> [wiki]` | `okf_delete_page` |
-| `/export` | `<slug> [wiki]` | `okf_export_page` |
-| `/pending` | `[wiki]` | `okf_list_pending` |
-| `/ingest` | `[wiki]` | `okf_process_pending` |
-| `/ingest-text` | `<text> [wiki] [title]` | `okf_ingest_text` |
-| `/search` | `<query> [wiki]` | `okf_search` |
-| `/stats` | `[wiki]` | `okf_wiki_stats` |
-| `/graph` | `[wiki]` | `okf_graph` |
-| `/lint` | `[wiki]` | `okf_lint` |
-| `/raw-list` | — | `okf_list_raw` |
-| `/raw-read` | `<filename>` | `okf_read_raw` |
-| `/status` | — | `okf_system_status` |
-| `/sync` | `[wiki]` | `okf_system_sync` |
-| `/audit` | `[limit] [action] [username]` | `okf_audit_logs` |
-| `/cache` | — | `okf_cache_stats` |
-| `/cache-clear` | — | `okf_cache_clear` |
-| `/users` | — | `okf_list_users` |
-| `/user-create` | `<username> <password> [role]` | `okf_create_user` |
-| `/user-edit` | `<username> [new_username] [password] [role] [active]` | `okf_update_user` |
-| `/user-delete` | `<username>` | `okf_delete_user` |
-| `/api-keys` | — | `okf_list_api_keys` |
-| `/api-key-create` | `<name>` | `okf_create_api_key` |
-| `/api-key-delete` | `<key_id>` | `okf_delete_api_key` |
-| `/mcp-keys` | — | `okf_list_mcp_keys` |
-| `/mcp-key-create` | `<name> [allowed_tools]` | `okf_create_mcp_key` |
-| `/mcp-key-delete` | `<key_id>` | `okf_delete_mcp_key` |
-| `/backups` | — | `okf_list_backups` |
-| `/backup` | — | `okf_create_backup` |
-| `/restore` | `<filename>` | `okf_restore_backup` |
-| `/check-update` | — | `okf_check_update` |
-| `/update` | — | `okf_run_update` |
-| `/tailscale-status` | — | `okf_tailscale_status` |
-| `/tailscale-save` | `[hostname] [proxy_target] [auth_key]` | `okf_tailscale_save` |
-| `/tailscale-setup` | `<auth_key> [hostname] [funnel]` | `okf_tailscale_setup` |
-| `/tailscale-apply` | — | `okf_tailscale_apply` |
-| `/tailscale-cert` | — | `okf_tailscale_cert` |
-| `/tailscale-reset` | — | `okf_tailscale_reset` |
+| Prompt | Description |
+|:---|:---|
+| `/wikis` | Listet alle Wikis mit Metadaten auf. |
+| `/wiki-create` | Erstellt ein neues Wiki. |
+| `/wiki-update` | Bearbeitet Name, Beschreibung oder Slug eines Wikis. |
+| `/wiki-okf-metadata` | Bearbeitet OKF-Bundle-Metadaten der Wurzel-index.md. |
+| `/wiki-delete` | Loescht ein Wiki (ausser 'main'). |
+| `/pages` | Listet alle Wiki-Seiten auf (optional gefiltert). |
+| `/read` | Liest eine Wiki-Seite vollstaendig aus. |
+| `/sources-audit` | Audits source coverage across wikis and adds only evidence-backed citations. |
+| `/sources-review` | Reconciles claim/source mismatches using original evidence and records the outcome. |
+| `/weekly-claim-spot-check` | Reviews this week's random source-backed page sample against archived originals. |
+| `/write` | Erstellt oder aktualisiert eine Wiki-Seite. |
+| `/page-delete` | Loescht eine Wiki-Seite. |
+| `/export` | Exportiert eine Wiki-Seite nach output_docs/. |
+| `/pending` | Listet ausstehende Rohquellen im raw/-Ordner auf. |
+| `/ingest` | Processes pending source files and verifies each resulting wiki page. |
+| `/ingest-text` | Ingests supplied text with summary, tags, timestamp, and verified source attribution. |
+| `/ingest-file` | Ingests a local file and verifies its archived source citation. |
+| `/ingest-url` | Imports a public webpage with original URL and archived snapshot citations. |
+| `/search` | Volltextsuche im Wiki. |
+| `/matrix-search` | Durchsucht den persistenten Matrix-Volltextindex. |
+| `/context-pack` | Builds bounded, source-attributed context for an agent task. |
+| `/matrix-ingest` | Indexiert ein Dokument direkt in den Matrix-Index. |
+| `/stats` | Zeigt Wiki-Statistiken (Seiten, Woerter, Typen etc.). |
+| `/graph` | Liefert Wissensgraph-Daten (Knoten und Kanten). |
+| `/lint` | Gesundheitspruefung des Wikis (verwaiste Seiten, defekte Links etc.). |
+| `/raw-list` | Listet alle Rohquellen-Dateien im raw/-Verzeichnis auf. |
+| `/raw-read` | Liest den Inhalt einer Rohquellen-Datei. |
+| `/status` | Zeigt Systemstatus (Version, Wikis, Nutzer, API-Keys). |
+| `/sync` | Synchronizes the Matrix search index and generated wiki index/log for one or all wikis. |
+| `/audit` | Zeigt Audit-Logs (mit Filter und Pagination). |
+| `/cache` | Zeigt Cache-Statistiken. |
+| `/cache-clear` | Leert den gesamten In-Memory-Cache. |
+| `/users` | Listet alle registrierten Benutzer auf. |
+| `/user-create` | Erstellt einen neuen Systembenutzer. |
+| `/user-edit` | Bearbeitet einen Systembenutzer (Name, Passwort, Rolle, Status). |
+| `/user-delete` | Loescht einen Systembenutzer. |
+| `/api-keys` | Listet alle API-Keys auf. |
+| `/api-key-create` | Erstellt einen neuen API-Key. |
+| `/api-key-delete` | Loescht einen API-Key anhand seiner ID. |
+| `/mcp-keys` | Listet alle Per-User MCP-Keys auf. |
+| `/mcp-key-create` | Erstellt einen neuen Per-User MCP-Key. |
+| `/mcp-key-delete` | Loescht einen Per-User MCP-Key. |
+| `/backups` | Listet alle verfuegbaren Server-Backups auf. |
+| `/backup` | Erstellt ein neues Server-Backup. |
+| `/restore` | Stellt ein Backup vom Server wieder her. |
+| `/check-update` | Prueft ob auf GitHub ein Update verfuegbar ist. |
+| `/update` | Fuehrt ein System-Update aus (update.sh). |
+| `/update-lwk` | Fuehrt ein LLMWikiNG System-Update aus (update.sh). |
+| `/updatelwk` | Fuehrt ein LLMWikiNG System-Update aus (update.sh). |
+| `/tailscale-status` | Zeigt den Tailscale-Status und die Konfiguration. |
+| `/tailscale-save` | Speichert die Tailscale-Konfiguration. |
+| `/tailscale-setup` | Fuehrt das Tailscale One-Click-Setup aus. |
+| `/tailscale-apply` | Wendet Tailscale serve/funnel an. |
+| `/tailscale-cert` | Fordert das HTTPS-Zertifikat via tailscale cert an. |
+| `/tailscale-reset` | Setzt Tailscale funnel & serve zurueck. |
 
 ---
 

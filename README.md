@@ -27,9 +27,9 @@ Ingested material is converted into structured wiki pages that can be read and e
 
 The project is built on three layers:
 
-1. **Raw sources (`raw/`)**: Archived original documents (articles, PDFs, notes) used as source material. Retention and deletion are controlled by the operator.
-2. **The Wiki (`wiki/`)**: A collection of LLM-maintained, interlinked Markdown files with a central index (`index.md`) and a chronological log (`log.md`).
-3. **The CLI & configuration**: The control script `wiki.sh` and the agent configuration `.agy.yaml` define the workflow and rules for the LLM agent.
+1. **Raw sources (`raw/<wiki>/`)**: Archived original documents (articles, PDFs, notes) used as source material. Retention and deletion are controlled by the operator.
+2. **The Wikis (`wikis/<slug>/`)**: Collections of interlinked Markdown concepts, each with a bundle index (`index.md`) and chronological log (`log.md`). Existing installations using `wiki/` are migrated to `wikis/main/` on startup.
+3. **The CLI & configuration**: `wiki.sh` manages local wiki operations. Application settings are stored in `config.json`; agent instructions and examples are also provided in `.agy.yaml` and the MCP integration guide.
 
 ---
 
@@ -41,17 +41,14 @@ The CLI script `wiki.sh` bundles all operations for managing the wiki:
 *   `./wiki.sh ingest <source-file>` – Reads and archives a source, creates/updates a wiki page with a model-generated summary when available or a deterministic extractive summary otherwise, adds tags and source references, and updates the index and log.
 *   `./wiki.sh search "<search-term>"` – Performs a token-saving Matrix full-text search (FTS5, JSON output for agents).
 *   `./wiki.sh lint` – Runs a health check (finds orphaned pages, missing links, incomplete pages).
-*   `./wiki.sh sync` – Updates the search embeddings for local search and rebuilds the index.
+*   `./wiki.sh sync` – Synchronizes the selected wiki with the persistent Matrix search index.
 *   `./wiki.sh export <page>` – Exports a page for sharing to `output_docs/`.
-*   `./wiki.sh export <page> --pdf` – Exports a page as PDF (via weasyprint, optional).
 *   `./wiki.sh list` – Lists all current wiki pages.
 *   `./wiki.sh status` – Shows statistics about the wiki, raw sources, and the LLM backend.
 *   `./wiki.sh config` – Shows the current configuration.
-*   `./wiki.sh watcher` – Starts the background file watcher (watchdog) for auto-sync on file changes.
-*   `./wiki.sh history <page>` – Shows the version history of a wiki page (date-based, no Git required).
-*   `./wiki.sh update` – Performs a self-update via GitHub (`git fetch origin && git reset --hard origin/main`).
-*   `./wiki.sh reset [--yes]` – Resets the entire wiki to factory state, deleting all pages, raw data, and exports. Use `--yes` for non-interactive execution.
-*   `./wiki.sh reindex` – Rebuilds the BM25 search index.
+*   `./wiki.sh update` – Runs the same dependency-aware self-update as `./update.sh`.
+*   `./wiki.sh reset [--yes]` – Resets the selected wiki and clears raw sources, exports, and the Matrix index. Use `--yes` for non-interactive execution.
+*   `./wiki.sh reindex` – Regenerates the wiki's `index.md` after manual changes. Use `matrix-rebuild` to rebuild the persistent search index.
 *   `./wiki.sh --wiki <slug>` – Run any command against a specific wiki slug.
 *   `./wiki.sh help` – Shows the help page with all commands.
 *   `./wiki.sh --version` – Outputs the current version number.
@@ -63,8 +60,8 @@ The CLI script `wiki.sh` bundles all operations for managing the wiki:
 In addition to the CLI, the project provides a browser interface for administration and wiki use:
 
 *   **🏠 Dashboard & Navigation**: Overview of all current wiki pages, statistics, and system state.
-*   **✍️ Universal Editor (WYSIWYG & Markdown)**: Integrated dual-mode editor for creating and editing wiki pages and raw sources directly in the browser — with WYSIWYG formatting (bold, italic, lists, quotes, code, links, images) and raw Markdown source mode including YAML frontmatter.
-*   **🕸️ Interactive Knowledge Graph**: Visualizes all relationships of your pages in a color-coded, dynamic 2D network (fully offline — custom dependency-free Canvas engine, no external libraries). Optimized for large wikis: **Lazy Loading** (first 200 nodes appear instantly, remaining pages load in the background), **Barnes-Hut O(n log n) physics**, **Viewport Culling**, and **Level-of-Detail rendering** keep the graph smooth even with 1,000+ pages. The graph page features a **node search**, **tag filter bar**, **node detail panel** (connections count + direct page link), **stats overlay**, **zoom buttons**, **fullscreen mode**, and a **wiki switcher** directly in the toolbar. Fully optimized with a dedicated, lightweight stylesheet (`graph.css`) resolving layout glitches and size constraints for icon/emoji assets. Contradictions/conflicts are shown in red dashed lines.
+*   **✍️ Universal Editor (WYSIWYG & Markdown)**: Integrated dual-mode editor for creating and editing wiki pages under `wikis/<slug>/` and raw sources under `raw/` directly in the browser — with WYSIWYG formatting (bold, italic, lists, quotes, code, links, images) and raw Markdown source mode including YAML frontmatter.
+*   **🕸️ Interactive Knowledge Graph**: Visualizes page relationships in a 2D network using the project's Canvas renderer. It supports paginated loading, node search, tag filtering, a detail panel with direct page links, graph statistics, zoom controls, fullscreen mode, and a wiki switcher. Graph relationships are structural signals; the graph does not independently verify factual contradictions.
 *   **📰 Weekly Reports & Email Briefings**: Aggregate weekly changes, generate new briefing files in the wiki, and send them securely via the integrated SMTP client to your recipients. Configuration is done via the web interface (saved in `config.json`) with integrated quick presets for **Gmail**, **ProtonMail Bridge**, and **Mail.ru**.
 *   **⏳ Pending Ingest**: Shows un-ingested files in `raw/` and allows ingesting them individually or as a batch ("Ingest All") via the web interface.
 *   **📥 Network & Web Ingest**:
@@ -72,14 +69,17 @@ In addition to the CLI, the project provides a browser interface for administrat
     - **REST API and MCP**: Submit text, supported files, or public web URLs for processing. Ingestion archives the original and writes source metadata plus a final Sources section; summaries use the configured language model or a deterministic extractive fallback.
 *   **📤 Export Management**: View all exported documents in the browser, read them rendered, or download them directly.
 *   **🏷️ Tag Cloud & Wikipedia-Style Tags**: Each wiki page displays its tags in a clean, Wikipedia-style category/tags box at the bottom of the article. All tags and inline `#hashtags` in body content are clickable links leading to the **Tag Cloud** page (`/tags`). Tags are automatically generated during ingest and sync if missing, and centrally persisted in `data/tags.json`. The search page supports **`tag:name`** and **`#name`** syntax with score boosting.
-*   **🔍 Search with Term Highlighting & Tag Syntax**: Lightning-fast BM25 search with **Cross-Wiki-Search** (`wiki=all`). Supports **`tag:name`** and **`#name`** inline syntax with tag pills rendered on search results. Tag autocomplete dropdown appears when typing `tag:`. Shows colored highlights, wiki labels, and supports arrow key navigation.
-*   **⬇️ Self-Update**: Integrated update function — checks for new GitHub versions and updates itself with one click. Safely backs up all files, wiki pages, raw sources, database registers, and configurations into `/tmp` beforehand, auto-restoring user data post-update.
+*   **🔍 Search with Term Highlighting & Tag Syntax**: Full-text search with BM25 ranking and **Cross-Wiki-Search** (`wiki=all`). Supports **`tag:name`** and **`#name`** inline syntax with tag pills rendered on search results. Tag autocomplete appears when typing `tag:`. Results show term highlights and wiki labels and support arrow-key navigation.
+*   **⬇️ Self-Update**: Integrated update function — checks for a newer GitHub version and updates with one click. Before replacing code, it backs up user state (data, wikis, raw sources, exports, configuration, and selected working files) under `/tmp`, installs the target version dependencies, and restores the backed-up state.
 *   **⚙️ Settings & Keys Management**: Central configuration page with tabs for language selection, **Appearance (Dark/Light)**, **AI-Integration** (Ollama Endpoint configuration and dynamic AI tool paths `opencode`, `hermes`, `agy`), **Wiki Management** (create, edit, delete wikis with responsive table view showing page count, file count, total size, and last modified date per wiki), **User Management** (create, edit, delete users; change name, password, role, active status with self/last-admin lockout protection), **API-Key & Per-User MCP-Key Management** (with interactive permission editing for tool groups, allowed tools, active status, user assignments, and secure password-based recovery), **🦈 Tailscale & Funnel Integration** (same-container One-Click Tailscale setup, Tailnet private access via `serve`, public HTTPS ingress via `funnel`, and automated/manual SSL/TLS certificate fetching via `tailscale cert` for remote MCP/API access by Claude, Grok, Cursor, or AGY), **Server-Side Backups** (create `.tar.xz` server backups, restore, download, delete), **Interactive MCP Client Configurator** (build customized config snippets for Antigravity `agy`/IDE, OpenCode, and Hermes Agent), SMTP email configuration, health check, and update function.
 *   **🛡️ Audit Logging & Data Export**: SQLite-based, per-category toggleable logging system recording all security actions (search, ingest, logins, API-keys, MCP-keys, Tailscale operations, backups, pages, wikis). Captures timestamps, usernames, IPs. Admins can search, filter by category/action, and export logs to **JSON** or **CSV**. Replaces logbuch entirely.
-*   **🔄 Background File Watcher**: Optional watchdog-based file watcher (`enable_watcher` in config.json) that monitors wiki directories for `.md` changes and triggers incremental sync automatically — no manual intervention needed.
-*   **📜 Page Version History**: Date-based versioning without Git. Every page save creates a version snapshot (up to 30 per page). Accessible via `./wiki.sh history <page>` or through the history service.
-*   **📄 PDF Export**: Export wiki pages as PDF via `./wiki.sh export <page> --pdf` (requires weasyprint). Falls back gracefully if the library is not installed.
+*   **🔄 Background File Watcher**: Optional watchdog-based file watcher (`enable_watcher` in configuration) that monitors wiki directories for `.md` changes and triggers incremental sync automatically. It is an application setting, not a `wiki.sh watcher` CLI command.
+*   **📜 Page Version History**: Date-based versioning without Git. Supported page update paths save snapshots, retaining up to 30 versions per page. The history endpoints are `/wiki/<name>/<page>/history` and `/wiki/<name>/<page>/history/<version-id>`; the CLI does not provide a `history` command.
 *   **🌗 Appearance**: The theme (Dark/Light) is changed exclusively in the settings (`/settings?tab=theme`) and persisted in `config.json`. Dark mode is the default and is loaded server-side — without a toggle in the sidebar.
+
+### Progressive Web App (PWA)
+
+The Web UI exposes a web manifest, install controls, and a versioned service worker under the configured base path. In secure browser contexts, the service worker caches the generic offline page and selected static assets, then removes its older versioned cache after activation. It does **not** cache authenticated pages, wiki content, API responses, search results, or MCP traffic. When offline, page navigation shows a generic offline screen; wiki browsing and editing still require a live server connection. Browsers without service-worker support can continue using the regular website.
 
 ### Starting the Web Interface:
 The web server runs on Uvicorn, an ASGI server.
@@ -92,7 +92,7 @@ Start the server simply via the starter script:
 *   *Specific port:* `./start.sh 9090`
 *   *Set start language:* `./start.sh --lang en`
 
-Then open `http://localhost:8081` (or the assigned port) in your browser.
+Then open `http://localhost:8080/LLMWikiNG/` (or the port and base path printed/configured for your instance) in your browser.
 
 ### Server Parameters
 
@@ -120,9 +120,9 @@ Each authenticated user has an independent language preference stored in the use
 ```
 If no `--lang` parameter is passed, the server uses the value from `config.json`. If that is also missing, German (`de`) is used as a fallback.
 
-### 🌐 Web Endpoints (Routes)
+### 🌐 Common Web UI Routes
 
-All web routes are under the configurable base path **`/LLMWikiNG`**
+The main browser routes below are under the configurable base path **`/LLMWikiNG`**
 (bypassable via `LLMWIKI_BASE_PATH`, e.g. for `example.com/LLMWikiNG/wiki/<Name>/`).
 Multiple **wikis** are managed under `wikis/<name>/`; the original `wiki/`
 is automatically moved to `wikis/main/` on first start.
@@ -137,6 +137,7 @@ is automatically moved to `wikis/main/` on first start.
 *   `/wiki/<name>/` – Wiki home page (`index.md` of the wiki).
 *   `/wiki/<name>/<page>` – Rendered Markdown view of a wiki page with backlinks/trail.
 *   `/wiki/<name>/<page>/export` – Copies the page to `output_docs/`.
+*   `/wiki/<name>/<page>/history` – Lists saved page versions.
 *   `/wiki/<name>/<page>/delete` – Deletes the page.
 *   `/raw`, `/raw/<filename>` – Raw source management.
 *   `/pending`, `/pending/ingest/<filename>`, `/pending/ingest-all` – Pending ingest.
@@ -161,19 +162,19 @@ On **first start** (when the user database is empty), every request is automatic
 Upon registration, a **default API key** is automatically generated for the user. Although warned that keys are only displayed once, administrators can securely decrypt and view their API keys again at any time under **Settings** -> **API-Keys** by verifying their password.
 After initial setup, self-registration is automatically disabled to protect the system. The administrator can re-enable or disable registration at any time in the **Settings** (`/settings` -> checkbox "Allow registration of new users"). Additional users and API keys can be managed directly in the administration.
 
-All functions are also accessible via a **JSON API** under `/LLMWikiNG/api/v1`,
+Many wiki and administrative operations are also available through the **JSON API** under `/LLMWikiNG/api/v1`,
 protected by **API keys** (`X-API-Key` header) or **session cookies** (automatic
 fallback for the web browser). A key can optionally
 require that an additional password (`X-API-Password`) is sent:
 
 #### Direct Network Ingest via curl:
-To ingest a document remotely into the `main` wiki and sync it with the vector index:
+To ingest a document remotely into the `main` wiki and process it into a source-attributed page:
 ```bash
 # Upload a Markdown file without requiring a password:
 curl -X POST \
   -H "X-API-Key: llmw_dein_api_key_hier" \
   -F "file=@/path/to/document.md" \
-  "http://192.168.2.170:8082/LLMWikiNG/wiki/main/api/ingest"
+  "http://<server-host>:<host-port>/LLMWikiNG/wiki/main/api/ingest"
 ```
 
 | Method | Path | Protection |
@@ -185,22 +186,36 @@ curl -X POST \
 | `DELETE` | `/api/v1/wikis/<slug>` | API key (admin) |
 | `GET`  | `/api/v1/wikis/<wiki>/pages` | API key |
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |
+| `GET` | `/api/v1/wikis/<wiki>/page/<slug>` | API key (legacy singular page route) |
+| `GET` | `/api/v1/wikis/<wiki>/stats` | API key (wiki-specific statistics) |
 | `POST` | `/api/v1/wikis/<wiki>/context-pack` | API key; JSON `{ "query": "...", "max_tokens": 4000, "hops": 1, "limit": 8 }` |
 | `GET`  | `/api/v1/sources/missing?wiki=all&limit=100&offset=0` | API key (find missing source metadata/footer; set `include_complete=true` to audit every page and get coverage counts) |
+| `GET` | `/api/v1/sources/spot-checks/current` | API key (read this week's random source-backed sample) |
+| `POST` | `/api/v1/sources/spot-checks/<item_id>/result` | API key (record a sample review) |
 | `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/sources` | API key (+ scope `write`, update multiple page sources) |
 | `GET` | `/api/v1/sources/reviews?wiki=all&status=needs_human_review&limit=100&offset=0` | API key (list claim/source discrepancy reports) |
 | `POST` | `/api/v1/wikis/<wiki>/pages/<slug>/source-reviews` | API key (flag an exact claim, reason, and affected source IDs) |
 | `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/source-reviews/<review-id>` | API key (record an evidence-linked resolution after page content or source metadata changed) |
-| `GET`  | `/api/v1/wikis/<wiki>/tags` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/pages` | API key (+ scope `write`) |
 | `POST` | `/api/v1/wikis/<wiki>/pages/<slug>/export` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/ingest` | API key (file upload to pending sources) |
 | `GET`  | `/api/v1/wikis/<wiki>/pending` | API key |
 | `POST` | `/api/v1/wikis/<wiki>/ingest/process` | API key |
-| `GET`  | `/api/v1/graph?wiki=` | API key |
+| `GET`  | `/api/v1/wikis/<wiki>/graph` | API key |
+| `GET` | `/api/v1/wikis/<wiki>/graph/multi` | API key (multi-edge graph data) |
+| `GET` | `/api/v1/wikis/<wiki>/graph/tda` | API key (topological graph analysis) |
+| `GET` | `/api/v1/wikis/<wiki>/graph/magma` | API key (MAGMA graph/retrieval data) |
+| `GET` | `/api/v1/wikis/<wiki>/graph/paginated` | API key (bounded graph pagination) |
 | `GET`  | `/api/v1/search?q=&wiki=` | API key |
 | `GET`  | `/api/v1/stats?wiki=` | API key |
-| `GET`  | `/api/v1/lint?wiki=` | API key |
+| `GET`  | `/api/v1/wikis/<wiki>/lint` | API key |
+| `GET` | `/api/v1/wikis/<wiki>/tags` | API key |
+| `GET` | `/api/v1/wikis/<wiki>/search?q=` | API key (wiki-scoped search) |
+| `POST` | `/api/v1/wikis/<wiki>/sync` | API key (synchronize one wiki) |
+| `GET` | `/api/v1/wikis/<wiki>/usage` | API key (aggregate page-read counts) |
+| `GET` | `/api/v1/mcp/stats` | API key (MCP usage statistics) |
+| `GET` | `/api/v1/cache/stats` | API key |
+| `POST` | `/api/v1/cache/clear` | API key (admin) |
 | `GET`  | `/api/v1/status` | API key |
 | `GET`  | `/api/v1/system/status` | API key (admin) |
 | `POST` | `/api/v1/system/sync` | API key (admin) |
@@ -219,9 +234,29 @@ curl -X POST \
 | `POST` | `/api/v1/api-keys` | API key (admin) |
 | `DELETE` | `/api/v1/api-keys/<id>` | API key (admin) |
 | `GET`  | `/api/v1/mcp-keys` | API key (admin) |
+| `GET` | `/api/v1/mcp-keys/tool-groups` | API key (admin; available MCP permission groups) |
 | `POST` | `/api/v1/mcp-keys` | API key (admin create per-user MCP key) |
 | `PUT`  | `/api/v1/mcp-keys/<id>` | API key (admin edit per-user MCP key) |
 | `DELETE` | `/api/v1/mcp-keys/<id>` | API key (admin revoke per-user MCP key) |
+| `DELETE` | `/api/v1/raw/<filename>` | API key (admin; delete a raw source) |
+| `POST` | `/api/v1/raw/delete` | API key (admin; delete raw sources) |
+| `GET` | `/api/v1/raw` | API key (list archived raw sources) |
+| `GET` | `/api/v1/export` | API key (export wiki content) |
+| `GET` | `/api/v1/system/health` | API key (readiness, source freshness and sync health) |
+| `POST` | `/api/v1/system/restart` | API key (admin) |
+| `GET` | `/api/v1/system/users` | API key (admin; system user listing) |
+| `GET` | `/api/v1/system/api-keys` | API key (admin; system key listing) |
+| `GET` | `/api/v1/system/tailscale` | API key (admin; read configuration) |
+| `POST` | `/api/v1/system/tailscale` | API key (admin; save configuration) |
+| `GET` | `/api/v1/system/tailscale/status` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/setup` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/up` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/down` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/apply` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/cert` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/reset` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/restart` | API key (admin) |
+| `POST` | `/api/v1/system/tailscale/reveal` | API key (admin) |
 | `POST` | `/wiki/<wiki>/api/ingest` | API key (direct file, text, or webpage URL ingest for a specific wiki) |
 | `POST` | `/wiki/<wiki>/api/sync` | API key (direct sync for a specific wiki) |
 | `GET`  | `/mcp/sse` | MCP API key (SSE channel for AI agents) |
@@ -237,7 +272,7 @@ curl -H "X-API-Key: llmw_xxx" http://localhost:8080/LLMWikiNG/api/v1/wikis
 The web server has an integrated, split editor:
 *   **WYSIWYG mode**: Enables comfortable writing with direct visual formatting (bold, italic, lists, quotes, horizontal rules, links, images, inline code) completely without external JS libraries (pure HTML5 ContentEditable).
 *   **Markdown mode**: Offers the ability to edit the Markdown source including YAML frontmatter directly.
-*   **Folder switch**: The editor automatically loads and saves files in the appropriate directory (either `wiki/` for active pages or `raw/` for drafts), based on the current mode.
+*   **Folder switch**: The editor loads and saves active wiki pages under `wikis/<slug>/` and raw drafts under `raw/`, based on the selected mode.
 
 ### 🌗 Appearance (Theme)
 
@@ -323,7 +358,7 @@ LLMWikiNG reads and writes OKF v0.3 concepts through the Web UI, REST API, MCP, 
 
 The MCP server is enabled by default. You can configure it in two ways:
 
-1. **Via Web UI (Recommended):** Go to `Settings ➜ MCP` in the Web interface, toggle the server activation state, and define your API Key. This persists settings in `config.json`.
+1. **Via Web UI (Recommended):** Go to `Settings ➜ MCP` in the Web interface to enable the server and configure its MCP/API authentication keys. Server settings are persisted in `config.json`.
 2. **Via Environment Variables:** Set the following variables in your environment before startup:
 
 ```bash
@@ -434,7 +469,7 @@ You can copy and paste the following instruction directly into your AI assistant
 Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable HTTP at http://localhost:8080/LLMWikiNG/mcp/http or SSE at http://localhost:8080/LLMWikiNG/mcp/sse. Include the headers 'X-MCP-Key' set to '<YOUR_MCP_SERVER_KEY>' and 'X-API-Key' set to '<YOUR_AGENT_API_KEY>'. In OpenCode, add the remote server under 'mcp' with 'headers'. In Antigravity (agy), add it under 'mcpServers' with type 'http'.
 ```
 
-### 📋 Available MCP Tools (53 Tools)
+### 📋 Available MCP Tools (61 Tools)
 
 | Tool | Description |
 |------|-------------|
@@ -446,6 +481,7 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_read_concept` | Reads an OKF concept (frontmatter + markdown) |
 | `okf_write_concept` | Creates/updates an OKF concept |
 | `okf_delete_page` | Deletes a wiki page |
+| `okf_delete_raw` | Deletes an archived raw source file |
 | `okf_export_page` | Exports a page to output_docs/ |
 | `okf_list_pending` | Lists raw sources waiting for ingest |
 | `okf_process_pending` | Processes all pending raw sources |
@@ -462,9 +498,12 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
 | `okf_search` | Full-text search across wiki pages |
 | `okf_context_pack` | Builds a bounded, source-attributed context from query-relevant pages and MAGMA links |
+| `okf_matrix_search` | Searches the persistent Matrix full-text index |
+| `okf_matrix_ingest` | Adds or updates a document directly in the Matrix index |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |
 | `okf_lint` | Runs a wiki health check (orphans, tag checks, word count, and cross-linking suggestions) |
+| `okf_list_tags` | Lists tags used in a wiki |
 | `okf_read_raw` | Reads a raw source from raw/ |
 | `okf_list_raw` | Lists all raw source files |
 | `okf_system_status` | Shows system status |
@@ -487,12 +526,14 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_restore_backup` | Restores a server backup |
 | `okf_check_update` | Checks for update via Git |
 | `okf_run_update` | Runs the system update |
+| `okf_run_update_stream` | Runs an update and streams progress events |
 | `okf_tailscale_status` | Shows Tailscale status & configuration |
 | `okf_tailscale_save` | Saves the Tailscale configuration |
 | `okf_tailscale_setup` | Runs the Tailscale one-click setup (up + serve/funnel) |
 | `okf_tailscale_apply` | Applies the Tailscale serve/funnel configuration |
 | `okf_tailscale_cert` | Requests the HTTPS certificate via `tailscale cert` |
 | `okf_tailscale_reset` | Resets Tailscale funnel & serve |
+| `okf_update_bundle_metadata` | Updates the root OKF bundle metadata while preserving extension fields |
 
 ### Consolidating ingested knowledge and packing agent context
 
@@ -594,7 +635,7 @@ Call okf_list_source_reviews(wiki="all", status="needs_human_review", limit=100,
 
 ### ⚡ MCP Prompts — Slash Commands
 
-MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, OpenCode, Cursor, Claude Code). Prompt availability depends on the client; all underlying MCP tools can also be called directly.
+The server exposes MCP Prompts as reusable agent instructions. Whether a client lists them or presents them as slash commands depends on that client; all MCP tools can also be called directly.
 
 > **Client support:**
 > - **AGY / Claude Code:** Support `list_prompts` natively — slash commands appear in autocomplete.
@@ -625,6 +666,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/ingest-text` | `<text> [wiki] [title]` | `okf_ingest_text()` |
 | `/ingest-file` | `<server-path> [wiki] [title]` | `okf_ingest_file()` |
 | `/ingest-url` | `<url> [wiki] [title]` | `okf_ingest_url()` |
+| `/wiki-okf-metadata` | `<wiki> [title] [description] [license]` | `okf_update_bundle_metadata()` |
 | `/sources-audit` | `[wiki or all]` | `okf_audit_sources()` plus verified updates via `okf_update_page_sources()` |
 | `/sources-review` | `[wiki or all]` | `okf_list_source_reviews()` and evidence-based reconciliation tools |
 | `/weekly-claim-spot-check` | — | Samples five pages, compares claims with archived originals, and records provisional outcomes |
@@ -637,6 +679,9 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | `/stats` | `[wiki]` | `okf_wiki_stats()` |
 | `/graph` | `[wiki]` | `okf_graph()` |
 | `/lint` | `[wiki]` | `okf_lint()` |
+| `/matrix-search` | `<query> [wikis] [limit]` | `okf_matrix_search()` |
+| `/context-pack` | `<query> [wiki] [max_tokens]` | `okf_context_pack()` |
+| `/matrix-ingest` | `<wiki> <doc_id> <title> <content> [sources]` | `okf_matrix_ingest()` |
 
 **📦 Raw Sources**
 
@@ -661,6 +706,7 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 |---------------|-----------|---------|
 | `/users` | — | `okf_list_users()` |
 | `/user-create` | `<username> <password> [role]` | `okf_create_user()` |
+| `/user-edit` | `<username> [new_username] [password] [role] [active]` | `okf_update_user()` |
 | `/user-delete` | `<username>` | `okf_delete_user()` |
 
 **🔑 API & MCP Keys**
@@ -687,7 +733,22 @@ MCP Prompts enable **slash-command autocomplete** in supporting clients (AGY, Op
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
 | `/check-update` | — | `okf_check_update()` |
-| `/update`, `/update-lwk`, `/updatelwk` | — | `okf_check_update()` + `okf_run_update()` |
+| `/update` | — | `okf_run_update()` |
+| `/update-lwk` | — | `okf_run_update()` |
+| `/updatelwk` | — | `okf_run_update()` |
+
+**🛡️ Tailscale**
+
+| Slash Command | Arguments | Maps to |
+|---------------|-----------|---------|
+| `/tailscale-status` | — | `okf_tailscale_status()` |
+| `/tailscale-save` | `[hostname] [proxy_target] [auth_key]` | `okf_tailscale_save()` |
+| `/tailscale-setup` | `<auth_key> [hostname] [funnel]` | `okf_tailscale_setup()` |
+| `/tailscale-apply` | — | `okf_tailscale_apply()` |
+| `/tailscale-cert` | — | `okf_tailscale_cert()` |
+| `/tailscale-reset` | — | `okf_tailscale_reset()` |
+
+The server currently registers 55 MCP prompts. Use `prompts/list` to query the live names and `prompts/get` to fetch their current templates; client support for displaying them as slash commands varies.
 
 
 ### 📄 OKF v0.3 Document Format
@@ -762,16 +823,15 @@ To reset the entire wiki to its shipped state and irreversibly delete all person
 ./start.sh --reset -y        # Performs the reset non-interactively (without prompt)
 ```
 
-The reset deletes all files in `wiki/`, `raw/`, and `output_docs/` and recreates `index.md` and `log.md` OKF-compliant. The Matrix search index (`data/matrix/`) is also reset.
+The CLI reset removes content from its selected wiki, all raw sources, and all exports. `start.sh --reset` clears all wiki directories under `wikis/`, all raw sources and exports, user/key data, and the Matrix index, then recreates the default `wikis/main/` bundle. Both operations are destructive; preserve any required data before running them.
 
 ---
 
 ## 🚀 FastAPI Backend (full port of `llmWiki.py`)
 
-The entire application runs **completely on FastAPI** (no more Flask). The
-original Flask web server `llmWiki.py` has been removed; all routes,
-services, and template helpers have been ported 1:1 to FastAPI. The existing
-Jinja2 templates are still used.
+The active web server uses **FastAPI**; the former Flask entry point is not part
+of this repository. HTML routes use the existing Jinja2 templates, alongside
+the REST and MCP interfaces.
 
 ### Starting
 
@@ -780,8 +840,8 @@ pip install -r requirements.txt
 ./start.sh                 # or: python3 run.py --port 8080
 ```
 
-*   Web interface: http://localhost:8080
-*   View wiki page: http://localhost:8080/wiki/llm-wiki
+*   Web interface: http://localhost:8080/LLMWikiNG/
+*   Default wiki: http://localhost:8080/LLMWikiNG/wiki/main/
 *   The CLI parameters `--port/-p`, `--host/-H`, `--debug/-d`, `--lang/-l`
     are supported by `run.py` and `start.sh`.
 
@@ -828,7 +888,7 @@ JS is located as ES modules under `static/js/` (app.js, navigation.js, auth.js, 
 The project provides direct support for Docker and is explicitly optimized for **UGreen NAS (UGOS)** to ensure out-of-the-box compatibility.
 
 ### UGreen NAS (UGOS) Setup
-When importing the exported image into the UGreen Container Manager, the system automatically detects the pre-defined volumes from the `Dockerfile` and maps them correctly under `volume1/docker/llmwiking`:
+The `Dockerfile` declares container volume mount points; it does not by itself attach existing NAS data. The default `docker-compose.yml` binds these host directories under `/volume1/docker/llmwiking` (override with `DOCKER_VOLUME_BASE`):
 * `/app/data` -> `/volume1/docker/llmwiking/data` (user & API-key databases)
 * `/app/wikis` -> `/volume1/docker/llmwiking/wikis` (all wiki directories)
 * `/app/raw` -> `/volume1/docker/llmwiking/raw` (unprocessed sources)
@@ -844,7 +904,7 @@ docker load -i llmwiking-v3.3.1.0-<sha>-py315.tar
 docker compose up -d --no-build
 ```
 
-The compose service keeps the existing host-mounted `data/`, `wikis/`, `raw/`, `output_docs/`, `config.json`, and Tailscale state directories, and stores new backups in the host-mounted `backups/` directory. Recreating the container with this compose file reuses those same paths; do not remove the host directories when replacing the container. If an older container has backups only in its writable layer, copy `/app/backups` to the host before removing that old container.
+The compose service publishes host port 8082 to container port 8080 and keeps host-mounted `data/`, `wikis/`, `raw/`, `output_docs/`, `config.json`, backup, and Tailscale state directories. Recreating the container with this compose file reuses those same paths; do not remove the host directories when replacing the container. If an older container has backups only in its writable layer, copy `/app/backups` to the host before removing that old container.
 
 ### Local Development / Alternative Host Setup
 If you want to build and run the Docker container locally on another host system, you can use the configurable environment variable `DOCKER_VOLUME_BASE` in the `docker-compose.yml`.
@@ -901,46 +961,32 @@ The project contains an integrated update function:
 
 The update script (Git-based):
 - Creates an **automatic backup** before the update
-- Runs `git fetch origin` and resets to `origin/main` (`git reset --hard`)
+- Fetches `origin/main`, updates the repository with `git reset --mixed`, then restores tracked files from the target commit while leaving `config.json` out of the code replacement
 - Automatically stashes local changes (if needed: `git stash pop`)
-- Protects **wiki pages (`wiki/`), raw sources (`raw/`), exports (`output_docs/`), SMTP configuration (`config.json`), and LLM settings (`.agy.yaml`)**
-- Shows the entire update history in the log
+- Protects **wiki pages (`wikis/`), raw sources (`raw/`), exports (`output_docs/`), SMTP configuration (`config.json`), and LLM settings (`.agy.yaml`)**
+- Writes the current update run output to `data/update.log`
 
 ---
 
-## ⚡ Projekt Matrix – Persistente Volltextsuche
+## ⚡ Project Matrix – Persistent Full-Text Search
 
-Since v3.0.0 LLMWikiNG ships a persistent full-text index built on **SQLite shards** (FTS5) as its primary search engine (no external search binary required). Documents are distributed over 256 shards (`<wiki>_shard_NNN.db`) under `data/matrix/`, tracked centrally in `data/matrix/registry.db`. All writes run sequentially through an `asyncio` worker with NAS-safe PRAGMAs (WAL, `synchronous=FULL`, `busy_timeout=5000`) so the index stays intact on network shares (e.g. a UGreen NAS).
+Since v3.0.0 LLMWikiNG ships a persistent full-text index built on **SQLite shards** (FTS5) as its primary search engine (no external search binary required). Documents are distributed over configurable shards (`<wiki>_shard_NNN.db`) under `data/matrix/`, tracked centrally in `data/matrix/registry.db`. Writes are queued through an asynchronous worker.
 
-### Activation
+### Configuration
 
-Add the feature flag to `config.json` (the `matrix` block is optional, values shown are the defaults):
+Matrix is enabled by default (`enable_matrix: true` in `config.json`). The index is stored under `data/matrix/` and persists across container recreations when that directory is mounted. The application reads `MATRIX_DATA_ROOT`, `MATRIX_SHARDS`, and `MATRIX_MAX_CONCURRENT_READS` from the environment.
 
-```json
-{
-  "enable_matrix": true,
-  "matrix": {
-    "shards": 256,
-    "max_concurrent_reads": 32,
-    "write_batch_size": 16,
-    "sqlite_journal_mode": "WAL",
-    "sqlite_synchronous": "FULL",
-    "sqlite_mmap_size": 0,
-    "sqlite_busy_timeout": 5000
-  }
-}
-```
-
-The index lives under `data/matrix/` and therefore persists across container recreations. Environment overrides: `MATRIX_DATA_ROOT`, `MATRIX_SHARDS`, `MATRIX_MAX_CONCURRENT_READS`.
+The current indexer uses WAL, `synchronous=FULL`, a 5-second busy timeout, and bounded WAL checkpoints. `SQLITE_JOURNAL_MODE`, `SQLITE_SYNCHRONOUS`, and the similarly named nested `matrix` settings in `config.json` are not currently consumed by the Matrix indexer, even though the compose file exports the first two variables. Do not rely on those values to change runtime pragmas. SQLite WAL should not be assumed to work on arbitrary network filesystems.
 
 ### Bootstrap
 
-Build the index for all wikis (or a single wiki):
+Rebuild the Matrix index for the selected wiki (`main` by default) with the CLI, or for all wikis with the bootstrap script:
 
 ```bash
-./wiki.sh matrix-rebuild            # all wikis
-./wiki.sh --wiki main matrix-rebuild
-python3 scripts/bootstrap_matrix.py [--wiki <slug>]
+./wiki.sh matrix-rebuild            # current wiki (main by default)
+./wiki.sh --wiki research matrix-rebuild
+python3 scripts/bootstrap_matrix.py               # all wikis
+python3 scripts/bootstrap_matrix.py --wiki main   # one wiki
 ```
 
 Once enabled, file watchers index changes incrementally and `/search` (UI + API + MCP) serves results from the matrix index, falling back to the legacy local search.

@@ -17,13 +17,14 @@ def test_context_pack_is_bounded_and_keeps_source_provenance(tmp_path, monkeypat
     )
     monkeypatch.setattr("core.config.wiki_path", lambda wiki, create=False: root)
 
-    async def fake_retrieve(query, wiki, limit, hops):
+    async def fake_search(query, wiki, num_results):
         return {"intent": "SEMANTIC", "results": [{
             "wiki": "main", "slug": "matrix-search", "title": "Matrix Search",
-            "rrf_score": 0.02,
-        }], "neighbors": []}
+            "score": 0.02,
+        }], "source": "matrix"}
 
-    monkeypatch.setattr(magma_retrieval, "adaptive_hybrid_retrieve", fake_retrieve)
+    monkeypatch.setattr(magma_retrieval, "matrix_search", fake_search)
+    monkeypatch.setattr(magma_retrieval, "adaptive_hybrid_retrieve", lambda *a, **k: pytest.fail("must not load graph retrieval"))
     packed = asyncio.run(magma_retrieval.pack_context_for_query(
         "main", "matrix search BM25", max_tokens=300,
     ))
@@ -49,15 +50,42 @@ def test_context_pack_clamps_budget_and_result_limits(tmp_path, monkeypatch):
     root.mkdir()
     monkeypatch.setattr("core.config.wiki_path", lambda wiki, create=False: root)
 
-    async def fake_retrieve(query, wiki, limit, hops):
-        assert limit == 12
-        assert hops == 3
-        return {"intent": "SEMANTIC", "results": [], "neighbors": []}
+    async def fake_search(query, wiki, num_results):
+        assert num_results == 12
+        return {"results": [], "source": "matrix"}
 
-    monkeypatch.setattr(magma_retrieval, "adaptive_hybrid_retrieve", fake_retrieve)
+    monkeypatch.setattr(magma_retrieval, "matrix_search", fake_search)
     packed = asyncio.run(magma_retrieval.pack_context_for_query(
         "main", "empty result", max_tokens=50000, hops=99, limit=500,
     ))
     assert packed["max_tokens"] == 12000
     assert packed["used_tokens"] <= 12000
     assert packed["pages"] == []
+
+
+def test_context_pack_keeps_source_provenance_when_excerpt_exceeds_budget(tmp_path, monkeypatch):
+    from services import magma_retrieval
+
+    root = tmp_path / "main"
+    root.mkdir()
+    (root / "source-page.md").write_text(
+        "---\ntype: Concept\ntitle: Source Page\ndescription: A source-backed page.\n"
+        "sources:\n  - id: source-1\n    title: Primary Manual\n    resource: https://example.test/primary-manual\n"
+        "---\n# Source Page\n\n" + ("matrix retrieval evidence " * 120),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("core.config.wiki_path", lambda wiki, create=False: root)
+
+    async def fake_search(query, wiki, num_results):
+        return {"results": [{
+            "wiki": "main", "slug": "source-page", "title": "Source Page", "score": 1,
+        }], "source": "matrix"}
+
+    monkeypatch.setattr(magma_retrieval, "matrix_search", fake_search)
+    packed = asyncio.run(magma_retrieval.pack_context_for_query(
+        "main", "matrix retrieval", max_tokens=160,
+    ))
+
+    assert packed["used_tokens"] <= packed["max_tokens"]
+    assert "https://example.test/primary-manual" in packed["context_markdown"]
+    assert packed["pages"][0]["sources"][0]["id"] == "source-1"

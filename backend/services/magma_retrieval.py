@@ -105,10 +105,10 @@ async def pack_context_for_query(
 ) -> dict:
     """Build a bounded, source-attributed context from query-relevant concepts.
 
-    Retrieval uses the existing Matrix/FTS + MAGMA path. Only a small ranked
-    result set is opened, each page read has a byte cap, and every included
-    excerpt carries its page/source provenance. The token count is an estimate
-    and is explicitly reported as such.
+    Retrieval uses the indexed Matrix/FTS search path. It deliberately avoids
+    loading the complete MAGMA graph or running a second corpus scan: candidate
+    selection remains the index's job, while only a bounded set of page files
+    is opened for excerpts and provenance. The token count is an estimate.
     """
     query = (query or "").strip()[:1000]
     if not query:
@@ -116,7 +116,17 @@ async def pack_context_for_query(
     max_tokens = max(128, min(int(max_tokens), 12000))
     hops = max(0, min(int(hops), 3))
     limit = max(1, min(int(limit), _PACK_MAX_RESULTS))
-    retrieval = await adaptive_hybrid_retrieve(query, wiki, limit=limit, hops=hops)
+    # ``adaptive_hybrid_retrieve`` also scans local Markdown and builds the
+    # complete MAGMA graph for each call. That is useful for graph exploration,
+    # but defeats bounded context retrieval on large wikis. Matrix search
+    # already owns the local-search fallback when no shards are configured.
+    retrieval = await matrix_search(query, wiki, num_results=limit)
+    intent, _ = classify_query_intent(query)
+    candidates = []
+    for result in retrieval.get("results", []):
+        candidate = dict(result)
+        candidate["rrf_score"] = result.get("score", 0)
+        candidates.append(candidate)
     from core.config import wiki_path
     from services.async_utils import run_blocking
     from services.okf import load_okf_frontmatter
@@ -124,12 +134,11 @@ async def pack_context_for_query(
 
     fixed_header = (
         f"# Retrieved wiki context\n\nQuery: {query[:120]}\n"
-        f"Wiki scope: {wiki}\nIntent: {retrieval.get('intent', 'SEMANTIC')}\n"
+        f"Wiki scope: {wiki}\nIntent: {intent}\n"
     )
     remaining_tokens = max(0, max_tokens - estimate_context_tokens(fixed_header))
     pages: list[dict] = []
     blocks: list[str] = [fixed_header.rstrip()]
-    candidates = retrieval.get("results", [])[:limit]
     for item in candidates:
         if str(item.get("slug") or "") in (exclude_slugs or set()):
             continue
@@ -155,7 +164,7 @@ async def pack_context_for_query(
             post = load_okf_frontmatter(content)
         except (OSError, ValueError):
             continue
-        title = str(post.metadata.get("title") or item.get("title") or slug)
+        title = str(post.metadata.get("title") or item.get("title") or slug)[:240]
         description = str(post.metadata.get("description") or "")[:400]
         source_values = post.metadata.get("sources") or []
         if isinstance(source_values, (str, dict)):
@@ -173,27 +182,35 @@ async def pack_context_for_query(
                 safe_sources.append({"id": str(source.get("id") or "")[:100], "title": label,
                                      "resource": resource, "last_modified": date_value})
                 source_lines.append(f"- {label}: {resource}" + (f" (source date: {date_value})" if date_value else ""))
-        budget_chars = max(250, min(6000, remaining_tokens * 2))
-        excerpts = _query_sections(post.content, query, max_chars=budget_chars)
         section = [f"## {title}", f"Wiki page: /LLMWikiNG/wiki/{page_wiki}/{slug}"]
         if description:
             section.append(f"Summary: {description}")
-        if excerpts:
-            section.extend(["", "### Relevant excerpt", "\n\n".join(excerpts)])
         if source_lines:
             section.extend(["", "### Sources", *source_lines])
-        rendered = "\n".join(section)
+        provenance_block = "\n".join(section)
+        provenance_tokens = estimate_context_tokens(provenance_block)
+        if provenance_tokens > remaining_tokens:
+            # Never return a page excerpt with its source section silently
+            # chopped off. Skip the page if its provenance cannot fit.
+            continue
+        excerpt_budget = max(0, remaining_tokens - provenance_tokens)
+        excerpts = _query_sections(post.content, query, max_chars=min(6000, excerpt_budget * 2))
+        rendered = provenance_block
+        if excerpts:
+            candidate = rendered + "\n\n### Relevant excerpt\n" + "\n\n".join(excerpts)
+            estimated_candidate = estimate_context_tokens(candidate)
+            if estimated_candidate <= remaining_tokens:
+                rendered = candidate
+            else:
+                # Excerpts are expendable navigation aids; provenance is not.
+                excerpt_text = "\n\n".join(excerpts)
+                while excerpt_text and estimate_context_tokens(
+                    provenance_block + "\n\n### Relevant excerpt\n" + excerpt_text
+                ) > remaining_tokens:
+                    excerpt_text = excerpt_text[: max(0, len(excerpt_text) - max(8, len(excerpt_text) // 12))].rstrip()
+                if excerpt_text:
+                    rendered = provenance_block + "\n\n### Relevant excerpt\n" + excerpt_text
         estimated = estimate_context_tokens(rendered)
-        if estimated > remaining_tokens:
-            # Trim by characters and re-estimate until the declared budget holds.
-            body_budget = max(0, int(len(rendered) * remaining_tokens / max(estimated, 1)) - 16)
-            rendered = rendered[:body_budget].rstrip()
-            estimated = estimate_context_tokens(rendered)
-            while rendered and estimated > remaining_tokens:
-                rendered = rendered[: max(0, len(rendered) - max(8, len(rendered) // 20))].rstrip()
-                estimated = estimate_context_tokens(rendered)
-            if not rendered:
-                continue
         blocks.extend(["", rendered])
         current_context = "\n".join(blocks)
         current_tokens = estimate_context_tokens(current_context)
@@ -232,9 +249,10 @@ async def pack_context_for_query(
         "max_tokens": max_tokens,
         "used_tokens": used_tokens,
         "token_count_kind": "conservative_estimate_not_model_tokenizer",
-        "intent": retrieval.get("intent", "SEMANTIC"),
+        "intent": intent,
         "pages": pages,
-        "neighbors": retrieval.get("neighbors", [])[: min(8, limit)],
+        "neighbors": [],
+        "retrieval_source": retrieval.get("source", "matrix"),
         "context_markdown": context,
     }
 

@@ -497,7 +497,7 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_list_weekly_claim_spot_check` | Reads the current or historical weekly random sample and its recorded outcomes |
 | `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
 | `okf_search` | Full-text search across wiki pages |
-| `okf_context_pack` | Builds a bounded, source-attributed context from query-relevant pages and MAGMA links |
+| `okf_context_pack` | Builds a bounded, source-attributed context from Matrix/FTS-ranked pages |
 | `okf_matrix_search` | Searches the persistent Matrix full-text index |
 | `okf_matrix_ingest` | Adds or updates a document directly in the Matrix index |
 | `okf_wiki_stats` | Shows wiki statistics |
@@ -545,7 +545,7 @@ Agents can request the same bounded context directly:
 okf_context_pack(query="<new topic and key terms>", wiki="main", max_tokens=4000, hops=1, limit=8)
 ```
 
-REST clients use `POST /api/v1/wikis/<wiki>/context-pack` with the same JSON fields. The response includes selected excerpts, page IDs, source records, MAGMA neighbors, `used_tokens`, and `token_count_kind`. The token count is a conservative, dependency-free estimate, **not** an exact count for a particular model tokenizer. Budgets are clamped to 128–12,000 estimated tokens and the result count is capped at 12. Excerpts are navigation aids: agents must read complete pages and cited originals before making factual edits.
+REST clients use `POST /api/v1/wikis/<wiki>/context-pack` with the same JSON fields. The response includes selected excerpts, page IDs, source records, `used_tokens`, and `token_count_kind`. Context packing uses the indexed Matrix/FTS retrieval path without constructing the full MAGMA graph or repeating a second corpus scan. When Matrix shards are unavailable, the existing local-search fallback may scan the selected wiki. The token count is a conservative, dependency-free estimate, **not** an exact count for a particular model tokenizer. Budgets are clamped to 128–12,000 estimated tokens and the result count is capped at 12. Excerpts are navigation aids: agents must read complete pages and cited originals before making factual edits.
 
 For recurring maintenance, run `okf_lint` (or `GET /api/v1/wikis/<wiki>/lint`) to find orphaned pages, missing/broken links, old page edits, changed archived sources, and citations for which a newer `last_modified` date has been recorded. These are structural and freshness signals. They do not prove a claim is false. Claim/source contradictions require an agent or reviewer to compare the exact claim with the archived evidence, record a source-linked review, and leave genuinely ambiguous cases open. The weekly five-page spot-check is a sample, not a corpus-wide factual guarantee.
 

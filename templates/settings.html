@@ -3,103 +3,106 @@
 {% block title %}{{ _('settings.page_title') }}{% endblock %}
 
 {% block content %}
-<div class="wiki-content">
-    <header class="border-b border-border pb-4 mb-6">
+<div class="settings-page">
+    <header class="settings-page-header">
         <h1 class="text-2xl font-bold mb-1">{{ _('settings.heading') }}</h1>
         <p class="text-text-secondary text-sm">{{ _('settings.subtitle') }}</p>
     </header>
 
-    <!-- Navigation Tabs -->
-    <div class="flex flex-wrap gap-1 mb-6 border-b border-border overflow-x-auto select-none">
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-primary text-primary transition-all" data-tab="tab-language">{{ _('settings.tab_language') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-theme">{{ _('settings.tab_theme') }}</button>
+    <div class="settings-layout">
+    <nav class="settings-tab-list" role="tablist" aria-label="{{ _('settings.heading') }}" aria-orientation="vertical">
+        <button id="settings-tab-language" class="settings-tab" type="button" role="tab" aria-selected="true" aria-controls="tab-language" tabindex="0" data-tab="tab-language">{{ _('settings.tab_language') }}</button>
+        <button id="settings-tab-theme" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-theme" tabindex="-1" data-tab="tab-theme">{{ _('settings.tab_theme') }}</button>
         {% if is_admin %}
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-config">{{ _('settings.tab_config') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-health">{{ _('settings.tab_health') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-update">{{ _('settings.tab_update') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-users">{{ _('settings.tab_users') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-apikeys">{{ _('settings.tab_apikeys') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-backup">{{ _('settings.tab_backup') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-wikis">{{ _('settings.tab_wikis') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-audit">🛡️ Audit</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-mcp">{{ _('settings.tab_mcp') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-tailscale">{{ _('settings.tab_tailscale') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-matrix">{{ _('settings.tab_matrix') }}</button>
-        <button class="settings-tab px-4 py-2 text-sm font-semibold border-b-2 border-transparent text-text-secondary hover:text-text hover:border-border transition-all" data-tab="tab-ai">{{ _('settings.tab_ai') }}</button>
+        <button id="settings-tab-config" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-config" tabindex="-1" data-tab="tab-config">{{ _('settings.tab_config') }}</button>
+        <button id="settings-tab-health" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-health" tabindex="-1" data-tab="tab-health">{{ _('settings.tab_health') }}</button>
+        <button id="settings-tab-update" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-update" tabindex="-1" data-tab="tab-update">{{ _('settings.tab_update') }}</button>
+        <button id="settings-tab-users" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-users" tabindex="-1" data-tab="tab-users">{{ _('settings.tab_users') }}</button>
+        <button id="settings-tab-apikeys" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-apikeys" tabindex="-1" data-tab="tab-apikeys">{{ _('settings.tab_apikeys') }}</button>
+        <button id="settings-tab-backup" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-backup" tabindex="-1" data-tab="tab-backup">{{ _('settings.tab_backup') }}</button>
+        <button id="settings-tab-wikis" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-wikis" tabindex="-1" data-tab="tab-wikis">{{ _('settings.tab_wikis') }}</button>
+        <button id="settings-tab-audit" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-audit" tabindex="-1" data-tab="tab-audit">🛡️ Audit</button>
+        <button id="settings-tab-mcp" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-mcp" tabindex="-1" data-tab="tab-mcp">{{ _('settings.tab_mcp') }}</button>
+        <button id="settings-tab-tailscale" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-tailscale" tabindex="-1" data-tab="tab-tailscale">{{ _('settings.tab_tailscale') }}</button>
+        <button id="settings-tab-matrix" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-matrix" tabindex="-1" data-tab="tab-matrix">{{ _('settings.tab_matrix') }}</button>
+        <button id="settings-tab-ai" class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="tab-ai" tabindex="-1" data-tab="tab-ai">{{ _('settings.tab_ai') }}</button>
         {% endif %}
-    </div>
+    </nav>
 
+    <div class="settings-panels">
     <!-- Language Section -->
-    <div id="tab-language" class="settings-tab-content">
+    <div id="tab-language" class="settings-tab-content" role="tabpanel" aria-labelledby="settings-tab-language" tabindex="0">
         {% include "settings/language.html" %}
     </div>
 
     <!-- Theme Section -->
-    <div id="tab-theme" class="settings-tab-content hidden">
+    <div id="tab-theme" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-theme" tabindex="0">
         {% include "settings/theme.html" %}
     </div>
 
     {% if is_admin %}
     <!-- SMTP Email Configuration Section -->
-    <div id="tab-config" class="settings-tab-content hidden">
+    <div id="tab-config" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-config" tabindex="0">
         {% include "settings/smtp.html" %}
     </div>
 
     <!-- Health Check Section -->
-    <div id="tab-health" class="settings-tab-content hidden">
+    <div id="tab-health" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-health" tabindex="0">
         {% include "settings/health.html" %}
     </div>
 
     <!-- System Update Section -->
-    <div id="tab-update" class="settings-tab-content hidden">
+    <div id="tab-update" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-update" tabindex="0">
         {% include "settings/update.html" %}
     </div>
 
     <!-- User Accounts Section -->
-    <div id="tab-users" class="settings-tab-content hidden">
+    <div id="tab-users" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-users" tabindex="0">
         {% include "settings/users.html" %}
     </div>
 
     <!-- Keys Section -->
-    <div id="tab-apikeys" class="settings-tab-content hidden">
+    <div id="tab-apikeys" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-apikeys" tabindex="0">
         {% include "settings/apikeys.html" %}
     </div>
 
     <!-- Backups Section -->
-    <div id="tab-backup" class="settings-tab-content hidden">
+    <div id="tab-backup" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-backup" tabindex="0">
         {% include "settings/backup.html" %}
     </div>
 
     <!-- Wiki Management Section -->
-    <div id="tab-wikis" class="settings-tab-content hidden">
+    <div id="tab-wikis" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-wikis" tabindex="0">
         {% include "settings/wikis.html" %}
     </div>
 
     <!-- Audit Log Settings Section -->
-    <div id="tab-audit" class="settings-tab-content hidden">
+    <div id="tab-audit" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-audit" tabindex="0">
         {% include "settings/audit.html" %}
     </div>
 
     <!-- MCP Settings Section -->
-    <div id="tab-mcp" class="settings-tab-content hidden">
+    <div id="tab-mcp" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-mcp" tabindex="0">
         {% include "settings/mcp.html" %}
     </div>
 
     <!-- Tailscale Settings Section -->
-    <div id="tab-tailscale" class="settings-tab-content hidden">
+    <div id="tab-tailscale" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-tailscale" tabindex="0">
         {% include "settings/tailscale.html" %}
     </div>
 
     <!-- Matrix Index Settings Section -->
-    <div id="tab-matrix" class="settings-tab-content hidden">
+    <div id="tab-matrix" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-matrix" tabindex="0">
         {% include "settings/matrix.html" %}
     </div>
 
     <!-- AI Integration Settings Section -->
-    <div id="tab-ai" class="settings-tab-content hidden">
+    <div id="tab-ai" class="settings-tab-content hidden" role="tabpanel" aria-labelledby="settings-tab-ai" tabindex="0">
         {% include "settings/ai.html" %}
     </div>
     {% endif %}
+    </div>
+    </div>
 </div>
 
 {% if is_admin %}
@@ -160,13 +163,15 @@
     var tabs = document.querySelectorAll(".settings-tab");
 
     function switchTab(activeTabId) {
-      // 1. Hide all panels
+      if (!panels[activeTabId]) activeTabId = "tab-language";
+      // Hide inactive panels and keep the tab strip's accessible state current.
       Object.keys(panels).forEach(function (k) {
-        if (panels[k]) panels[k].classList.add("hidden");
+        if (panels[k]) {
+          panels[k].classList.toggle("hidden", k !== activeTabId);
+          panels[k].setAttribute("aria-hidden", k === activeTabId ? "false" : "true");
+        }
       });
-      // 2. Show active panel
       if (panels[activeTabId]) {
-        panels[activeTabId].classList.remove("hidden");
         if (activeTabId === "tab-tailscale" && window.loadTailscaleData) {
           window.loadTailscaleData();
         }
@@ -174,24 +179,33 @@
           window.loadMatrixStats();
         }
       }
-      // 3. Highlight tab button
       tabs.forEach(function (t) {
-        if (t.dataset.tab === activeTabId) {
-          t.classList.remove("border-transparent", "text-text-secondary");
-          t.classList.add("border-primary", "text-primary");
-        } else {
-          t.classList.remove("border-primary", "text-primary");
-          t.classList.add("border-transparent", "text-text-secondary");
-        }
+        var active = t.dataset.tab === activeTabId;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", active ? "true" : "false");
+        t.tabIndex = active ? 0 : -1;
       });
-      // 4. Update URL parameter without reload
-      var newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname;
-      var tabName = activeTabId.replace("tab-", "");
-      window.history.replaceState({ path: newUrl }, "", newUrl + "?tab=" + tabName);
+      var url = new URL(window.location.href);
+      url.searchParams.set("tab", activeTabId.replace("tab-", ""));
+      window.history.replaceState(null, "", url);
     }
 
     tabs.forEach(function (t) {
       t.addEventListener("click", function () { switchTab(t.dataset.tab); });
+    });
+    var tabList = document.querySelector(".settings-tab-list");
+    if (tabList) tabList.addEventListener("keydown", function (event) {
+      var current = Array.prototype.indexOf.call(tabs, document.activeElement);
+      if (current < 0) return;
+      var next = current;
+      if (event.key === "ArrowDown" || event.key === "ArrowRight") next = (current + 1) % tabs.length;
+      else if (event.key === "ArrowUp" || event.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      switchTab(tabs[next].dataset.tab);
     });
     
     var params = new URLSearchParams(window.location.search);

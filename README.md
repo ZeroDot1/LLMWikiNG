@@ -185,6 +185,7 @@ curl -X POST \
 | `DELETE` | `/api/v1/wikis/<slug>` | API key (admin) |
 | `GET`  | `/api/v1/wikis/<wiki>/pages` | API key |
 | `GET`  | `/api/v1/wikis/<wiki>/pages/<slug>` | API key |
+| `POST` | `/api/v1/wikis/<wiki>/context-pack` | API key; JSON `{ "query": "...", "max_tokens": 4000, "hops": 1, "limit": 8 }` |
 | `GET`  | `/api/v1/sources/missing?wiki=all&limit=100&offset=0` | API key (find missing source metadata/footer; set `include_complete=true` to audit every page and get coverage counts) |
 | `PATCH` | `/api/v1/wikis/<wiki>/pages/<slug>/sources` | API key (+ scope `write`, update multiple page sources) |
 | `GET` | `/api/v1/sources/reviews?wiki=all&status=needs_human_review&limit=100&offset=0` | API key (list claim/source discrepancy reports) |
@@ -433,7 +434,7 @@ You can copy and paste the following instruction directly into your AI assistant
 Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable HTTP at http://localhost:8080/LLMWikiNG/mcp/http or SSE at http://localhost:8080/LLMWikiNG/mcp/sse. Include the headers 'X-MCP-Key' set to '<YOUR_MCP_SERVER_KEY>' and 'X-API-Key' set to '<YOUR_AGENT_API_KEY>'. In OpenCode, add the remote server under 'mcp' with 'headers'. In Antigravity (agy), add it under 'mcpServers' with type 'http'.
 ```
 
-### 📋 Available MCP Tools (52 Tools)
+### 📋 Available MCP Tools (53 Tools)
 
 | Tool | Description |
 |------|-------------|
@@ -460,6 +461,7 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_list_weekly_claim_spot_check` | Reads the current or historical weekly random sample and its recorded outcomes |
 | `okf_record_weekly_claim_spot_check` | Records an agent result; newly observed unflagged mismatches open a Claim review item |
 | `okf_search` | Full-text search across wiki pages |
+| `okf_context_pack` | Builds a bounded, source-attributed context from query-relevant pages and MAGMA links |
 | `okf_wiki_stats` | Shows wiki statistics |
 | `okf_graph` | Visualizes the knowledge graph |
 | `okf_lint` | Runs a wiki health check (orphans, tag checks, word count, and cross-linking suggestions) |
@@ -491,6 +493,20 @@ Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable
 | `okf_tailscale_apply` | Applies the Tailscale serve/funnel configuration |
 | `okf_tailscale_cert` | Requests the HTTPS certificate via `tailscale cert` |
 | `okf_tailscale_reset` | Resets Tailscale funnel & serve |
+
+### Consolidating ingested knowledge and packing agent context
+
+Ingest stores the new source-backed page first; it does not silently rewrite other concepts. After a successful Web UI ingest, choose **Find related pages and prepare agent prompt**. The result contains a bounded set of relevant existing pages, source metadata, a token estimate, and a copyable prompt. Give that prompt to an MCP-capable agent to read the full pages and archived originals, add useful reciprocal Markdown links, and update existing summaries only where the evidence supports the change. Preserve source dates and conflicting versions; leave unresolved disagreements in the claim-review queue. The Web UI makes the review step explicit because similarity is not proof that two claims agree.
+
+Agents can request the same bounded context directly:
+
+```text
+okf_context_pack(query="<new topic and key terms>", wiki="main", max_tokens=4000, hops=1, limit=8)
+```
+
+REST clients use `POST /api/v1/wikis/<wiki>/context-pack` with the same JSON fields. The response includes selected excerpts, page IDs, source records, MAGMA neighbors, `used_tokens`, and `token_count_kind`. The token count is a conservative, dependency-free estimate, **not** an exact count for a particular model tokenizer. Budgets are clamped to 128–12,000 estimated tokens and the result count is capped at 12. Excerpts are navigation aids: agents must read complete pages and cited originals before making factual edits.
+
+For recurring maintenance, run `okf_lint` (or `GET /api/v1/wikis/<wiki>/lint`) to find orphaned pages, missing/broken links, old page edits, changed archived sources, and citations for which a newer `last_modified` date has been recorded. These are structural and freshness signals. They do not prove a claim is false. Claim/source contradictions require an agent or reviewer to compare the exact claim with the archived evidence, record a source-linked review, and leave genuinely ambiguous cases open. The weekly five-page spot-check is a sample, not a corpus-wide factual guarantee.
 
 ### Auditing and repairing source attribution
 

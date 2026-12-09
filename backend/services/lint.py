@@ -137,6 +137,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     stale_pages: list[dict] = []
     missing_raw_files: list[dict] = []
     changed_raw_sources: list[dict] = []
+    outdated_citations: list[dict] = []
     missing_type: list[dict] = []
     broken_links: list[dict] = []
     no_tags: list[dict] = []
@@ -153,6 +154,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         "stale": stale_pages,
         "missing_raw": missing_raw_files,
         "changed_sources": changed_raw_sources,
+        "outdated_citations": outdated_citations,
         "missing_type": missing_type,
         "broken_links": broken_links,
         "no_tags": no_tags,
@@ -177,6 +179,8 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     broken_candidates: list[tuple[dict, str, str]] = []
     from datetime import UTC, datetime
     from services.quality import stale_sources
+    from services.source_freshness import find_outdated_sources, latest_source_versions
+    source_version_index = latest_source_versions(wiki)
 
     def inspect_page(page: dict, content: str) -> None:
         nonlocal issue_count, concept_count
@@ -222,6 +226,12 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
 
         for source in stale_sources(content):
             changed_raw_sources.append({"page_title": page["title"], "page_slug": slug, **source})
+            issue_count += 1
+
+        for source in find_outdated_sources(
+            wiki, slug, content, version_index=source_version_index,
+        ):
+            outdated_citations.append({"page_title": page["title"], "page_slug": slug, **source})
             issue_count += 1
 
         validation_errors = validate_concept(content)
@@ -324,6 +334,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         "stale": stale_pages,
         "missing_raw": missing_raw_files,
         "changed_sources": changed_raw_sources,
+        "outdated_citations": outdated_citations,
         "missing_type": missing_type,
         "broken_links": broken_links,
         "no_tags": no_tags,

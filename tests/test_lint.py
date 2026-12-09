@@ -15,7 +15,8 @@ class TestRunLint:
         expected_keys = {"orphans", "missing", "stale", "missing_raw",
                          "missing_type", "broken_links", "no_tags",
                          "short_pages", "link_suggestions", "changed_sources",
-                         "link_suggestions_truncated", "okf_format_issues", "issue_count"}
+                         "outdated_citations", "link_suggestions_truncated",
+                         "okf_format_issues", "issue_count"}
         assert set(result.keys()) == expected_keys
 
     def test_summary_mode_reports_concept_count_without_changing_default_schema(self, wiki_with_pages):

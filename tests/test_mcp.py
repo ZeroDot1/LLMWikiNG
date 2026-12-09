@@ -310,7 +310,9 @@ class TestMcpToolsOkfReadConcept:
 
     def test_reads_existing_page(self, mcp_wiki: Path):
         """Sollte eine vorhandene Seite korrekt lesen."""
-        from api.routes.mcp import okf_read_concept
+        from api.routes.mcp import mcp_server
+
+        okf_read_concept = mcp_server._tool_manager._tools["okf_read_concept"].fn
         result = okf_read_concept("python", "main")
         assert "Python Programmiersprache" in result
         assert "OKF-Concept" in result
@@ -326,6 +328,35 @@ class TestMcpToolsOkfReadConcept:
         assert "type:" in result
         assert "title:" in result
         assert "tags:" in result
+
+    def test_shows_source_dates_and_newer_revision_warning(self, mcp_wiki: Path):
+        from services.cache import invalidate_wiki_cache
+        from services.sources import ensure_source_attribution
+        from api.routes.mcp import mcp_server
+        from api.routes.mcp import okf_read_concept as read_concept_tool
+
+        okf_read_concept = read_concept_tool
+
+        root = mcp_wiki / "wikis" / "main"
+        resource = "https://example.org/policy"
+        for slug, day, answer in (("policy-v1", "30", "17"), ("policy-v2", "08", "42")):
+            date = f"2026-11-{day}T10:00:00Z" if day == "30" else f"2026-12-{day}T10:00:00Z"
+            content = ensure_source_attribution(
+                f"---\ntype: Reference\ntitle: Policy {slug}\n---\n\n# Policy\n\nAnswer: {answer}.\n",
+                [{"id": "policy", "resource": resource, "title": "Policy manual", "last_modified": date}],
+            )
+            (root / f"{slug}.md").write_text(content, encoding="utf-8")
+        invalidate_wiki_cache("main")
+
+        result = okf_read_concept("policy-v1", "main")
+        okf_lint = mcp_server._tool_manager._tools["okf_lint"].fn
+        lint = okf_lint("main")
+
+        assert "2026-11-30T10:00:00Z" in result
+        assert "2026-12-08T10:00:00Z" in result
+        assert "advisory signal" in result
+        assert "Citations with newer recorded source versions" in lint
+        assert "policy-v1" in lint
 
     def test_shows_linked_pages(self, mcp_wiki: Path):
         """Sollte verknuepfte Seiten auflisten."""

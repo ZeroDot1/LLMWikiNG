@@ -48,7 +48,32 @@
     <span class="text-warning">{{ _('page.okf_computation_missing') }}</span>
     {% endif %}
     {% endif %}
+    {% if okf_assessment.source_dates %}
+    <div class="basis-full border-t border-border/70 pt-2">
+        <span class="font-semibold text-text">{{ _('page.okf_source_dates') }}</span>
+        <ul class="mt-1 space-y-1 text-text-muted">
+            {% for source in okf_assessment.source_dates %}
+            <li>{{ source.title }} — {{ _('page.okf_source_last_modified') }} {{ source.last_modified }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
 </section>
+{% if okf_assessment.outdated_sources %}
+<section class="mb-5 rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3 text-sm" aria-label="{{ _('page.okf_source_may_be_outdated') }}">
+    <h2 class="font-semibold text-warning">⚠ {{ _('page.okf_source_may_be_outdated') }}</h2>
+    <p class="mt-1 text-text-muted">{{ _('page.okf_source_freshness_limit') }}</p>
+    <ul class="mt-2 space-y-2">
+        {% for source in okf_assessment.outdated_sources %}
+        <li>
+            <strong>{{ source.source_title }}</strong>: {{ _('page.okf_source_cited_date') }} {{ source.cited_last_modified }};
+            {{ _('page.okf_source_newer_date') }} {{ source.latest_last_modified }}.
+            {% if source.latest_page_slug %}{{ _('page.okf_source_newer_page') }} <a class="underline" href="{{ base_path }}/wiki/{{ current_wiki }}/{{ source.latest_page_slug }}">{{ source.latest_page_title or source.latest_page_slug }}</a>.{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
 {% endif %}
 
 {% if wikilinks_missing %}

@@ -105,7 +105,7 @@ def invalidate_wiki_cache(wiki: str) -> None:
     from services.wiki import invalidate_wiki_storage_stats
 
     invalidate_wiki_storage_stats(wiki)
-    for namespace in ("pages", "graph", "tags", "analytics"):
+    for namespace in ("pages", "graph", "tags", "analytics", "source-freshness"):
         _cache.invalidate(f"{namespace}:{wiki}")
     _cache.invalidate("graph:__all__")
     try:

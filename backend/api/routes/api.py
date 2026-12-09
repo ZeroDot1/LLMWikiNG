@@ -386,7 +386,7 @@ def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
             "concept" if is_concept else "markdown-document"
         ),
         "okf_assessment": assess_concept(
-            data["content"], bundle_root=wiki_root, source_path=bundle_path,
+            data["content"], bundle_root=wiki_root, wiki=wiki, source_path=bundle_path,
         ) if is_concept else None,
     }
 

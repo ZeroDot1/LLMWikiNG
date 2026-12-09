@@ -679,10 +679,21 @@ Willkommen im Wiki **{name}**.
         source_path = Path(data["path"]).relative_to(bundle_root.relative_to(PROJECT_ROOT)).as_posix()
         if is_concept:
             from services.okf import assess_concept
-            assessment = assess_concept(content, bundle_root=bundle_root, source_path=source_path)
+            assessment = assess_concept(content, bundle_root=bundle_root, wiki=wiki_slug, source_path=source_path)
             lines.append("## OKF v0.3 Assessment\n")
             lines.append(f"- Trust tier: `{assessment['trust_tier']}`")
             lines.append(f"- Trust interpretation: `{assessment['trust_reason']}`")
+            for source_date in assessment.get("source_dates", []):
+                lines.append(
+                    f"- Source date: `{source_date['title']}` — last modified `{source_date['last_modified']}`"
+                )
+            for source in assessment.get("outdated_sources", []):
+                lines.append(
+                    f"- Warning: `{source['source_title']}` is dated `{source['cited_last_modified']}`, "
+                    f"while `{source['latest_last_modified']}` is recorded on "
+                    f"`{source['latest_page_title'] or source['latest_page_slug']}`. "
+                    "This is an advisory signal, not proof of a factual mismatch."
+                )
             lines.append(f"- Lifecycle status: `{assessment['status']}`")
             lines.append(f"- Current: `{str(assessment['current']).lower()}`")
             lines.append(f"- Stale: `{str(assessment['stale']).lower()}`")
@@ -1775,6 +1786,19 @@ Willkommen im Wiki **{name}**.
                 lines.append(f"- Verlinke von **{sug['from_title']}** (Slug: `{sug['from_slug']}`) zu **{sug['to_title']}** (Slug: `{sug['to_slug']}`), da der Begriff '{sug['keyword']}' dort erwaehnt wird.")
             lines.append("")
 
+        outdated_citations = result.get("outdated_citations", [])
+        if outdated_citations:
+            lines.append(f"## Citations with newer recorded source versions ({len(outdated_citations)})\n")
+            lines.append("These dates are advisory metadata. A newer date does not by itself prove a factual mismatch.\n")
+            for citation in outdated_citations:
+                lines.append(
+                    f"- **{citation['page_title']}** (`{citation['page_slug']}`): "
+                    f"{citation['source_title']} cited as of {citation['cited_last_modified']}; "
+                    f"newer recorded source date {citation['latest_last_modified']} "
+                    f"on **{citation['latest_page_title'] or citation['latest_page_slug']}**."
+                )
+            lines.append("")
+
         stale = result.get("stale", [])
         if stale:
             lines.append(f"## Aelteste/Veraltete Seiten (Top {len(stale)})\n")
@@ -1784,7 +1808,7 @@ Willkommen im Wiki **{name}**.
 
         if not any((
             orphans, missing, broken, missing_raw, missing_type, format_issues,
-            no_tags, short_pages, stale, result.get("changed_sources", []),
+            no_tags, short_pages, stale, result.get("changed_sources", []), outdated_citations,
         )):
             lines.append("Alle Pruefungen bestanden. Keine Probleme gefunden.")
 

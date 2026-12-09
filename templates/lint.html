@@ -88,6 +88,22 @@
         {% else %}<p class="text-sm text-success">{{ _('lint.raw_refs_empty') }}</p>{% endif %}
     </div>
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6">
+        <h2 class="text-lg font-semibold mb-1 border-b border-border pb-2 text-warning">{{ _('lint.outdated_citations_heading') }}</h2>
+        <p class="text-xs text-text-muted mb-3">{{ _('lint.outdated_citations_desc') }}</p>
+        {% if outdated_citations %}
+        <ul class="space-y-2">
+            {% for citation in outdated_citations %}
+            <li class="rounded-lg border border-warning/30 p-3 bg-warning-subtle">
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ citation.page_slug }}" class="font-semibold text-primary underline">{{ citation.page_title }}</a>
+                <div class="text-sm mt-1">{{ citation.source_title }} · {{ _('lint.outdated_cited_date') }} {{ citation.cited_last_modified }} · {{ _('lint.outdated_newer_date') }} {{ citation.latest_last_modified }}</div>
+                {% if citation.latest_page_slug %}<div class="text-xs mt-1">{{ _('lint.outdated_newer_page') }} <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ citation.latest_page_slug }}" class="text-primary underline">{{ citation.latest_page_title or citation.latest_page_slug }}</a></div>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}<p class="text-sm text-success">{{ _('lint.outdated_citations_empty') }}</p>{% endif %}
+    </div>
+
+    <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6">
         <h2 class="text-lg font-semibold mb-1 border-b border-border pb-2 text-warning">{{ _('lint.changed_sources_heading') }}</h2>
         <p class="text-xs text-text-muted mb-3">{{ _('lint.changed_sources_desc') }}</p>
         {% if changed_sources %}

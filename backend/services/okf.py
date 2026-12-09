@@ -416,6 +416,7 @@ def assess_concept(
     *,
     now: datetime | None = None,
     bundle_root=None,
+    wiki: str | None = None,
     source_path: str = "",
 ) -> dict[str, Any]:
     """Calculate OKF v0.3 trust and lifecycle signals without rejecting data.
@@ -429,7 +430,8 @@ def assess_concept(
         return {"trust_tier": "unverified", "current": False, "stale": None,
                 "status": None, "current_status": False, "superseded_by": None,
                 "malformed_stale_after": False, "trust_reason": "no_valid_verification_events",
-                "current_verifications": 0, "valid_verifications": 0}
+                "current_verifications": 0, "valid_verifications": 0,
+                "outdated_sources": [], "source_dates": []}
     metadata = post.metadata if isinstance(post.metadata, dict) else {}
     generated = metadata.get("generated")
     generated_at = _parse_timestamp(generated.get("at")) if isinstance(generated, dict) else None
@@ -490,7 +492,7 @@ def assess_concept(
         reference_time = reference_time.replace(tzinfo=UTC)
     stale = True if malformed_stale else (reference_time >= stale_at if stale_at else False)
     superseded_by = metadata.get("superseded_by")
-    return {
+    assessment = {
         "trust_tier": trust_tier,
         "trust_reason": trust_reason,
         "current": current,
@@ -503,6 +505,38 @@ def assess_concept(
         "valid_verifications": valid_verification_count,
         **_assess_computation(metadata, post.content, bundle_root, source_path),
     }
+    raw_sources = metadata.get("sources")
+    if isinstance(raw_sources, dict):
+        raw_sources = [raw_sources]
+    if isinstance(raw_sources, list):
+        assessment["source_dates"] = [
+            {
+                "title": str(source.get("title") or source.get("resource") or "Source"),
+                "last_modified": (
+                    source["last_modified"].isoformat()
+                    if isinstance(source.get("last_modified"), (date, datetime))
+                    else str(source.get("last_modified"))
+                ),
+            }
+            for source in raw_sources
+            if isinstance(source, dict) and source.get("last_modified") not in (None, "", [])
+        ]
+    else:
+        assessment["source_dates"] = []
+    if bundle_root:
+        try:
+            from services.source_freshness import find_outdated_sources
+            assessment["outdated_sources"] = find_outdated_sources(
+                wiki or Path(bundle_root).name,
+                source_path.removesuffix(".md"),
+                text,
+            )
+        except Exception:
+            # A freshness advisory must never make the concept itself unreadable.
+            assessment["outdated_sources"] = []
+    else:
+        assessment["outdated_sources"] = []
+    return assessment
 
 
 def validate_concept(text: str) -> list[str]:

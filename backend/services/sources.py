@@ -270,14 +270,16 @@ def _footer_text(sources: list[dict[str, Any]]) -> str:
         raw_title = str(source.get("title") or source["resource"]).replace("\n", " ").strip()
         title = html.escape(raw_title, quote=False).replace("[", r"\[").replace("]", r"\]")
         resource = str(source["resource"]).replace("\n", " ").strip()
+        last_modified = source.get("last_modified")
+        date_label = f" — Last modified: `{str(last_modified).replace('`', '')}`" if last_modified is not None else ""
         if resource.startswith(("https://", "http://")):
             target = quote(resource, safe="/:?&=#%+@;$,!~*'-._")
-            lines.append(f"- [{title}]({target})")
+            lines.append(f"- [{title}]({target}){date_label}")
         elif resource.startswith("/raw/"):
             target = quote(resource, safe="/:%@+$,!~*'-._")
-            lines.append(f"- [{title}]({BASE_PATH}{target})")
+            lines.append(f"- [{title}]({BASE_PATH}{target}){date_label}")
         else:
-            lines.append(f"- {title} — `{resource.replace('`', '')}`")
+            lines.append(f"- {title} — `{resource.replace('`', '')}`{date_label}")
     return "\n".join(lines)
 
 

@@ -55,6 +55,113 @@ def test_source_footer_escapes_untrusted_titles_and_link_destinations():
     assert "a%28b%29" in footer
 
 
+def test_source_footer_shows_recorded_last_modified_date():
+    content = "---\ntype: Reference\ntitle: Dated source\n---\n\n# Dated source\n"
+
+    updated = ensure_source_attribution(content, [{
+        "id": "dated-source",
+        "title": "Dated source",
+        "resource": "https://example.org/policy",
+        "last_modified": "2026-12-01T10:00:00Z",
+    }])
+
+    assert "Last modified: `2026-12-01T10:00:00Z`" in updated
+
+
+def test_newer_recorded_source_version_flags_only_the_older_citation(tmp_project):
+    from services.cache import invalidate_wiki_cache
+    from services.source_freshness import find_outdated_sources, latest_source_versions
+
+    root = tmp_project / "wikis" / "main"
+    resource = "https://example.org/policy"
+
+    def write_revision(slug: str, days: int, last_modified: str) -> str:
+        content = ensure_source_attribution(
+            f"---\ntype: Reference\ntitle: Policy revision {days}\n---\n\n"
+            f"# Policy revision {days}\n\nThe answer is {days} days.\n",
+            [{
+                "id": "policy",
+                "title": "Retention policy",
+                "resource": resource,
+                "last_modified": last_modified,
+            }],
+        )
+        (root / f"{slug}.md").write_text(content, encoding="utf-8")
+        return content
+
+    old_content = write_revision("policy-v1", 17, "2026-11-30T10:00:00Z")
+    new_content = write_revision("policy-v2", 42, "2026-12-08T10:00:00Z")
+    invalidate_wiki_cache("main")
+    version_index = latest_source_versions("main")
+
+    old_result = find_outdated_sources("main", "policy-v1", old_content, version_index=version_index)
+    new_result = find_outdated_sources("main", "policy-v2", new_content, version_index=version_index)
+
+    assert len(old_result) == 1
+    assert old_result[0]["cited_last_modified"] == "2026-11-30T10:00:00Z"
+    assert old_result[0]["latest_last_modified"] == "2026-12-08T10:00:00Z"
+    assert old_result[0]["latest_page_slug"] == "policy-v2"
+    assert new_result == []
+
+    newer_content = write_revision("policy-v3", 42, "2026-12-09T08:00:00Z")
+    invalidate_wiki_cache("main")
+    refreshed = latest_source_versions("main")
+    assert find_outdated_sources("main", "policy-v2", new_content, version_index=refreshed)[0]["latest_last_modified"] == "2026-12-09T08:00:00Z"
+    assert find_outdated_sources("main", "policy-v3", newer_content, version_index=refreshed) == []
+
+
+def test_ui_assessment_and_lint_show_source_dates_and_older_citation_warning(tmp_project):
+    from services.cache import invalidate_wiki_cache
+    from services.okf import assess_concept
+    from services.lint import run_lint
+
+    root = tmp_project / "wikis" / "main"
+    shared = "https://example.org/policy"
+    old = ensure_source_attribution(
+        "---\ntype: Reference\ntitle: Policy revision one\n---\n\n# Policy\n\n17 days.\n",
+        [{"id": "policy", "resource": shared, "title": "Policy manual", "last_modified": "2026-11-30T10:00:00Z"}],
+    )
+    new = ensure_source_attribution(
+        "---\ntype: Reference\ntitle: Policy revision two\n---\n\n# Policy\n\n42 days.\n",
+        [{"id": "policy", "resource": shared, "title": "Policy manual", "last_modified": "2026-12-08T10:00:00Z"}],
+    )
+    (root / "policy-v1.md").write_text(old, encoding="utf-8")
+    (root / "policy-v2.md").write_text(new, encoding="utf-8")
+    invalidate_wiki_cache("main")
+
+    assessment = assess_concept(old, bundle_root=root, wiki="main", source_path="policy-v1.md")
+    newest_assessment = assess_concept(new, bundle_root=root, wiki="main", source_path="policy-v2.md")
+    lint = run_lint("main")
+
+    assert assessment["source_dates"][0]["last_modified"] == "2026-11-30T10:00:00Z"
+    assert assessment["outdated_sources"][0]["latest_last_modified"] == "2026-12-08T10:00:00Z"
+    assert newest_assessment["outdated_sources"] == []
+    assert lint["outdated_citations"][0]["page_slug"] == "policy-v1"
+    assert lint["outdated_citations"][0]["cited_last_modified"] == "2026-11-30T10:00:00Z"
+
+
+def test_page_template_renders_source_date_and_advisory(tmp_project):
+    from jinja2 import Environment
+
+    snippet = Environment().from_string(
+        "{% if assessment.outdated_sources %}"
+        "{{ _('page.okf_source_may_be_outdated') }} "
+        "{{ assessment.outdated_sources[0].cited_last_modified }} "
+        "{{ assessment.outdated_sources[0].latest_last_modified }}"
+        "{% endif %}"
+    )
+    output = snippet.render(
+        assessment={"outdated_sources": [{
+            "cited_last_modified": "2026-11-30T10:00:00Z",
+            "latest_last_modified": "2026-12-08T10:00:00Z",
+        }]},
+        _=lambda key: "A newer source revision is recorded" if key == "page.okf_source_may_be_outdated" else key,
+    )
+    assert "A newer source revision is recorded" in output
+    assert "2026-11-30T10:00:00Z" in output
+    assert "2026-12-08T10:00:00Z" in output
+
+
 def test_html_extraction_keeps_article_and_skips_chrome(tmp_path):
     from services.sources import extract_source_text
 

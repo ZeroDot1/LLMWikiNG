@@ -707,7 +707,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             # parsed OKF concepts receive trust/lifecycle indicators.
             is_okf_concept = False
     okf_assessment = None if not is_okf_concept else await run_blocking(
-        lambda: assess_concept(raw_content, bundle_root=wiki_root, source_path=bundle_path)
+        lambda: assess_concept(raw_content, bundle_root=wiki_root, wiki=wiki_name, source_path=bundle_path)
     )
     if is_log:
         first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
@@ -2037,7 +2037,7 @@ def lint_dashboard(request: Request):
     else:
         res = {
             "orphans": [], "missing": [], "stale": [], "missing_raw": [],
-            "changed_sources": [], "missing_type": [], "broken_links": [], "no_tags": [],
+            "changed_sources": [], "outdated_citations": [], "missing_type": [], "broken_links": [], "no_tags": [],
             "okf_format_issues": [], "short_pages": [], "link_suggestions": [], "issue_count": 0,
         }
     return render(
@@ -2049,6 +2049,7 @@ def lint_dashboard(request: Request):
         stale=res.get("stale", []),
         missing_raw=res.get("missing_raw", []),
         changed_sources=res.get("changed_sources", []),
+        outdated_citations=res.get("outdated_citations", []),
         missing_type=res.get("missing_type", []),
         broken_links=res.get("broken_links", []),
         no_tags=res.get("no_tags", []),

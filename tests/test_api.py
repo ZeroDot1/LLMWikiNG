@@ -364,6 +364,36 @@ class TestPageManagement:
         assert usage.status_code == 200
         assert usage.json()["total_reads"] >= 1
 
+    def test_api_flags_a_page_when_same_source_has_a_newer_recorded_date(self, api_env):
+        from services.cache import invalidate_wiki_cache
+        from services.sources import ensure_source_attribution
+
+        tmp_path, admin_key, _, client = api_env
+        slug = _create_test_wiki(client, tmp_path, "source-version-wiki")
+        wiki_dir = tmp_path / "wikis" / slug
+        source = "https://example.org/policy"
+        for page_slug, answer, last_modified in (
+            ("policy-v1", "17 days", "2026-11-30T10:00:00Z"),
+            ("policy-v2", "42 days", "2026-12-08T10:00:00Z"),
+        ):
+            content = ensure_source_attribution(
+                f"---\ntype: Reference\ntitle: Policy {page_slug}\n---\n\n# Policy\n\nThe answer is {answer}.\n",
+                [{"id": "policy", "resource": source, "title": "Policy", "last_modified": last_modified}],
+            )
+            (wiki_dir / f"{page_slug}.md").write_text(content, encoding="utf-8")
+        invalidate_wiki_cache(slug)
+
+        response = client.get(
+            f"/LLMWikiNG/api/v1/wikis/{slug}/pages/policy-v1",
+            headers={"X-API-Key": admin_key},
+        )
+
+        assert response.status_code == 200
+        warning = response.json()["okf_assessment"]["outdated_sources"][0]
+        assert warning["cited_last_modified"] == "2026-11-30T10:00:00Z"
+        assert warning["latest_last_modified"] == "2026-12-08T10:00:00Z"
+        assert warning["latest_page_slug"] == "policy-v2"
+
     def test_read_nonexistent_page_returns_404(self, api_env):
         tmp_path, admin_key, _, client = api_env
         slug = _create_test_wiki(client, tmp_path, "404-wiki")

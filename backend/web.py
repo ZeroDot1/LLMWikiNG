@@ -160,7 +160,11 @@ def base_context(request: Request, wiki: str = "main") -> dict:
         "app_edition": APP_EDITION,
         "app_version": APP_VERSION,
         "base_path": BASE_PATH,
-        "theme": app_config.get("theme", "dark"),
+        "theme": (
+            current_user.get("theme")
+            if current_user and current_user.get("theme") in {"dark", "light", "oled"}
+            else app_config.get("theme", "dark")
+        ),
         "syntax_highlighting": app_config.get("syntax_highlighting", True),
         "sync_needed": sync_needed,
         "current_user": current_user,

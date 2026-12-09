@@ -388,14 +388,11 @@ LLMWIKING_MCP_KEY="dein_sicherer_mcp_key_2026"</code></pre>
 
   <section>
     <h2 class="text-2xl font-semibold mb-3">🌗 Erscheinungsbild (Theme)</h2>
-    <p class="text-text-secondary">Das Aussehen (Dark/Light) wird ausschließlich in den
-      Einstellungen gesteuert und persistent in <code>config.json</code> gespeichert
-      (<code>"theme": "dark"</code> bzw. <code>"light"</code>). Dark Mode ist Standard
-      und wird server-seitig geladen – es gibt keine Umschalter-Buttons in der Sidebar.</p>
+    <p class="text-text-secondary">Das Erscheinungsbild (Hell, Dunkel oder OLED-Schwarz) wird in den Einstellungen gewählt und im jeweiligen Benutzerprofil gespeichert. Ohne persönliche Einstellung gilt der konfigurierte Instanzstandard. OLED-Schwarz nutzt tiefschwarze Flächen; ein möglicher Stromvorteil hängt vom Displaypanel ab.</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><code>/LLMWikiNG/settings?tab=theme</code> – Theme über das Tab „Erscheinungsbild“ ändern.</li>
-      <li><code>POST /LLMWikiNG/theme/set</code> – direkt via Form-Feld <code>value=dark|light</code> (Login nötig).</li>
-      <li>Standard wiederherstellen: <code>"theme"</code> in <code>config.json</code> auf <code>dark</code> setzen.</li>
+      <li><code>POST /LLMWikiNG/theme/set</code> – Form-Feld <code>value=dark|light|oled</code> (Login und CSRF-Token erforderlich).</li>
+      <li>Bestehende Benutzer ohne eigene Einstellung übernehmen den Instanzstandard.</li>
     </ul>
   </section>
 

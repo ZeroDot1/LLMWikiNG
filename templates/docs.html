@@ -388,11 +388,11 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
 
   <section>
     <h2 class="text-2xl font-semibold mb-3">🌗 UI Appearance (Theme)</h2>
-    <p class="text-text-secondary">The appearance theme (Dark/Light) is managed in the settings panel and saved in <code>config.json</code> (<code>"theme": "dark"</code> or <code>"light"</code>). Dark theme is activated by default and loaded server-side. There is no manual theme toggler in the navigation sidebar.</p>
+    <p class="text-text-secondary">The appearance theme (Light, Dark, or OLED Black) is selected in Settings and saved to the signed-in user's profile. Users without a personal setting inherit the configured instance default. OLED Black uses true-black surfaces; actual power savings depend on the display panel.</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><code>/LLMWikiNG/settings?tab=theme</code> – Update theme via the settings tab.</li>
-      <li><code>POST /LLMWikiNG/theme/set</code> – directly set with <code>value=dark|light</code> (Authentication required).</li>
-      <li>Restore default: change <code>"theme"</code> value in <code>config.json</code> back to <code>"dark"</code>.</li>
+      <li><code>POST /LLMWikiNG/theme/set</code> – set <code>value=dark|light|oled</code> (session and CSRF token required).</li>
+      <li>Existing users without a saved theme inherit the instance's configured default.</li>
     </ul>
   </section>
 

@@ -528,20 +528,13 @@ async def mcp_key_reveal(request: Request, admin: dict = Depends(require_admin))
     return JSONResponse({"raw_key": raw_key})
 
 
-@router.get("/theme/set")
 @router.post("/theme/set")
 async def theme_set(request: Request, user: dict = Depends(require_login)):
-    if request.method == "POST":
-        form = await request.form()
-        value = form.get("value", "dark")
-    else:
-        value = request.query_params.get("value", "dark")
-    if value not in ("dark", "light"):
+    form = await request.form()
+    verify_request_csrf(request, user, form.get("csrf_token"))
+    value = form.get("value", "dark")
+    if value not in {"dark", "light", "oled"}:
         value = "dark"
-    data = load_app_config()
-    data["theme"] = value
-    _atomic_write(CONFIG_FILE, json.dumps(data, indent=2, ensure_ascii=False))
+    await run_blocking(update_user, user["id"], theme=value)
     await log_action_async(action="theme_change", details=f"Theme auf '{value}' geändert", user_id=user["id"], username=user["username"], request=request)
-    if request.method == "POST":
-        return redirect(f"{BASE_PATH}/settings?tab=theme")
-    return JSONResponse({"theme": value})
+    return redirect(f"{BASE_PATH}/settings?tab=theme", status_code=303)

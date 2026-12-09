@@ -9,6 +9,7 @@ Verbindungen ist über ein prozessweit geteiltes Slot-Limit begrenzt.
 """
 
 from collections import OrderedDict
+from collections import deque
 import asyncio
 from contextlib import asynccontextmanager
 import logging
@@ -36,14 +37,98 @@ _QUERY_TIMEOUT = 10.0
 _SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[int, tuple[Path, ...]]] = OrderedDict()
 _SHARD_PATH_CACHE_MAX = 512
 _SHARD_PATH_CACHE_LOCK = threading.Lock()
-_GLOBAL_QUERY_SLOTS = threading.BoundedSemaphore(max(1, MATRIX_MAX_CONCURRENT_READS))
+class _CrossLoopAsyncSlots:
+    """Fair process-wide async capacity limiter shared by independent loops."""
+
+    def __init__(self, capacity: int) -> None:
+        self.capacity = max(1, capacity)
+        self._lock = threading.Lock()
+        self._active = 0
+        self._waiters: deque[dict] = deque()
+
+    async def acquire(self) -> None:
+        loop = asyncio.get_running_loop()
+        with self._lock:
+            if self._active < self.capacity and not self._waiters:
+                self._active += 1
+                return
+            waiter = {"loop": loop, "future": loop.create_future(), "state": "queued"}
+            self._waiters.append(waiter)
+        try:
+            await waiter["future"]
+        except BaseException:
+            release_slot = False
+            with self._lock:
+                state = waiter["state"]
+                if state == "queued":
+                    waiter["state"] = "cancelled"
+                    try:
+                        self._waiters.remove(waiter)
+                    except ValueError:
+                        pass
+                elif state in {"granted", "claimed"}:
+                    waiter["state"] = "cancelled"
+                    release_slot = True
+            if release_slot:
+                self._release_slot()
+            raise
+        with self._lock:
+            if waiter["state"] == "claimed":
+                waiter["state"] = "active"
+
+    def release(self) -> None:
+        self._release_slot()
+
+    def _release_slot(self) -> None:
+        waiter = None
+        with self._lock:
+            while self._waiters:
+                candidate = self._waiters.popleft()
+                if candidate["state"] != "queued":
+                    continue
+                candidate["state"] = "granted"
+                waiter = candidate
+                break
+            if waiter is None:
+                self._active = max(0, self._active - 1)
+                return
+        try:
+            waiter["loop"].call_soon_threadsafe(self._wake_waiter, waiter)
+        except RuntimeError:
+            # A caller may close an auxiliary loop during shutdown. Pass its
+            # reserved slot on rather than leaking capacity permanently.
+            with self._lock:
+                if waiter["state"] == "granted":
+                    waiter["state"] = "cancelled"
+                    release_slot = True
+                else:
+                    release_slot = False
+            if release_slot:
+                self._release_slot()
+
+    def _wake_waiter(self, waiter: dict) -> None:
+        release_slot = False
+        with self._lock:
+            if waiter["state"] != "granted":
+                return
+            future = waiter["future"]
+            if future.cancelled() or future.done():
+                waiter["state"] = "cancelled"
+                release_slot = True
+            else:
+                waiter["state"] = "claimed"
+                future.set_result(None)
+        if release_slot:
+            self._release_slot()
+
+
+_GLOBAL_QUERY_SLOTS = _CrossLoopAsyncSlots(MATRIX_MAX_CONCURRENT_READS)
 
 
 @asynccontextmanager
 async def _global_query_semaphore():
-    """Share one SQLite fan-out budget without retaining request event loops."""
-    if not _GLOBAL_QUERY_SLOTS.acquire(blocking=False):
-        await run_blocking(_GLOBAL_QUERY_SLOTS.acquire)
+    """Share one SQLite fan-out budget without parking threads for waiters."""
+    await _GLOBAL_QUERY_SLOTS.acquire()
     try:
         yield
     finally:

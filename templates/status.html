@@ -10,19 +10,18 @@
 </div>
 
 {% if snapshot_last_checked is none %}
-<div role="status" class="rounded-xl border border-primary/20 bg-primary-subtle p-5 text-sm text-primary">
-    {% if snapshot_refresh_error %}
-    <p class="font-semibold">{{ _('status.snapshot_refresh_error') }}</p>
-    <a class="mt-2 inline-block underline" href="{{ request.url }}">{{ _('status.snapshot_retry') }}</a>
-    {% else %}
-    <p class="font-semibold">{{ _('status.snapshot_refreshing') }}</p>
-    <p class="mt-1">{{ _('status.snapshot_refreshing_detail') }}</p>
-    <script>window.setTimeout(() => window.location.reload(), 2000);</script>
-    {% endif %}
+<div role="status" class="rounded-xl border border-primary/20 bg-primary-subtle p-5 text-sm text-primary"
+     {% if not snapshot_refresh_error %}data-snapshot-refresh data-refresh-state="refreshing" data-refresh-url="{{ base_path }}/status/refresh-status?wiki={{ current_wiki|urlencode }}" data-initial-checked="" data-refreshing-message="{{ _('status.snapshot_refreshing_detail') }}" data-error-message="{{ _('status.snapshot_refresh_error') }}" data-timeout-message="{{ _('status.snapshot_refresh_timeout') }}"{% endif %}>
+    <p class="font-semibold" data-refresh-message>{% if snapshot_refresh_error %}{{ _('status.snapshot_refresh_error') }}{% else %}{{ _('status.snapshot_refreshing') }}{% endif %}</p>
+    {% if not snapshot_refresh_error %}<p class="mt-1">{{ _('status.snapshot_refreshing_detail') }}</p>{% endif %}
+    <a data-refresh-retry class="mt-2 inline-block underline{% if not snapshot_refresh_error %} hidden{% endif %}" href="{{ request.url }}">{{ _('status.snapshot_retry') }}</a>
 </div>
 {% else %}
 {% if snapshot_refreshing %}
-<p role="status" class="mb-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm text-primary">{{ _('status.snapshot_refreshing_stale') }} <script>window.setTimeout(() => window.location.reload(), 2000);</script></p>
+<div id="statusSnapshotRefresh" role="status" class="mb-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm text-primary" data-snapshot-refresh data-refresh-state="refreshing" data-refresh-url="{{ base_path }}/status/refresh-status?wiki={{ current_wiki|urlencode }}" data-initial-checked="{{ snapshot_last_checked }}" data-refreshing-message="{{ _('status.snapshot_refreshing_stale') }}" data-error-message="{{ _('status.snapshot_refresh_error_stale') }}" data-timeout-message="{{ _('status.snapshot_refresh_timeout') }}">
+    <span data-refresh-message>{{ _('status.snapshot_refreshing_stale') }}</span>
+    <a data-refresh-retry class="ml-2 underline hidden" href="{{ request.url }}">{{ _('status.snapshot_retry') }}</a>
+</div>
 {% elif snapshot_refresh_error %}
 <p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-2 text-sm text-warning">{{ _('status.snapshot_refresh_error_stale') }}</p>
 {% endif %}
@@ -341,5 +340,12 @@ async function runSync() {
     </div>
     {% else %}<p class="text-text-muted mt-2"><em>{{ _('status.update_not_available') }}</em></p>{% endif %}
 </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% if (snapshot_last_checked is none and not snapshot_refresh_error) or snapshot_refreshing %}
+<script type="module" src="{{ base_path }}/static/js/snapshot-refresh.js?v={{ asset_revision }}"></script>
 {% endif %}
 {% endblock %}

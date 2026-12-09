@@ -66,21 +66,22 @@
 </form>
 
 {% if dashboard_last_checked is none %}
-<div role="status" class="rounded-xl border border-primary/20 bg-primary-subtle p-5 text-sm text-primary">
-    {% if dashboard_refresh_error %}
-    <p class="font-semibold">{{ _('index.dashboard_refresh_error') }}</p>
-    <a class="mt-2 inline-block underline" href="{{ request.url }}">{{ _('index.dashboard_retry') }}</a>
-    {% else %}
-    <p class="font-semibold">{{ _('index.dashboard_refreshing') }}</p>
+<div role="status" class="rounded-xl border border-primary/20 bg-primary-subtle p-5 text-sm text-primary"
+     {% if not dashboard_refresh_error %}data-snapshot-refresh data-refresh-state="refreshing" data-refresh-url="{{ base_path }}/dashboard/refresh-status" data-initial-checked="" data-refreshing-message="{{ _('index.dashboard_refreshing_detail') }}" data-error-message="{{ _('index.dashboard_refresh_error') }}" data-timeout-message="{{ _('index.dashboard_refresh_timeout') }}"{% endif %}>
+    <p class="font-semibold" data-refresh-message>{% if dashboard_refresh_error %}{{ _('index.dashboard_refresh_error') }}{% else %}{{ _('index.dashboard_refreshing') }}{% endif %}</p>
+    {% if not dashboard_refresh_error %}
     <p class="mt-1">{{ _('index.dashboard_refreshing_detail') }}</p>
     <p class="mt-3 text-xs">{{ _('index.readiness_all_wikis') }} · {{ readiness.wiki_count|default(0) }} · {{ _('index.readiness_refreshing') }}</p>
     <p class="mt-1 text-xs">{{ _('index.magma_heading') }} · {{ _('index.mcp_heading') }}</p>
-    <script>window.setTimeout(() => window.location.reload(), 2000);</script>
     {% endif %}
+    <a data-refresh-retry class="mt-2 inline-block underline{% if not dashboard_refresh_error %} hidden{% endif %}" href="{{ request.url }}">{{ _('index.dashboard_retry') }}</a>
 </div>
 {% else %}
 {% if dashboard_refreshing %}
-<p role="status" class="mb-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm text-primary">{{ _('index.dashboard_refreshing_stale') }} <script>window.setTimeout(() => window.location.reload(), 2000);</script></p>
+<div id="dashboardSnapshotRefresh" role="status" class="mb-4 rounded-lg border border-primary/20 bg-primary-subtle px-4 py-2 text-sm text-primary" data-snapshot-refresh data-refresh-state="refreshing" data-refresh-url="{{ base_path }}/dashboard/refresh-status" data-initial-checked="{{ dashboard_last_checked }}" data-refreshing-message="{{ _('index.dashboard_refreshing_stale') }}" data-error-message="{{ _('index.dashboard_refresh_error_stale') }}" data-timeout-message="{{ _('index.dashboard_refresh_timeout') }}">
+    <span data-refresh-message>{{ _('index.dashboard_refreshing_stale') }}</span>
+    <a data-refresh-retry class="ml-2 underline hidden" href="{{ request.url }}">{{ _('index.dashboard_retry') }}</a>
+</div>
 {% elif dashboard_refresh_error %}
 <p role="status" class="mb-4 rounded-lg border border-warning/30 bg-warning-subtle px-4 py-2 text-sm text-warning">{{ _('index.dashboard_refresh_error_stale') }}</p>
 {% endif %}
@@ -377,5 +378,12 @@
         {% endif %}
     </div>
 </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% if (dashboard_last_checked is none and not dashboard_refresh_error) or dashboard_refreshing %}
+<script type="module" src="{{ base_path }}/static/js/snapshot-refresh.js?v={{ asset_revision }}"></script>
 {% endif %}
 {% endblock %}

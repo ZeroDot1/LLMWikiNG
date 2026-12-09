@@ -356,6 +356,13 @@ def dashboard(request: Request):
     )
 
 
+@router.get("/dashboard/refresh-status")
+def dashboard_refresh_status(request: Request):
+    """Poll the existing dashboard worker without rescanning the wiki corpus."""
+    from services.status import get_dashboard_refresh_state_for_ui
+    return get_dashboard_refresh_state_for_ui()
+
+
 @router.get("/settings/wikis/json")
 def settings_wikis_list(request: Request):
     """JSON-Endpoint für Wiki-Liste (session-geschützt, kein API-Key nötig)."""
@@ -2089,6 +2096,14 @@ def status_dashboard(request: Request):
         app_version=app_version_text,
         update_available=update_available,
     )
+
+
+@router.get("/status/refresh-status")
+def status_refresh_status(request: Request):
+    """Poll the current status worker without computing metrics in the request."""
+    from services.status import get_status_refresh_state_for_ui
+    wiki = request.query_params.get("wiki") or _default_wiki()
+    return get_status_refresh_state_for_ui(wiki)
 
 
 @router.get("/lint")

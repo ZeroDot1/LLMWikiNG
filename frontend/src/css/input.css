@@ -205,6 +205,24 @@ html { scroll-behavior: smooth; }
   animation: fade-in 0.15s ease-out;
 }
 
+/* Lightweight feedback while cached dashboard/status data refreshes. */
+[data-snapshot-refresh][data-refresh-state="refreshing"] [data-refresh-message]::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-inline-end: 0.55rem;
+  vertical-align: 0.02rem;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: snapshot-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes snapshot-pulse {
+  0%, 100% { opacity: 0.4; transform: scale(0.82); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {

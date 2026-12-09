@@ -462,6 +462,30 @@ def get_dashboard_snapshot_for_ui(wikis: list[dict], default: str) -> dict:
     }
 
 
+def get_dashboard_refresh_state_for_ui() -> dict:
+    """Return dashboard refresh state without rebuilding or reading wiki data."""
+    with _lock:
+        cached = _dashboard_snapshot
+        return {
+            "ready": cached is not None,
+            "refreshing": _dashboard_snapshot_refreshing,
+            "refresh_error": _dashboard_snapshot_refresh_error,
+            "last_checked": cached[0] if cached else None,
+        }
+
+
+def get_status_refresh_state_for_ui(wiki: str) -> dict:
+    """Return status snapshot state without starting or repeating a full scan."""
+    with _lock:
+        cached = _snapshots.get(wiki)
+        return {
+            "ready": cached is not None,
+            "refreshing": wiki in _status_snapshot_refreshing,
+            "refresh_error": wiki in _status_snapshot_refresh_errors,
+            "last_checked": cached[0] if cached else None,
+        }
+
+
 def invalidate_status_snapshot(wiki: str) -> None:
     """Drop a wiki snapshot after a mutation when immediate freshness matters."""
     global _aggregate_readiness_generation

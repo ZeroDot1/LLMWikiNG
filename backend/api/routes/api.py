@@ -455,6 +455,26 @@ def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
     return build_multi_graph("__all__" if wiki == "all" else wiki)
 
 
+@router.post("/wikis/{wiki}/context-pack")
+async def api_context_pack(wiki: str, request: Request, user: dict = Depends(get_api_user)):
+    """Return query-focused, source-attributed wiki context within a token estimate."""
+    if wiki not in ("all", "__all__"):
+        _wiki_or_404(wiki)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise ValueError("JSON object required")
+        from services.magma_retrieval import pack_context_for_query
+        return await pack_context_for_query(
+            wiki, str(body.get("query") or ""),
+            max_tokens=body.get("max_tokens", 4000),
+            hops=body.get("hops", 1),
+            limit=body.get("limit", 8),
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @router.get("/wikis/{wiki}/graph/tda")
 def api_graph_tda(wiki: str, user: dict = Depends(get_api_user)):
     """Liefert Topologische Datenanalyse (Dichte, Betti-0/1/2, Hohlkugeln) für das Wiki."""

@@ -152,6 +152,26 @@ def test_source_review_tools_are_discoverable_and_prompt_requires_evidence(rpc_c
     assert "human" in prompt_text.lower()
 
 
+def test_context_pack_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypatch):
+    tools = rpc(rpc_client, "tools/list")["tools"]
+    assert "okf_context_pack" in {tool["name"] for tool in tools}
+
+    async def fake_pack(wiki, query, **kwargs):
+        return {"wiki": wiki, "query": query, "used_tokens": 24, "max_tokens": kwargs["max_tokens"], "pages": [], "context_markdown": "small context"}
+
+    monkeypatch.setattr("services.magma_retrieval.pack_context_for_query", fake_pack)
+    result = rpc(rpc_client, "tools/call", {"name": "okf_context_pack", "arguments": {
+        "wiki": "main", "query": "matrix search", "max_tokens": 256,
+    }})
+    assert "small context" in str(result)
+    prompts = rpc(rpc_client, "prompts/list")["prompts"]
+    assert "context-pack" in {prompt["name"] for prompt in prompts}
+    prompt = rpc(rpc_client, "prompts/get", {"name": "context-pack", "arguments": {
+        "query": "matrix search", "wiki": "main", "max_tokens": "256",
+    }})
+    assert "okf_context_pack" in str(prompt)
+
+
 def test_source_review_tools_flag_list_and_resolve_over_http(rpc_client, tmp_project, monkeypatch):
     import api.routes.mcp as mcp_mod
     from services.sources import ensure_source_attribution
@@ -200,7 +220,8 @@ def test_write_rejects_unsafe_and_system_slugs(rpc_client, tmp_project, slug):
     result = rpc(rpc_client, "tools/call", {"name": "okf_write_concept", "arguments": {
         "wiki": "main", "slug": slug, "title": "Invalid", "content": "Unsafe write", "force": True,
     }})
-    assert "Invalid or protected" in str(result)
+    expected = "Invalid or protected" if slug.startswith("..") else "Reserved OKF/system documents"
+    assert expected in str(result)
     assert not (tmp_project / "escaped.md").exists()
 
 
@@ -346,6 +367,9 @@ def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, t
               "username": "isolated-mcp-user", "password": "isolated-test-password",
               "query": "isolated", "text": "Isolated text ingest content", "filepath": str(tmp_project / "missing.epub"),
               "filename": "missing-source.txt", "key_id": "missing-key",
+              "item_id": "missing-spot-check-item",
+              "outcome": "supported",
+              "claim_locator": "summary",
                   "claim": "The sample claim.", "reason": "The cited source may not support this claim.",
                   "review_id": "missing-review", "resolution": "The original supports a qualified version.",
                   "resolution_type": "qualified",

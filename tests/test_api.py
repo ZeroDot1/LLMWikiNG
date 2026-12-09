@@ -61,6 +61,39 @@ def _make_editor_key(client, tmp_path: Path) -> str:
     return raw_key
 
 
+def test_context_pack_rest_endpoint_returns_bounded_context(api_env, monkeypatch):
+    _, admin_key, _, client = api_env
+    from core.config import save_wiki_meta
+    from core.config import WIKIS_ROOT
+    (WIKIS_ROOT / "main").mkdir(parents=True, exist_ok=True)
+    save_wiki_meta("main", "Main", "")
+
+    async def fake_pack(wiki, query, **kwargs):
+        return {"wiki": wiki, "query": query, "used_tokens": 80, "max_tokens": kwargs["max_tokens"], "pages": [], "context_markdown": "test"}
+
+    monkeypatch.setattr("services.magma_retrieval.pack_context_for_query", fake_pack)
+    response = client.post(
+        "/LLMWikiNG/api/v1/wikis/main/context-pack",
+        headers={"X-API-Key": admin_key},
+        json={"query": "matrix retrieval", "max_tokens": 256},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["context_markdown"] == "test"
+    assert response.json()["max_tokens"] == 256
+
+
+def test_context_pack_rest_rejects_empty_query(api_env):
+    _, admin_key, _, client = api_env
+    from core.config import save_wiki_meta, WIKIS_ROOT
+    (WIKIS_ROOT / "main").mkdir(parents=True, exist_ok=True)
+    save_wiki_meta("main", "Main", "")
+    response = client.post(
+        "/LLMWikiNG/api/v1/wikis/main/context-pack",
+        headers={"X-API-Key": admin_key}, json={"query": " "},
+    )
+    assert response.status_code == 400
+
+
 # ─── Fixtures ─────────────────────────────────────────────────────────────────
 
 

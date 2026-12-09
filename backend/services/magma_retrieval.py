@@ -13,6 +13,7 @@ Memory Architecture for AI Agents" (arXiv:2601.03236v2):
 """
 
 import asyncio
+import math
 
 from services.async_utils import run_blocking
 from datetime import datetime, timedelta, UTC
@@ -42,6 +43,226 @@ _ENTITY_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _STOP_TOKENS = {"der", "die", "das", "und", "oder", "ist", "ein", "eine", "the", "and", "for", "with"}
+_PACK_TOKEN_RE = re.compile(r"[\w]+|[^\w\s]", re.UNICODE)
+_PACK_MAX_PAGE_BYTES = 512 * 1024
+_PACK_MAX_RESULTS = 12
+
+
+def estimate_context_tokens(text: str) -> int:
+    """Return a conservative, dependency-free token estimate for context packing.
+
+    This is a budget heuristic, not a tokenizer for any specific model. Counting
+    words and punctuation separately avoids the substantial undercount from a
+    simple ``len(text) / 4`` rule on code, URLs, and many non-English strings.
+    """
+    if not text:
+        return 0
+    return max(1, math.ceil(len(_PACK_TOKEN_RE.findall(text)) * 1.35))
+
+
+def _query_sections(body: str, query: str, *, max_chars: int) -> list[str]:
+    """Select relevant Markdown sections without retaining or returning whole pages."""
+    terms = {term.casefold() for term in _extract_content_tokens(query) if len(term) > 2}
+    if not terms:
+        return [body[:max_chars].strip()] if body.strip() else []
+    sections: list[str] = []
+    current: list[str] = []
+    for line in body.splitlines():
+        if line.startswith("#") and current:
+            sections.append("\n".join(current).strip())
+            current = []
+        current.append(line)
+    if current:
+        sections.append("\n".join(current).strip())
+    scored = []
+    for index, section in enumerate(sections):
+        if not section:
+            continue
+        folded = section.casefold()
+        score = sum(folded.count(term) for term in terms)
+        if score:
+            scored.append((score, -index, section))
+    selected: list[str] = []
+    remaining = max_chars
+    for _, _, section in sorted(scored, reverse=True):
+        if remaining <= 0:
+            break
+        excerpt = section[:remaining].strip()
+        if excerpt:
+            selected.append(excerpt)
+            remaining -= len(excerpt)
+    return selected
+
+
+async def pack_context_for_query(
+    wiki: str,
+    query: str,
+    *,
+    max_tokens: int = 4000,
+    hops: int = 1,
+    limit: int = 8,
+    exclude_slugs: set[str] | None = None,
+) -> dict:
+    """Build a bounded, source-attributed context from query-relevant concepts.
+
+    Retrieval uses the existing Matrix/FTS + MAGMA path. Only a small ranked
+    result set is opened, each page read has a byte cap, and every included
+    excerpt carries its page/source provenance. The token count is an estimate
+    and is explicitly reported as such.
+    """
+    query = (query or "").strip()[:1000]
+    if not query:
+        raise ValueError("query must not be empty")
+    max_tokens = max(128, min(int(max_tokens), 12000))
+    hops = max(0, min(int(hops), 3))
+    limit = max(1, min(int(limit), _PACK_MAX_RESULTS))
+    retrieval = await adaptive_hybrid_retrieve(query, wiki, limit=limit, hops=hops)
+    from core.config import wiki_path
+    from services.async_utils import run_blocking
+    from services.okf import load_okf_frontmatter
+    from core.paths import is_safe_bundle_file
+
+    fixed_header = (
+        f"# Retrieved wiki context\n\nQuery: {query[:120]}\n"
+        f"Wiki scope: {wiki}\nIntent: {retrieval.get('intent', 'SEMANTIC')}\n"
+    )
+    remaining_tokens = max(0, max_tokens - estimate_context_tokens(fixed_header))
+    pages: list[dict] = []
+    blocks: list[str] = [fixed_header.rstrip()]
+    candidates = retrieval.get("results", [])[:limit]
+    for item in candidates:
+        if str(item.get("slug") or "") in (exclude_slugs or set()):
+            continue
+        if remaining_tokens < 48:
+            break
+        page_wiki = str(item.get("wiki") or wiki)
+        if wiki in ("all", "__all__"):
+            page_wiki = str(item.get("wiki") or "main")
+        root = wiki_path(page_wiki, create=False).resolve()
+        slug = str(item.get("slug") or "")
+        try:
+            path = await run_blocking(safe_context_page_path, root, slug, item)
+        except (OSError, ValueError):
+            continue
+        if not path or not await run_blocking(is_safe_bundle_file, path, root):
+            continue
+        try:
+            stat = await run_blocking(path.stat)
+            if stat.st_size > _PACK_MAX_PAGE_BYTES:
+                content = await run_blocking(read_context_prefix, path, _PACK_MAX_PAGE_BYTES)
+            else:
+                content = await run_blocking(path.read_text, encoding="utf-8", errors="replace")
+            post = load_okf_frontmatter(content)
+        except (OSError, ValueError):
+            continue
+        title = str(post.metadata.get("title") or item.get("title") or slug)
+        description = str(post.metadata.get("description") or "")[:400]
+        source_values = post.metadata.get("sources") or []
+        if isinstance(source_values, (str, dict)):
+            source_values = [source_values]
+        source_lines = []
+        safe_sources = []
+        for source in source_values[:8] if isinstance(source_values, list) else []:
+            if isinstance(source, str):
+                safe_sources.append(source[:300])
+                source_lines.append(f"- {source[:300]}")
+            elif isinstance(source, dict):
+                resource = str(source.get("resource") or "")[:300]
+                label = str(source.get("title") or resource)[:160]
+                date_value = str(source.get("last_modified") or "")[:80]
+                safe_sources.append({"id": str(source.get("id") or "")[:100], "title": label,
+                                     "resource": resource, "last_modified": date_value})
+                source_lines.append(f"- {label}: {resource}" + (f" (source date: {date_value})" if date_value else ""))
+        budget_chars = max(250, min(6000, remaining_tokens * 2))
+        excerpts = _query_sections(post.content, query, max_chars=budget_chars)
+        section = [f"## {title}", f"Wiki page: /LLMWikiNG/wiki/{page_wiki}/{slug}"]
+        if description:
+            section.append(f"Summary: {description}")
+        if excerpts:
+            section.extend(["", "### Relevant excerpt", "\n\n".join(excerpts)])
+        if source_lines:
+            section.extend(["", "### Sources", *source_lines])
+        rendered = "\n".join(section)
+        estimated = estimate_context_tokens(rendered)
+        if estimated > remaining_tokens:
+            # Trim by characters and re-estimate until the declared budget holds.
+            body_budget = max(0, int(len(rendered) * remaining_tokens / max(estimated, 1)) - 16)
+            rendered = rendered[:body_budget].rstrip()
+            estimated = estimate_context_tokens(rendered)
+            while rendered and estimated > remaining_tokens:
+                rendered = rendered[: max(0, len(rendered) - max(8, len(rendered) // 20))].rstrip()
+                estimated = estimate_context_tokens(rendered)
+            if not rendered:
+                continue
+        blocks.extend(["", rendered])
+        current_context = "\n".join(blocks)
+        current_tokens = estimate_context_tokens(current_context)
+        if current_tokens > max_tokens:
+            blocks = blocks[:-2]
+            break
+        remaining_tokens = max_tokens - current_tokens
+        from core.config import BASE_PATH
+        pages.append({
+            "wiki": page_wiki,
+            "slug": slug,
+            "title": title,
+            "url": f"{BASE_PATH}/wiki/{page_wiki}/{slug}",
+            "rrf_score": item.get("rrf_score"),
+            "sources": safe_sources,
+            "estimated_tokens": estimated,
+        })
+
+    context = "\n".join(blocks)
+    used_tokens = estimate_context_tokens(context)
+    # Preserve readable Markdown while guaranteeing the estimate stays in budget.
+    while used_tokens > max_tokens and len(blocks) > 1:
+        blocks.pop()
+        pages.pop()
+        context = "\n".join(blocks)
+        used_tokens = estimate_context_tokens(context)
+    if used_tokens > max_tokens:
+        context = f"# Retrieved wiki context\nQuery: {query[:24]}"
+        used_tokens = estimate_context_tokens(context)
+    if used_tokens > max_tokens:
+        context = "# Wiki context"
+        used_tokens = estimate_context_tokens(context)
+    return {
+        "wiki": wiki,
+        "query": query,
+        "max_tokens": max_tokens,
+        "used_tokens": used_tokens,
+        "token_count_kind": "conservative_estimate_not_model_tokenizer",
+        "intent": retrieval.get("intent", "SEMANTIC"),
+        "pages": pages,
+        "neighbors": retrieval.get("neighbors", [])[: min(8, limit)],
+        "context_markdown": context,
+    }
+
+
+def safe_context_page_path(root, slug: str, item: dict):
+    """Resolve an existing candidate path under the selected wiki bundle."""
+    from pathlib import Path
+    clean_slug = str(slug).replace("\\", "/")
+    if not clean_slug or any(part in {"", ".", ".."} for part in clean_slug.split("/")):
+        raise ValueError("unsafe candidate slug")
+    candidate = (root / f"{clean_slug}.md").resolve()
+    if candidate.is_relative_to(root) and candidate.is_file():
+        return candidate
+    relative = str(item.get("path") or "")
+    prefix = f"wikis/{root.name}/"
+    if relative.startswith(prefix):
+        alternate = (root / relative[len(prefix):]).resolve()
+        if alternate.is_relative_to(root):
+            return alternate
+    if candidate.is_relative_to(root):
+        return candidate
+    raise ValueError("candidate escapes wiki bundle")
+
+
+def read_context_prefix(path, max_bytes: int) -> str:
+    with path.open("rb") as stream:
+        raw = stream.read(max_bytes)
+    return raw.decode("utf-8", errors="replace")
 
 
 def classify_query_intent(query: str) -> tuple[str, dict[str, float]]:

@@ -540,3 +540,40 @@ def test_cli_ingest_uses_readable_fallback_when_agent_backend_has_no_local_summa
     assert not {"the", "from", "with", "this"}.intersection(post["tags"])
     assert post["description"].startswith("A verified local source contains the first fact.")
     assert "## Sources" in post.content
+
+
+def test_ingest_context_webui_returns_related_pages_and_agent_prompt(
+    client, auth_cookie, tmp_project, monkeypatch,
+):
+    import json
+    import re
+    (tmp_project / "data" / "wikis.json").write_text(
+        json.dumps([{"slug": "main", "name": "Main"}]), encoding="utf-8",
+    )
+    page_path = tmp_project / "wikis" / "main" / "new-source.md"
+    page_path.write_text(
+        "---\ntype: Concept\ntitle: New source\n---\n# New source\n\nMatrix index example.\n",
+        encoding="utf-8",
+    )
+    client.cookies.update(auth_cookie)
+    ingest_page = client.get("/LLMWikiNG/ingest?wiki=main")
+    token = re.search(r'<meta name="csrf-token" content="([^"]+)"', ingest_page.text).group(1)
+
+    async def fake_pack(wiki, query, **kwargs):
+        return {
+            "wiki": wiki, "query": query, "used_tokens": 30, "max_tokens": 2400,
+            "pages": [{"wiki": "main", "slug": "matrix-guide", "title": "Matrix guide"}],
+            "context_markdown": "bounded source context",
+        }
+
+    monkeypatch.setattr("services.magma_retrieval.pack_context_for_query", fake_pack)
+    response = client.post(
+        "/LLMWikiNG/ingest/context",
+        headers={"X-CSRF-Token": token},
+        json={"wiki": "main", "slugs": ["new-source"]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["pages"][0]["slug"] == "matrix-guide"
+    assert "new-source" in body["related_prompt"]
+    assert "bounded source context" in body["related_prompt"]

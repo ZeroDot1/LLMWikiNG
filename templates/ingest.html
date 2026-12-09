@@ -15,6 +15,18 @@
     {% if new_slug %}<br><a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ new_slug }}" class="font-semibold text-primary">{{ _('ingest.go_to_new_page') }}</a>
     {% elif is_later %}<br><a href="{{ base_path }}/wiki/{{ current_wiki }}/ingestlater" class="font-semibold text-primary">{{ _('ingest.go_to_ingestlater') }}</a>{% endif %}
 </div>
+{% if new_slugs %}
+<section class="mb-6 rounded-xl border border-primary/30 bg-surface p-4" aria-labelledby="ingest-consolidation-heading"
+         data-ingest-context data-wiki="{{ wiki }}" data-slugs="{{ new_slugs|join(',') }}" data-endpoint="{{ base_path }}/ingest/context"
+         data-loading-label="{{ _('ingest.context_loading') }}" data-estimate-label="{{ _('ingest.context_estimate') }}"
+         data-no-matches-label="{{ _('ingest.context_no_matches') }}" data-warning-label="{{ _('ingest.context_warning') }}"
+         data-copy-label="{{ _('ingest.context_copy') }}" data-copied-label="{{ _('ingest.context_copied') }}">
+    <h2 id="ingest-consolidation-heading" class="text-lg font-semibold">{{ _('ingest.consolidation_heading') }}</h2>
+    <p class="mt-1 text-sm text-text-secondary">{{ _('ingest.consolidation_intro') }}</p>
+    <button type="button" data-context-load class="mt-3 rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover">{{ _('ingest.find_related') }}</button>
+    <div data-context-results class="mt-4 space-y-3" aria-live="polite"></div>
+</section>
+{% endif %}
 {% endif %}
 {% if error_msg %}
 <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm"><strong>{{ _('ingest.error_prefix') }}</strong> {{ error_msg }}</div>

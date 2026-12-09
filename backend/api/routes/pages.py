@@ -1312,8 +1312,69 @@ def ingest_get(request: Request):
         request, "ingest.html",
         active_page="ingest", wiki=wiki,
         wikis=list_wikis(include_stats=False),
-        success_msg=None, error_msg=None, new_slug=None, is_later=False,
+        success_msg=None, error_msg=None, new_slug=None, new_slugs=[], is_later=False,
     )
+
+
+@router.post("/ingest/context")
+async def ingest_related_context(request: Request):
+    """Prepare bounded related-page context and a safe consolidation prompt."""
+    verify_request_csrf(request, require_login(request))
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ValueError("JSON object required")
+        wiki = slugify_wiki(str(payload.get("wiki") or _default_wiki()))
+        root = _wiki_root_or_404(wiki)
+        query = str(payload.get("query") or "").strip()[:1000]
+        page_ids = payload.get("slugs") or []
+        if isinstance(page_ids, str):
+            page_ids = [page_ids]
+        if not isinstance(page_ids, list) or len(page_ids) > 5:
+            raise ValueError("slugs must contain at most five page IDs")
+        if page_ids:
+            from core.paths import safe_page_path
+            from services.okf import load_okf_frontmatter
+            excerpts = []
+            for page_id in page_ids:
+                path = await run_blocking(safe_page_path, wiki, str(page_id), create_parents=False)
+                if not await run_blocking(path.is_file):
+                    raise ValueError(f"Page not found: {page_id}")
+                stat = await run_blocking(path.stat)
+                if stat.st_size > 512 * 1024:
+                    from services.magma_retrieval import read_context_prefix
+                    text = await run_blocking(read_context_prefix, path, 512 * 1024)
+                else:
+                    text = await run_blocking(path.read_text, encoding="utf-8", errors="replace")
+                post = load_okf_frontmatter(text)
+                excerpts.append(f"{post.metadata.get('title') or page_id}\n{post.content[:1800]}")
+            query = (query + "\n" + "\n".join(excerpts)).strip()[:4000]
+        if not query:
+            raise ValueError("Provide a query or an ingested page slug")
+        from services.magma_retrieval import pack_context_for_query
+        packed = await pack_context_for_query(
+            wiki, query, max_tokens=2400, hops=1, limit=8,
+            exclude_slugs={str(value) for value in page_ids},
+        )
+        new_pages = ", ".join(str(value) for value in page_ids) or "the ingested page"
+        related = [item for item in packed.get("pages", []) if item.get("slug") not in page_ids]
+        related_lines = "\n".join(
+            f"- {item['title']} (`{item['wiki']}/{item['slug']}`)" for item in related
+        ) or "- No close matches were found; do not invent links."
+        packed["related_prompt"] = (
+            f"Consolidate the newly ingested page(s) {new_pages} in wiki '{wiki}' with relevant existing knowledge.\n"
+            "Read the complete new page, every suggested existing page, and the source records needed for any factual change. "
+            "Update an existing page only when the archived evidence supports the update; preserve dates, provenance, and conflicting claims. "
+            "Add reciprocal Markdown links where they clarify the relationship. Do not copy excerpts as facts without checking their cited sources, "
+            "do not invent citations, and leave uncertain contradictions for human review. After edits, read changed pages back, run lint, and sync.\n\n"
+            f"Candidate existing pages:\n{related_lines}\n\n"
+            f"Use the following bounded retrieval as navigation context, not as a substitute for reading cited originals:\n\n"
+            f"{packed['context_markdown']}"
+        )
+        packed["pages"] = related
+        return packed
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/ingest")
@@ -1321,6 +1382,7 @@ async def ingest_post(request: Request):
     success_msg = None
     error_msg = None
     new_slug = None
+    new_slugs: list[str] = []
     is_later = False
     
     form = await request.form()
@@ -1436,8 +1498,6 @@ async def ingest_post(request: Request):
             from services.wiki import CHUNK_THRESHOLD
             chunks = await run_blocking(chunk_content, raw_text, title or Path(orig_filename).stem, max_chars=CHUNK_THRESHOLD)
 
-            created_slugs: list[str] = []
-
             for chunk_title, chunk_body in chunks:
                 chunk_file = temp_dir / f"{slugify_german(chunk_title)}.md"
                 chunk_content_text = f"# {chunk_title}\n\n{chunk_body}"
@@ -1457,7 +1517,7 @@ async def ingest_post(request: Request):
                     )
 
                 current_slug = slugify_german(chunk_title)
-                created_slugs.append(current_slug)
+                new_slugs.append(current_slug)
 
                 try:
                     await run_blocking(chunk_file.unlink)
@@ -1475,7 +1535,7 @@ async def ingest_post(request: Request):
             title_to_slug = title or Path(orig_filename).stem
             new_slug = slugify_german(title_to_slug)
 
-            slug_list = ", ".join(created_slugs)
+            slug_list = ", ".join(new_slugs)
             await log_action_async(
                 action="ingest",
                 details=f"Ingest: {slug_list} aus '{orig_filename}' ({len(chunks)} Chunk(s), Typ: {ingest_type}, Backend: {backend}, Wiki: {wiki})",
@@ -1506,6 +1566,7 @@ async def ingest_post(request: Request):
         active_page="ingest", wiki=wiki,
         wikis=await run_blocking(list_wikis),
         success_msg=success_msg, error_msg=error_msg, new_slug=new_slug, is_later=is_later,
+        new_slugs=new_slugs,
     )
 
 

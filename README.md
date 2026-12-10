@@ -983,6 +983,12 @@ Matrix is enabled by default (`enable_matrix: true` in `config.json`). The index
 
 The current indexer uses WAL, `synchronous=FULL`, a 5-second busy timeout, and bounded WAL checkpoints. `SQLITE_JOURNAL_MODE`, `SQLITE_SYNCHRONOUS`, and the similarly named nested `matrix` settings in `config.json` are not currently consumed by the Matrix indexer, even though the compose file exports the first two variables. Do not rely on those values to change runtime pragmas. SQLite WAL should not be assumed to work on arbitrary network filesystems.
 
+Matrix search retains bounded result, shard-path, and Bloom metadata caches. The default `ram_cache_ttl_seconds` is 18000 (five hours); adjust it in **Settings → Matrix** from 0 to 1440 minutes. A value of `0` disables RAM retention after each operation. The settings page shows estimated cache use and provides **Flush RAM caches**. These figures estimate Python cache payloads; they are not process RSS measurements. Result-cache freshness remains capped at seven seconds.
+
+Each shard has an 8 KiB `.bloom` sidecar. A bounded startup worker backfills sidecars for existing shards one at a time; the Matrix settings page and authenticated `/api/v1/matrix/stats` endpoint expose progress. Bloom metadata is only a shard-pruning hint: text search uses OR semantics, so a shard is skipped only when none of the query terms can occur there. Missing, stale, corrupt, or unsafe sidecars cause a full search of that shard. **No query terms are excluded.**
+
+Ingest uses a bounded asynchronous queue and batches compatible writes to the same shard in a WAL transaction. The implementation and current live measurements, including remaining latency limits, are described in [Matrix search RAM management and sidecar backfill](docs/matrix-search-ram-and-backfill.md).
+
 ### Bootstrap
 
 Rebuild the Matrix index for the selected wiki (`main` by default) with the CLI, or for all wikis with the bootstrap script:
@@ -1004,7 +1010,7 @@ Once enabled, file watchers index changes incrementally and `/search` (UI + API 
 | POST | `/ingest` | Queue a document for indexing (202) |
 | POST | `/ingest/bulk` | Queue multiple documents |
 | DELETE | `/document/{wiki_id}/{doc_id}` | Remove a document (admin) |
-| GET | `/stats` | Shard count, index size, queue, rebuild progress |
+| GET | `/stats` | Shard count, index size, queue, rebuild/backfill progress, and estimated cache occupancy |
 | GET | `/health` | Registry + shard readability probe |
 | POST | `/rebuild?wiki_id=all` | Full background re-index (admin) |
 | POST | `/prune` | Remove registry entries whose files are gone (admin) |

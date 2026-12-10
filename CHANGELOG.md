@@ -10,6 +10,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.3.1.5] - 2026-12-10
 
 ### Changed
+- Added a configurable five-hour default Matrix RAM-cache TTL, bounded result/path/Bloom caches, periodic eviction, and an authenticated WebUI control to inspect and flush retained cache entries.
+- Added recall-safe Bloom filters for Matrix shard pruning, plus a bounded startup backfill for existing shards. Missing, stale, corrupt, or unsafe metadata always falls back to searching the shard; query terms are never filtered out.
+- Serialized sidecar backfills with index writes and deletes, exposed progress in the Matrix stats API and settings UI, and verified the rollout with the 25-query MCP live series.
+- Documented measured limits: selective queries prune shards, but common-term and all-wiki searches can remain slow; local GIL-enabled Python did not exercise free-threading, and tag bitmaps were rejected after a slower comparison.
 - Completed the cross-layer Matrix search optimization for the WebUI, REST API, and MCP, including bounded context packing and configurable result budgets.
 - Kept async search paths responsive by moving configuration reads off the event loop and aligned MCP prompt defaults with server settings.
 - Updated version metadata and release references consistently to 3.3.1.5.

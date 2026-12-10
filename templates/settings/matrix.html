@@ -28,6 +28,38 @@
         <div class="matrix-stat"><span id="matrix-magma-temporal" class="matrix-stat-value" style="color:#10b981">–</span><span class="matrix-stat-label">Temporal</span></div>
     </div>
 </div>
+<div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-4">
+  <h2 class="text-lg font-semibold mb-2 text-primary">Such- &amp; Ergebnis-Limits (Matrix &amp; Packer)</h2>
+  <p class="text-xs text-text-muted mb-4">Standardwerte für MCP-Suche und Context-Packer. Verdoppelte Standardwerte liefern aussagekräftigere Ergebnisse.</p>
+  <form action="{{ base_path }}/settings?tab=matrix" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="save_search_limits">
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_search` Suchlimit (Index)
+      <input type="number" name="search_result_limit" min="5" max="500" value="{{ mcp_config.get('search_result_limit', 60) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_search` Anzeigelimit (Treffer)
+      <input type="number" name="search_display_limit" min="5" max="200" value="{{ mcp_config.get('search_display_limit', 40) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_matrix_search` Ergebnislimit
+      <input type="number" name="matrix_search_limit" min="5" max="500" value="{{ mcp_config.get('matrix_search_limit', 60) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_context_pack` Max-Tokens
+      <input type="number" name="context_pack_max_tokens" min="500" max="64000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_context_pack` Dokument-Limit
+      <input type="number" name="context_pack_limit" min="1" max="100" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <div class="sm:col-span-2 flex justify-end">
+      <button type="submit" class="rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors">Limits speichern</button>
+    </div>
+  </form>
+</div>
+
 <script>
 (async function loadMatrixMagmaStats() {
     try {
@@ -112,6 +144,38 @@
             <dd id="matrix-config-busy-timeout" class="font-semibold text-text">–</dd>
         </div>
     </dl>
+</div>
+
+<div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-4">
+  <h2 class="text-lg font-semibold mb-2 text-primary">Such- &amp; Ergebnis-Limits (Matrix &amp; Packer)</h2>
+  <p class="text-xs text-text-muted mb-4">Standardwerte für MCP-Suche und Context-Packer. Verdoppelte Standardwerte liefern aussagekräftigere Ergebnisse.</p>
+  <form action="{{ base_path }}/settings?tab=matrix" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="save_search_limits">
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_search` Suchlimit (Index)
+      <input type="number" name="search_result_limit" min="5" max="500" value="{{ mcp_config.get('search_result_limit', 60) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_search` Anzeigelimit (Treffer)
+      <input type="number" name="search_display_limit" min="5" max="200" value="{{ mcp_config.get('search_display_limit', 40) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_matrix_search` Ergebnislimit
+      <input type="number" name="matrix_search_limit" min="5" max="500" value="{{ mcp_config.get('matrix_search_limit', 60) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_context_pack` Max-Tokens
+      <input type="number" name="context_pack_max_tokens" min="500" max="64000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <label class="block text-xs font-medium text-text-secondary">
+      `okf_context_pack` Dokument-Limit
+      <input type="number" name="context_pack_limit" min="1" max="100" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+    </label>
+    <div class="sm:col-span-2 flex justify-end">
+      <button type="submit" class="rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors">Limits speichern</button>
+    </div>
+  </form>
 </div>
 
 <script>

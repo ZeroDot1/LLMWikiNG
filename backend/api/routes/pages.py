@@ -2554,6 +2554,30 @@ async def settings_post(request: Request):
             request=request,
         )
         config_success_msg = "Registrierung wurde {}.".format("aktiviert" if registration_enabled else "deaktiviert")
+    elif action == "save_search_limits":
+        from core.config import save_app_config
+        def _bound_int(name: str, default: int, lo: int, hi: int) -> int:
+            try:
+                return max(lo, min(hi, int((form.get(name) or "").strip())))
+            except ValueError:
+                return default
+        updates = {
+            "search_result_limit": _bound_int("search_result_limit", 60, 5, 500),
+            "search_display_limit": _bound_int("search_display_limit", 40, 5, 200),
+            "matrix_search_limit": _bound_int("matrix_search_limit", 60, 5, 500),
+            "context_pack_max_tokens": _bound_int("context_pack_max_tokens", 8000, 500, 64000),
+            "context_pack_limit": _bound_int("context_pack_limit", 16, 1, 100),
+        }
+        await run_blocking(save_app_config, updates)
+        user = get_current_user(request) or {}
+        await log_action_async(
+            action="settings_change",
+            details=f"Such- & Ergebnis-Limits gespeichert: {updates}",
+            username=user.get("username"),
+            user_id=user.get("id"),
+            request=request,
+        )
+        config_success_msg = "Such- & Ergebnis-Limits gespeichert!"
     else:
         smtp_host = form.get("smtp_host", "smtp.gmail.com")
         try:

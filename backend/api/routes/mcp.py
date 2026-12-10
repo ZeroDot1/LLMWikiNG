@@ -1489,19 +1489,23 @@ Willkommen im Wiki **{name}**.
         # previous fallback scanned every Markdown file and built MAGMA graph
         # context for each query, turning ordinary searches into long-running
         # filesystem/CPU jobs that competed with all other clients.
-        result = await matrix_search(query.strip(), wiki=wiki, num_results=30)
+        from core.config import load_app_config
+        cfg = load_app_config()
+        search_limit = max(1, int(cfg.get("search_result_limit", 60)))
+        display_limit = max(1, int(cfg.get("search_display_limit", 40)))
+        result = await matrix_search(query.strip(), wiki=wiki, num_results=search_limit)
         if result.get("error"):
             return f"Fehler bei der Volltextsuche: {result['error']}"
         results = result.get("results", [])
         if results:
             def _record_search_usage() -> None:
-                for match in results[:20]:
+                for match in results[:display_limit]:
                     record_usage(match.get("wiki", wiki), match["slug"], "mcp-search")
             await run_blocking(_record_search_usage)
         if not results:
             return f"Keine Ergebnisse fuer '{query}' in Wiki '{wiki}'."
         lines = [f"# Suchergebnisse fuer '{query}' (Wiki: {wiki})\n"]
-        for i, r in enumerate(results[:20], 1):
+        for i, r in enumerate(results[:display_limit], 1):
             lines.append(
                 f"**{i}. [{r['title']}](./{r['slug']}.md)** "
                 f"(Wiki: {r.get('wiki', wiki)})\n"
@@ -1512,8 +1516,8 @@ Willkommen im Wiki **{name}**.
     @mcp_server.tool()
     @_require_tool("okf_context_pack")
     async def okf_context_pack(
-        query: str, wiki: str = "main", max_tokens: int = 4000,
-        hops: int = 1, limit: int = 8,
+        query: str, wiki: str = "main", max_tokens: int | None = None,
+        hops: int = 1, limit: int | None = None,
     ) -> str:
         """Pack relevant wiki excerpts and their source provenance into a bounded agent context.
 
@@ -1526,9 +1530,13 @@ Willkommen im Wiki **{name}**.
         if err:
             return err
         try:
+            from core.config import load_app_config
             from services.magma_retrieval import pack_context_for_query
+            cfg = load_app_config()
+            eff_max_tokens = max(100, int(max_tokens if max_tokens is not None else cfg.get("context_pack_max_tokens", 8000)))
+            eff_limit = max(1, int(limit if limit is not None else cfg.get("context_pack_limit", 16)))
             packed = await pack_context_for_query(
-                wiki, query, max_tokens=max_tokens, hops=hops, limit=limit,
+                wiki, query, max_tokens=eff_max_tokens, hops=hops, limit=eff_limit,
             )
             return json.dumps(packed, ensure_ascii=False, indent=2)
         except (ValueError, TypeError) as exc:
@@ -1548,7 +1556,7 @@ Willkommen im Wiki **{name}**.
 
     @mcp_server.tool()
     @_require_tool("okf_matrix_search")
-    async def okf_matrix_search(query: str, wikis: str = "main", limit: int = 30) -> str:
+    async def okf_matrix_search(query: str, wikis: str = "main", limit: int | None = None) -> str:
         """Durchsucht den persistenten Matrix-Volltextindex (Projekt Matrix).
 
         Args:
@@ -1561,7 +1569,10 @@ Willkommen im Wiki **{name}**.
         """
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
-        result = await matrix_search(query.strip(), wiki=wikis, num_results=limit)
+        from core.config import load_app_config
+        cfg = load_app_config()
+        eff_limit = max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60)))
+        result = await matrix_search(query.strip(), wiki=wikis, num_results=eff_limit)
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()

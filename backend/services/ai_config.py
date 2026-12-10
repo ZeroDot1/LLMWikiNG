@@ -15,6 +15,7 @@ in der Regel nicht verfügbar, dort bleiben die Pfade leer.
 import json
 import os
 import shutil
+import threading
 from pathlib import Path
 
 from core.config import DATA_DIR, PROJECT_ROOT
@@ -22,6 +23,7 @@ from core.config import DATA_DIR, PROJECT_ROOT
 AI_CONFIG_FILENAME = "ai.config.json"
 
 DEFAULT_OLLAMA_MODEL = "llama3.2:3b"
+_AI_CONFIG_LOCK = threading.RLock()
 
 
 def in_docker() -> bool:
@@ -67,31 +69,33 @@ def default_ai_config() -> dict:
 
 def load_ai_config() -> dict:
     """Lädt die AI-Konfiguration; fehlende Schlüssel werden mit Defaults ergänzt."""
-    cfg = default_ai_config()
-    path = ai_config_path()
-    if path.exists():
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                saved = json.load(f)
-            for k, v in cfg.items():
-                if k not in saved:
-                    saved[k] = v
-            cfg = saved
-        except Exception:
-            pass
-    return cfg
+    with _AI_CONFIG_LOCK:
+        cfg = default_ai_config()
+        path = ai_config_path()
+        if path.exists():
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    saved = json.load(f)
+                for k, v in cfg.items():
+                    if k not in saved:
+                        saved[k] = v
+                cfg = saved
+            except Exception:
+                pass
+        return cfg
 
 
 def save_ai_config(updates: dict) -> bool:
     """Speichert die AI-Konfiguration (nur bekannte Schlüssel)."""
     try:
         from core.config import _atomic_write
-        current = load_ai_config()
-        known = {k: v for k, v in updates.items() if k in current}
-        current.update(known)
-        path = ai_config_path()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write(path, json.dumps(current, indent=2, ensure_ascii=False))
+        with _AI_CONFIG_LOCK:
+            current = load_ai_config()
+            known = {k: v for k, v in updates.items() if k in current}
+            current.update(known)
+            path = ai_config_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write(path, json.dumps(current, indent=2, ensure_ascii=False))
         return True
     except Exception:
         return False

@@ -343,15 +343,18 @@ async def api_update_page_sources(
 
 def _update_page_source_content(wiki: str, slug: str, sources):
     from core.paths import safe_page_path, UnsafePathError
+    from core.file_locks import lock_path
+    from core.config import _atomic_write
     try:
         filepath = safe_page_path(wiki, re.sub(r"\.md$", "", slug))
     except UnsafePathError as exc:
         raise ValueError(str(exc)) from exc
     if not filepath.is_file():
         raise ValueError("Page not found")
-    content = filepath.read_text(encoding="utf-8", errors="replace")
-    updated = ensure_source_attribution(content, sources)
-    filepath.write_text(updated, encoding="utf-8")
+    with lock_path(filepath):
+        content = filepath.read_text(encoding="utf-8", errors="replace")
+        updated = ensure_source_attribution(content, sources)
+        _atomic_write(filepath, updated)
     return updated
 
 

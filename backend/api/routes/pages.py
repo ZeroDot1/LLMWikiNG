@@ -66,7 +66,7 @@ from services.sync import is_sync_needed, append_okf_log, request_sync_backgroun
 from services.graph import build_graph_data, build_graph_data_paginated, build_graph_data_all
 from services.lint import run_lint
 from services.status import get_all_wikis_readiness
-from services.editor import ensure_okf_frontmatter, detect_conflict
+from services.editor import ensure_okf_frontmatter
 from services.sources import (
     editor_source_lines, ensure_source_attribution, list_pages_missing_sources,
     read_source_metadata,
@@ -3002,28 +3002,27 @@ async def edit_save(request: Request):
                         f"&folder={urlencode(folder)}&error_msg={urlencode(detail)}"
                     )
 
-        # Conflict-Detection: Prüfe ob Seite seit dem letzten Laden geändert wurde
-        filepath_exists = await run_blocking(filepath.exists)
-        if folder == "wiki" and filepath_exists and not force:
-            conflict = await run_blocking(detect_conflict, wiki, filename[:-3], content, client_loaded_hash=client_hash)
-            if conflict:
-                error_detail = "Konflikt erkannt: Die Seite wurde seit dem letzten Laden geändert. Bitte lade sie neu."
-                if is_json:
-                    return JSONResponse(status_code=409, content={"detail": error_detail, "conflict": conflict})
-                return redirect(
-                    f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
-                    f"&folder={urlencode(folder)}&error_msg={urlencode(error_detail)}"
-                )
-        
-        action_type = "Update" if filepath_exists else "Creation"
-        if filepath_exists and folder == "wiki":
-            try:
-                from services.history import save_version
-                old_content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
-                await run_blocking(save_version, wiki, filename[:-3], old_content)
-            except Exception:
-                pass
-        await run_blocking(filepath.write_text, content, encoding="utf-8")
+        # Conflict detection and replacement are one per-file transaction so
+        # simultaneous WebUI/API writes cannot both pass against stale data.
+        from services.editor import save_editor_page
+        action_type, conflict = await run_blocking(
+            save_editor_page,
+            filepath,
+            wiki,
+            filename[:-3],
+            content,
+            client_loaded_hash=client_hash,
+            force=force,
+            is_wiki=folder == "wiki",
+        )
+        if conflict:
+            error_detail = "Konflikt erkannt: Die Seite wurde seit dem letzten Laden geändert. Bitte lade sie neu."
+            if is_json:
+                return JSONResponse(status_code=409, content={"detail": error_detail, "conflict": conflict})
+            return redirect(
+                f"{BASE_PATH}/edit?wiki={urlencode(wiki)}&filename={urlencode(filename)}"
+                f"&folder={urlencode(folder)}&error_msg={urlencode(error_detail)}"
+            )
         try:
             await run_blocking(append_okf_log, action_type, filename, f"Datei im Browser-Editor bearbeitet ({folder})", wiki)
             request_sync_background(wiki)

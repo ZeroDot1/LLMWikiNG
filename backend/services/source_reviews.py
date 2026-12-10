@@ -12,8 +12,21 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+import os
 
 import frontmatter
+
+from core.file_locks import lock_path
+
+
+def _write_post(path: Path, post) -> None:
+    """Atomically replace a page while its caller holds the page lock."""
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(frontmatter.dumps(post), encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _now_utc() -> str:
@@ -108,6 +121,15 @@ def flag_source_review(
 ) -> tuple[dict[str, Any], bool]:
     """Append an evidence-linked discrepancy for later human review."""
     path = _page_path(wiki, slug)
+    with lock_path(path):
+        return _flag_source_review_locked(
+            path, claim=claim, reason=reason, source_ids=source_ids, flagged_by=flagged_by,
+        )
+
+
+def _flag_source_review_locked(
+    path: Path, *, claim: str, reason: str, source_ids: Any, flagged_by: str,
+) -> tuple[dict[str, Any], bool]:
     post = _load_post(path)
     claim_text = _clean_text(claim, "claim")
     reason_text = _clean_text(reason, "reason")
@@ -136,7 +158,7 @@ def flag_source_review(
     }
     records.append(entry)
     post.metadata["source_reviews"] = records
-    path.write_text(frontmatter.dumps(post), encoding="utf-8")
+    _write_post(path, post)
     return entry, True
 
 
@@ -152,6 +174,17 @@ def resolve_source_review(
 ) -> dict[str, Any]:
     """Close a discrepancy only after the page was changed and evidence is linked."""
     path = _page_path(wiki, slug)
+    with lock_path(path):
+        return _resolve_source_review_locked(
+            path, review_id, resolution=resolution, resolved_by=resolved_by,
+            resolution_type=resolution_type, source_ids=source_ids,
+        )
+
+
+def _resolve_source_review_locked(
+    path: Path, review_id: str, *, resolution: str, resolved_by: str,
+    resolution_type: str, source_ids: Any,
+) -> dict[str, Any]:
     post = _load_post(path)
     resolution_text = _clean_text(resolution, "resolution")
     reviewer = _clean_text(resolved_by, "resolved_by")
@@ -179,7 +212,7 @@ def resolve_source_review(
                 "resolved_by": reviewer,
             })
             post.metadata["source_reviews"] = records
-            path.write_text(frontmatter.dumps(post), encoding="utf-8")
+            _write_post(path, post)
             return record
     raise ValueError(f"Source review '{review_id}' not found")
 

@@ -830,12 +830,21 @@ def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main
     if details:
         log_entry += f" - {details}"
 
+    from core.config import _atomic_write
+    from core.file_locks import lock_path
+    with lock_path(log_path):
+        _append_okf_log_locked(log_path, today_str, log_entry, _atomic_write)
+
+
+def _append_okf_log_locked(log_path: Path, today_str: str, log_entry: str, atomic_write) -> None:
+    """Read-modify-write the reserved activity log under its shared file lock."""
+
     if not log_path.exists():
-        log_path.write_text(
+        atomic_write(
+            log_path,
             f"# Wiki-Aktivitätslogbuch\n\n"
             f"## {today_str}\n"
             f"{log_entry}\n",
-            encoding="utf-8",
         )
         return
 
@@ -874,7 +883,7 @@ def append_okf_log(action: str, title: str, details: str = "", wiki: str = "main
         else:
             new_content = content.rstrip() + f"\n\n{header}\n{log_entry}\n"
 
-    log_path.write_text(new_content, encoding="utf-8")
+    atomic_write(log_path, new_content)
 
 
 _wiki_locks: dict[str, tuple[asyncio.AbstractEventLoop, asyncio.Lock]] = {}

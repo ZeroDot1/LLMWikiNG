@@ -97,6 +97,21 @@ class TestLoginPage:
 
 
 class TestAISettingsPath:
+    def test_concurrent_ai_config_updates_preserve_both_fields(self, tmp_project):
+        from concurrent.futures import ThreadPoolExecutor
+        from services.ai_config import load_ai_config, save_ai_config
+
+        updates = [
+            {"ollama_host": "https://ollama.example"},
+            {"ollama_model": "concurrent-model"},
+        ] * 12
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            assert all(pool.map(save_ai_config, updates))
+
+        saved = load_ai_config()
+        assert saved["ollama_host"] == "https://ollama.example"
+        assert saved["ollama_model"] == "concurrent-model"
+
     def test_ai_settings_script_receives_base_path_and_json_route_is_mounted(self, client, auth_cookie):
         client.cookies.update(auth_cookie)
 

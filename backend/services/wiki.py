@@ -814,49 +814,51 @@ def get_pending_files(wiki: str | None = None) -> list[dict]:
 def save_to_ingestlater(item_type: str, title: str, content: str, wiki: str = "main") -> None:
     """Speichert eine URL oder einen Text in der Datei <wiki>/ingestlater.md."""
     from services.sync import request_sync_background
+    from core.config import _atomic_write
+    from core.file_locks import lock_path
 
     file_path = wiki_path(wiki) / "ingestlater.md"
 
-    if not file_path.exists():
-        template = (
-            "# Ingest Later\n\n"
-            "> Liste von URLs und Text-Schnipseln, die später ins Wiki eingepflegt werden sollen.\n\n"
-            "## 🔗 Gemerkte URLs\n\n"
-            "## 📝 Gemerkte Texte und Notizen\n\n"
-        )
-        file_path.write_text(template, encoding="utf-8")
+    with lock_path(file_path):
+        if not file_path.exists():
+            template = (
+                "# Ingest Later\n\n"
+                "> Liste von URLs und Text-Schnipseln, die später ins Wiki eingepflegt werden sollen.\n\n"
+                "## 🔗 Gemerkte URLs\n\n"
+                "## 📝 Gemerkte Texte und Notizen\n\n"
+            )
+            _atomic_write(file_path, template)
 
-    lines = file_path.read_text(encoding="utf-8").splitlines()
+        lines = file_path.read_text(encoding="utf-8").splitlines()
+        new_lines: list[str] = []
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
 
-    new_lines: list[str] = []
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+        if item_type == "url":
+            inserted = False
+            for line in lines:
+                new_lines.append(line)
+                if "## 🔗 Gemerkte URLs" in line and not inserted:
+                    desc = title if title else content
+                    new_lines.append(f"- [ ] [{desc}]({content}) (Hinzugefügt: {timestamp})")
+                    inserted = True
+            if not inserted:
+                new_lines.append("## 🔗 Gemerkte URLs")
+                new_lines.append(f"- [ ] [{title or content}]({content}) (Hinzugefügt: {timestamp})")
 
-    if item_type == "url":
-        inserted = False
-        for line in lines:
-            new_lines.append(line)
-            if "## 🔗 Gemerkte URLs" in line and not inserted:
-                desc = title if title else content
-                new_lines.append(f"- [ ] [{desc}]({content}) (Hinzugefügt: {timestamp})")
-                inserted = True
-        if not inserted:
-            new_lines.append("## 🔗 Gemerkte URLs")
-            new_lines.append(f"- [ ] [{title or content}]({content}) (Hinzugefügt: {timestamp})")
-
-    elif item_type == "text":
-        inserted = False
-        for line in lines:
-            new_lines.append(line)
-            if "## 📝 Gemerkte Texte und Notizen" in line and not inserted:
+        elif item_type == "text":
+            inserted = False
+            for line in lines:
+                new_lines.append(line)
+                if "## 📝 Gemerkte Texte und Notizen" in line and not inserted:
+                    new_lines.append(f"### {title} (Hinzugefügt: {timestamp})\n")
+                    new_lines.append(f"{content}\n")
+                    inserted = True
+            if not inserted:
+                new_lines.append("## 📝 Gemerkte Texte und Notizen")
                 new_lines.append(f"### {title} (Hinzugefügt: {timestamp})\n")
                 new_lines.append(f"{content}\n")
-                inserted = True
-        if not inserted:
-            new_lines.append("## 📝 Gemerkte Texte und Notizen")
-            new_lines.append(f"### {title} (Hinzugefügt: {timestamp})\n")
-            new_lines.append(f"{content}\n")
 
-    file_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+        _atomic_write(file_path, "\n".join(new_lines) + "\n")
     invalidate_wiki_storage_stats(wiki)
     request_sync_background(wiki)
 

@@ -156,6 +156,16 @@ class TestAppendOwfLog:
         content = log_path.read_text(encoding="utf-8")
         assert not content.startswith("---")
 
+    def test_parallel_log_appends_keep_every_entry(self, tmp_project):
+        from concurrent.futures import ThreadPoolExecutor
+        from services.sync import append_okf_log
+
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            list(pool.map(lambda number: append_okf_log("create", f"parallel-{number}"), range(40)))
+
+        content = (tmp_project / "wikis" / "main" / "log.md").read_text(encoding="utf-8")
+        assert all(f"parallel-{number}" in content for number in range(40))
+
 
 class TestSyncStatus:
     """Tests für persistente Sync-Zeitstempel."""

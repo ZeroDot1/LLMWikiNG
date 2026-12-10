@@ -24,8 +24,7 @@ class WikiCache:
         """
         self._store: dict[str, dict[str, Any]] = {}  # key -> {value, ts}
         self._lock = threading.RLock()
-        self._compute_locks: dict[str, threading.Lock] = {}
-        self._compute_locks_lock = threading.Lock()
+        self._compute_locks = tuple(threading.Lock() for _ in range(257))
         self._max_age = max_age_seconds
 
     @staticmethod
@@ -78,8 +77,7 @@ class WikiCache:
         cached = self.get(key, directory)
         if cached is not None:
             return cached
-        with self._compute_locks_lock:
-            compute_lock = self._compute_locks.setdefault(key, threading.Lock())
+        compute_lock = self._compute_locks[hash(key) % len(self._compute_locks)]
         with compute_lock:
             cached = self.get(key, directory)
             if cached is not None:

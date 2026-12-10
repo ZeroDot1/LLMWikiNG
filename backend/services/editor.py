@@ -66,6 +66,35 @@ def update_content_hash(content: str, updated_by: str = "web") -> str:
     return stamp_source_fingerprints(f"---\n{new_fm}---\n{body}")
 
 
+def save_editor_page(
+    filepath, wiki: str, slug: str, content: str, *,
+    client_loaded_hash: str | None = None, force: bool = False, is_wiki: bool = True,
+) -> tuple[str, dict | None]:
+    """Check conflicts, preserve history, and atomically save under one path lock."""
+    from core.config import _atomic_write
+    from core.file_locks import lock_path
+
+    with lock_path(filepath):
+        exists = filepath.is_file()
+        if exists and is_wiki and not force:
+            conflict = detect_conflict(
+                wiki, slug, content, client_loaded_hash=client_loaded_hash,
+            )
+            if conflict:
+                return "", conflict
+        action = "Update" if exists else "Creation"
+        if exists and is_wiki:
+            try:
+                from services.history import save_version
+                save_version(
+                    wiki, slug, filepath.read_text(encoding="utf-8", errors="replace")
+                )
+            except Exception:
+                pass
+        _atomic_write(filepath, content)
+        return action, None
+
+
 def ensure_okf_frontmatter(content: str, title: str | None = None, tags: list[str] | None = None, updated_by: str = "web") -> str:
     """Stellt sicher, dass der Inhalt OKF-konformes YAML-Frontmatter mit type-Feld hat."""
     fm_match = re.match(r"\A---\r?\n(.*?)\r?\n---(?:\r?\n|\Z)", content, re.DOTALL)

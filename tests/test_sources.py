@@ -355,6 +355,34 @@ def test_source_review_flags_and_resolves_only_after_evidence_backed_edit(
     assert list_source_reviews("main", status="resolved")["total"] == 1
 
 
+def test_parallel_source_review_flags_do_not_overwrite_each_other(tmp_project):
+    from concurrent.futures import ThreadPoolExecutor
+    from services.source_reviews import flag_source_review
+
+    page_path = tmp_project / "wikis" / "main" / "parallel-review.md"
+    page_path.write_text(
+        ensure_source_attribution(
+            "---\ntype: Concept\ntitle: Parallel\n---\n\n# Parallel\n\nClaim.\n",
+            ["https://example.org/source"],
+        ),
+        encoding="utf-8",
+    )
+
+    def flag(number):
+        return flag_source_review(
+            "main", "parallel-review", claim=f"Claim {number}",
+            reason="Concurrent finding", source_ids=["https://example.org/source"],
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(flag, range(8)))
+
+    from services.okf import load_okf_frontmatter
+    saved = load_okf_frontmatter(page_path.read_text(encoding="utf-8"))
+    assert len(saved.metadata["source_reviews"]) == 8
+    assert sum(created for _entry, created in results) == 8
+
+
 def test_source_review_rest_and_webui_routes_render_and_record(tmp_project, sample_api_keys, client, auth_cookie):
     import json
     from fastapi.testclient import TestClient

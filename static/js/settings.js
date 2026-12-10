@@ -20,7 +20,9 @@
       "tab-wikis": document.getElementById("tab-wikis"),
       "tab-audit": document.getElementById("tab-audit"),
       "tab-mcp": document.getElementById("tab-mcp"),
-      "tab-matrix": document.getElementById("tab-matrix")
+      "tab-tailscale": document.getElementById("tab-tailscale"),
+      "tab-matrix": document.getElementById("tab-matrix"),
+      "tab-ai": document.getElementById("tab-ai")
     };
 
     function switchTab(id) {
@@ -55,7 +57,9 @@
       wikis: "tab-wikis",
       audit: "tab-audit",
       mcp: "tab-mcp",
-      matrix: "tab-matrix"
+      tailscale: "tab-tailscale",
+      matrix: "tab-matrix",
+      ai: "tab-ai"
     };
     switchTab(map[params.get("tab")] || "tab-language");
   }

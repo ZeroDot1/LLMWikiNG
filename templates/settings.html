@@ -182,6 +182,9 @@
       tabs.forEach(function (t) {
         var active = t.dataset.tab === activeTabId;
         t.classList.toggle("is-active", active);
+        if (active && t.scrollIntoView) {
+          t.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+        }
         t.setAttribute("aria-selected", active ? "true" : "false");
         t.tabIndex = active ? 0 : -1;
       });

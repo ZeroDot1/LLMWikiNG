@@ -617,7 +617,7 @@ def create_app() -> FastAPI:
                             )
                             cache_policy = (
                                 b"public, max-age=31536000, immutable"
-                                if has_asset_revision else b"public, max-age=300"
+                                if has_asset_revision else b"no-cache, must-revalidate"
                             )
                             headers.append((b"cache-control", cache_policy))
                         elif any(

@@ -663,8 +663,9 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             abort(404, f"Seite '{page_name}' nicht im Wiki '{wiki_name}' gefunden.")
 
     # Keep only aggregate, local readership data; never persist request content.
+    # Fire-and-forget so analytics I/O never delays wiki page rendering.
     from services.quality import record_usage
-    await run_blocking(record_usage, wiki_name, page_name, "web")
+    asyncio.create_task(run_blocking(record_usage, wiki_name, page_name, "web"))
 
     wiki_pages = await run_blocking(get_all_wiki_pages, wiki_name)
     all_page_slugs = {p["slug"] for p in wiki_pages}
@@ -732,7 +733,10 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             log_entries.reverse()
             raw_content = header_part + "\n\n" + "\n\n".join(log_entries)
 
-    html_content = await run_blocking(render_markdown, raw_content, page_name, wiki_name)
+    html_content, trails = await asyncio.gather(
+        run_blocking(render_markdown, raw_content, page_name, wiki_name),
+        run_blocking(get_wiki_trails, wiki_name),
+    )
 
     # Page Title Extraktion
     page_title = data.get("title")
@@ -767,7 +771,6 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
                 break
 
     trail_info = None
-    trails = await run_blocking(get_wiki_trails, wiki_name)
     for trail in trails:
         slugs_only = [item[1] for item in trail["path"]]
         if data["slug"] in slugs_only:
@@ -2305,10 +2308,9 @@ def settings_ai_config_json(request: Request):
 async def settings_ai_config_post(request: Request):
     """Speichert die AI-Integrations-Konfiguration in ai.config.json."""
     admin = require_admin(request)
-    verify_request_csrf(request, admin)
-    from services.ai_config import load_ai_config, save_ai_config
-
     form = await request.form()
+    verify_request_csrf(request, admin, str(form.get("csrf_token") or ""))
+    from services.ai_config import load_ai_config, save_ai_config
 
     def _int(name: str, fallback: int) -> int:
         raw = (form.get(name) or "").strip()
@@ -2597,7 +2599,7 @@ async def settings_post(request: Request):
         env_pass_exists=env_pass_exists,
         audit_config=cfg_post,
         mcp_config=cfg_post,
-        ai_config=load_ai_config(),
+        ai_config={**load_ai_config(), "ollama_password": ""},
         syntax_highlighting=cfg_post.get("syntax_highlighting", True),
         all_audit_categories=ALL_CATEGORIES,
         config_success_msg=config_success_msg,

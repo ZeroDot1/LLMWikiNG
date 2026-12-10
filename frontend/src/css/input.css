@@ -861,8 +861,13 @@ main#main-content :where(button, a)[aria-disabled="true"] { cursor: not-allowed;
     margin-bottom: 1rem;
     scroll-snap-type: x proximity;
   }
-  .settings-tab { flex: 0 0 auto; width: max-content; scroll-snap-align: start; white-space: nowrap; }
+  .settings-tab { flex: 0 0 auto; width: max-content; scroll-snap-align: start; white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; }
   .settings-tab-content > :where(.rounded-xl, .rounded-2xl) { padding: clamp(1rem, 3vw, 1.5rem); }
+  .settings-tab-content :where(button, [type="submit"], [type="button"], select, input:not([type="checkbox"]):not([type="radio"])) { min-height: 44px; }
+  .settings-tab-content .flex { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .settings-tab-content :where(.grid-cols-2, .grid-cols-3, .grid-cols-4) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   main#main-content { padding-inline: 1rem; }

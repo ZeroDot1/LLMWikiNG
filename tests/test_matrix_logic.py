@@ -261,3 +261,28 @@ def test_matrix_api_rebuild_skips_markdown_without_okf_type(tmp_path, monkeypatc
     asyncio.run(matrix._index_markdown_file(indexer, "main", concept))
     assert len(indexer.calls) == 1
     assert indexer.calls[0]["doc_type"] == "future-type"
+
+
+def test_matrix_shard_read_closes_sqlite_connection(tmp_path, monkeypatch):
+    import sqlite3
+    import services.matrix_searcher as searcher
+
+    shard = tmp_path / "sample.db"
+    with sqlite3.connect(shard) as conn:
+        conn.execute("CREATE TABLE sample (value TEXT)")
+        conn.execute("INSERT INTO sample VALUES ('ok')")
+
+    opened = []
+    real_connect = sqlite3.connect
+
+    def tracking_connect(*args, **kwargs):
+        connection = real_connect(*args, **kwargs)
+        opened.append(connection)
+        return connection
+
+    monkeypatch.setattr(searcher.sqlite3, "connect", tracking_connect)
+
+    assert searcher._read_shard_rows(shard, "SELECT value FROM sample", ()) == [{"value": "ok"}]
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].execute("SELECT 1")

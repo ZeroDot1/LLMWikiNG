@@ -11,7 +11,7 @@ Verbindungen ist über ein prozessweit geteiltes Slot-Limit begrenzt.
 from collections import OrderedDict
 from collections import deque
 import asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 import logging
 import re
 import sqlite3
@@ -37,8 +37,6 @@ _QUERY_TIMEOUT = 10.0
 _SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[int, tuple[Path, ...]]] = OrderedDict()
 _SHARD_PATH_CACHE_MAX = 512
 _SHARD_PATH_CACHE_LOCK = threading.Lock()
-_READ_CONNECTIONS = threading.local()
-_READ_CONNECTION_CACHE_MAX = 16
 _SEARCH_CACHE: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
 _SEARCH_CACHE_TTL = 7.0
 _SEARCH_CACHE_MAX = 512
@@ -66,21 +64,13 @@ def invalidate_search_cache(wiki: str | None = None) -> None:
 
 
 def _read_connection(shard_path: Path) -> sqlite3.Connection:
-    """Reuse a thread-owned, read-only connection with bounded per-thread state."""
-    connections = getattr(_READ_CONNECTIONS, "items", None)
-    if connections is None:
-        connections = _READ_CONNECTIONS.items = OrderedDict()
-    try:
-        stat = shard_path.stat()
-        fingerprint = (stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        fingerprint = None
-    cached = connections.pop(shard_path, None)
-    if cached and cached[0] == fingerprint:
-        connections[shard_path] = cached
-        return cached[1]
-    if cached:
-        cached[1].close()
+    """Open a short-lived read-only connection for one shard query.
+
+    AnyIO worker threads are reused across requests and may differ between
+    searches. Thread-local connection caches therefore accumulate open SQLite
+    handles across many workers and shards, eventually exhausting the process
+    file-descriptor limit. The caller must close the returned connection.
+    """
     uri = shard_path.resolve().as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True, timeout=_QUERY_TIMEOUT)
     conn.row_factory = sqlite3.Row
@@ -88,10 +78,6 @@ def _read_connection(shard_path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.execute("PRAGMA temp_store=MEMORY")
     conn.execute("PRAGMA mmap_size=268435456")
-    connections[shard_path] = (fingerprint, conn)
-    while len(connections) > _READ_CONNECTION_CACHE_MAX:
-        _, (_, old_conn) = connections.popitem(last=False)
-        old_conn.close()
     return conn
 class _CrossLoopAsyncSlots:
     """Fair process-wide async capacity limiter shared by independent loops."""
@@ -211,8 +197,8 @@ LIMIT ?
 
 def _read_shard_rows(shard_path: Path, sql: str, parameters: tuple) -> list[dict]:
     """Run one bounded, synchronous SQLite read in the shared worker pool."""
-    conn = _read_connection(shard_path)
-    return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
+    with closing(_read_connection(shard_path)) as conn:
+        return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
 
 
 def _build_query_plan(

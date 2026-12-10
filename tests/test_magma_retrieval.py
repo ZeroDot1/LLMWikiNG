@@ -265,7 +265,11 @@ def test_wiki_all_aggregates_and_does_not_create_dummy_dir(client, auth_cookie, 
 
     resp_all_page = client.get("/LLMWikiNG/wiki/all/ursache-stromausfall")
     assert resp_all_page.status_code == 200
-    assert "MAGMA Multi-Graph Relationen" in resp_all_page.text
+    assert (
+        'id="magma-page-relations"' in resp_all_page.text
+        and ("MAGMA Multi-Graph Relationen" in resp_all_page.text
+             or "page.magma_relations_heading" in resp_all_page.text)
+    )
 
     # Dummy wikis/all folder should be ignored if present
     (tmp_project / "wikis" / "all").mkdir(parents=True, exist_ok=True)

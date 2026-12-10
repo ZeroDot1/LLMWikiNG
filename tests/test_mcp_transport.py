@@ -211,6 +211,10 @@ def test_source_review_tools_flag_list_and_resolve_over_http(rpc_client, tmp_pro
 
     monkeypatch.setattr(mcp_mod, "request_sync_background", lambda *a, **k: None)
     (tmp_project / "data" / "wikis.json").write_text('[{"slug":"main","name":"Main"}]', encoding="utf-8")
+    # This fixture edits the metadata file directly rather than using
+    # save_wiki_meta(), so explicitly refresh the process-local wiki catalog.
+    from core.config import invalidate_wiki_list
+    invalidate_wiki_list()
     page_path = tmp_project / "wikis" / "main" / "mcp-review.md"
     page_path.write_text(ensure_source_attribution(
         "---\ntype: Concept\ntitle: MCP review\n---\n\n# MCP review\n\nClaim to verify.\n",

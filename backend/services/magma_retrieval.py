@@ -98,9 +98,9 @@ async def pack_context_for_query(
     wiki: str,
     query: str,
     *,
-    max_tokens: int = 4000,
+    max_tokens: int = 8000,
     hops: int = 1,
-    limit: int = 8,
+    limit: int = 16,
     exclude_slugs: set[str] | None = None,
 ) -> dict:
     """Build a bounded, source-attributed context from query-relevant concepts.

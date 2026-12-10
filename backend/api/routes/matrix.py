@@ -208,13 +208,16 @@ async def matrix_search_get(
     request: Request,
     q: str = "",
     wikis: str = "main",
-    limit: int = 30,
+    limit: int | None = None,
     user: dict = Depends(get_api_user),
 ) -> dict:
     if len(q.strip()) < 2:
         raise HTTPException(status_code=400, detail="Suchbegriff zu kurz (min. 2 Zeichen)")
+    from core.config import load_app_config
     from services.search import parse_search_tags
 
+    if limit is None:
+        limit = max(1, int(load_app_config().get("matrix_search_limit", 60)))
     cleaned, tags = parse_search_tags(q)
     searcher = MatrixSearcher()
     wiki_ids = ["all"] if wikis == "all" else [w.strip() for w in wikis.split(",") if w.strip()]

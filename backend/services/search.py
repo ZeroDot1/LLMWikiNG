@@ -235,7 +235,7 @@ def local_search(query: str, wiki: str = "main", num_results: int = 10) -> dict:
     return {"results": results[:max(0, num_results)], "error": None}
 
 
-async def matrix_search(query: str, wiki: str = "main", num_results: int = 30) -> dict:
+async def matrix_search(query: str, wiki: str = "main", num_results: int = 60) -> dict:
     """Projekt-Matrix-Suche: persistente SQLite-Shards (Hauptsuchsystem).
 
     Nutzt den ``MatrixSearcher``. Der dateibasierte Fallback bleibt für

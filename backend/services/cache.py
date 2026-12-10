@@ -24,6 +24,8 @@ class WikiCache:
         """
         self._store: dict[str, dict[str, Any]] = {}  # key -> {value, ts}
         self._lock = threading.RLock()
+        self._compute_locks: dict[str, threading.Lock] = {}
+        self._compute_locks_lock = threading.Lock()
         self._max_age = max_age_seconds
 
     @staticmethod
@@ -66,6 +68,26 @@ class WikiCache:
                 "mtime_ns": self._dir_mtime_ns(directory),
             }
 
+    def get_or_compute(self, key: str, directory: Path | None, factory):
+        """Coalesce concurrent cache misses for expensive per-wiki builders.
+
+        Without this single-flight guard, a burst of page requests after a
+        cache invalidation could each rescan and parse the entire wiki (or
+        rebuild its graph) at once, saturating the shared worker pool.
+        """
+        cached = self.get(key, directory)
+        if cached is not None:
+            return cached
+        with self._compute_locks_lock:
+            compute_lock = self._compute_locks.setdefault(key, threading.Lock())
+        with compute_lock:
+            cached = self.get(key, directory)
+            if cached is not None:
+                return cached
+            value = factory()
+            self.set(key, value, directory)
+            return value
+
     def invalidate(self, key: str) -> None:
         """Löscht einen spezifischen Cache-Eintrag."""
         with self._lock:
@@ -105,9 +127,10 @@ def invalidate_wiki_cache(wiki: str) -> None:
     from services.wiki import invalidate_wiki_storage_stats
 
     invalidate_wiki_storage_stats(wiki)
-    for namespace in ("pages", "graph", "tags", "analytics", "source-freshness"):
+    for namespace in ("pages", "graph", "multi-graph", "tags", "analytics", "source-freshness"):
         _cache.invalidate(f"{namespace}:{wiki}")
     _cache.invalidate("graph:__all__")
+    _cache.invalidate("multi-graph:__all__")
     try:
         from services.tags import invalidate_tag_store
         invalidate_tag_store(wiki)

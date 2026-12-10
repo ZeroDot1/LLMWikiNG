@@ -88,13 +88,7 @@ def build_graph_data(wiki: str = "main") -> dict:
     root = wiki_path(wiki)
     cache_key = f"graph:{wiki}"
 
-    cached = cache.get(cache_key, root)
-    if cached is not None:
-        return cached
-
-    result = _build_graph_uncached(wiki)
-    cache.set(cache_key, result, root)
-    return result
+    return cache.get_or_compute(cache_key, root, lambda: _build_graph_uncached(wiki))
 
 
 def build_graph_data_paginated(
@@ -364,7 +358,20 @@ def build_multi_graph(wiki: str = "main") -> dict:
     - ``entity``: Explizite Wiki-Verknuepfungen (Entity/Concept-Links)
     - ``semantic``: Tag-basierte semantische Aehnlichkeitskanten
     """
-    base = build_graph_data_all() if wiki == "__all__" else build_graph_data(wiki)
+    cache = get_cache()
+    slug = "__all__" if wiki == "__all__" else wiki
+    root = None if slug == "__all__" else wiki_path(slug)
+    cache_key = f"multi-graph:{slug}"
+
+    def _build() -> dict:
+        base = build_graph_data_all() if wiki == "__all__" else build_graph_data(wiki)
+        return _build_multi_graph_from_base(base)
+
+    return cache.get_or_compute(cache_key, root, _build)
+
+
+def _build_multi_graph_from_base(base: dict) -> dict:
+    """Build orthogonal MAGMA views from the cached base graph."""
     nodes = base.get("nodes", [])
     edges = base.get("edges", [])
 

@@ -36,10 +36,14 @@ class TestWikiCache:
         cache.clear()
         cache.set("pages:main", ["old-page"], tmp_path)
         cache.set("graph:__all__", {"nodes": ["old-page"]}, None)
+        cache.set("multi-graph:main", {"nodes": ["old-page"]}, tmp_path)
+        cache.set("multi-graph:__all__", {"nodes": ["old-page"]}, None)
         cache.set("pages:other", ["keep"], tmp_path)
         invalidate_wiki_cache("main")
         assert cache.get("pages:main", tmp_path) is None
         assert cache.get("graph:__all__", None) is None
+        assert cache.get("multi-graph:main", tmp_path) is None
+        assert cache.get("multi-graph:__all__", None) is None
         assert cache.get("pages:other", tmp_path) == ["keep"]
         cache.clear()
 
@@ -148,6 +152,33 @@ class TestWikiCache:
             t.join()
 
         assert errors == []
+
+    def test_expensive_cache_misses_are_single_flight(self, tmp_path):
+        """Concurrent page requests must share one catalog/graph rebuild."""
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+
+        cache = WikiCache(max_age_seconds=60)
+        calls = 0
+        calls_lock = threading.Lock()
+        start = threading.Barrier(8)
+
+        def build():
+            nonlocal calls
+            with calls_lock:
+                calls += 1
+            time.sleep(0.03)
+            return ["catalog"]
+
+        def request():
+            start.wait(timeout=2)
+            return cache.get_or_compute("pages:main", tmp_path, build)
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda _index: request(), range(8)))
+
+        assert results == [["catalog"]] * 8
+        assert calls == 1
 
 
 def test_cache_auto_invalidates_on_directory_mtime_change(tmp_path):

@@ -435,13 +435,9 @@ def get_all_wiki_pages(wiki: str = "main") -> list[dict]:
     cache = get_cache()
     cache_key = f"pages:{wiki}"
 
-    cached = cache.get(cache_key, root)
-    if cached is not None:
-        return cached
-
-    result = _get_all_wiki_pages_uncached(wiki)
-    cache.set(cache_key, result, root)
-    return result
+    return cache.get_or_compute(
+        cache_key, root, lambda: _get_all_wiki_pages_uncached(wiki)
+    )
 
 
 def scan_wiki_pages(

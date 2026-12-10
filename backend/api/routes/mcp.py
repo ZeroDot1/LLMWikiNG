@@ -1592,13 +1592,16 @@ Willkommen im Wiki **{name}**.
 
     @mcp_server.tool()
     @_require_tool("okf_matrix_search")
-    async def okf_matrix_search(query: str, wikis: str = "main", limit: int | None = None) -> str:
+    async def okf_matrix_search(
+        query: str, wikis: str = "main", limit: int | None = None, wiki: str = ""
+    ) -> str:
         """Durchsucht den persistenten Matrix-Volltextindex (Projekt Matrix).
 
         Args:
             query: Suchbegriff.
             wikis: Komma-getrennte Wiki-Slugs oder 'all' fuer Cross-Wiki-Suche.
             limit: Maximale Anzahl an Ergebnissen.
+            wiki: Alias fuer wikis.
 
         Returns:
             JSON mit Treffern inkl. Titel, Wiki, Snippet und Score.
@@ -1608,7 +1611,8 @@ Willkommen im Wiki **{name}**.
         from core.config import load_app_config
         cfg = await run_blocking(load_app_config)
         eff_limit = max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60)))
-        result = await matrix_search(query.strip(), wiki=wikis, num_results=eff_limit)
+        target_wikis = wiki.strip() if wiki and wiki.strip() and wikis == "main" else wikis
+        result = await matrix_search(query.strip(), wiki=target_wikis, num_results=eff_limit)
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()

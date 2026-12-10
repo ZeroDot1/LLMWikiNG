@@ -658,6 +658,37 @@ class TestMcpToolsOkfSearch:
         assert "Suchbegriff" in result
 
 
+class TestMcpToolsOkfMatrixSearch:
+    """Tests fuer das okf_matrix_search Tool (inkl. wiki-Alias)."""
+
+    @pytest.mark.asyncio
+    async def test_wiki_alias_routes_to_target_wiki(self, mcp_wiki: Path):
+        """Sollte sowohl 'wiki' als auch 'wikis' auf das Ziel-Wiki routen."""
+        import json
+        from services.matrix_indexer import MatrixIndexer
+        from api.routes.mcp import okf_matrix_search
+
+        indexer = MatrixIndexer()
+        await indexer.start()
+        try:
+            indexer.index_document(
+                "otherwiki", "grundgesetz", "Grundgesetz",
+                "Die Wuerde des Menschen ist unantastbar.",
+                tags="recht", md_path="grundgesetz.md",
+            )
+            await indexer.join()
+        finally:
+            await indexer.stop()
+
+        res_via_wiki = json.loads(await okf_matrix_search(query="Grundgesetz", wiki="otherwiki"))
+        assert len(res_via_wiki["results"]) == 1
+        assert res_via_wiki["results"][0]["wiki"] == "otherwiki"
+
+        res_via_wikis = json.loads(await okf_matrix_search(query="Grundgesetz", wikis="otherwiki"))
+        assert len(res_via_wikis["results"]) == 1
+        assert res_via_wikis["results"][0]["wiki"] == "otherwiki"
+
+
 class TestMcpToolsOkfWikiStats:
     """Tests fuer das okf_wiki_stats Tool."""
 

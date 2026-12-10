@@ -73,11 +73,15 @@ def _read_connection(shard_path: Path) -> sqlite3.Connection:
     """
     uri = shard_path.resolve().as_uri() + "?mode=ro"
     conn = sqlite3.connect(uri, uri=True, timeout=_QUERY_TIMEOUT)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA query_only=ON")
-    conn.execute("PRAGMA synchronous=NORMAL")
-    conn.execute("PRAGMA temp_store=MEMORY")
-    conn.execute("PRAGMA mmap_size=268435456")
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA query_only=ON")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA temp_store=MEMORY")
+        conn.execute("PRAGMA mmap_size=268435456")
+    except BaseException:
+        conn.close()
+        raise
     return conn
 class _CrossLoopAsyncSlots:
     """Fair process-wide async capacity limiter shared by independent loops."""

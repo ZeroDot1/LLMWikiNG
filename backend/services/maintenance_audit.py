@@ -20,9 +20,10 @@ _MAX_FINDINGS = 25
 def _connect() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DB_PATH, timeout=10)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA busy_timeout=10000")
-    connection.executescript("""
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=10000")
+        connection.executescript("""
         CREATE TABLE IF NOT EXISTS maintenance_state (
             id INTEGER PRIMARY KEY CHECK (id = 1),
             last_success TEXT,
@@ -45,8 +46,11 @@ def _connect() -> sqlite3.Connection:
         );
         CREATE INDEX IF NOT EXISTS maintenance_runs_completed
             ON maintenance_runs(completed_at DESC);
-    """)
-    connection.execute("PRAGMA foreign_keys=ON")
+        """)
+        connection.execute("PRAGMA foreign_keys=ON")
+    except BaseException:
+        connection.close()
+        raise
     return connection
 
 

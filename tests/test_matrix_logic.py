@@ -286,3 +286,25 @@ def test_matrix_shard_read_closes_sqlite_connection(tmp_path, monkeypatch):
     assert len(opened) == 1
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
         opened[0].execute("SELECT 1")
+
+
+def test_matrix_connection_setup_failure_closes_open_handle(tmp_path, monkeypatch):
+    import services.matrix_searcher as searcher
+
+    class Connection:
+        row_factory = None
+        closed = False
+
+        def execute(self, _statement):
+            raise OSError("simulated SQLite setup failure")
+
+        def close(self):
+            self.closed = True
+
+    connection = Connection()
+    monkeypatch.setattr(searcher.sqlite3, "connect", lambda *args, **kwargs: connection)
+
+    with pytest.raises(OSError, match="simulated SQLite setup failure"):
+        searcher._read_connection(tmp_path / "sample.db")
+
+    assert connection.closed is True

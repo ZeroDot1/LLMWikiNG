@@ -118,9 +118,16 @@ async def _run(cmd: list[str], timeout: float = 60.0, env: dict[str, str] | None
         try:
             out_b, err_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
         except asyncio.TimeoutError, TimeoutError:
-            proc.kill()
+            if proc.returncode is None:
+                proc.kill()
             await proc.wait()
             return 124, "", "command timeout"
+        except BaseException:
+            # Cancellation must reap the child and close its captured pipes.
+            if proc.returncode is None:
+                proc.kill()
+            await proc.wait()
+            raise
 
         return (
             proc.returncode or 0,

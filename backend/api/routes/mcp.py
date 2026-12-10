@@ -306,7 +306,15 @@ async def _run_subprocess(
     try:
         stdout_b, stderr_b = await asyncio.wait_for(proc.communicate(), timeout=timeout)
     except asyncio.TimeoutError:
-        proc.kill()
+        if proc.returncode is None:
+            proc.kill()
+        await proc.wait()
+        raise
+    except BaseException:
+        # A disconnected/cancelled MCP caller must not leave the child and
+        # its captured stdout/stderr pipes alive in the server process.
+        if proc.returncode is None:
+            proc.kill()
         await proc.wait()
         raise
     return (
@@ -314,6 +322,25 @@ async def _run_subprocess(
         stdout_b.decode("utf-8", errors="replace"),
         stderr_b.decode("utf-8", errors="replace"),
     )
+
+
+async def _collect_process_output(proc: asyncio.subprocess.Process) -> str:
+    """Drain a streamed child process and reap it if the caller is cancelled."""
+    chunks = []
+    try:
+        while True:
+            line = await proc.stdout.readline()
+            if not line:
+                break
+            decoded_line = line.decode("utf-8", errors="replace")
+            chunks.append(re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", decoded_line))
+        await proc.wait()
+        return "".join(chunks)
+    except BaseException:
+        if proc.returncode is None:
+            proc.kill()
+        await proc.wait()
+        raise
 
 
 def _extract_ingested_page_slug(output: str) -> str | None:
@@ -1257,6 +1284,13 @@ Willkommen im Wiki **{name}**.
                     proc.kill()
                     await proc.wait()
                     errors.append(f"{item['name']}: Timeout (>120s)")
+                except BaseException:
+                    # MCP cancellation/disconnect must not strand an ingest
+                    # process or its stdout/stderr descriptors.
+                    if proc.returncode is None:
+                        proc.kill()
+                    await proc.wait()
+                    raise
             except Exception as e:
                 errors.append(f"{item['name']}: {str(e)}")
 
@@ -2976,17 +3010,7 @@ Willkommen im Wiki **{name}**.
                 cwd=str(PROJECT_ROOT)
             )
 
-            output_chunks = []
-            while True:
-                line = await process.stdout.readline()
-                if not line:
-                    break
-                decoded_line = line.decode("utf-8", errors="replace")
-                clean_line = re.sub(r"\x1b\[[0-9;]*[a-zA-Z]", "", decoded_line)
-                output_chunks.append(clean_line)
-
-            await process.wait()
-            clean_output = "".join(output_chunks)
+            clean_output = await _collect_process_output(process)
             await run_blocking(log_file.write_text, clean_output, encoding="utf-8")
 
             new_version = (

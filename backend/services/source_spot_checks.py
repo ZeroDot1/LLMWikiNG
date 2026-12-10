@@ -41,19 +41,20 @@ def _connect() -> sqlite3.Connection:
     path = _db_path()
     database_existed = path.exists()
     connection = sqlite3.connect(path, timeout=20)
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA busy_timeout=20000")
-    if not database_existed:
-        connection.execute("PRAGMA journal_mode=WAL")
-    tables_ready = {
-        row[0] for row in connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' "
-            "AND name IN ('claim_spot_batches','claim_spot_items')"
-        )
-    }
-    if len(tables_ready) < 2:
-        connection.executescript(
-            """
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=20000")
+        if not database_existed:
+            connection.execute("PRAGMA journal_mode=WAL")
+        tables_ready = {
+            row[0] for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type='table' "
+                "AND name IN ('claim_spot_batches','claim_spot_items')"
+            )
+        }
+        if len(tables_ready) < 2:
+            connection.executescript(
+                """
         CREATE TABLE IF NOT EXISTS claim_spot_batches (
             batch_id TEXT PRIMARY KEY,
             week TEXT NOT NULL UNIQUE,
@@ -83,8 +84,11 @@ def _connect() -> sqlite3.Connection:
         );
         CREATE INDEX IF NOT EXISTS idx_claim_spot_items_batch
             ON claim_spot_items(batch_id, wiki, slug);
-        """
-        )
+                """
+            )
+    except BaseException:
+        connection.close()
+        raise
     return connection
 
 

@@ -1209,6 +1209,35 @@ class TestSystemUpdateApi:
         )
         assert resp.status_code == 403
 
+    def test_update_run_reports_script_failure(self, api_env, monkeypatch):
+        """A failing updater must not be reported as a successful API update."""
+        _, admin_key, _, client = api_env
+
+        import core.config as cfg
+        fake_script = cfg.PROJECT_ROOT / "update.sh"
+        fake_script.write_text("#!/bin/bash\nexit 23", encoding="utf-8")
+
+        def mock_run(cmd, **kwargs):
+            class FakeProc:
+                returncode = 23
+                stdout = "Dependencies could not be installed.\n"
+                stderr = ""
+            return FakeProc()
+
+        monkeypatch.setattr("subprocess.run", mock_run)
+
+        resp = client.post(
+            "/LLMWikiNG/api/v1/system/update/run",
+            headers={"X-API-Key": admin_key},
+        )
+
+        assert resp.status_code == 502
+        detail = resp.json()["detail"]
+        assert detail["message"] == "Update-Skript fehlgeschlagen."
+        assert detail["exit_code"] == 23
+        assert detail["updated"] is False
+        assert "Dependencies could not be installed" in detail["output"]
+
     def test_update_run_no_key_returns_401(self, api_env):
         """Ohne API-Key wird 401 zurückgegeben."""
         _, _, _, client = api_env

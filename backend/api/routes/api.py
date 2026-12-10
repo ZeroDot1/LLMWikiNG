@@ -1320,6 +1320,19 @@ async def api_update_run(admin: dict = Depends(require_api_admin)):
 
         new_version = (await run_blocking(version_file.read_text, encoding="utf-8")).strip() if await run_blocking(version_file.exists) else "unbekannt"
 
+        if proc.returncode != 0:
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "message": "Update-Skript fehlgeschlagen.",
+                    "old_version": old_version,
+                    "new_version": new_version,
+                    "exit_code": proc.returncode,
+                    "updated": False,
+                    "output": clean_output,
+                },
+            )
+
         await log_action_async(
             action="system_update",
             details=f"Update von {old_version} nach {new_version} ausgeführt",
@@ -1334,6 +1347,8 @@ async def api_update_run(admin: dict = Depends(require_api_admin)):
             "updated": old_version != new_version,
             "output": clean_output,
         }
+    except HTTPException:
+        raise
     except subprocess.TimeoutExpired:
         raise HTTPException(status_code=504, detail="Update-Skript hat 300 Sekunden überschritten.")
     except Exception as e:

@@ -18,6 +18,7 @@ from core.config import DATA_DIR, RAW_DIR, wiki_path, _atomic_write
 _SOURCE_RE = re.compile(r"\*\*Quelle:\*\*\s*`([^`]+)`", re.IGNORECASE)
 _WORD_RE = re.compile(r"[\wäöüß-]{3,}", re.IGNORECASE)
 _USAGE_FILE = DATA_DIR / "usage.json"
+_USAGE_LOCK = threading.RLock()
 _SIMILARITY_CACHE_MAX_BYTES = 64 * 1024 * 1024
 _SIMILARITY_CACHE: OrderedDict[str, tuple[int, int, int, int, int, int, str, frozenset[str]]] = OrderedDict()
 _SIMILARITY_CACHE_BYTES = 0
@@ -143,17 +144,18 @@ def find_similar_pages(wiki: str, title: str, content: str, exclude_slug: str = 
 
 def record_usage(wiki: str, slug: str, channel: str) -> None:
     """Record aggregate local page usage without storing request content."""
-    try:
-        data = json.loads(_USAGE_FILE.read_text(encoding="utf-8")) if _USAGE_FILE.exists() else {}
-    except OSError, json.JSONDecodeError:
-        data = {}
-    key = f"{wiki}/{slug}"
-    entry = data.get(key, {"wiki": wiki, "slug": slug, "reads": 0, "channels": {}})
-    entry["reads"] += 1
-    entry["channels"][channel] = entry["channels"].get(channel, 0) + 1
-    entry["last_read"] = datetime.now(UTC).isoformat()
-    data[key] = entry
-    _atomic_write(_USAGE_FILE, json.dumps(data, indent=2, ensure_ascii=False))
+    with _USAGE_LOCK:
+        try:
+            data = json.loads(_USAGE_FILE.read_text(encoding="utf-8")) if _USAGE_FILE.exists() else {}
+        except OSError, json.JSONDecodeError:
+            data = {}
+        key = f"{wiki}/{slug}"
+        entry = data.get(key, {"wiki": wiki, "slug": slug, "reads": 0, "channels": {}})
+        entry["reads"] += 1
+        entry["channels"][channel] = entry["channels"].get(channel, 0) + 1
+        entry["last_read"] = datetime.now(UTC).isoformat()
+        data[key] = entry
+        _atomic_write(_USAGE_FILE, json.dumps(data, indent=2, ensure_ascii=False))
 
 
 def usage_summary(wiki: str = "") -> dict[str, object]:

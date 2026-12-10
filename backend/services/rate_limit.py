@@ -5,23 +5,33 @@
 """
 
 import time
-from collections import defaultdict
+import threading
 
-_failures: dict[str, list[float]] = defaultdict(list)
+_failures: dict[str, list[float]] = {}
+_failures_lock = threading.Lock()
 WINDOW = 300      # 5 Minuten
 MAX_ATTEMPTS = 8  # Max. 8 Fehlversuche pro Fenster
 
 
 def is_rate_limited(ip: str) -> bool:
     now = time.time()
-    hits = [t for t in _failures[ip] if now - t < WINDOW]
-    _failures[ip] = hits
-    return len(hits) >= MAX_ATTEMPTS
+    with _failures_lock:
+        hits = [t for t in _failures.get(ip, ()) if now - t < WINDOW]
+        if hits:
+            _failures[ip] = hits
+        else:
+            _failures.pop(ip, None)
+        return len(hits) >= MAX_ATTEMPTS
 
 
 def record_failure(ip: str) -> None:
-    _failures[ip].append(time.time())
+    now = time.time()
+    with _failures_lock:
+        hits = [t for t in _failures.get(ip, ()) if now - t < WINDOW]
+        hits.append(now)
+        _failures[ip] = hits
 
 
 def clear_failures(ip: str) -> None:
-    _failures.pop(ip, None)
+    with _failures_lock:
+        _failures.pop(ip, None)

@@ -180,6 +180,7 @@ DEFAULT_LANG = "de"  # Kann via config.json oder --lang CLI überschrieben werde
 
 # Zur Laufzeit durch run.py gesetzt (CLI --lang / config.json)
 _current_lang = {"value": DEFAULT_LANG}
+_current_lang_lock = threading.Lock()
 
 
 def slugify_wiki(name: str) -> str:
@@ -382,11 +383,13 @@ def delete_wiki(slug: str) -> bool:
 
 
 def set_default_lang(lang: str) -> None:
-    _current_lang["value"] = lang
+    with _current_lang_lock:
+        _current_lang["value"] = lang
 
 
 def get_default_lang() -> str:
-    return _current_lang["value"]
+    with _current_lang_lock:
+        return _current_lang["value"]
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -485,6 +488,7 @@ def save_app_config(config_dict: dict[str, Any]) -> bool:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 _translations_cache: dict[str, dict] = {}
+_translations_lock = threading.RLock()
 _available_languages_cache: tuple[float, dict[str, str]] | None = None
 _available_languages_lock = threading.Lock()
 _LANGUAGES_CACHE_TTL_SECONDS = 60.0
@@ -518,19 +522,21 @@ def get_available_languages() -> dict[str, str]:
 
 def load_translations(lang_code: str) -> dict:
     """Lädt die Übersetzungsdatei für eine Sprache und gibt ein dict zurück."""
-    if lang_code in _translations_cache:
-        return _translations_cache[lang_code]
-    filepath = LANG_DIR / f"{lang_code}.json"
-    if filepath.exists():
-        try:
-            data = json.loads(filepath.read_text(encoding="utf-8"))
-            _translations_cache[lang_code] = data
-            return data
-        except json.JSONDecodeError, Exception:
-            pass
-    if lang_code != DEFAULT_LANG:
-        return load_translations(DEFAULT_LANG)
-    return {}
+    with _translations_lock:
+        cached = _translations_cache.get(lang_code)
+        if cached is not None:
+            return cached
+        filepath = LANG_DIR / f"{lang_code}.json"
+        if filepath.exists():
+            try:
+                data = json.loads(filepath.read_text(encoding="utf-8"))
+                _translations_cache[lang_code] = data
+                return data
+            except json.JSONDecodeError, OSError:
+                pass
+        if lang_code != DEFAULT_LANG:
+            return load_translations(DEFAULT_LANG)
+        return {}
 
 
 class Translator:

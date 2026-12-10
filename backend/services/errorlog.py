@@ -105,6 +105,7 @@ class _ErrorLogHandler(logging.Handler):
 
 
 _installed_handler: logging.Handler | None = None
+_install_lock = threading.Lock()
 
 
 def install_file_handler(level: int = logging.ERROR) -> logging.Handler | None:
@@ -114,19 +115,21 @@ def install_file_handler(level: int = logging.ERROR) -> logging.Handler | None:
     (Matrix-Indexer, Watcher, Rebuild, uvicorn, starlette Background-Tasks).
     """
     global _installed_handler
-    if _installed_handler is not None:
-        return _installed_handler
-    try:
-        handler = _ErrorLogHandler(level=level)
-        logging.getLogger().addHandler(handler)
-        _installed_handler = handler
-        return handler
-    except Exception:
-        return None
+    with _install_lock:
+        if _installed_handler is not None:
+            return _installed_handler
+        try:
+            handler = _ErrorLogHandler(level=level)
+            logging.getLogger().addHandler(handler)
+            _installed_handler = handler
+            return handler
+        except Exception:
+            return None
 
 
 _orig_sys_excepthook = None
 _orig_thread_excepthook = None
+_hooks_lock = threading.Lock()
 
 
 def install_global_hooks(loop: asyncio.AbstractEventLoop | None = None) -> None:
@@ -160,44 +163,44 @@ def install_global_hooks(loop: asyncio.AbstractEventLoop | None = None) -> None:
             pass
 
     # --- Haupt-Thread: uncaught Exceptions ---
-    global _orig_sys_excepthook
-    if _orig_sys_excepthook is None:
-        _orig_sys_excepthook = sys.excepthook
+    global _orig_sys_excepthook, _orig_thread_excepthook
+    with _hooks_lock:
+        if _orig_sys_excepthook is None:
+            _orig_sys_excepthook = sys.excepthook
 
-        def _sys_excepthook(exc_type, exc_value, exc_tb) -> None:
-            try:
-                with _lock:
-                    with open(log_path(), "a", encoding="utf-8") as fh:
-                        fh.write(
-                            f"=================== {datetime.datetime.now()} ===================\n"
-                            "Komponente: sys.excepthook\n"
-                            "Nachricht: Uncaught Exception im Haupt-Thread\n"
-                            + "".join(traceback.format_exception(exc_type, exc_value, exc_tb)).rstrip()
-                            + "\n" + "-" * 50 + "\n"
-                        )
-            except Exception:
-                pass
-            if _orig_sys_excepthook is not None:
-                _orig_sys_excepthook(exc_type, exc_value, exc_tb)
+            def _sys_excepthook(exc_type, exc_value, exc_tb) -> None:
+                try:
+                    with _lock:
+                        with open(log_path(), "a", encoding="utf-8") as fh:
+                            fh.write(
+                                f"=================== {datetime.datetime.now()} ===================\n"
+                                "Komponente: sys.excepthook\n"
+                                "Nachricht: Uncaught Exception im Haupt-Thread\n"
+                                + "".join(traceback.format_exception(exc_type, exc_value, exc_tb)).rstrip()
+                                + "\n" + "-" * 50 + "\n"
+                            )
+                except Exception:
+                    pass
+                if _orig_sys_excepthook is not None:
+                    _orig_sys_excepthook(exc_type, exc_value, exc_tb)
 
-        sys.excepthook = _sys_excepthook
+            sys.excepthook = _sys_excepthook
 
-    # --- Neben-Threads: uncaught Exceptions ---
-    global _orig_thread_excepthook
-    if _orig_thread_excepthook is None:
-        _orig_thread_excepthook = threading.excepthook
+        # --- Neben-Threads: uncaught Exceptions ---
+        if _orig_thread_excepthook is None:
+            _orig_thread_excepthook = threading.excepthook
 
-        def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
-            try:
-                append_error(
-                    "thread",
-                    "Uncaught Exception in Thread",
-                    exc=args.exc_value,
-                    extra=f"Thread: {args.thread.name if args.thread else '-'}",
-                )
-            except Exception:
-                pass
-            if _orig_thread_excepthook is not None:
-                _orig_thread_excepthook(args)
+            def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
+                try:
+                    append_error(
+                        "thread",
+                        "Uncaught Exception in Thread",
+                        exc=args.exc_value,
+                        extra=f"Thread: {args.thread.name if args.thread else '-'}",
+                    )
+                except Exception:
+                    pass
+                if _orig_thread_excepthook is not None:
+                    _orig_thread_excepthook(args)
 
-        threading.excepthook = _thread_excepthook
+            threading.excepthook = _thread_excepthook

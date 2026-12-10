@@ -4,6 +4,7 @@
 import json
 import logging
 import re
+import threading
 import unicodedata
 from collections import Counter
 
@@ -13,6 +14,7 @@ from services.cache import get_cache
 log = logging.getLogger("llmwiking.tags")
 
 TAGS_STORE_FILE = DATA_DIR / "tags.json"
+_TAG_STORE_LOCK = threading.RLock()
 
 
 def normalize_tag(tag: str) -> str:
@@ -276,20 +278,22 @@ def replace_tag_index(wiki: str, index: dict[str, list[dict]]) -> None:
     """Persist and cache an index built by a caller that already scanned pages."""
     root = wiki_path(wiki)
     cache = get_cache()
-    cache.invalidate(f"tags:{wiki}")
-    cache.invalidate(f"pages:{wiki}")
-    store = _load_tag_store()
-    store[wiki] = index
-    _save_tag_store(store)
-    cache.set(f"tags:{wiki}", index, root)
+    with _TAG_STORE_LOCK:
+        cache.invalidate(f"tags:{wiki}")
+        cache.invalidate(f"pages:{wiki}")
+        store = _load_tag_store()
+        store[wiki] = index
+        _save_tag_store(store)
+        cache.set(f"tags:{wiki}", index, root)
 
 
 def invalidate_tag_store(wiki: str) -> None:
     """Entfernt veraltete Tag-Eintraege eines Wikis aus data/tags.json."""
-    store = _load_tag_store()
-    if wiki in store:
-        del store[wiki]
-        _save_tag_store(store)
+    with _TAG_STORE_LOCK:
+        store = _load_tag_store()
+        if wiki in store:
+            del store[wiki]
+            _save_tag_store(store)
 
 
 def get_page_tags(wiki: str, slug: str) -> list[str]:
@@ -370,10 +374,11 @@ def build_tag_index(
 
     cache.set(key, index, root)
 
-    # Persistieren in data/tags.json
-    store = _load_tag_store()
-    store[wiki] = index
-    _save_tag_store(store)
+    # Persistieren in data/tags.json ohne konkurrierende Wiki-Updates zu verlieren.
+    with _TAG_STORE_LOCK:
+        store = _load_tag_store()
+        store[wiki] = index
+        _save_tag_store(store)
 
     return index
 

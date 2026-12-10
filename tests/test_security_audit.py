@@ -43,6 +43,17 @@ def test_rate_limiting():
     test_ip = "192.168.1.99"
     clear_failures(test_ip)
     assert is_rate_limited(test_ip) is False
+
+
+def test_rate_limiter_preserves_all_parallel_failures():
+    from concurrent.futures import ThreadPoolExecutor
+
+    test_ip = "192.168.1.100"
+    clear_failures(test_ip)
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(record_failure, [test_ip] * 64))
+    assert is_rate_limited(test_ip) is True
+    clear_failures(test_ip)
     
     for _ in range(8):
         record_failure(test_ip)

@@ -10,6 +10,7 @@ inklusive IPv4/IPv6-Adressen und Metadaten.
 import sqlite3
 import ipaddress
 import os
+import threading
 from contextlib import closing
 from datetime import datetime
 from starlette.requests import Request
@@ -111,6 +112,7 @@ ACTION_CATEGORIES = {
 MANDATORY_CATEGORIES = {"auth", "api_keys", "audit", "mcp"}
 
 _db_initialized: bool = False
+_db_init_lock = threading.Lock()
 
 
 def is_audit_enabled(action: str) -> bool:
@@ -171,35 +173,38 @@ def init_db():
     global _db_initialized
     if _db_initialized:
         return
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(AUDIT_DB)) as conn, conn:
-        conn.execute("PRAGMA journal_mode=WAL;")
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS audit_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                timestamp TEXT NOT NULL,
-                user_id TEXT,
-                username TEXT,
-                action TEXT NOT NULL,
-                details TEXT,
-                ip_address TEXT,
-                user_agent TEXT
-            )
-        """)
+    with _db_init_lock:
+        if _db_initialized:
+            return
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(AUDIT_DB)) as conn, conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            cursor = conn.cursor()
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS audit_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    timestamp TEXT NOT NULL,
+                    user_id TEXT,
+                    username TEXT,
+                    action TEXT NOT NULL,
+                    details TEXT,
+                    ip_address TEXT,
+                    user_agent TEXT
+                )
+            """)
 
-        # Migration: category column
-        cursor.execute("PRAGMA table_info(audit_logs)")
-        columns = [col[1] for col in cursor.fetchall()]
-        if "category" not in columns:
-            cursor.execute("ALTER TABLE audit_logs ADD COLUMN category TEXT DEFAULT 'system'")
+            # Migration: category column
+            cursor.execute("PRAGMA table_info(audit_logs)")
+            columns = [col[1] for col in cursor.fetchall()]
+            if "category" not in columns:
+                cursor.execute("ALTER TABLE audit_logs ADD COLUMN category TEXT DEFAULT 'system'")
 
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_timestamp ON audit_logs(timestamp)")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_action ON audit_logs(action)")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_username ON audit_logs(username)")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_category ON audit_logs(category)")
-        cursor.execute("CREATE INDEX IF NOT EXISTS idx_category_timestamp ON audit_logs(category, timestamp DESC)")
-    _db_initialized = True
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_timestamp ON audit_logs(timestamp)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_action ON audit_logs(action)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_username ON audit_logs(username)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_category ON audit_logs(category)")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_category_timestamp ON audit_logs(category, timestamp DESC)")
+        _db_initialized = True
 
 
 def log_action(

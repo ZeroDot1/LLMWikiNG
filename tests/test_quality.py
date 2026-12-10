@@ -28,6 +28,17 @@ def test_source_change_is_detected_and_usage_is_aggregated(tmp_path, monkeypatch
     assert quality.usage_summary("main")["total_reads"] == 2
 
 
+def test_usage_counter_is_atomic_for_concurrent_writes(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import services.quality as quality
+
+    monkeypatch.setattr(quality, "_USAGE_FILE", tmp_path / "usage.json")
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        list(pool.map(lambda _: quality.record_usage("main", "page", "api"), range(48)))
+    assert quality.usage_summary("main")["total_reads"] == 48
+    assert quality.usage_summary("main")["channels"]["api"] == 48
+
+
 def test_duplicate_page_detection(tmp_project):
     from core.config import wiki_path
     from services.quality import find_similar_pages

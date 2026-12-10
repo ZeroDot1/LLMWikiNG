@@ -200,10 +200,30 @@ echo -e "  Hole neueste Aenderungen von GitHub..."
 # Lokale Aenderungen an Benutzerdateien stashen (data/, config.json, .agy.yaml)
 # Nur stashen wenn es tatsaechlich Aenderungen gibt
 STASHED=0
+STASH_REF=""
 # Alle lokalen Aenderungen sichern (nicht nur ausgewaehlte Dateien)
 if ! git diff --quiet 2>/dev/null || ! git diff --cached --quiet 2>/dev/null; then
     echo -e "  -> Lokale Aenderungen werden gestashed..."
-    git stash push -m "Auto-Stash vor Update $(date '+%Y-%m-%d %H:%M:%S')" 2>/dev/null && STASHED=1 || true
+    # Persistent state belongs to the running installation. Exclude it from
+    # both the stash and checkout replacement so concurrent agents/API calls
+    # cannot have recent keys, users, config, or wiki edits reverted.
+    PERSISTENT_PATHS=(
+        ':(exclude)config.json'
+        ':(exclude).agy.yaml'
+        ':(exclude)data/**'
+        ':(exclude)wikis/**'
+        ':(exclude)wiki/**'
+        ':(exclude)raw/**'
+        ':(exclude)output_docs/**'
+        ':(exclude)scratch/**'
+    )
+    STASH_BEFORE="$(git rev-parse -q --verify refs/stash 2>/dev/null || true)"
+    git stash push -m "Auto-Stash vor Update $(date '+%Y-%m-%d %H:%M:%S')" -- . "${PERSISTENT_PATHS[@]}" 2>/dev/null || true
+    STASH_AFTER="$(git rev-parse -q --verify refs/stash 2>/dev/null || true)"
+    if [ -n "$STASH_AFTER" ] && [ "$STASH_AFTER" != "$STASH_BEFORE" ]; then
+        STASHED=1
+        STASH_REF="$STASH_AFTER"
+    fi
 fi
 
 if ! git_fetch 2>&1; then
@@ -293,7 +313,19 @@ echo -e "  Aktualisiere Dateien..."
 # ist eine persistente Konfigurationsdatei und in Docker oft als einzelne Datei
 # eingebunden; sie wird deshalb beim Dateiaustausch gezielt ausgelassen.
 git reset --mixed origin/main
-git restore --source=origin/main --worktree -- . ':(exclude)config.json'
+PERSISTENT_PATHS=(
+    ':(exclude)config.json'
+    ':(exclude).agy.yaml'
+    ':(exclude)data/**'
+    ':(exclude)wikis/**'
+    ':(exclude)wiki/**'
+    ':(exclude)raw/**'
+    ':(exclude)output_docs/**'
+    ':(exclude)scratch/**'
+)
+git restore --source=origin/main --worktree -- . "${PERSISTENT_PATHS[@]}"
+# Keep the shipped example current while preserving all live data files.
+git restore --source=origin/main --worktree -- data/users.json.example 2>/dev/null || true
 
 echo ""
 echo -e "  Verifiziere die vorab installierten Python-Abhaengigkeiten..."
@@ -302,43 +334,13 @@ if [ ! -f "requirements.txt" ] || ! verify_python_deps "requirements.txt" "$PYTH
 fi
 echo -e "${GREEN}Abhaengigkeiten fuer die Zielversion sind installiert und importierbar.${NC}"
 
-if [ -d "$BACKUP_DIR/data" ]; then
-    echo -e "  -> Stellt Benutzerdatenbanken aus Backup wieder her..."
-    mkdir -p data
-    cp -rf "$BACKUP_DIR/data/"* data/ 2>/dev/null || true
-fi
-if [ -d "$BACKUP_DIR/wikis" ]; then
-    echo -e "  -> Stellt Wiki-Inhalte (wikis/) aus Backup wieder her..."
-    mkdir -p wikis
-    cp -rf "$BACKUP_DIR/wikis/"* wikis/ 2>/dev/null || true
-fi
-if [ -d "$BACKUP_DIR/raw" ]; then
-    echo -e "  -> Stellt Rohquellen (raw/) aus Backup wieder her..."
-    mkdir -p raw
-    cp -rf "$BACKUP_DIR/raw/"* raw/ 2>/dev/null || true
-fi
-if [ -d "$BACKUP_DIR/output_docs" ]; then
-    echo -e "  -> Stellt Exporte (output_docs/) aus Backup wieder her..."
-    mkdir -p output_docs
-    cp -rf "$BACKUP_DIR/output_docs/"* output_docs/ 2>/dev/null || true
-fi
-if [ -d "$BACKUP_DIR/scratch" ]; then
-    echo -e "  -> Stellt Arbeitsdateien (scratch/) aus Backup wieder her..."
-    mkdir -p scratch
-    cp -rf "$BACKUP_DIR/scratch/"* scratch/ 2>/dev/null || true
-fi
-if [ -f "$BACKUP_DIR/config.json" ]; then
-    echo -e "  -> Stellt config.json aus Backup wieder her..."
-    cp -f "$BACKUP_DIR/config.json" config.json 2>/dev/null || true
-fi
-if [ -f "$BACKUP_DIR/.agy.yaml" ]; then
-    echo -e "  -> Stellt .agy.yaml aus Backup wieder her..."
-    cp -f "$BACKUP_DIR/.agy.yaml" .agy.yaml 2>/dev/null || true
-fi
+# User data and configuration were excluded from checkout replacement above.
+# Leave the backup untouched as a rollback snapshot instead of copying a
+# potentially stale pre-update snapshot over live files during active use.
 
 if [ "$STASHED" -eq 1 ]; then
     echo -e "  -> Versuche gestashte Benutzerdateien wiederherzustellen..."
-    git stash pop 2>/dev/null || echo -e "${YELLOW}  Hinweis: Stash-Konflikt – manuell pruefen: git stash list${NC}"
+    git stash pop "$STASH_REF" 2>/dev/null || echo -e "${YELLOW}  Hinweis: Stash-Konflikt – manuell pruefen: git stash list${NC}"
 fi
 
 chmod +x wiki.sh start.sh tools/*.sh update.sh clean_release.sh 2>/dev/null || true
@@ -392,15 +394,17 @@ else
 fi
 
 if [ "$RESTART_DONE" -eq 1 ]; then
-    echo -e "${GREEN}Webserver-Neustart eingeleitet.${NC}"
+    echo "LLMWIKING_RESTART_REQUESTED=1"
+    echo -e "${YELLOW}Webserver-Neustart angefordert; Erreichbarkeit und Anmeldung nach dem Neustart separat pruefen.${NC}"
 else
+    echo "LLMWIKING_RESTART_REQUESTED=0"
     echo -e "${YELLOW}Kein laufender Webserver erkannt – starte ihn bei Bedarf manuell:${NC}"
     echo -e "    ./start.sh"
 fi
 
 echo ""
 echo "==========================================================="
-echo "           Update abgeschlossen!"
+echo "           Update-Dateien installiert"
 echo "==========================================================="
 echo ""
 echo -e "  ${YELLOW}${CURRENT_VERSION}${NC} -> ${YELLOW}${NEW_VERSION}${NC}"
@@ -408,7 +412,7 @@ echo ""
 echo -e "  Backup-Pfad: ${CYAN}${BACKUP_DIR}${NC}"
 echo ""
 if [ "$RESTART_DONE" -eq 1 ]; then
-    echo -e "  ${GREEN}Der Webserver wurde neu gestartet – der neue Code ist jetzt aktiv.${NC}"
+    echo -e "  ${YELLOW}Der Neustart wurde nur angefordert; die neue Instanz wurde hier nicht verifiziert.${NC}"
 else
     echo -e "  ${YELLOW}-> Bitte starte den Webserver neu, falls er laeuft:${NC}"
     echo -e "    ./start.sh"

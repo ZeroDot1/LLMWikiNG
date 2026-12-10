@@ -126,6 +126,15 @@ class TestAppConfig:
         cfg = load_app_config()
         assert "language" in cfg  # Defaults
 
+    def test_load_non_object_json_returns_defaults(self, tmp_project):
+        from core.config import load_app_config, CONFIG_FILE
+        CONFIG_FILE.write_text('["unexpected", "array"]', encoding="utf-8")
+
+        cfg = load_app_config()
+
+        assert cfg["language"] == "de"
+        assert cfg["theme"] == "dark"
+
 
 class TestTranslations:
     """Tests für das Übersetzungssystem."""
@@ -284,6 +293,20 @@ class TestListWikis:
 
         assert wikis == [{"slug": "main", "name": "Main", "status": "online"}]
         assert calls == []
+
+    def test_malformed_wiki_metadata_shapes_are_ignored(self, tmp_project):
+        from core.config import DATA_DIR, list_wikis
+
+        wiki_root = tmp_project / "wikis" / "main"
+        wiki_root.mkdir(parents=True, exist_ok=True)
+        (DATA_DIR / "wikis.json").write_text(
+            '[null, 42, {"slug": 7}, {"slug": "main", "name": "Main"}]',
+            encoding="utf-8",
+        )
+
+        wikis = list_wikis(include_stats=False)
+
+        assert wikis == [{"slug": "main", "name": "Main", "status": "online"}]
 
     def test_stats_cache_is_invalidated_after_content_changes(self, tmp_project):
         from core.config import DATA_DIR, invalidate_wiki_stats, list_wikis

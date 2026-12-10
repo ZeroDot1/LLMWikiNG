@@ -340,10 +340,14 @@ def create_app() -> FastAPI:
                             headers_dict = dict(scope.get("headers", []))
 
                             mcp_key_bytes = headers_dict.get(b"x-mcp-key")
-                            mcp_key = mcp_key_bytes.decode("utf-8", errors="ignore") if mcp_key_bytes else None
+                            mcp_key = mcp_key_bytes.decode("utf-8", errors="ignore").strip() if mcp_key_bytes else None
+                            if not mcp_key:
+                                mcp_key = None
 
                             api_key_bytes = headers_dict.get(b"x-api-key")
-                            api_key = api_key_bytes.decode("utf-8", errors="ignore") if api_key_bytes else None
+                            api_key = api_key_bytes.decode("utf-8", errors="ignore").strip() if api_key_bytes else None
+                            if not api_key:
+                                api_key = None
 
                             if not mcp_key and not api_key:
                                 res = self._json_response({"detail": "MCP-Key (X-MCP-Key) oder API-Key (X-API-Key) erforderlich"}, status_code=401)

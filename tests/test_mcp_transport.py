@@ -65,6 +65,21 @@ def test_initialize_and_discover_tools_over_http(rpc_client):
         assert "OKF v0.2" not in description
 
 
+def test_mcp_key_can_be_reused_across_multiple_transport_requests(rpc_client):
+    headers = {
+        "X-API-Key": rpc_client.headers["X-API-Key"],
+        "X-MCP-Key": "  test_mcp_key_2026  ",
+        "Accept": "application/json, text/event-stream",
+    }
+    for request_id in range(5):
+        response = rpc_client.post(
+            "/LLMWikiNG/mcp/http",
+            json={"jsonrpc": "2.0", "id": request_id, "method": "tools/list", "params": {}},
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+
 def test_ingested_page_slug_parser_handles_cli_output():
     from api.routes.mcp import _extract_ingested_page_slug
 

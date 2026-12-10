@@ -277,10 +277,18 @@ def list_wikis(*, include_stats: bool = True) -> list[dict]:
                 except Exception:
                     stored_wikis = []
 
+            # A syntactically valid but unexpected JSON shape (e.g. null, an
+            # object, or a list containing scalars) must not break every page
+            # that builds the shared navigation context.
+            if not isinstance(stored_wikis, list):
+                stored_wikis = []
+
             result = []
             for wiki in stored_wikis:
+                if not isinstance(wiki, dict):
+                    continue
                 slug = wiki.get("slug", "")
-                if not slug or slug in ("all", "__all__"):
+                if not isinstance(slug, str) or not slug or slug in ("all", "__all__"):
                     continue
                 directory = WIKIS_ROOT / slug
                 if directory.exists() and directory.is_dir():
@@ -442,6 +450,8 @@ def load_app_config() -> dict[str, Any]:
         }
         try:
             data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                data = {}
             for key, value in default_config.items():
                 data.setdefault(key, value)
             result = data

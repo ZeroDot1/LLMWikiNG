@@ -9,6 +9,21 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_update_script_reports_restart_request_without_claiming_success() -> None:
+    source = (PROJECT_ROOT / "update.sh").read_text(encoding="utf-8")
+    assert 'echo "LLMWIKING_RESTART_REQUESTED=1"' in source
+    assert "Webserver-Neustart angefordert" in source
+    assert "Der Neustart wurde nur angefordert; die neue Instanz wurde hier nicht verifiziert." in source
+    assert "Der Webserver wurde neu gestartet – der neue Code ist jetzt aktiv." not in source
+
+
+def test_update_script_excludes_live_user_state_from_checkout_restore() -> None:
+    source = (PROJECT_ROOT / "update.sh").read_text(encoding="utf-8")
+    for path in ("config.json", ".agy.yaml", "data/**", "wikis/**", "raw/**", "output_docs/**", "scratch/**"):
+        assert f":(exclude){path}" in source
+    assert 'cp -rf "$BACKUP_DIR/data/"* data/' not in source
+
+
 def _write_executable(path: Path, content: str) -> None:
     path.write_text(content, encoding="utf-8")
     path.chmod(0o755)

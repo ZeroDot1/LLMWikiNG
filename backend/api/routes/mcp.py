@@ -2921,6 +2921,13 @@ Willkommen im Wiki **{name}**.
             lines.append(f"- **Neue Version:** {new_version}" + (f" (`{new_commit}`)" if new_commit else ""))
             lines.append(f"- **Erfolgreich:** {'Ja' if rc == 0 else 'NEIN – Logdatei pruefen: data/update.log'}")
             lines.append(f"- **Update ausgefuehrt:** {'Ja' if changed else 'Keine Aenderung'}")
+            restart_requested = "LLMWIKING_RESTART_REQUESTED=1" in clean_output
+            lines.append(
+                "- **Neustart:** Angefordert, aber vom Updater nicht verifiziert. "
+                "Nach dem Container-Neustart Health, Login und MCP pruefen."
+                if restart_requested else
+                "- **Neustart:** Nicht angefordert; laufenden Server manuell neu starten."
+            )
             if clean_output.strip():
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")
             return "\n".join(lines)
@@ -3010,6 +3017,13 @@ Willkommen im Wiki **{name}**.
             lines.append(f"- **Neue Version:** {new_version}" + (f" (`{new_commit}`)" if new_commit else ""))
             lines.append(f"- **Erfolgreich:** {'Ja' if process.returncode == 0 else 'NEIN – Logdatei pruefen: data/update.log'}")
             lines.append(f"- **Update ausgefuehrt:** {'Ja' if changed else 'Keine Aenderung'}")
+            restart_requested = "LLMWIKING_RESTART_REQUESTED=1" in clean_output
+            lines.append(
+                "- **Neustart:** Angefordert, aber vom Updater nicht verifiziert. "
+                "Nach dem Container-Neustart Health, Login und MCP pruefen."
+                if restart_requested else
+                "- **Neustart:** Nicht angefordert; laufenden Server manuell neu starten."
+            )
             if clean_output.strip():
                 lines.append(f"\n## Output\n\n```\n{clean_output[:5000]}\n```")
             return "\n".join(lines)

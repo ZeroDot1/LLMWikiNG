@@ -1501,7 +1501,9 @@ Willkommen im Wiki **{name}**.
             def _record_search_usage() -> None:
                 for match in results[:display_limit]:
                     record_usage(match.get("wiki", wiki), match["slug"], "mcp-search")
-            await run_blocking(_record_search_usage)
+            # Usage counters are secondary to the search response; keep their
+            # filesystem/SQLite writes off the MCP latency path.
+            asyncio.create_task(run_blocking(_record_search_usage))
         if not results:
             return f"Keine Ergebnisse fuer '{query}' in Wiki '{wiki}'."
         lines = [f"# Suchergebnisse fuer '{query}' (Wiki: {wiki})\n"]

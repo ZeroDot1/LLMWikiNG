@@ -1678,7 +1678,13 @@ async def search(request: Request):
                     available_tags=available_tags, tag_filter=_tag_filter,
                 )
 
-        search_result = await matrix_search(query, wiki, num_results=30)
+        from core.config import load_app_config
+        search_cfg = load_app_config()
+        # Share the configured index/display budgets with MCP while retaining
+        # the WebUI's established response shape.
+        search_limit = max(1, min(500, int(search_cfg.get("search_result_limit", 60))))
+        display_limit = max(1, min(200, int(search_cfg.get("search_display_limit", 40))))
+        search_result = await matrix_search(query, wiki, num_results=search_limit)
         search_time_ms = search_result.get("search_time_ms")
         shards_queried = search_result.get("shards_queried")
         if search_result.get("error"):
@@ -1688,7 +1694,7 @@ async def search(request: Request):
                         await run_sync_async(w["slug"])
                 else:
                     await run_sync_async(wiki)
-                search_result = await matrix_search(query, wiki, num_results=30)
+                search_result = await matrix_search(query, wiki, num_results=search_limit)
                 sync_hint = False
             else:
                 error = search_result["error"]
@@ -1704,7 +1710,7 @@ async def search(request: Request):
                     raw_hits = magma_fallback.get("results", [])
                 except Exception:
                     raw_hits = []
-            for r in raw_hits:
+            for r in raw_hits[:display_limit]:
                 # Tag-Filter anwenden (Kandidaten-Set aus Pre-Filter oder per Lookup)
                 if candidate_slugs is not None:
                     if r["slug"] not in candidate_slugs:

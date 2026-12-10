@@ -30,16 +30,16 @@
 </div>
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-4">
   <h2 class="text-lg font-semibold mb-2 text-primary">Such- &amp; Ergebnis-Limits (Matrix &amp; Packer)</h2>
-  <p class="text-xs text-text-muted mb-4">Standardwerte für MCP-Suche und Context-Packer. Verdoppelte Standardwerte liefern aussagekräftigere Ergebnisse.</p>
+  <p class="text-xs text-text-muted mb-4">Die Trefferlimits gelten für Websuche und MCP. Der Context-Packer lädt nur die ausgewählten Top-Treffer mit begrenztem Tokenbudget.</p>
   <form action="{{ base_path }}/settings?tab=matrix" method="post" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="action" value="save_search_limits">
     <label class="block text-xs font-medium text-text-secondary">
-      `okf_search` Suchlimit (Index)
+      Suchlimit (Index, WebUI &amp; `okf_search`)
       <input type="number" name="search_result_limit" min="5" max="500" value="{{ mcp_config.get('search_result_limit', 60) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <label class="block text-xs font-medium text-text-secondary">
-      `okf_search` Anzeigelimit (Treffer)
+      Anzeigelimit (WebUI &amp; `okf_search`)
       <input type="number" name="search_display_limit" min="5" max="200" value="{{ mcp_config.get('search_display_limit', 40) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <label class="block text-xs font-medium text-text-secondary">

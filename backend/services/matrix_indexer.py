@@ -240,6 +240,8 @@ class MatrixIndexer:
                     return
                 try:
                     await self._do_index(job) if job["_action"] == "index" else await self._do_delete(job)
+                    from services.matrix_searcher import invalidate_search_cache
+                    invalidate_search_cache(job.get("wiki_id"))
                     if job["_action"] == "index":
                         self._stats["indexed"] += 1
                 except Exception:

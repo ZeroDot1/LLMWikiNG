@@ -37,6 +37,62 @@ _QUERY_TIMEOUT = 10.0
 _SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[int, tuple[Path, ...]]] = OrderedDict()
 _SHARD_PATH_CACHE_MAX = 512
 _SHARD_PATH_CACHE_LOCK = threading.Lock()
+_READ_CONNECTIONS = threading.local()
+_READ_CONNECTION_CACHE_MAX = 16
+_SEARCH_CACHE: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
+_SEARCH_CACHE_TTL = 7.0
+_SEARCH_CACHE_MAX = 512
+_SEARCH_CACHE_LOCK = threading.Lock()
+
+
+def invalidate_search_cache(wiki: str | None = None) -> None:
+    """Invalidate short lived result and shard caches after an index update."""
+    with _SEARCH_CACHE_LOCK:
+        if wiki is None:
+            _SEARCH_CACHE.clear()
+        else:
+            slug = slugify_wiki(wiki)
+            for key in list(_SEARCH_CACHE):
+                if slug in key[1]:
+                    _SEARCH_CACHE.pop(key, None)
+    with _SHARD_PATH_CACHE_LOCK:
+        if wiki is None:
+            _SHARD_PATH_CACHE.clear()
+        else:
+            slug = slugify_wiki(wiki)
+            for key in list(_SHARD_PATH_CACHE):
+                if key[1] == slug:
+                    _SHARD_PATH_CACHE.pop(key, None)
+
+
+def _read_connection(shard_path: Path) -> sqlite3.Connection:
+    """Reuse a thread-owned, read-only connection with bounded per-thread state."""
+    connections = getattr(_READ_CONNECTIONS, "items", None)
+    if connections is None:
+        connections = _READ_CONNECTIONS.items = OrderedDict()
+    try:
+        stat = shard_path.stat()
+        fingerprint = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        fingerprint = None
+    cached = connections.pop(shard_path, None)
+    if cached and cached[0] == fingerprint:
+        connections[shard_path] = cached
+        return cached[1]
+    if cached:
+        cached[1].close()
+    uri = shard_path.resolve().as_uri() + "?mode=ro"
+    conn = sqlite3.connect(uri, uri=True, timeout=_QUERY_TIMEOUT)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only=ON")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA temp_store=MEMORY")
+    conn.execute("PRAGMA mmap_size=268435456")
+    connections[shard_path] = (fingerprint, conn)
+    while len(connections) > _READ_CONNECTION_CACHE_MAX:
+        _, (_, old_conn) = connections.popitem(last=False)
+        old_conn.close()
+    return conn
 class _CrossLoopAsyncSlots:
     """Fair process-wide async capacity limiter shared by independent loops."""
 
@@ -155,13 +211,8 @@ LIMIT ?
 
 def _read_shard_rows(shard_path: Path, sql: str, parameters: tuple) -> list[dict]:
     """Run one bounded, synchronous SQLite read in the shared worker pool."""
-    conn = sqlite3.connect(str(shard_path), timeout=_QUERY_TIMEOUT)
-    conn.row_factory = sqlite3.Row
-    try:
-        conn.execute("PRAGMA query_only=ON")
-        return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
-    finally:
-        conn.close()
+    conn = _read_connection(shard_path)
+    return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
 
 
 def _build_query_plan(
@@ -225,6 +276,15 @@ class MatrixSearcher:
         # them off the event loop just like the SQLite queries themselves.
         wikis = await run_blocking(self._resolve_wikis, wiki_ids)
         query_text = query.strip()
+        cache_key = (str(self.data_root.resolve()), tuple(sorted(wikis)), query_text.casefold(), limit, tuple(tag_filters))
+        now = time.monotonic()
+        with _SEARCH_CACHE_LOCK:
+            cached = _SEARCH_CACHE.get(cache_key)
+            if cached and now - cached[0] < _SEARCH_CACHE_TTL:
+                _SEARCH_CACHE.move_to_end(cache_key)
+                return {**cached[1], "results": [dict(row) for row in cached[1]["results"]], "search_time_ms": int((time.perf_counter() - start) * 1000)}
+            if cached:
+                _SEARCH_CACHE.pop(cache_key, None)
 
         query_plan = _build_query_plan(query_text, tag_filters, wikis, limit)
         if query_plan is None:
@@ -279,7 +339,7 @@ class MatrixSearcher:
         results = results[:limit]
         elapsed_ms = int((time.perf_counter() - start) * 1000)
 
-        return {
+        response = {
             "results": results,
             "total": len(results),
             "search_time_ms": elapsed_ms,
@@ -287,6 +347,12 @@ class MatrixSearcher:
             "shards_available": len(shard_paths),
             "shards_failed": shards_failed,
         }
+        with _SEARCH_CACHE_LOCK:
+            _SEARCH_CACHE[cache_key] = (time.monotonic(), response)
+            _SEARCH_CACHE.move_to_end(cache_key)
+            while len(_SEARCH_CACHE) > _SEARCH_CACHE_MAX:
+                _SEARCH_CACHE.popitem(last=False)
+        return response
 
     def _shard_paths(self, wikis: list[str] | None = None) -> list[Path]:
         """Return only requested wiki shards, without walking the global catalog."""

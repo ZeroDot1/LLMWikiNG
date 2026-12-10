@@ -716,6 +716,8 @@ async def do_matrix_sync_async(
 
 
         await matrix_indexer._write_queue.join()
+        from services.matrix_searcher import invalidate_search_cache
+        invalidate_search_cache(wiki)
         status.matrix = True
         status.messages.append("Matrix-Index aktualisiert")
 

@@ -85,6 +85,36 @@ async def _matrix_ram_cache_eviction_worker():
             append_error("matrix_cache", "RAM cache eviction failed", exc=exc)
 
 
+async def _matrix_bloom_sidecar_backfill_worker(app_state, data_root):
+    """Build missing Matrix Bloom sidecars one stable, locked shard at a time."""
+    from services.matrix_bloom import ensure_sidecar
+
+    state = {"state": "scanning", "total": 0, "done": 0, "built": 0, "skipped": 0, "failed": 0}
+    app_state.matrix_bloom_backfill = state
+    try:
+        shards = await run_blocking(lambda: sorted(data_root.glob("*_shard_*.db")))
+        state["total"] = len(shards)
+        state["state"] = "running"
+        for shard in shards:
+            try:
+                existed = await run_blocking(lambda path=shard: path.with_suffix(".bloom").is_file())
+                ready = await run_blocking(ensure_sidecar, shard)
+                state["built" if ready and not existed else "skipped" if ready else "failed"] += 1
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                state["failed"] += 1
+            state["done"] += 1
+            app_state.matrix_bloom_backfill = dict(state)
+            await asyncio.sleep(0.005)
+        state["state"] = "done"
+    except asyncio.CancelledError:
+        state["state"] = "stopped"
+        raise
+    finally:
+        app_state.matrix_bloom_backfill = dict(state)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """App-Lebenszyklus: beim Start alle Wiki-Indizes neu aufbauen.
@@ -182,10 +212,24 @@ async def lifespan(app: FastAPI):
     matrix_cache_eviction_worker = asyncio.create_task(
         _matrix_ram_cache_eviction_worker(), name="matrix-ram-cache-eviction",
     )
+    matrix_bloom_backfill_worker = None
+    try:
+        cfg = load_app_config()
+        if cfg.get("enable_matrix", False):
+            from core.config import MATRIX_DATA_ROOT
+            # Store progress on app.state for the authenticated stats endpoint.
+            matrix_bloom_backfill_worker = asyncio.create_task(
+                _matrix_bloom_sidecar_backfill_worker(app.state, MATRIX_DATA_ROOT),
+                name="matrix-bloom-sidecar-backfill",
+            )
+    except Exception as exc:
+        print(f"[lifespan] WARN: Matrix Bloom sidecar backfill not started: {exc}", flush=True)
     try:
         yield
     finally:
-        for worker in (spot_check_worker, maintenance_audit_worker, matrix_cache_eviction_worker):
+        for worker in (spot_check_worker, maintenance_audit_worker, matrix_cache_eviction_worker, matrix_bloom_backfill_worker):
+            if worker is None:
+                continue
             worker.cancel()
             try:
                 await worker

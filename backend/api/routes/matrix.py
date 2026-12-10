@@ -423,6 +423,10 @@ async def matrix_stats(
     combined["health_state"] = health_state
     combined["config"] = matrix_cfg
     combined["ram_cache"] = ram_cache_stats
+    combined["bloom_backfill"] = getattr(
+        request.app.state, "matrix_bloom_backfill",
+        {"state": "idle", "total": 0, "done": 0, "built": 0, "skipped": 0, "failed": 0},
+    )
     rebuild = getattr(request.app.state, "matrix_rebuild", None)
     if rebuild:
         combined["rebuild"] = rebuild

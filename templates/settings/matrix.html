@@ -68,6 +68,7 @@
   </form>
   <div class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
     <p class="text-xs text-text-secondary"><span class="font-medium">{{ _('settings.ram_cache_usage') }}</span> <span id="matrix-ram-cache-usage">–</span></p>
+    <p class="text-xs text-text-secondary"><span class="font-medium">{{ _('settings.bloom_backfill') }}</span> <span id="matrix-bloom-backfill">–</span></p>
     <form action="{{ base_path }}/settings?tab=matrix" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
       <input type="hidden" name="action" value="flush_ram_caches">
@@ -204,6 +205,7 @@
         }
         var cfg = data.config || {};
         if (window.renderMatrixRamCacheStats) window.renderMatrixRamCacheStats(data.ram_cache || {});
+        if (window.renderMatrixBloomBackfill) window.renderMatrixBloomBackfill(data.bloom_backfill || {});
         setText("matrix-config-enabled", cfg.enable_matrix ? "✓" : "–");
         setText("matrix-config-shards", cfg.shards);
         setText("matrix-config-max-reads", cfg.max_concurrent_reads);

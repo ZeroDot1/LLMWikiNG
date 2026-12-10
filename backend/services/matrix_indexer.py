@@ -388,57 +388,67 @@ class MatrixIndexer:
         # Announce all terms before committing. Interrupted updates only add
         # false positives; they cannot make an indexed term disappear.
         bloom_ready = True
+        lock_file = None
         try:
-            from services.matrix_bloom import announce_document_terms
+            from services.matrix_bloom import acquire_sidecar_lock, announce_document_terms
+            lock_file = await run_blocking(acquire_sidecar_lock, shard)
             for _, _, title, content, _, _, _, _, tag_list in prepared:
                 bloom_ready = bool(await run_blocking(
-                    announce_document_terms, shard, title, content, tag_list
+                    announce_document_terms, shard, title, content, tag_list,
+                    lock_file=lock_file,
                 )) and bloom_ready
         except Exception as exc:
             bloom_ready = False
-            log.warning("Bloom sidecar update skipped for %s: %s", shard, exc)
+            log.warning("Bloom sidecar lock/update skipped for %s: %s", shard, exc)
         if not bloom_ready:
             from services.matrix_bloom import invalidate_filter
             await run_blocking(invalidate_filter, shard)
-        async with aiosqlite.connect(str(shard), timeout=10) as conn:
-            await self._configure_connection(conn)
-            await conn.executescript(_SCHEMA_SQL)
-            for wiki_id, doc_id, title, content, tags_joined, md_path, doc_type, updated_at, _ in prepared:
-                await conn.execute(
-                    "DELETE FROM fts WHERE rowid IN (SELECT rowid FROM docs WHERE doc_id = ?)",
-                    (doc_id,),
-                )
-                async with conn.execute(
-                    "INSERT INTO docs "
-                    "(doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-                    "ON CONFLICT(doc_id) DO UPDATE SET "
-                    "wiki_id=excluded.wiki_id, title=excluded.title, tags=excluded.tags, "
-                    "md_path=excluded.md_path, doc_type=excluded.doc_type, "
-                    "content_length=excluded.content_length, updated_at=excluded.updated_at "
-                    "RETURNING rowid",
-                    (doc_id, wiki_id, title, tags_joined, md_path, doc_type,
-                     len(content.encode("utf-8")), updated_at),
-                ) as cur:
-                    row = await cur.fetchone()
-                    new_rowid = row[0] if row else None
-                if new_rowid is not None:
+        try:
+            async with aiosqlite.connect(str(shard), timeout=10) as conn:
+                await self._configure_connection(conn)
+                await conn.executescript(_SCHEMA_SQL)
+                for wiki_id, doc_id, title, content, tags_joined, md_path, doc_type, updated_at, _ in prepared:
                     await conn.execute(
-                        "INSERT INTO fts(rowid, title, content, tags) VALUES (?, ?, ?, ?)",
-                        (new_rowid, title, content, tags_joined),
+                        "DELETE FROM fts WHERE rowid IN (SELECT rowid FROM docs WHERE doc_id = ?)",
+                        (doc_id,),
                     )
-            await conn.commit()
+                    async with conn.execute(
+                        "INSERT INTO docs "
+                        "(doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                        "ON CONFLICT(doc_id) DO UPDATE SET "
+                        "wiki_id=excluded.wiki_id, title=excluded.title, tags=excluded.tags, "
+                        "md_path=excluded.md_path, doc_type=excluded.doc_type, "
+                        "content_length=excluded.content_length, updated_at=excluded.updated_at "
+                        "RETURNING rowid",
+                        (doc_id, wiki_id, title, tags_joined, md_path, doc_type,
+                         len(content.encode("utf-8")), updated_at),
+                    ) as cur:
+                        row = await cur.fetchone()
+                        new_rowid = row[0] if row else None
+                    if new_rowid is not None:
+                        await conn.execute(
+                            "INSERT INTO fts(rowid, title, content, tags) VALUES (?, ?, ?, ?)",
+                            (new_rowid, title, content, tags_joined),
+                        )
+                await conn.commit()
 
-        if bloom_ready:
-            try:
-                from services.matrix_bloom import mark_database_current
-                bloom_ready = bool(await run_blocking(mark_database_current, shard))
-            except Exception as exc:
-                bloom_ready = False
-                log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
+            if bloom_ready:
+                try:
+                    from services.matrix_bloom import mark_database_current
+                    bloom_ready = bool(await run_blocking(
+                        mark_database_current, shard, lock_file=lock_file
+                    ))
+                except Exception as exc:
+                    bloom_ready = False
+                    log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
             if not bloom_ready:
                 from services.matrix_bloom import invalidate_filter
                 await run_blocking(invalidate_filter, shard)
+        finally:
+            if lock_file is not None:
+                from services.matrix_bloom import release_sidecar_lock
+                await run_blocking(release_sidecar_lock, lock_file)
         for wiki_id, doc_id, _title, _content, _tags_joined, md_path, _doc_type, _updated_at, _tags in prepared:
             await self._update_registry(wiki_id, doc_id, md_path, shard.name)
 
@@ -450,21 +460,38 @@ class MatrixIndexer:
             await self._remove_registry(wiki_id, doc_id)
             return
 
-        async with aiosqlite.connect(str(shard), timeout=10) as conn:
-            await self._configure_connection(conn)
-            async with conn.execute(
-                "SELECT rowid FROM docs WHERE doc_id = ?", (doc_id,)
-            ) as cur:
-                row = await cur.fetchone()
-            if row is not None:
-                await conn.execute("DELETE FROM fts WHERE rowid = ?", (row[0],))
-            await conn.execute("DELETE FROM docs WHERE doc_id = ?", (doc_id,))
-            await conn.commit()
+        lock_file = None
         try:
-            from services.matrix_bloom import mark_database_current
-            await run_blocking(mark_database_current, shard)
+            from services.matrix_bloom import acquire_sidecar_lock
+            lock_file = await run_blocking(acquire_sidecar_lock, shard)
         except Exception as exc:
-            log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
+            log.warning("Bloom sidecar lock skipped for delete %s: %s", shard, exc)
+        try:
+            async with aiosqlite.connect(str(shard), timeout=10) as conn:
+                await self._configure_connection(conn)
+                async with conn.execute(
+                    "SELECT rowid FROM docs WHERE doc_id = ?", (doc_id,)
+                ) as cur:
+                    row = await cur.fetchone()
+                if row is not None:
+                    await conn.execute("DELETE FROM fts WHERE rowid = ?", (row[0],))
+                await conn.execute("DELETE FROM docs WHERE doc_id = ?", (doc_id,))
+                await conn.commit()
+            try:
+                from services.matrix_bloom import mark_database_current
+                current = await run_blocking(
+                    mark_database_current, shard, lock_file=lock_file
+                ) if lock_file is not None else False
+            except Exception as exc:
+                current = False
+                log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
+            if not current:
+                from services.matrix_bloom import invalidate_filter
+                await run_blocking(invalidate_filter, shard)
+        finally:
+            if lock_file is not None:
+                from services.matrix_bloom import release_sidecar_lock
+                await run_blocking(release_sidecar_lock, lock_file)
         await self._remove_registry(wiki_id, doc_id)
 
     async def _update_registry(self, wiki_id: str, doc_id: str, md_path: str, shard_name: str) -> None:

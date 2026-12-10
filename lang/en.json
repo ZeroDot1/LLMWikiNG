@@ -941,6 +941,7 @@
     "ram_cache_ttl_label": "RAM cache lifetime (minutes)",
     "ram_cache_ttl_hint": "0 disables caching; 300 minutes is 5 hours. Maximum 24 hours.",
     "ram_cache_usage": "Estimated Matrix cache in RAM (size · entries):",
+    "bloom_backfill": "Bloom index for existing shards (status · built · errors):",
     "ram_cache_flush_button": "Clear RAM caches now",
     "ram_cache_flush_success": "RAM caches cleared: removed {entries} entries and freed about {bytes} bytes.",
     "matrix_inactive": "Matrix indexing is disabled. Enable enable_matrix in config.json.",

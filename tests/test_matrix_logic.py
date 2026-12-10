@@ -266,6 +266,34 @@ async def test_bloom_missing_corrupt_or_stale_sidecar_never_skips_shard(tmp_path
 
 
 @pytest.mark.asyncio
+async def test_bloom_backfill_builds_filter_for_existing_shard(tmp_path):
+    from core.config import save_app_config
+    from services.matrix_bloom import ensure_sidecar
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher, clear_ram_caches
+
+    clear_ram_caches()
+    save_app_config({"ram_cache_ttl_seconds": 18000})
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "legacy-page", "Legacy", "backfillneedle", tags="topic")
+        await indexer.join()
+        shard = indexer._get_shard_path("main", "legacy-page")
+        shard.with_suffix(".bloom").unlink()
+
+        assert ensure_sidecar(shard)
+        clear_ram_caches()
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        assert [row["doc_id"] for row in (await searcher.search(["main"], "backfillneedle"))["results"]] == ["legacy-page"]
+        assert (await searcher.search(["main"], "absentneedle"))["shards_pruned"] == 1
+    finally:
+        await indexer.stop()
+        clear_ram_caches()
+
+
+@pytest.mark.asyncio
 async def test_failed_bloom_update_forces_full_shard_search(tmp_path, monkeypatch):
     from core.config import save_app_config
     from services.matrix_indexer import MatrixIndexer

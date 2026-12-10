@@ -13,7 +13,7 @@ none of its query terms can be present. Tag filters are ANDed separately.
 from __future__ import annotations
 
 from collections import OrderedDict
-from contextlib import closing
+from contextlib import closing, contextmanager, nullcontext
 import fcntl
 import hashlib
 import os
@@ -50,9 +50,14 @@ def tokenize_fts(text: str) -> set[str]:
 def _signature(database: Path) -> tuple[int, ...]:
     """Fingerprint both SQLite database and WAL, including replacement identity."""
     values = []
-    for path in (database, Path(str(database) + "-wal")):
+    for index, path in enumerate((database, Path(str(database) + "-wal"))):
         try:
             stat = path.stat()
+            # Read-only SQLite connections may materialize an empty WAL file;
+            # it carries no database state and must not invalidate a backfill.
+            if index == 1 and stat.st_size == 0:
+                values.extend((0, 0, 0, 0))
+                continue
             values.extend((stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_size))
         except OSError:
             values.extend((0, 0, 0, 0))
@@ -99,6 +104,31 @@ def _write_sidecar(path: Path, database_signature: tuple[int, ...], bits: bytes)
     os.replace(temp, path)
 
 
+def acquire_sidecar_lock(database: Path):
+    """Hold the cross-process shard metadata lock across a database write."""
+    lock_path = _sidecar(Path(database)).with_suffix(".bloom.lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_file = open(lock_path, "a+b")
+    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+    return lock_file
+
+
+def release_sidecar_lock(lock_file) -> None:
+    try:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+    finally:
+        lock_file.close()
+
+
+@contextmanager
+def _sidecar_lock(database: Path):
+    lock_file = acquire_sidecar_lock(database)
+    try:
+        yield lock_file
+    finally:
+        release_sidecar_lock(lock_file)
+
+
 def _existing_terms(database: Path) -> tuple[set[str], set[str]] | None:
     """Read normalized FTS vocabulary and indexed tags from a legacy shard."""
     if not database.exists():
@@ -131,22 +161,20 @@ def _drop_cached(path: Path) -> None:
 
 
 def announce_document_terms(
-    database: Path, title: str, content: str, tags: list[str]
+    database: Path, title: str, content: str, tags: list[str], *, lock_file=None
 ) -> bool:
     """Add terms before the SQLite write; interrupted writes only add false positives."""
     global _BLOOM_CACHE_BYTES
     database = Path(database)
     sidecar = _sidecar(database)
-    lock_path = sidecar.with_suffix(sidecar.suffix + ".lock")
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
     query_terms = tokenize_fts(f"{title}\n{content}\n{','.join(tags)}")
     from services.tags import normalize_tag
     tag_terms = {normalize_tag(tag) for tag in tags if normalize_tag(tag)}
 
     with _CACHE_LOCK:
         _drop_cached(sidecar)
-        with open(lock_path, "a+b") as lock_file:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        lock_context = nullcontext(lock_file) if lock_file is not None else _sidecar_lock(database)
+        with lock_context:
             signature = _signature(database)
             existing = _read_sidecar(sidecar)
             if existing and existing[0] == signature:
@@ -166,32 +194,56 @@ def announce_document_terms(
             for tag in tag_terms:
                 _add(bits, "tag:" + tag)
             _write_sidecar(sidecar, signature, bytes(bits))
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
         return True
 
 
-def mark_database_current(database: Path) -> bool:
+def mark_database_current(database: Path, *, lock_file=None) -> bool:
     """Publish the new DB fingerprint after the pre-announced write commits."""
     global _BLOOM_CACHE_BYTES
     database = Path(database)
     sidecar = _sidecar(database)
-    lock_path = sidecar.with_suffix(sidecar.suffix + ".lock")
     with _CACHE_LOCK:
         _drop_cached(sidecar)
         try:
-            with open(lock_path, "a+b") as lock_file:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-                try:
-                    existing = _read_sidecar(sidecar)
-                    if existing:
-                        _write_sidecar(sidecar, _signature(database), existing[1])
-                        return True
-                    return False
-                finally:
-                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            lock_context = nullcontext(lock_file) if lock_file is not None else _sidecar_lock(database)
+            with lock_context:
+                existing = _read_sidecar(sidecar)
+                if existing:
+                    _write_sidecar(sidecar, _signature(database), existing[1])
+                    return True
+                return False
         except OSError:
             # Missing/old sidecars always disable pruning and preserve recall.
             return False
+
+
+def ensure_sidecar(database: Path) -> bool:
+    """Backfill a legacy/missing filter from a stable read-only shard snapshot."""
+    database = Path(database)
+    sidecar = _sidecar(database)
+    if not database.is_file():
+        return False
+    try:
+        with _sidecar_lock(database):
+            signature = _signature(database)
+            current = _read_sidecar(sidecar)
+            if current and current[0] == signature:
+                return True
+            indexed = _existing_terms(database)
+            if indexed is None or _signature(database) != signature:
+                return False
+            terms, tags = indexed
+            bits = bytearray(_BIT_BYTES)
+            for term in terms:
+                _add(bits, term)
+            for tag in tags:
+                _add(bits, "tag:" + tag)
+            if _signature(database) != signature:
+                return False
+            _write_sidecar(sidecar, signature, bytes(bits))
+            return True
+    except OSError:
+        return False
 
 
 def invalidate_filter(database: Path) -> None:

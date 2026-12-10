@@ -941,6 +941,7 @@
     "ram_cache_ttl_label": "RAM-Cache-Lebensdauer (Minuten)",
     "ram_cache_ttl_hint": "0 deaktiviert Caching; 300 Minuten entsprechen 5 Stunden. Maximal 24 Stunden.",
     "ram_cache_usage": "Geschätzter Matrix-Cache im RAM (Größe · Einträge):",
+    "bloom_backfill": "Bloom-Index für bestehende Shards (Status · erstellt · Fehler):",
     "ram_cache_flush_button": "RAM-Caches jetzt leeren",
     "ram_cache_flush_success": "RAM-Caches geleert: {entries} Einträge entfernt, ungefähr {bytes} Bytes freigegeben.",
     "matrix_inactive": "Matrix-Indexierung ist deaktiviert. Aktiviere enable_matrix in config.json.",

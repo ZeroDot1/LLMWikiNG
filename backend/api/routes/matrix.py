@@ -217,7 +217,8 @@ async def matrix_search_get(
     from services.search import parse_search_tags
 
     if limit is None:
-        limit = max(1, int(load_app_config().get("matrix_search_limit", 60)))
+        cfg = await run_blocking(load_app_config)
+        limit = max(1, int(cfg.get("matrix_search_limit", 60)))
     cleaned, tags = parse_search_tags(q)
     searcher = MatrixSearcher()
     wiki_ids = ["all"] if wikis == "all" else [w.strip() for w in wikis.split(",") if w.strip()]

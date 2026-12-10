@@ -36,14 +36,15 @@ strip_ansi() {
 verify_python_deps() {
     local req_file="$1"
     local py_cmd="${2:-}"
-    if [ -z "$py_cmd" ] && command -v python3.15 &>/dev/null; then
-        py_cmd="$(command -v python3.15)"
-    elif [ -z "$py_cmd" ] && command -v python3 &>/dev/null; then
-        py_cmd="$(command -v python3)"
+    if [ -z "$py_cmd" ] && command -v python3.15t &>/dev/null; then
+        py_cmd="$(command -v python3.15t)"
+    elif [ -z "$py_cmd" ] && command -v python3t &>/dev/null; then
+        py_cmd="$(command -v python3t)"
     elif [ -z "$py_cmd" ] && command -v python &>/dev/null; then
         py_cmd="$(command -v python)"
     fi
     [ -z "$py_cmd" ] && return 1
+    "$py_cmd" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' >/dev/null 2>&1 || return 1
 
     local mods="" missing="" pkg mod
     while IFS= read -r line; do
@@ -236,23 +237,23 @@ NEW_VERSION=$(git show origin/main:VERSION 2>/dev/null || echo "unbekannt")
 # und pruefen. So bleibt der bisherige Quellcode aktiv, falls Installation
 # oder Importpruefung scheitern.
 PYTHON=""
-for candidate in "$PROJECT_DIR/.runtime/venv315/bin/python" "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+for candidate in "${LLMWIKI_PYTHON:-}" "$PROJECT_DIR/.runtime/venv315t/bin/python" "$PROJECT_DIR/.venv-freethreaded/bin/python" "$(command -v python3.15t 2>/dev/null || true)" "$(command -v python3t 2>/dev/null || true)"; do
     [ -x "$candidate" ] || continue
-    if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
+    if "$candidate" -c 'import sys,sysconfig; raise SystemExit(sys.version_info < (3, 15) or sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
         PYTHON="$candidate"
         break
     fi
 done
 [ -n "$PYTHON" ] || {
     BOOTSTRAP_PYTHON=""
-    for candidate in "$PROJECT_DIR/.venv/bin/python" "$(command -v python3.14 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+    for candidate in "$(command -v python3.15t 2>/dev/null || true)" "$(command -v python3t 2>/dev/null || true)" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
         [ -x "$candidate" ] || continue
         if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 14))' 2>/dev/null; then
             BOOTSTRAP_PYTHON="$candidate"
             break
         fi
     done
-    [ -n "$BOOTSTRAP_PYTHON" ] || die "Python 3.15+ fehlt und kein Python-3.14-Bootstrap ist verfuegbar."
+    [ -n "$BOOTSTRAP_PYTHON" ] || die "Python-3-Bootstrap fehlt; installiere uv oder nutze eine vorhandene Python-3-Laufzeit."
 
     RUNTIME_DIR="$PROJECT_DIR/.runtime"
     UV_BOOTSTRAP="$RUNTIME_DIR/uv-bootstrap"
@@ -270,28 +271,29 @@ done
 
     export UV_PYTHON_INSTALL_DIR="$RUNTIME_DIR/python"
     export UV_CACHE_DIR="$RUNTIME_DIR/cache"
-    echo -e "  Installiere Python 3.15 in $RUNTIME_DIR..."
-    "$UV_BIN" python install 3.15 || die "Python 3.15 konnte nicht installiert werden; Quellcode bleibt unveraendert."
-    "$UV_BIN" venv --clear --seed --python 3.15 "$RUNTIME_DIR/venv315" || die "Python-3.15-Laufzeitumgebung konnte nicht erstellt werden."
-    PYTHON="$RUNTIME_DIR/venv315/bin/python"
+    echo -e "  Installiere free-threaded Python 3.15t in $RUNTIME_DIR..."
+    "$UV_BIN" python install 3.15.2+freethreaded || die "Free-threaded Python 3.15 konnte nicht installiert werden; Quellcode bleibt unveraendert."
+    "$UV_BIN" venv --clear --seed --python 3.15.2+freethreaded "$RUNTIME_DIR/venv315t" || die "Python-3.15t-Laufzeitumgebung konnte nicht erstellt werden."
+    PYTHON="$RUNTIME_DIR/venv315t/bin/python"
 }
+"$PYTHON" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' || die "Der Python-Laufzeit-GIL ist aktiv; Update abgebrochen."
 "$PYTHON" -m pip --version >/dev/null 2>&1 || die "pip fehlt fuer $PYTHON; Update abgebrochen."
 
 CANDIDATE_REQUIREMENTS="$(mktemp)"
-trap 'python3 -c '\''import pathlib,sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)'\'' "$CANDIDATE_REQUIREMENTS"' EXIT
+trap '"$PYTHON" -c '\''import pathlib,sys; pathlib.Path(sys.argv[1]).unlink(missing_ok=True)'\'' "$CANDIDATE_REQUIREMENTS"' EXIT
 if ! git show origin/main:requirements.txt > "$CANDIDATE_REQUIREMENTS"; then
     die "requirements.txt der Zielversion fehlt; Update abgebrochen."
 fi
 
 echo -e "  Pruefe Abhaengigkeiten der Zielversion vor dem Dateiaustausch..."
-if [[ "$PYTHON" == "$PROJECT_DIR/.runtime/venv315/"* ]]; then
-    echo -e "  Installiere Abhaengigkeiten in der Python-3.15-Laufzeit..."
+if [[ "$PYTHON" == "$PROJECT_DIR/.runtime/venv315t/"* ]]; then
+    echo -e "  Installiere Abhaengigkeiten in der Python-3.15t-Laufzeit..."
 fi
 if [ "$IN_CONTAINER" -eq 1 ]; then
     if ! "$PYTHON" -m pip install --no-cache-dir -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
         die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
     fi
-elif [[ "$PYTHON" == "$PROJECT_DIR/.venv/"* || "$PYTHON" == "$PROJECT_DIR/.runtime/venv315/"* ]]; then
+elif [[ "$PYTHON" == "$PROJECT_DIR/.venv-freethreaded/"* || "$PYTHON" == "$PROJECT_DIR/.runtime/venv315t/"* ]]; then
     if ! "$PYTHON" -m pip install -r "$CANDIDATE_REQUIREMENTS" 2>&1 | tail -5; then
         die "Abhaengigkeiten konnten nicht installiert werden; bisheriger Quellcode bleibt aktiv."
     fi

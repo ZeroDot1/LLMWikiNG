@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import pytest
+import sys
 
 from services.sources import (
     ensure_source_attribution,
@@ -467,6 +468,7 @@ def test_cli_ingest_creates_human_readable_page_with_final_source_and_fallback_s
         "EXPORT_DIR": str(tmp_project / "output_docs"),
         "LLM_BACKEND": "none",
         "LLMWIKI_BASE_PATH": "/LLMWikiNG",
+        "LLMWIKI_PYTHON": sys.executable,
     })
 
     result = subprocess.run(
@@ -524,6 +526,7 @@ def test_cli_ingest_uses_readable_fallback_when_agent_backend_has_no_local_summa
         "RAW_DIR": str(tmp_path / "raw"),
         "EXPORT_DIR": str(tmp_path / "output_docs"),
         "LLM_BACKEND": "agy",
+        "LLMWIKI_PYTHON": sys.executable,
         "PATH": f"{fake_bin}:{env['PATH']}",
     })
 

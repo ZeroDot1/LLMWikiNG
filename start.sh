@@ -177,21 +177,21 @@ if [[ -n "$RESET_MODE" ]]; then
 fi
 
 PYTHON=""
-for candidate in "$SCRIPT_DIR/.runtime/venv315/bin/python" "$SCRIPT_DIR/.venv/bin/python" "$(command -v python3.15 2>/dev/null || true)" "$(command -v python3 2>/dev/null || true)"; do
+for candidate in "${LLMWIKI_PYTHON:-}" "$SCRIPT_DIR/.runtime/venv315t/bin/python" "$SCRIPT_DIR/.venv-freethreaded/bin/python" "$(command -v python3.15t 2>/dev/null || true)" "$(command -v python3t 2>/dev/null || true)"; do
     [[ -x "$candidate" ]] || continue
-    if "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 15))' 2>/dev/null; then
+    if "$candidate" -c 'import sys,sysconfig; raise SystemExit(sys.version_info < (3, 15) or sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
         PYTHON="$candidate"
         break
     fi
 done
 
 if [[ -z "$PYTHON" ]]; then
-    echo "❌ Python 3.15 oder neuer nicht gefunden (Projektanforderung aus pyproject.toml)."
-    echo "   Nutze ./update.sh für die automatische Python-3.15-Laufzeitinstallation."
+    echo "❌ Free-threaded CPython 3.15t nicht gefunden."
+    echo "   Installiere sie mit: ./bootstrap_free_threaded.sh"
     exit 1
 fi
 
-if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, ebooklib, pypdf, watchdog, aiosqlite' 2>/dev/null; then
+if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, pypdf, watchdog, aiosqlite; import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
     echo "❌ Laufzeitabhängigkeiten fehlen in $PYTHON."
     echo "   Installiere sie mit: $PYTHON -m pip install -r requirements.txt"
     exit 1

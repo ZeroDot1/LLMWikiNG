@@ -107,9 +107,9 @@ The web server (`run.py`, FastAPI/uvicorn) can be started directly or via `start
 | `--reset` | `./start.sh --reset` | **Reset server:** Irreversibly deletes all wiki pages, raw sources, and exports. Resets the wiki to factory state. |
 | `--reset -y` | `./start.sh --reset -y` | Perform reset non-interactively (without prompt). |
 
-All parameters can also be passed directly to `run.py`:
+All parameters can also be passed to the launcher, which selects and verifies the free-threaded runtime:
 ```bash
-python3 run.py --port 9090 --lang en -d
+./start.sh --port 9090 --lang en -d
 ```
 
 Each authenticated user has an independent language preference stored in the user profile. The global `config.json` language remains only the fallback for anonymous requests and startup:
@@ -374,7 +374,7 @@ Restart the application. The server now exposes two endpoints:
 - **SSE Channel:** `http://localhost:8080/LLMWikiNG/mcp/sse`
 - **Streamable HTTP Endpoint:** `http://localhost:8080/LLMWikiNG/mcp/http`
 
-The server supports MCP Python SDK 1.x and 2.x. SDK 2.x uses `MCPServer` and configures HTTP transport options when building the ASGI app. After deploying code changes, install `requirements.txt` and restart the server. EPUB ingestion requires EbookLib; PDF ingestion requires `pdftotext` from Poppler (included in the Docker image after rebuilding).
+The server supports MCP Python SDK 1.x and 2.x. SDK 2.x uses `MCPServer` and configures HTTP transport options when building the ASGI app. After deploying code changes, install `requirements.txt` in the free-threaded runtime and restart the server. EPUB text extraction uses the Python standard library; PDF ingestion uses `pdftotext` from Poppler (included in the Docker image after rebuilding).
 - **Message Channel:** `http://localhost:8080/LLMWikiNG/mcp/messages`
 
 ### 💻 Client Integration (Cursor, OpenCode & Antigravity `agy`)
@@ -798,12 +798,13 @@ An attributable claim cites the matching source ID with a footnote, for example 
 ### 1. Install Prerequisites
 Make sure the following tools are installed on your system:
 *   `bash`, `ripgrep` (`rg`), `jq`
-*   **Python 3.15+** (`requires-python = ">=3.15"` in `pyproject.toml`) with `aiosqlite` (Matrix full-text search, no external search binary required). Updates from Python 3.14 containers bootstrap Python 3.15 into `.runtime/` before replacing application files.
+*   **Free-threaded CPython 3.15t** (`Py_GIL_DISABLED=1`, GIL disabled at runtime) with `aiosqlite` (Matrix full-text search, no external search binary required). Run `./bootstrap_free_threaded.sh` once to install the dedicated `.runtime/venv315t`; `./start.sh` verifies the interpreter and fails fast if an extension enables the GIL. Docker installs the same free-threaded runtime.
 *   [Ollama](https://ollama.com/) (for local summaries, by default with `llama3.2:3b`)
 
 ### 2. Initialize the Wiki
 Run the following command in the project directory:
 ```bash
+./bootstrap_free_threaded.sh
 chmod +x wiki.sh
 ./wiki.sh init
 ```
@@ -842,7 +843,7 @@ the REST and MCP interfaces.
 
 ```bash
 pip install -r requirements.txt
-./start.sh                 # or: python3 run.py --port 8080
+./start.sh                 # launches with the verified free-threaded runtime
 ```
 
 *   Web interface: http://localhost:8080/LLMWikiNG/
@@ -996,8 +997,8 @@ Rebuild the Matrix index for the selected wiki (`main` by default) with the CLI,
 ```bash
 ./wiki.sh matrix-rebuild            # current wiki (main by default)
 ./wiki.sh --wiki research matrix-rebuild
-python3 scripts/bootstrap_matrix.py               # all wikis
-python3 scripts/bootstrap_matrix.py --wiki main   # one wiki
+./.runtime/venv315t/bin/python scripts/bootstrap_matrix.py               # all wikis
+./.runtime/venv315t/bin/python scripts/bootstrap_matrix.py --wiki main   # one wiki
 ```
 
 Once enabled, file watchers index changes incrementally and `/search` (UI + API + MCP) serves results from the matrix index, falling back to the legacy local search.

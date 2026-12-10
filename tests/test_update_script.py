@@ -55,14 +55,14 @@ esac
 """,
     )
     _write_executable(
-        bin_dir / "python3.15",
+        bin_dir / "python3.15t",
         """#!/bin/bash
 if [[ "$1" == "-c" ]]; then exit 1; fi
 exit 1
 """,
     )
     _write_executable(
-        bin_dir / "python3.14",
+        bin_dir / "python3.15",
         """#!/bin/bash
 if [[ "$1" == "-c" ]]; then exit 0; fi
 if [[ "$1:$2:$3" == "-m:pip:--version" ]]; then exit 0; fi

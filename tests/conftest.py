@@ -11,6 +11,7 @@ Stellt gemeinsame Fixtures für alle Tests bereit, inkl.:
 
 import json
 import sys
+import sysconfig
 from collections.abc import Generator
 from pathlib import Path
 
@@ -20,6 +21,19 @@ import pytest
 BACKEND_DIR = str(Path(__file__).resolve().parent.parent / "backend")
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Fail a free-threaded test run if any native extension enabled the GIL."""
+    if sysconfig.get_config_var("Py_GIL_DISABLED") == 1:
+        gil_enabled = getattr(sys, "_is_gil_enabled", None)
+        if gil_enabled is None or gil_enabled():
+            session.exitstatus = 1
+            terminal = session.config.pluginmanager.get_plugin("terminalreporter")
+            if terminal:
+                terminal.write_sep("!", "Free-threaded test runtime re-enabled the GIL")
+
+
 
 
 @pytest.fixture(autouse=True)

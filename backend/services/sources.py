@@ -406,26 +406,8 @@ def extract_source_text(filepath: str | Path) -> str:
         return text
     if suffix == ".epub":
         try:
-            from ebooklib import epub, ITEM_DOCUMENT
-            from html import unescape
-            book = epub.read_epub(str(source))
-            parts: list[str] = []
-            for item_id, _linear in book.spine:
-                item = book.get_item_with_id(item_id)
-                if item is None or item.get_type() != ITEM_DOCUMENT:
-                    continue
-                markup = item.get_content().decode("utf-8", errors="replace")
-                markup = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", markup, flags=re.I | re.S)
-                markup = re.sub(r"<br\s*/?>", "\n", markup, flags=re.I)
-                markup = re.sub(r"</(p|div|h[1-6]|li|section|article|blockquote)>", "\n\n", markup, flags=re.I)
-                text = unescape(re.sub(r"<[^>]+>", " ", markup))
-                text = re.sub(r"[ \t]+", " ", text)
-                text = re.sub(r"\n{3,}", "\n\n", text).strip()
-                if text:
-                    parts.append(text)
-            if not parts:
-                raise ValueError("EPUB contains no extractable text")
-            return "\n\n".join(parts)
+            from services.epub import extract_epub_text
+            return extract_epub_text(str(source))
         except Exception as exc:
             raise ValueError(f"EPUB text extraction failed: {exc}") from exc
     if suffix in {".html", ".htm", ".xhtml"}:

@@ -33,6 +33,22 @@ from core.config import (
 )
 from web import templates, render
 
+
+def require_free_threaded_runtime(*, gil_disabled: int | None = None, gil_enabled: bool | None = None) -> None:
+    """Fail fast when production was not launched by a GIL-disabled build."""
+    import sys
+    import sysconfig
+
+    if gil_disabled is None:
+        gil_disabled = sysconfig.get_config_var("Py_GIL_DISABLED")
+    if gil_enabled is None:
+        gil_status = getattr(sys, "_is_gil_enabled", None)
+        gil_enabled = gil_status is None or gil_status()
+    if gil_disabled != 1:
+        raise RuntimeError("LLMWikiNG requires a free-threaded CPython build (Python 3.15t).")
+    if gil_enabled:
+        raise RuntimeError("LLMWikiNG requires the GIL to remain disabled; an imported extension enabled it.")
+
 STATIC_DIR = PROJECT_ROOT / "static"
 
 
@@ -130,6 +146,7 @@ async def lifespan(app: FastAPI):
     damit der Index nach jedem Neustart garantiert mit der Realität auf der
     Platte übereinstimmt.
     """
+    require_free_threaded_runtime()
     # Zentrales Fehler-Logging aktivieren (data/error.log erfasst jeden Fehler)
     try:
         from services.errorlog import install_file_handler, install_global_hooks
@@ -789,11 +806,11 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
             "Beispiele:\n"
-            "  python3 run.py                  # Port 8080, Sprache aus config.json\n"
-            "  python3 run.py --port 9090      # Anderer Port\n"
-            "  python3 run.py -p 9090 -d        # Debug + Port 9090\n"
-            "  python3 run.py --lang en         # Englisch als Startsprache\n"
-            "  python3 run.py --lang de -H 127.0.0.1\n"
+            "  ./start.sh                       # Port 8080, Sprache aus config.json\n"
+            "  ./start.sh --port 9090           # Anderer Port\n"
+            "  ./start.sh -p 9090 -d            # Debug + Port 9090\n"
+            "  ./start.sh --lang en             # Englisch als Startsprache\n"
+            "  ./start.sh --lang de -H 127.0.0.1\n"
         ),
     )
     parser.add_argument("--port", "-p", type=int, default=8080, help="Port (Standard: 8080)")

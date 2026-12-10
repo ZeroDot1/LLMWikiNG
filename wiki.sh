@@ -21,6 +21,26 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="${PROJECT_ROOT:-$SCRIPT_DIR}"
+export PROJECT_ROOT
+if [[ -n "${LLMWIKI_PYTHON:-}" ]]; then
+    PYTHON="$LLMWIKI_PYTHON"
+else
+    PYTHON=""
+    for candidate in "$PROJECT_ROOT/.runtime/venv315t/bin/python" "$PROJECT_ROOT/.venv-freethreaded/bin/python" "$(command -v python3.15t 2>/dev/null || true)" "$(command -v python3t 2>/dev/null || true)"; do
+        [[ -x "$candidate" ]] || continue
+        if "$candidate" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
+            PYTHON="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$PYTHON" ]] || ! "$PYTHON" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
+    echo "Free-threaded CPython (Python 3.15t) is required. Run ./start.sh or set LLMWIKI_PYTHON." >&2
+    exit 1
+fi
+
 VERSION="3.3.1.5"
 
 
@@ -126,7 +146,7 @@ $text" 2>/dev/null || echo "_Zusammenfassung nicht verfügbar (ollama nicht erre
 }
 
 extractive_summary() {
-    python3 -c '
+    "$PYTHON" -c '
 import html
 import re
 import sys
@@ -148,7 +168,7 @@ print(summary)
 
 update_index() {
     local wiki_name=$(basename "$WIKI_DIR")
-    python3 -c "import sys; sys.path.insert(0, './backend'); from services.sync import regenerate_index; regenerate_index('$wiki_name')"
+    "$PYTHON" -c "import sys; sys.path.insert(0, './backend'); from services.sync import regenerate_index; regenerate_index('$wiki_name')"
     echo -e "${GREEN}✓ index.md aktualisiert (via Python/OKF)${NC}"
 }
 
@@ -157,7 +177,7 @@ append_log() {
     local title="$2"
     local details="${3:-}"
     local wiki_name=$(basename "$WIKI_DIR")
-    python3 -c "import sys; sys.path.insert(0, './backend'); from services.sync import append_okf_log; append_okf_log('$action', '$title', '$details', '$wiki_name')"
+    "$PYTHON" -c "import sys; sys.path.insert(0, './backend'); from services.sync import append_okf_log; append_okf_log('$action', '$title', '$details', '$wiki_name')"
     echo -e "${GREEN}✓ log.md aktualisiert (via Python/OKF)${NC}"
 }
 
@@ -248,7 +268,7 @@ EOF
         echo -e "${GREEN}✓ Matrix-Index bereits vorhanden${NC}"
     else
         echo -e "${YELLOW}📦 Erstelle Matrix-Suchindex...${NC}"
-        python3 scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG" 2>/dev/null || \
+        "$PYTHON" scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG" 2>/dev/null || \
             echo -e "${YELLOW}⚠ Matrix-Index kann später via 'wiki.sh matrix-rebuild' aufgebaut werden${NC}"
     fi
 
@@ -285,7 +305,7 @@ EOF
 sync_wiki() {
     local wiki_name=$(basename "$WIKI_DIR")
     echo -e "${YELLOW}🔄 Aktualisiere Matrix-Index...${NC}"
-    python3 -c "
+    "$PYTHON" -c "
 import sys, asyncio
 sys.path.insert(0, './backend')
 from services.sync import do_matrix_sync_async
@@ -313,7 +333,7 @@ search_wiki() {
         exit 1
     fi
 
-    python3 -c "
+    "$PYTHON" -c "
 import sys, json
 sys.path.insert(0, './backend')
 from services.search import search_wiki as sw
@@ -424,8 +444,9 @@ ingest_wiki() {
     local SOURCE_TEXT
     # EPUB/PDF are binary formats and must be converted before cleaning,
     # chunking, tagging, and LLM summarisation. Plain text remains lossless.
-    SOURCE_TEXT=$(python3 - "$SOURCE_FILE" <<'PY'
+    SOURCE_TEXT=$("$PYTHON" - "$SOURCE_FILE" <<'PY'
 import re
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -450,25 +471,9 @@ if suffix == ".pdf":
         raise SystemExit("PDF contains no extractable text; OCR is required before ingestion.")
 elif suffix == ".epub":
     try:
-        from ebooklib import epub, ITEM_DOCUMENT
-        from html import unescape
-        book = epub.read_epub(str(path))
-        parts = []
-        chapters = [book.get_item_with_id(item_id) for item_id, _ in book.spine]
-        for item in chapters:
-            if item is None or item.get_type() != ITEM_DOCUMENT:
-                continue
-            html = item.get_content().decode("utf-8", errors="replace")
-            html = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", " ", html, flags=re.I | re.S)
-            html = re.sub(r"<br\s*/?>", "\n", html, flags=re.I)
-            html = re.sub(r"</(p|div|h[1-6]|li|section|article|blockquote)>", "\n\n", html, flags=re.I)
-            plain = re.sub(r"<[^>]+>", " ", html)
-            plain = unescape(plain)
-            plain = re.sub(r"[ \t]+", " ", plain)
-            plain = re.sub(r"\n{3,}", "\n\n", plain).strip()
-            if plain:
-                parts.append(plain)
-        text = "\n\n".join(parts)
+        sys.path.insert(0, str(Path(os.environ.get("PROJECT_ROOT", Path.cwd())) / "backend"))
+        from services.epub import extract_epub_text
+        text = extract_epub_text(str(path))
     except Exception as exc:
         raise SystemExit(f"EPUB extraction failed: {exc}")
 elif suffix in {".html", ".htm", ".xhtml"}:
@@ -522,7 +527,7 @@ PY
     # Entfernt Navigation/Menü-Reste und repariert durch Zeilenumbrüche
     # zerrissene Markdown-URLs, damit die Seite menschenlesbar wird.
     local CLEANED_TEXT
-    CLEANED_TEXT=$(python3 -c '
+    CLEANED_TEXT=$("$PYTHON" -c '
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1]) / "backend"))
@@ -567,7 +572,7 @@ print(clean_ingest_content(text, sys.argv[2]))
     fi
 
     if [ -z "${SUGGESTED_TAGS:-}" ]; then
-        SUGGESTED_TAGS=$(python3 -c '
+        SUGGESTED_TAGS=$("$PYTHON" -c '
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(sys.argv[1]) / "backend"))
@@ -598,13 +603,13 @@ print(",".join(tags))
     # nicht die ungefilterte Quelldatei, damit Navigation/Scrape-Artefakte
     # und zerrissene URLs entfernt sind.
     local YAML_TITLE
-    YAML_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$PAGE_TITLE")
+    YAML_TITLE=$("$PYTHON" -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$PAGE_TITLE")
     local YAML_SOURCE_TITLE YAML_SOURCE_RESOURCE YAML_DESCRIPTION INGESTED_AT SOURCE_FOOTER SOURCES_YAML
-    YAML_SOURCE_TITLE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
-    YAML_SOURCE_RESOURCE=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_RESOURCE")
-    YAML_DESCRIPTION=$(python3 -c 'import json,re,sys; text=re.sub(r"[`*_#>]", "", re.sub(r"\s+", " ", sys.argv[1])).strip(); text=re.split(r"(?<=[.!?])\s+", text)[0][:240] or ("Ingested source: " + sys.argv[2]); print(json.dumps(text, ensure_ascii=False))' "$SUMMARY" "$SOURCE_TITLE")
+    YAML_SOURCE_TITLE=$("$PYTHON" -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_TITLE")
+    YAML_SOURCE_RESOURCE=$("$PYTHON" -c 'import json,sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$SOURCE_RESOURCE")
+    YAML_DESCRIPTION=$("$PYTHON" -c 'import json,re,sys; text=re.sub(r"[`*_#>]", "", re.sub(r"\s+", " ", sys.argv[1])).strip(); text=re.split(r"(?<=[.!?])\s+", text)[0][:240] or ("Ingested source: " + sys.argv[2]); print(json.dumps(text, ensure_ascii=False))' "$SUMMARY" "$SOURCE_TITLE")
     INGESTED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-mapfile -t _SOURCE_RENDERED < <(python3 - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" "${LLMWIKI_BASE_PATH:-/LLMWikiNG}" <<'PY'
+mapfile -t _SOURCE_RENDERED < <("$PYTHON" - "$SOURCE_TITLE" "$SOURCE_RESOURCE" "$INGESTED_AT" "${INGEST_SOURCES_JSON:-}" "${LLMWIKI_BASE_PATH:-/LLMWikiNG}" <<'PY'
 import base64
 import hashlib
 import html
@@ -747,7 +752,7 @@ lint_wiki() {
     echo ""
     echo -e "${YELLOW}🔗 Erwähnte aber fehlende Seiten:${NC}"
     local missing=0
-    local missing_list=$(python3 -c '
+    local missing_list=$("$PYTHON" -c '
 import os, re
 from pathlib import Path
 wiki_dir = Path("wiki")
@@ -966,7 +971,7 @@ case "${1:-help}" in
         ;;
     matrix-rebuild|matrix_rebuild)
         echo -e "${YELLOW}⚡ Baue Matrix-Index (persistente Volltextsuche) auf...${NC}"
-        python3 scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG"
+        "$PYTHON" scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG"
         echo -e "${GREEN}✅ Matrix-Index aktualisiert.${NC}"
         ;;
     search)

@@ -4,7 +4,7 @@
 """Syntax validation tests for all source files in the project.
 
 Checks Python, CSS, JavaScript, and HTML/XML files for syntax errors.
-Uses: ast (Python), tinycss2 (CSS), acorn (JS), lxml (HTML/XML).
+Uses: ast (Python), tinycss2 (CSS), acorn (JS), html5lib (HTML, optional).
 """
 
 import ast
@@ -197,16 +197,6 @@ def test_html_syntax(path: Path):
     except ImportError:
         pass
 
-    # Also try lxml for additional validation
-    try:
-        from lxml import html
-
-        # lxml is more forgiving but will catch structural issues
-        tree = html.fromstring(source)
-        if tree is None:
-            pytest.fail(f"lxml parsing returned None for {path}")
-    except Exception as e:
-        pytest.fail(f"HTML parse error in {path}: {e}")
 
 
 def _check_html5lib_errors(source: str, path: Path):

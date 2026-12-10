@@ -333,26 +333,71 @@ def test_tool_allowlist_cannot_override_user_role(role, tool):
 
 
 def test_generated_keys_render_valid_copy_buttons(client, auth_cookie):
-    from lxml import html
+    from html.parser import HTMLParser
+
+    class Elements(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.meta_csrf = ""
+            self.elements = {}
+            self._current_id = None
+            self._current_tag = None
+            self._last_code_id = None
+            self._current_button = None
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == "meta" and attrs.get("name") == "csrf-token":
+                self.meta_csrf = attrs.get("content", "")
+            element_id = attrs.get("id")
+            if element_id:
+                self.elements[element_id] = {"tag": tag, "attrs": attrs, "text": "", "children": []}
+                if tag == "code":
+                    self._current_id = element_id
+                    self._current_tag = tag
+                    self._last_code_id = element_id
+            elif self._last_code_id and tag == "button":
+                button = {"tag": tag, "attrs": attrs, "text": ""}
+                self.elements[self._last_code_id]["children"].append(button)
+                self._current_button = button
+
+        def handle_data(self, data):
+            if self._current_button:
+                self._current_button["text"] += data
+            elif self._current_id:
+                element = self.elements[self._current_id]
+                element["text"] += data
+
+        def handle_endtag(self, tag):
+            if self._current_button and tag == "button":
+                self._current_button = None
+            if self._current_id and tag == self._current_tag:
+                self._current_id = None
+                self._current_tag = None
 
     client.cookies.update(auth_cookie)
     settings = client.get("/LLMWikiNG/settings?tab=mcp")
     assert settings.status_code == 200
-    csrf_token = html.fromstring(settings.text).xpath("string(//meta[@name='csrf-token']/@content)")
+    settings_document = Elements()
+    settings_document.feed(settings.text)
+    csrf_token = settings_document.meta_csrf
     assert csrf_token
     response = client.post(
         "/LLMWikiNG/settings?tab=mcp",
         data={"action": "generate_mcp_keys", "csrf_token": csrf_token},
     )
     assert response.status_code == 200
-    document = html.fromstring(response.text)
+    document = Elements()
+    document.feed(response.text)
     for key_id in ("gen-mcp-key", "gen-api-key"):
-        code = document.get_element_by_id(key_id)
-        button = code.getparent().find("button")
-        assert button.get("onclick") == f"copySnippetCode(this, '{key_id}')"
-        assert button.text_content().strip()
-    for block in document.xpath("//code[@data-template]"):
-        snippet = json.loads(block.get("data-template"))
+        code = document.elements[key_id]
+        button = code["children"][0]
+        assert button["attrs"].get("onclick") == f"copySnippetCode(this, '{key_id}')"
+        assert button["text"].strip()
+    for block in document.elements.values():
+        if "data-template" not in block["attrs"]:
+            continue
+        snippet = json.loads(block["attrs"]["data-template"])
         server = next(iter(next(iter(snippet.values())).values()))
         assert server["url"] == "{MCP_URL}"
         assert "headers" in server

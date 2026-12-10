@@ -38,14 +38,19 @@ if [ -n "$TS_AUTHKEY" ]; then
   "${TS_UP_CMD[@]}" || true
 fi
 
-APP_PYTHON="/app/.runtime/venv315/bin/python"
+APP_PYTHON="${LLMWIKI_PYTHON:-/opt/llmwiking-venv/bin/python}"
 if [ ! -x "$APP_PYTHON" ]; then
-  APP_PYTHON="$(command -v python3.15 || command -v python)"
+  echo "Free-threaded Python runtime missing at $APP_PYTHON" >&2
+  exit 1
+fi
+if ! "$APP_PYTHON" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())'; then
+  echo "LLMWikiNG container requires GIL-disabled free-threaded CPython." >&2
+  exit 1
 fi
 
 # Execute application if passed as arguments, or default entry point
 if [ "$#" -gt 0 ]; then
-  if [ "$1" = "python" ] || [ "$1" = "python3" ]; then
+  if [ "$1" = "python" ] || [ "$1" = "python3" ] || [ "$1" = "python3.15" ] || [ "$1" = "python3.15t" ]; then
     set -- "$APP_PYTHON" "${@:2}"
   fi
   exec "$@"

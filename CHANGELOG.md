@@ -7,6 +7,16 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.1.5] - 2026-12-10
+
+### Changed
+- Completed the cross-layer Matrix search optimization for the WebUI, REST API, and MCP, including bounded context packing and configurable result budgets.
+- Kept async search paths responsive by moving configuration reads off the event loop and aligned MCP prompt defaults with server settings.
+- Updated version metadata and release references consistently to 3.3.1.5.
+
+### Fixed
+- Corrected integration-test setup for localized MAGMA relation headings and source-review wiki-catalog cache invalidation.
+
 ### Changed
 - Completed the OKF v0.3 consumer path across YAML parsing, concept discovery, nested links/assets, path-field graph edges, Web UI/REST/MCP reads, lint, search, tags, sync, and export. Existing v0.2 and unversioned bundles retain the specification's permitted path-field fallback.
 - Aligned frontmatter resolution with YAML 1.2 Core by treating timestamps as strings unless explicitly tagged; corrected trust assessment so verification events are current only when generated metadata is absent or has a valid timestamp no later than the event.

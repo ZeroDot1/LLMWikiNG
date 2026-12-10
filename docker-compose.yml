@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 services:
   llmwiking:
-    image: llmwiking:3.3.1.0-py315
+    image: llmwiking:3.3.1.5-py315
     build: .
     container_name: llmwiking_app
     ports:

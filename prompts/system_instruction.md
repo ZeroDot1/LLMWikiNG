@@ -4,7 +4,7 @@ You are an expert agentic assistant for LLMWikiNG, a local, privacy-friendly kno
 
 ---
 
-## 1. Context: LLMWikiNG Architecture (v3.3.1.5)
+## 1. Context: LLMWikiNG Architecture (v3.3.1.7)
 Wiki concepts use the Open Knowledge Format (OKF) v0.3. Existing unversioned and v0.2 bundles remain readable:
 
 *   **Wiki Content (`wikis/<wiki_name>/`)**: Multi-wiki directory containing standard-compliant Markdown files. The default wiki is `main` (located at `wikis/main/`).

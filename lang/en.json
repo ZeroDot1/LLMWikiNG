@@ -540,7 +540,7 @@
     "local_label": "Local:",
     "github_label": "GitHub:",
     "error_prefix": "Error:",
-    "docker_rebuild_warning": "ℹ️ CONTAINER UPDATE: Missing Python packages (requirements.txt) are installed automatically inside the container before the server is restarted. A rebuild of the image is only required when SYSTEM dependencies in the Dockerfile change (e.g. docker compose build && docker compose up -d).",
+    "docker_rebuild_warning": "⚠️ Docker: After every app self-update, build or load the updated image and recreate the container. Restarting only starts the process in the old image; Docker will keep using that image. Local build: docker compose up -d --build --force-recreate. With a release archive: docker load -i <archive>.tar && docker compose up -d --no-build --force-recreate. Your mounted data directories are preserved.",
     "restart_auto_heading": "Server restart was automatically initiated!",
     "restart_auto_text": "The WebUI will reconnect automatically once the server is back up",
     "restart_confirm": "Do you want to restart the webserver now? In container mode it will come back up automatically.",

@@ -41,7 +41,7 @@ if [[ -z "$PYTHON" ]] || ! "$PYTHON" -c 'import sys,sysconfig; raise SystemExit(
     exit 1
 fi
 
-VERSION="3.3.1.5"
+VERSION="3.3.1.7"
 
 
 WIKI_SLUG="${WIKI_SLUG:-main}"

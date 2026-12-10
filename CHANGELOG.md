@@ -7,6 +7,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.1.7] - 2026-12-10
+
+### Changed
+- Updated application, frontend, Docker Compose, startup, CLI, documentation, and prompt version metadata to 3.3.1.7.
+- Corrected Docker self-update guidance: after updating application files inside a container, users must deploy the updated image and recreate the container because restarting the old container continues using its original image. Added the notice to both update screens, CLI output, and deployment documentation.
+
 ## [3.3.1.5] - 2026-12-10
 
 ### Changed

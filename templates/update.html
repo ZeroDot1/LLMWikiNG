@@ -65,6 +65,7 @@
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6">
     <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2">{{ _('update.run_heading') }}</h2>
+    <div class="mb-4 p-3 rounded-lg border border-warning/40 bg-warning-subtle/40 text-sm text-text">{{ _('update.docker_rebuild_warning') }}</div>
     {% if update_available %}
     <p>{{ _('update.run_intro') }}</p>
     <div class="flex gap-3 flex-wrap mt-3">

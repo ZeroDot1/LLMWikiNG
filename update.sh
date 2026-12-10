@@ -411,6 +411,13 @@ echo "==========================================================="
 echo ""
 echo -e "  ${YELLOW}${CURRENT_VERSION}${NC} -> ${YELLOW}${NEW_VERSION}${NC}"
 echo ""
+if [ "$IN_CONTAINER" -eq 1 ]; then
+    echo -e "  ${YELLOW}WICHTIG: App-Update im Container abgeschlossen. Bauen/laden Sie jetzt das neue Image und erstellen Sie den Container neu.${NC}"
+    echo "    Lokal: docker compose up -d --build --force-recreate"
+    echo "    Release-Archiv: docker load -i <archiv>.tar && docker compose up -d --no-build --force-recreate"
+    echo "    Ein Neustart allein nutzt weiterhin das alte Image. Eingebundene Datenverzeichnisse bleiben erhalten."
+    echo ""
+fi
 echo -e "  Backup-Pfad: ${CYAN}${BACKUP_DIR}${NC}"
 echo ""
 if [ "$RESTART_DONE" -eq 1 ]; then

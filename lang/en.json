@@ -235,6 +235,12 @@
     "title_exported": "Exported:",
     "syntax_hint_tag": "Tip: tag:name or #name filters by tag",
     "include_raw_sources": "Check raw sources",
+    "include_graph_context": "Include graph relationships (slower)",
+    "context_pack_button": "Build bounded context",
+    "context_pack_loading": "Building query-focused context…",
+    "context_pack_budget": "Estimated tokens (not model-specific)",
+    "context_pack_no_pages": "No matching page excerpts could be packed.",
+    "context_pack_error": "Could not build context",
     "placeholder": "Search wikis…"
   },
   "ingest": {

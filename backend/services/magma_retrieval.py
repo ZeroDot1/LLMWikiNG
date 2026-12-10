@@ -45,7 +45,7 @@ _ENTITY_PATTERN = re.compile(
 _STOP_TOKENS = {"der", "die", "das", "und", "oder", "ist", "ein", "eine", "the", "and", "for", "with"}
 _PACK_TOKEN_RE = re.compile(r"[\w]+|[^\w\s]", re.UNICODE)
 _PACK_MAX_PAGE_BYTES = 512 * 1024
-_PACK_MAX_RESULTS = 12
+_PACK_MAX_RESULTS = 16
 
 
 def estimate_context_tokens(text: str) -> int:

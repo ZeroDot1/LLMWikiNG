@@ -203,18 +203,41 @@ def test_webui_search_and_graph_render_magma(client, auth_cookie, magma_wiki):
         params={"q": "Warum Transformatorfehler", "wiki": "main"},
     )
     assert resp_search.status_code == 200
-    assert "MAGMA: WHY" in resp_search.text
-    assert "MAGMA Multi-Graph Kontext" in resp_search.text
+    assert "MAGMA: WHY" not in resp_search.text
+    assert 'name="magma"' in resp_search.text
+
+    graph_search = client.get(
+        "/LLMWikiNG/search",
+        params={"q": "Warum Transformatorfehler", "wiki": "main", "magma": "1"},
+    )
+    assert graph_search.status_code == 200
+    assert "MAGMA: WHY" in graph_search.text
+    assert "MAGMA Multi-Graph Kontext" in graph_search.text
 
     resp_graph = client.get("/LLMWikiNG/graph", params={"wiki": "main"})
     assert resp_graph.status_code == 200
     assert 'data-relation="causal"' in resp_graph.text
     assert 'data-relation="temporal"' in resp_graph.text
 
-    resp_page = client.get("/LLMWikiNG/wiki/main/ursache-stromausfall")
-    assert resp_page.status_code == 200
-    assert "MAGMA Multi-Graph Relationen" in resp_page.text
 
+def test_webui_index_results_offer_separate_bounded_context(client, auth_cookie, magma_wiki, monkeypatch):
+    import api.routes.pages as pages
+    client.cookies.update(auth_cookie)
+
+    async def fake_matrix_search(query, wiki, num_results):
+        return {"results": [{
+            "title": "Ursache Stromausfall", "slug": "ursache-stromausfall",
+            "wiki": "main", "url": "/LLMWikiNG/wiki/main/ursache-stromausfall",
+            "path": "wikis/main/ursache-stromausfall.md", "snippet": "Transformatorfehler",
+            "score": 1.0, "tags": [],
+        }], "search_time_ms": 2, "shards_queried": 1}
+
+    monkeypatch.setattr(pages, "matrix_search", fake_matrix_search)
+    response = client.get("/LLMWikiNG/search", params={"q": "Transformatorfehler", "wiki": "main"})
+    assert response.status_code == 200
+    assert "data-context-pack-load" in response.text
+    assert "MAGMA Multi-Graph Kontext" not in response.text
+    assert 'name="magma"' in response.text
 
 def test_temporal_window_relations_and_synthesis(magma_wiki):
     win = extract_temporal_window("Was passierte 2026?")

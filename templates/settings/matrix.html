@@ -48,11 +48,11 @@
     </label>
     <label class="block text-xs font-medium text-text-secondary">
       `okf_context_pack` Max-Tokens
-      <input type="number" name="context_pack_max_tokens" min="500" max="64000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+      <input type="number" name="context_pack_max_tokens" min="500" max="12000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <label class="block text-xs font-medium text-text-secondary">
       `okf_context_pack` Dokument-Limit
-      <input type="number" name="context_pack_limit" min="1" max="100" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+      <input type="number" name="context_pack_limit" min="1" max="16" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <div class="sm:col-span-2 flex justify-end">
       <button type="submit" class="rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors">Limits speichern</button>
@@ -166,11 +166,11 @@
     </label>
     <label class="block text-xs font-medium text-text-secondary">
       `okf_context_pack` Max-Tokens
-      <input type="number" name="context_pack_max_tokens" min="500" max="64000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+      <input type="number" name="context_pack_max_tokens" min="500" max="12000" step="500" value="{{ mcp_config.get('context_pack_max_tokens', 8000) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <label class="block text-xs font-medium text-text-secondary">
       `okf_context_pack` Dokument-Limit
-      <input type="number" name="context_pack_limit" min="1" max="100" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
+      <input type="number" name="context_pack_limit" min="1" max="16" value="{{ mcp_config.get('context_pack_limit', 16) }}" class="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text">
     </label>
     <div class="sm:col-span-2 flex justify-end">
       <button type="submit" class="rounded-lg bg-primary hover:bg-primary-hover px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors">Limits speichern</button>

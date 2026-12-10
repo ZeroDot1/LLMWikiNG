@@ -1610,9 +1610,9 @@ async def search(request: Request):
     query = request.query_params.get("q", "").strip()
     tag_filter = request.query_params.get("tag", "").strip()
     include_raw = request.query_params.get("raw") == "1"
-    # Keep MAGMA's established search context enabled by default. Callers can
-    # opt out for latency-sensitive requests with ``?magma=0``.
-    include_magma = request.query_params.get("magma", "1") != "0"
+    # Keep the indexed result list fast by default. Users may opt into the
+    # additional graph context with the WebUI checkbox or ``?magma=1``.
+    include_magma = request.query_params.get("magma", "0") == "1"
     results = []
     error = None
     sync_hint = False
@@ -1676,6 +1676,7 @@ async def search(request: Request):
                     raw_mentions_count=0,
                     slug_exists=False,
                     available_tags=available_tags, tag_filter=_tag_filter,
+                    include_magma=include_magma,
                 )
 
         from core.config import load_app_config
@@ -1796,6 +1797,7 @@ async def search(request: Request):
         slug_exists=slug_exists if query else False,
         available_tags=available_tags, tag_filter=_tag_filter,
         include_raw=include_raw,
+        include_magma=include_magma,
         search_time_ms=search_time_ms, shards_queried=shards_queried,
         magma_intent=magma_intent,
         magma_neighbors=magma_neighbors,
@@ -2571,8 +2573,8 @@ async def settings_post(request: Request):
             "search_result_limit": _bound_int("search_result_limit", 60, 5, 500),
             "search_display_limit": _bound_int("search_display_limit", 40, 5, 200),
             "matrix_search_limit": _bound_int("matrix_search_limit", 60, 5, 500),
-            "context_pack_max_tokens": _bound_int("context_pack_max_tokens", 8000, 500, 64000),
-            "context_pack_limit": _bound_int("context_pack_limit", 16, 1, 100),
+            "context_pack_max_tokens": _bound_int("context_pack_max_tokens", 8000, 500, 12000),
+            "context_pack_limit": _bound_int("context_pack_limit", 16, 1, 16),
         }
         await run_blocking(save_app_config, updates)
         user = get_current_user(request) or {}

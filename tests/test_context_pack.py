@@ -51,7 +51,7 @@ def test_context_pack_clamps_budget_and_result_limits(tmp_path, monkeypatch):
     monkeypatch.setattr("core.config.wiki_path", lambda wiki, create=False: root)
 
     async def fake_search(query, wiki, num_results):
-        assert num_results == 12
+        assert num_results == 16
         return {"results": [], "source": "matrix"}
 
     monkeypatch.setattr(magma_retrieval, "matrix_search", fake_search)

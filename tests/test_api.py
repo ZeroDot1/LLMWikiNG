@@ -68,7 +68,10 @@ def test_context_pack_rest_endpoint_returns_bounded_context(api_env, monkeypatch
     (WIKIS_ROOT / "main").mkdir(parents=True, exist_ok=True)
     save_wiki_meta("main", "Main", "")
 
+    observed_pack_limits = {}
+
     async def fake_pack(wiki, query, **kwargs):
+        observed_pack_limits.update(kwargs)
         return {"wiki": wiki, "query": query, "used_tokens": 80, "max_tokens": kwargs["max_tokens"], "pages": [], "context_markdown": "test"}
 
     monkeypatch.setattr("services.magma_retrieval.pack_context_for_query", fake_pack)
@@ -80,6 +83,15 @@ def test_context_pack_rest_endpoint_returns_bounded_context(api_env, monkeypatch
     assert response.status_code == 200, response.text
     assert response.json()["context_markdown"] == "test"
     assert response.json()["max_tokens"] == 256
+
+    defaults = client.post(
+        "/LLMWikiNG/api/v1/wikis/main/context-pack",
+        headers={"X-API-Key": admin_key},
+        json={"query": "matrix retrieval"},
+    )
+    assert defaults.status_code == 200
+    assert defaults.json()["max_tokens"] == 8000
+    assert observed_pack_limits == {"max_tokens": 8000, "hops": 1, "limit": 16}
 
 
 def test_context_pack_rest_rejects_empty_query(api_env):

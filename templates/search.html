@@ -36,6 +36,10 @@
                 <input type="checkbox" name="raw" value="1" {% if include_raw %}checked{% endif %}>
                 {{ _('search.include_raw_sources') }}
             </label>
+            <label class="flex items-center gap-1.5 px-1 text-xs text-text-secondary whitespace-nowrap">
+                <input type="checkbox" name="magma" value="1" {% if include_magma %}checked{% endif %}>
+                {{ _('search.include_graph_context') }}
+            </label>
             <button type="submit" class="rounded-lg bg-primary px-5 py-2.5 text-white hover:bg-primary-hover whitespace-nowrap">{{ _('search.button') }}</button>
         </div>
     </form>
@@ -82,6 +86,18 @@
 {% endif %}
 
 {% if results %}
+    <section class="mb-4 rounded-xl border border-border bg-surface p-4" data-search-context
+             data-endpoint="{{ base_path }}/api/v1/wikis/{{ wiki|urlencode }}/context-pack"
+             data-query="{{ query }}"
+             data-loading-label="{{ _('search.context_pack_loading') }}"
+             data-budget-label="{{ _('search.context_pack_budget') }}"
+             data-empty-label="{{ _('search.context_pack_no_pages') }}"
+             data-error-label="{{ _('search.context_pack_error') }}">
+        <button type="button" data-context-pack-load class="rounded-lg border border-border bg-bg-sunken px-3 py-2 text-sm font-medium text-text hover:border-primary">
+            {{ _('search.context_pack_button') }}
+        </button>
+        <div data-context-pack-output class="mt-3 hidden" aria-live="polite"></div>
+    </section>
     <ul class="space-y-3 search-results-list">
     {% for result in results %}
         <li class="rounded-xl border border-border bg-surface p-4 shadow-sm hover:border-primary transition-colors search-result-item" data-wiki="{{ result.wiki }}">

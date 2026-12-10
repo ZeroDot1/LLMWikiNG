@@ -282,9 +282,17 @@ class MatrixSearcher:
             cached = _SEARCH_CACHE.get(cache_key)
             if cached and now - cached[0] < _SEARCH_CACHE_TTL:
                 _SEARCH_CACHE.move_to_end(cache_key)
-                return {**cached[1], "results": [dict(row) for row in cached[1]["results"]], "search_time_ms": int((time.perf_counter() - start) * 1000)}
-            if cached:
+                cached_response = cached[1]
+            else:
+                cached_response = None
+            if cached and cached_response is None:
                 _SEARCH_CACHE.pop(cache_key, None)
+        if cached_response is not None:
+            return {
+                **cached_response,
+                "results": [dict(row) for row in cached_response["results"]],
+                "search_time_ms": int((time.perf_counter() - start) * 1000),
+            }
 
         query_plan = _build_query_plan(query_text, tag_filters, wikis, limit)
         if query_plan is None:

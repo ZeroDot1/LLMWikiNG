@@ -33,10 +33,73 @@
     }
   };
 
+  function appendText(parent, tag, value, className) {
+    var node = document.createElement(tag);
+    node.textContent = value;
+    if (className) node.className = className;
+    parent.appendChild(node);
+    return node;
+  }
+
+  async function loadBoundedContext(button) {
+    var section = button.closest("[data-search-context]");
+    var output = section && section.querySelector("[data-context-pack-output]");
+    if (!section || !output) return;
+    button.disabled = true;
+    output.replaceChildren();
+    output.classList.remove("hidden");
+    appendText(output, "p", section.dataset.loadingLabel, "text-sm text-text-secondary");
+    try {
+      var response = await fetch(section.dataset.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": window.CSRF_TOKEN || ""
+        },
+        body: JSON.stringify({ query: section.dataset.query })
+      });
+      var data = await response.json();
+      if (!response.ok) throw new Error(data.detail || section.dataset.errorLabel);
+      output.replaceChildren();
+      appendText(output, "p", section.dataset.budgetLabel + ": " + data.used_tokens + " / " + data.max_tokens,
+        "mb-2 text-xs text-text-muted");
+      if (data.pages && data.pages.length) {
+        var list = document.createElement("ul");
+        list.className = "mb-3 list-disc space-y-1 pl-5 text-sm";
+        data.pages.forEach(function (page) {
+          var item = document.createElement("li");
+          var link = document.createElement("a");
+          link.href = page.url;
+          link.textContent = page.title + " (" + page.wiki + "/" + page.slug + ")";
+          link.className = "text-primary underline";
+          item.appendChild(link);
+          list.appendChild(item);
+        });
+        output.appendChild(list);
+      } else {
+        appendText(output, "p", section.dataset.emptyLabel, "mb-3 text-sm text-text-secondary");
+      }
+      var context = document.createElement("pre");
+      context.className = "max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-lg border border-border bg-bg-sunken p-3 text-xs text-text";
+      context.textContent = data.context_markdown || "";
+      output.appendChild(context);
+    } catch (error) {
+      output.replaceChildren();
+      appendText(output, "p", section.dataset.errorLabel + ": " + error.message, "text-sm text-warning");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
     const searchInput = document.querySelector(".search-input");
     const resultItems = document.querySelectorAll(".search-result-item");
     const autocompleteBox = document.getElementById("search-autocomplete");
+
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-context-pack-load]");
+      if (button) loadBoundedContext(button);
+    });
 
     // Auto-Fokus auf das Eingabefeld, falls leer
     if (searchInput && !searchInput.value) {

@@ -78,6 +78,31 @@ async def test_filters_are_applied_before_shard_limit(tmp_path):
         await indexer.stop()
 
 
+@pytest.mark.asyncio
+async def test_matrix_result_cache_is_invalidated_after_index_write(tmp_path):
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher
+
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "cache-page", "Cache page", "originaltoken")
+        await indexer.join()
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        before = await searcher.search(["main"], "originaltoken", limit=10)
+        cached = await searcher.search(["main"], "originaltoken", limit=10)
+        assert [row["doc_id"] for row in before["results"]] == ["cache-page"]
+        assert [row["doc_id"] for row in cached["results"]] == ["cache-page"]
+
+        await indexer.index_document_async("main", "cache-page", "Cache page", "updatedtoken")
+        await indexer.join()
+        assert (await searcher.search(["main"], "originaltoken", limit=10))["results"] == []
+        assert [row["doc_id"] for row in (await searcher.search(["main"], "updatedtoken", limit=10))["results"]] == ["cache-page"]
+    finally:
+        await indexer.stop()
+
+
 def test_unknown_wiki_validation_does_not_create_directory(tmp_project):
     from api.deps import require_wiki
     from fastapi import HTTPException

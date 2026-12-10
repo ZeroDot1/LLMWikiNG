@@ -235,6 +235,12 @@
     "title_exported": "Exportiert:",
     "syntax_hint_tag": "Tipp: tag:name oder #name filtert nach Tag",
     "include_raw_sources": "Rohquellen prüfen",
+    "include_graph_context": "Graph-Beziehungen einbeziehen (langsamer)",
+    "context_pack_button": "Begrenzten Kontext erstellen",
+    "context_pack_loading": "Abfragebezogener Kontext wird erstellt …",
+    "context_pack_budget": "Geschätzte Tokens (kein modellbezogener Tokenizer)",
+    "context_pack_no_pages": "Es konnten keine passenden Seiten-Auszüge gepackt werden.",
+    "context_pack_error": "Kontext konnte nicht erstellt werden",
     "placeholder": "Wikis durchsuchen…"
   },
   "ingest": {

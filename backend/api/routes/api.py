@@ -465,12 +465,13 @@ async def api_context_pack(wiki: str, request: Request, user: dict = Depends(get
         body = await request.json()
         if not isinstance(body, dict):
             raise ValueError("JSON object required")
+        cfg = await run_blocking(load_app_config)
         from services.magma_retrieval import pack_context_for_query
         return await pack_context_for_query(
             wiki, str(body.get("query") or ""),
-            max_tokens=body.get("max_tokens", 4000),
+            max_tokens=body.get("max_tokens", cfg.get("context_pack_max_tokens", 8000)),
             hops=body.get("hops", 1),
-            limit=body.get("limit", 8),
+            limit=body.get("limit", cfg.get("context_pack_limit", 16)),
         )
     except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

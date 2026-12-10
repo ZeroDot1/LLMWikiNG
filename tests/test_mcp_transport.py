@@ -170,6 +170,16 @@ def test_context_pack_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypat
         "query": "matrix search", "wiki": "main", "max_tokens": "256",
     }})
     assert "okf_context_pack" in str(prompt)
+    configured_context = rpc(rpc_client, "prompts/get", {"name": "context-pack", "arguments": {
+        "query": "matrix search", "wiki": "main",
+    }})
+    assert "configured token budget" in str(configured_context)
+    assert "max_tokens=" not in str(configured_context)
+    configured_search = rpc(rpc_client, "prompts/get", {"name": "matrix-search", "arguments": {
+        "query": "matrix search", "wikis": "python-docs",
+    }})
+    assert "configured default" in str(configured_search)
+    assert "limit=" not in str(configured_search)
 
 
 def test_maintenance_audit_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypatch):

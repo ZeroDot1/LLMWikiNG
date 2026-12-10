@@ -1680,7 +1680,7 @@ async def search(request: Request):
                 )
 
         from core.config import load_app_config
-        search_cfg = load_app_config()
+        search_cfg = await run_blocking(load_app_config)
         # Share the configured index/display budgets with MCP while retaining
         # the WebUI's established response shape.
         search_limit = max(1, min(500, int(search_cfg.get("search_result_limit", 60))))

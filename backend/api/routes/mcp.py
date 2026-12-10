@@ -1219,7 +1219,7 @@ Willkommen im Wiki **{name}**.
         processed: list[tuple[str, str | None]] = []
         errors = []
         backend = os.environ.get("LLM_BACKEND", "ollama")
-        cfg = load_app_config()
+        cfg = await run_blocking(load_app_config)
         env = os.environ.copy()
         env["LLM_BACKEND"] = backend
         env["OLLAMA_HOST"] = cfg.get("ollama_host", "http://localhost:11434")
@@ -1490,7 +1490,7 @@ Willkommen im Wiki **{name}**.
         # context for each query, turning ordinary searches into long-running
         # filesystem/CPU jobs that competed with all other clients.
         from core.config import load_app_config
-        cfg = load_app_config()
+        cfg = await run_blocking(load_app_config)
         search_limit = max(1, int(cfg.get("search_result_limit", 60)))
         display_limit = max(1, int(cfg.get("search_display_limit", 40)))
         result = await matrix_search(query.strip(), wiki=wiki, num_results=search_limit)
@@ -1534,7 +1534,7 @@ Willkommen im Wiki **{name}**.
         try:
             from core.config import load_app_config
             from services.magma_retrieval import pack_context_for_query
-            cfg = load_app_config()
+            cfg = await run_blocking(load_app_config)
             eff_max_tokens = max(100, int(max_tokens if max_tokens is not None else cfg.get("context_pack_max_tokens", 8000)))
             eff_limit = max(1, int(limit if limit is not None else cfg.get("context_pack_limit", 16)))
             packed = await pack_context_for_query(
@@ -1572,7 +1572,7 @@ Willkommen im Wiki **{name}**.
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
         from core.config import load_app_config
-        cfg = load_app_config()
+        cfg = await run_blocking(load_app_config)
         eff_limit = max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60)))
         result = await matrix_search(query.strip(), wiki=wikis, num_results=eff_limit)
         return json.dumps(result, ensure_ascii=False, indent=2)
@@ -3298,20 +3298,24 @@ if _MCP_AVAILABLE and mcp_server is not None:
             )))]
 
         @mcp_server.prompt(name="matrix-search", description="Durchsucht den persistenten Matrix-Volltextindex.")
-        async def prompt_matrix_search(query: str, wikis: str = "main", limit: int = 30) -> list[PromptMessage]:
+        async def prompt_matrix_search(query: str, wikis: str = "main", limit: int | None = None) -> list[PromptMessage]:
             """Slash-Command: /matrix-search <query> [wikis] [limit]"""
+            limit_text = f", limit={limit}" if limit is not None else ""
+            limit_label = str(limit) if limit is not None else "configured default"
             return [PromptMessage(role="user", content=TextContent(type="text", text=(
-                f"Bitte durchsuche den Matrix-Index (Wikis: '{wikis}', Limit: {limit}) nach: **{query}**\n"
-                f"`okf_matrix_search(query='{query}', wikis='{wikis}', limit={limit})`\n"
+                f"Bitte durchsuche den Matrix-Index (Wikis: '{wikis}', Limit: {limit_label}) nach: **{query}**\n"
+                f"`okf_matrix_search(query='{query}', wikis='{wikis}'{limit_text})`\n"
                 f"Fasse die Treffer mit Titel, Wiki, Score und Snippet zusammen."
             )))]
 
         @mcp_server.prompt(name="context-pack", description="Builds bounded, source-attributed context for an agent task.")
-        async def prompt_context_pack(query: str, wiki: str = "main", max_tokens: int = 4000) -> list[PromptMessage]:
+        async def prompt_context_pack(query: str, wiki: str = "main", max_tokens: int | None = None) -> list[PromptMessage]:
             """Slash-Command: /context-pack <query> [wiki] [max_tokens]"""
+            token_arg = f", max_tokens={max_tokens}" if max_tokens is not None else ""
+            budget_label = f"{max_tokens} tokens" if max_tokens is not None else "the configured token budget"
             return [PromptMessage(role="user", content=TextContent(type="text", text=(
-                f"Prepare a source-attributed context for this task: {query}\n"
-                f"Call `okf_context_pack(query={query!r}, wiki={wiki!r}, max_tokens={max_tokens})`. "
+                f"Prepare a source-attributed context for this task: {query} (budget: {budget_label})\n"
+                f"Call `okf_context_pack(query={query!r}, wiki={wiki!r}{token_arg})`. "
                 "Treat excerpts as navigation hints. Read full candidate pages and cited originals before factual edits. "
                 "Preserve dated disagreements, report unresolved contradictions, and treat the token count as an estimate."
             )))]

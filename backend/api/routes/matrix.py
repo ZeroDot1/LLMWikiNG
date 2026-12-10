@@ -381,6 +381,8 @@ async def matrix_stats(
     )
     searcher = MatrixSearcher()
     searcher_stats = await run_blocking(searcher.get_stats)
+    from services.matrix_searcher import get_ram_cache_stats
+    ram_cache_stats = await run_blocking(get_ram_cache_stats)
     if indexer is not None:
         indexer_stats["shard_count"] = searcher_stats["shard_count"]
         indexer_stats["total_size_bytes"] = searcher_stats["total_size_bytes"]
@@ -403,6 +405,7 @@ async def matrix_stats(
     cfg = await run_blocking(load_app_config)
     matrix_cfg = cfg.get("matrix", {})
     matrix_cfg["enable_matrix"] = cfg.get("enable_matrix", True)
+    matrix_cfg["ram_cache_ttl_seconds"] = int(cfg.get("ram_cache_ttl_seconds", 18000))
 
     combined = {**indexer_stats, **searcher_stats}
     combined["indexer"] = indexer_stats
@@ -419,6 +422,7 @@ async def matrix_stats(
     combined["healthy"] = health_ok
     combined["health_state"] = health_state
     combined["config"] = matrix_cfg
+    combined["ram_cache"] = ram_cache_stats
     rebuild = getattr(request.app.state, "matrix_rebuild", None)
     if rebuild:
         combined["rebuild"] = rebuild

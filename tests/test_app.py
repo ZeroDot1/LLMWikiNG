@@ -144,6 +144,48 @@ class TestAISettingsPath:
 
 
 class TestSettingsAuthorization:
+    def test_matrix_ram_cache_ttl_is_bounded_and_manual_flush_is_available(
+        self, client, auth_cookie, tmp_project,
+    ):
+        from core.security import create_csrf_token
+        from core.storage import list_users
+        from core.config import load_app_config
+        from services.matrix_searcher import clear_ram_caches, get_ram_cache_stats
+
+        client.cookies.update(auth_cookie)
+        admin = next(user for user in list_users() if user["role"] == "admin")
+        token = create_csrf_token(admin["id"])
+
+        settings_page = client.get("/LLMWikiNG/settings?tab=matrix")
+        assert settings_page.status_code == 200
+        assert 'name="ram_cache_ttl_minutes"' in settings_page.text
+        assert 'name="flush_ram_caches"' not in settings_page.text
+        assert 'value="flush_ram_caches"' in settings_page.text
+
+        saved = client.post("/LLMWikiNG/settings?tab=matrix", data={
+            "csrf_token": token,
+            "action": "save_search_limits",
+            "ram_cache_ttl_minutes": "99999",
+        })
+        assert saved.status_code == 200
+        assert load_app_config()["ram_cache_ttl_seconds"] == 86400
+
+        clear_ram_caches()
+        clear_result = client.post("/LLMWikiNG/settings?tab=matrix", data={
+            "csrf_token": token,
+            "action": "flush_ram_caches",
+        })
+        assert clear_result.status_code == 200
+        assert get_ram_cache_stats()["estimated_bytes"] == 0
+
+        disabled = client.post("/LLMWikiNG/settings?tab=matrix", data={
+            "csrf_token": token,
+            "action": "save_search_limits",
+            "ram_cache_ttl_minutes": "-10",
+        })
+        assert disabled.status_code == 200
+        assert load_app_config()["ram_cache_ttl_seconds"] == 0
+
     def test_editor_sees_personal_settings_without_admin_data(self, client, sample_users):
         client.post(
             "/LLMWikiNG/login",

@@ -2575,8 +2575,12 @@ async def settings_post(request: Request):
             "matrix_search_limit": _bound_int("matrix_search_limit", 60, 5, 500),
             "context_pack_max_tokens": _bound_int("context_pack_max_tokens", 8000, 500, 12000),
             "context_pack_limit": _bound_int("context_pack_limit", 16, 1, 16),
+            "ram_cache_ttl_seconds": _bound_int("ram_cache_ttl_minutes", 300, 0, 1440) * 60,
         }
         await run_blocking(save_app_config, updates)
+        if updates["ram_cache_ttl_seconds"] == 0:
+            from services.matrix_searcher import clear_ram_caches
+            await run_blocking(clear_ram_caches)
         user = get_current_user(request) or {}
         await log_action_async(
             action="settings_change",
@@ -2585,7 +2589,31 @@ async def settings_post(request: Request):
             user_id=user.get("id"),
             request=request,
         )
-        config_success_msg = "Such- & Ergebnis-Limits gespeichert!"
+        from core.config import Translator
+        config_success_msg = Translator((get_current_user(request) or {}).get("language", "de"))(
+            "settings.matrix_search_saved"
+        )
+    elif action == "flush_ram_caches":
+        from core.config import Translator
+        from services.matrix_searcher import clear_ram_caches
+        release_stats = await run_blocking(clear_ram_caches)
+        user = get_current_user(request) or {}
+        await log_action_async(
+            action="settings_change",
+            details=(
+                "Matrix-RAM-Caches geleert: "
+                f"{release_stats['entries_removed']} Einträge, "
+                f"ca. {release_stats['estimated_bytes_freed']} Bytes freigegeben"
+            ),
+            username=user.get("username"),
+            user_id=user.get("id"),
+            request=request,
+        )
+        config_success_msg = Translator(user.get("language", "de"))(
+            "settings.ram_cache_flush_success",
+            entries=release_stats["entries_removed"],
+            bytes=release_stats["estimated_bytes_freed"],
+        )
     else:
         smtp_host = form.get("smtp_host", "smtp.gmail.com")
         try:

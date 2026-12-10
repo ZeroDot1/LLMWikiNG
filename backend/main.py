@@ -70,6 +70,21 @@ async def _daily_maintenance_audit_worker():
         await asyncio.sleep(60 * 60)
 
 
+async def _matrix_ram_cache_eviction_worker():
+    """Periodically release expired in-memory Matrix search metadata/results."""
+    from services.matrix_searcher import evict_expired_caches
+
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await run_blocking(evict_expired_caches)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            from services.errorlog import append_error
+            append_error("matrix_cache", "RAM cache eviction failed", exc=exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """App-Lebenszyklus: beim Start alle Wiki-Indizes neu aufbauen.
@@ -164,10 +179,13 @@ async def lifespan(app: FastAPI):
     maintenance_audit_worker = asyncio.create_task(
         _daily_maintenance_audit_worker(), name="daily-wiki-maintenance-audit",
     )
+    matrix_cache_eviction_worker = asyncio.create_task(
+        _matrix_ram_cache_eviction_worker(), name="matrix-ram-cache-eviction",
+    )
     try:
         yield
     finally:
-        for worker in (spot_check_worker, maintenance_audit_worker):
+        for worker in (spot_check_worker, maintenance_audit_worker, matrix_cache_eviction_worker):
             worker.cancel()
             try:
                 await worker

@@ -438,6 +438,7 @@ def load_app_config() -> dict[str, Any]:
             "syntax_highlighting": True,
             "enable_watcher": False,
             "enable_matrix": True,
+            "ram_cache_ttl_seconds": 18000,
             "matrix": {
                 "shards": 256,
                 "max_concurrent_reads": 32,

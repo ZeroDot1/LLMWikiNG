@@ -76,6 +76,8 @@ class MatrixIndexer:
 
     SHARDS = MATRIX_SHARDS
     MAX_PENDING_JOBS = 64
+    MAX_BATCH_JOBS = 64
+    BATCH_WINDOW_SECONDS = 0.05
 
     def __init__(
         self,
@@ -90,7 +92,7 @@ class MatrixIndexer:
         self._write_queue: asyncio.Queue = asyncio.Queue(maxsize=self.MAX_PENDING_JOBS)
         self._worker_task: asyncio.Task | None = None
         self._running = False
-        self._stats: dict = {"indexed": 0, "errors": 0, "queue_peak": 0}
+        self._stats: dict = {"indexed": 0, "errors": 0, "queue_peak": 0, "batches": 0, "batched_jobs": 0}
         self._registry_path = self.data_root / "registry.db"
 
     # ──────────────────────────────────────────────────────────── Lebenszyklus
@@ -218,6 +220,8 @@ class MatrixIndexer:
             "indexed": self._stats["indexed"],
             "errors": self._stats["errors"],
             "queue_peak": self._stats["queue_peak"],
+            "batches": self._stats["batches"],
+            "batched_jobs": self._stats["batched_jobs"],
             "running": self._running,
         }
 
@@ -227,7 +231,7 @@ class MatrixIndexer:
 
     # ────────────────────────────────────────────────────────────── Internals
     async def _write_worker(self) -> None:
-        """Verarbeitet Index-/Lösch-Jobs strikt sequentiell."""
+        """Coalesce nearby jobs while preserving order and bounded queue memory."""
         while True:
             try:
                 job = await self._write_queue.get()
@@ -235,33 +239,84 @@ class MatrixIndexer:
                 # Bei Abbruch (stop-Timeout) kein task_done aufrufen,
                 # sonst würde der join()-Zähler negativ werden.
                 return
-            try:
-                if job is None:
-                    return
-                try:
-                    await self._do_index(job) if job["_action"] == "index" else await self._do_delete(job)
-                    from services.matrix_searcher import invalidate_search_cache
-                    invalidate_search_cache(job.get("wiki_id"))
-                    if job["_action"] == "index":
-                        self._stats["indexed"] += 1
-                except Exception:
-                    self._stats["errors"] += 1
-                    log.exception(
-                        "MatrixIndexer: Job fehlgeschlagen (%s %s/%s)",
-                        job["_action"], job.get("wiki_id", "?"), job.get("doc_id", "?"),
-                    )
-                    try:
-                        from services.errorlog import append_error
-                        append_error(
-                            "matrix",
-                            f"Index-/Delete-Job fehlgeschlagen "
-                            f"({job['_action']} {job.get('wiki_id', '?')}/{job.get('doc_id', '?')})",
-                            exc=sys.exc_info()[1],
-                        )
-                    except Exception:
-                        pass
-            finally:
+            if job is None:
                 self._write_queue.task_done()
+                return
+            batch = [job]
+            stop_after_batch = False
+            deadline = asyncio.get_running_loop().time() + self.BATCH_WINDOW_SECONDS
+            while len(batch) < self.MAX_BATCH_JOBS:
+                remaining = deadline - asyncio.get_running_loop().time()
+                if remaining <= 0:
+                    break
+                try:
+                    following = await asyncio.wait_for(self._write_queue.get(), timeout=remaining)
+                except asyncio.TimeoutError:
+                    break
+                if following is None:
+                    self._write_queue.task_done()
+                    stop_after_batch = True
+                    break
+                batch.append(following)
+
+            cursor = 0
+            while cursor < len(batch):
+                current = batch[cursor]
+                group = [current]
+                shard = self._get_shard_path(current["wiki_id"], current["doc_id"]) if current["_action"] == "index" else None
+                if shard is not None:
+                    next_index = cursor + 1
+                    while next_index < len(batch):
+                        candidate = batch[next_index]
+                        if candidate["_action"] != "index" or self._get_shard_path(
+                            candidate["wiki_id"], candidate["doc_id"]
+                        ) != shard:
+                            break
+                        group.append(candidate)
+                        next_index += 1
+                try:
+                    if len(group) > 1:
+                        await self._do_index_batch(group)
+                        self._stats["batches"] += 1
+                        self._stats["batched_jobs"] += len(group)
+                        for item in group:
+                            self._mark_job_success(item)
+                    else:
+                        await self._do_index(current) if current["_action"] == "index" else await self._do_delete(current)
+                        self._mark_job_success(current)
+                except Exception:
+                    for item in group:
+                        self._record_job_error(item)
+                finally:
+                    for _ in group:
+                        self._write_queue.task_done()
+                cursor += len(group)
+            if stop_after_batch:
+                return
+
+    def _mark_job_success(self, job: dict) -> None:
+        from services.matrix_searcher import invalidate_search_cache
+        invalidate_search_cache(job.get("wiki_id"))
+        if job["_action"] == "index":
+            self._stats["indexed"] += 1
+
+    def _record_job_error(self, job: dict) -> None:
+        self._stats["errors"] += 1
+        log.error(
+            "MatrixIndexer: Job fehlgeschlagen (%s %s/%s)",
+            job["_action"], job.get("wiki_id", "?"), job.get("doc_id", "?"),
+            exc_info=True,
+        )
+        try:
+            from services.errorlog import append_error
+            append_error(
+                "matrix",
+                f"Index-/Delete-Job fehlgeschlagen "
+                f"({job['_action']} {job.get('wiki_id', '?')}/{job.get('doc_id', '?')})",
+                exc=sys.exc_info()[1],
+            )
+        except Exception:
+            pass
 
     def _get_shard_path(self, wiki_id: str, doc_id: str) -> Path:
         digest = hashlib.md5(f"{wiki_id}::{doc_id}".encode("utf-8")).hexdigest()
@@ -297,70 +352,95 @@ class MatrixIndexer:
         await conn.executescript(statements)
 
     async def _do_index(self, job: dict) -> None:
+        await self._do_index_batch([job])
+
+    async def _do_index_batch(self, jobs: list[dict]) -> None:
         from services.tags import extract_tags, normalize_tag
-
-        wiki_id = job["wiki_id"]
-        doc_id = job["doc_id"]
-        md_path = job.get("md_path", "") or doc_id
-        shard = self._get_shard_path(wiki_id, doc_id)
-
-        tags = job.get("tags", "") or ""
-        if isinstance(tags, str):
-            tag_list = [t.strip() for t in tags.split(",") if t.strip()]
-        else:
-            tag_list = list(tags)
-        if job.get("content"):
-            for t in extract_tags(job["content"]):
-                norm = normalize_tag(t)
-                if norm and norm not in tag_list:
-                    tag_list.append(norm)
-        tags_joined = ",".join(tag_list)
-        title = job.get("title", "") or doc_id.replace("-", " ").title()
-        content = job.get("content", "") or ""
-        updated_at = _now()
-
+        prepared = []
+        for job in jobs:
+            wiki_id, doc_id = job["wiki_id"], job["doc_id"]
+            md_path = job.get("md_path", "") or doc_id
+            tags = job.get("tags", "") or ""
+            tag_list = (
+                [t.strip() for t in tags.split(",") if t.strip()]
+                if isinstance(tags, str)
+                else [t for t in tags if isinstance(t, str) and t.strip()]
+            )
+            normalized_tags = []
+            for tag in tag_list:
+                normalized = normalize_tag(tag)
+                if normalized and normalized not in normalized_tags:
+                    normalized_tags.append(normalized)
+            tag_list = normalized_tags
+            content = job.get("content", "") or ""
+            if content:
+                for tag in extract_tags(content):
+                    normalized = normalize_tag(tag)
+                    if normalized and normalized not in tag_list:
+                        tag_list.append(normalized)
+            title = job.get("title", "") or doc_id.replace("-", " ").title()
+            prepared.append((
+                wiki_id, doc_id, title, content, ",".join(tag_list), md_path,
+                job.get("doc_type", "concept"), _now(), tag_list,
+            ))
+        shard = self._get_shard_path(jobs[0]["wiki_id"], jobs[0]["doc_id"])
         await run_blocking(shard.parent.mkdir, parents=True, exist_ok=True)
+        # Announce all terms before committing. Interrupted updates only add
+        # false positives; they cannot make an indexed term disappear.
+        bloom_ready = True
+        try:
+            from services.matrix_bloom import announce_document_terms
+            for _, _, title, content, _, _, _, _, tag_list in prepared:
+                bloom_ready = bool(await run_blocking(
+                    announce_document_terms, shard, title, content, tag_list
+                )) and bloom_ready
+        except Exception as exc:
+            bloom_ready = False
+            log.warning("Bloom sidecar update skipped for %s: %s", shard, exc)
+        if not bloom_ready:
+            from services.matrix_bloom import invalidate_filter
+            await run_blocking(invalidate_filter, shard)
         async with aiosqlite.connect(str(shard), timeout=10) as conn:
             await self._configure_connection(conn)
             await conn.executescript(_SCHEMA_SQL)
-
-            # Remove any prior FTS row, then update the docs row in place.
-            # This avoids a separate SELECT and delete/insert round trips.
-            await conn.execute(
-                "DELETE FROM fts WHERE rowid IN (SELECT rowid FROM docs WHERE doc_id = ?)",
-                (doc_id,),
-            )
-            async with conn.execute(
-                "INSERT INTO docs "
-                "(doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT(doc_id) DO UPDATE SET "
-                "wiki_id=excluded.wiki_id, title=excluded.title, tags=excluded.tags, "
-                "md_path=excluded.md_path, doc_type=excluded.doc_type, "
-                "content_length=excluded.content_length, updated_at=excluded.updated_at "
-                "RETURNING rowid",
-                (
-                    doc_id,
-                    wiki_id,
-                    title,
-                    tags_joined,
-                    md_path,
-                    job.get("doc_type", "concept"),
-                    len(content.encode("utf-8")),
-                    updated_at,
-                ),
-            ) as cur:
-                row = await cur.fetchone()
-                new_rowid = row[0] if row else None
-
-            if new_rowid is not None:
+            for wiki_id, doc_id, title, content, tags_joined, md_path, doc_type, updated_at, _ in prepared:
                 await conn.execute(
-                    "INSERT INTO fts(rowid, title, content, tags) VALUES (?, ?, ?, ?)",
-                    (new_rowid, title, content, tags_joined),
+                    "DELETE FROM fts WHERE rowid IN (SELECT rowid FROM docs WHERE doc_id = ?)",
+                    (doc_id,),
                 )
+                async with conn.execute(
+                    "INSERT INTO docs "
+                    "(doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(doc_id) DO UPDATE SET "
+                    "wiki_id=excluded.wiki_id, title=excluded.title, tags=excluded.tags, "
+                    "md_path=excluded.md_path, doc_type=excluded.doc_type, "
+                    "content_length=excluded.content_length, updated_at=excluded.updated_at "
+                    "RETURNING rowid",
+                    (doc_id, wiki_id, title, tags_joined, md_path, doc_type,
+                     len(content.encode("utf-8")), updated_at),
+                ) as cur:
+                    row = await cur.fetchone()
+                    new_rowid = row[0] if row else None
+                if new_rowid is not None:
+                    await conn.execute(
+                        "INSERT INTO fts(rowid, title, content, tags) VALUES (?, ?, ?, ?)",
+                        (new_rowid, title, content, tags_joined),
+                    )
             await conn.commit()
 
-        await self._update_registry(wiki_id, doc_id, md_path, shard.name)
+        if bloom_ready:
+            try:
+                from services.matrix_bloom import mark_database_current
+                bloom_ready = bool(await run_blocking(mark_database_current, shard))
+            except Exception as exc:
+                bloom_ready = False
+                log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
+            if not bloom_ready:
+                from services.matrix_bloom import invalidate_filter
+                await run_blocking(invalidate_filter, shard)
+        for wiki_id, doc_id, _title, _content, _tags_joined, md_path, _doc_type, _updated_at, _tags in prepared:
+            await self._update_registry(wiki_id, doc_id, md_path, shard.name)
 
     async def _do_delete(self, job: dict) -> None:
         wiki_id = job["wiki_id"]
@@ -380,6 +460,11 @@ class MatrixIndexer:
                 await conn.execute("DELETE FROM fts WHERE rowid = ?", (row[0],))
             await conn.execute("DELETE FROM docs WHERE doc_id = ?", (doc_id,))
             await conn.commit()
+        try:
+            from services.matrix_bloom import mark_database_current
+            await run_blocking(mark_database_current, shard)
+        except Exception as exc:
+            log.warning("Bloom sidecar fingerprint update skipped for %s: %s", shard, exc)
         await self._remove_registry(wiki_id, doc_id)
 
     async def _update_registry(self, wiki_id: str, doc_id: str, md_path: str, shard_name: str) -> None:

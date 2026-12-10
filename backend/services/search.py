@@ -288,7 +288,8 @@ async def matrix_search(query: str, wiki: str = "main", num_results: int = 60) -
     # An empty result from a successfully queried Matrix index is authoritative.
     # Falling back to a recursive Markdown scan on every miss caused severe
     # latency and disk contention under concurrent agent traffic.
-    if data.get("shards_available", 0) and data.get("shards_failed", 0) == data["shards_available"]:
+    attempted_shards = max(0, data.get("shards_available", 0) - data.get("shards_pruned", 0))
+    if attempted_shards and data.get("shards_failed", 0) == attempted_shards:
         return {
             "results": [],
             "error": "All Matrix shards failed to answer the search.",

@@ -55,6 +55,25 @@ async def test_reindex_updates_one_docs_row_and_replaces_fts_content(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_indexer_coalesces_same_shard_jobs_into_one_batch(tmp_path):
+    from services.matrix_indexer import MatrixIndexer
+
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        for number in range(5):
+            assert await indexer.index_document_async(
+                "main", f"batch-{number}", f"Batch {number}", f"batchword {number}"
+            )
+        await indexer.join()
+        assert indexer.get_stats()["indexed"] == 5
+        assert indexer.get_stats()["batches"] == 1
+        assert indexer.get_stats()["batched_jobs"] == 5
+    finally:
+        await indexer.stop()
+
+@pytest.mark.asyncio
 async def test_filters_are_applied_before_shard_limit(tmp_path):
     from services.matrix_indexer import MatrixIndexer
     from services.matrix_searcher import MatrixSearcher
@@ -101,6 +120,173 @@ async def test_matrix_result_cache_is_invalidated_after_index_write(tmp_path):
         assert [row["doc_id"] for row in (await searcher.search(["main"], "updatedtoken", limit=10))["results"]] == ["cache-page"]
     finally:
         await indexer.stop()
+
+
+@pytest.mark.asyncio
+async def test_matrix_cache_ttl_and_manual_flush(tmp_project):
+    import time
+    from core.config import save_app_config
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import (
+        MatrixSearcher,
+        clear_ram_caches,
+        evict_expired_caches,
+        get_ram_cache_stats,
+    )
+
+    clear_ram_caches()
+    save_app_config({"ram_cache_ttl_seconds": 18000})
+    indexer = MatrixIndexer(data_root=tmp_project / "data" / "matrix")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "ttl-page", "TTL page", "cachettlword")
+        await indexer.join()
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        assert (await searcher.search(["main"], "cachettlword"))["results"]
+        stats = get_ram_cache_stats()
+        assert stats["ttl_seconds"] == 18000
+        assert stats["search_cache_entries"] == 1
+        assert stats["shard_path_cache_entries"] == 1
+
+        evict_expired_caches(now=time.monotonic() + 18001)
+        expired = get_ram_cache_stats()
+        assert expired["search_cache_entries"] == 0
+        assert expired["shard_path_cache_entries"] == 0
+
+        save_app_config({"ram_cache_ttl_seconds": 0})
+        assert (await searcher.search(["main"], "cachettlword"))["results"]
+        disabled = get_ram_cache_stats()
+        assert disabled["search_cache_entries"] == 0
+        assert disabled["shard_path_cache_entries"] == 0
+    finally:
+        await indexer.stop()
+
+    clear_ram_caches()
+
+
+@pytest.mark.asyncio
+async def test_bloom_pruning_preserves_fts_or_and_tag_results(tmp_path):
+    import hashlib
+    from core.config import save_app_config
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher, clear_ram_caches, get_ram_cache_stats
+
+    clear_ram_caches()
+    save_app_config({"ram_cache_ttl_seconds": 18000})
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 4
+    await indexer.start()
+    try:
+        # Place OR alternatives into distinct shards, plus an unrelated shard.
+        target_ids = {}
+        for number in range(500):
+            doc_id = f"bloom-doc-{number}"
+            shard_no = int(hashlib.md5(f"main::{doc_id}".encode()).hexdigest(), 16) % 4
+            if shard_no not in target_ids:
+                target_ids[shard_no] = doc_id
+            if len(target_ids) >= 3:
+                break
+        target_shards = sorted(target_ids)[:2]
+        unrelated_shard = next(shard for shard in sorted(target_ids) if shard not in target_shards)
+        for position, shard_no in enumerate(target_shards):
+            doc_id = target_ids[shard_no]
+            term = "running" if position == 0 else "beta"
+            await indexer.index_document_async(
+                "main", doc_id, f"Page {position}", f"{term} shared body", tags="Foo_Bar"
+            )
+        await indexer.index_document_async(
+            "main", target_ids[unrelated_shard], "Other page", "unrelated body", tags="other"
+        )
+        await indexer.join()
+
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        enabled = await searcher.search(["main"], "running beta", tags=["foo_bar"], limit=20)
+        assert {item["doc_id"] for item in enabled["results"]} == set(target_ids[s] for s in target_shards)
+        assert enabled["shards_pruned"] >= 1
+
+        save_app_config({"ram_cache_ttl_seconds": 0})
+        clear_ram_caches()
+        exhaustive = await searcher.search(["main"], "running beta", tags=["foo_bar"], limit=20)
+        assert {item["doc_id"] for item in enabled["results"]} == {
+            item["doc_id"] for item in exhaustive["results"]
+        }
+        assert exhaustive["shards_pruned"] >= 1
+        assert not get_ram_cache_stats()["bloom_entries"]
+    finally:
+        await indexer.stop()
+        clear_ram_caches()
+
+
+@pytest.mark.asyncio
+async def test_bloom_missing_corrupt_or_stale_sidecar_never_skips_shard(tmp_path):
+    import sqlite3
+    from core.config import save_app_config
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher, clear_ram_caches
+
+    clear_ram_caches()
+    save_app_config({"ram_cache_ttl_seconds": 18000})
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "safe-page", "Safe page", "knownword")
+        await indexer.join()
+        searcher = MatrixSearcher(data_root=indexer.data_root)
+        shard = indexer._get_shard_path("main", "safe-page")
+        sidecar = shard.with_suffix(".bloom")
+
+        # Missing and malformed filters are treated as unknown, so FTS still runs.
+        sidecar.unlink()
+        clear_ram_caches()
+        assert [row["doc_id"] for row in (await searcher.search(["main"], "knownword"))["results"]] == ["safe-page"]
+        sidecar.write_bytes(b"corrupt")
+        clear_ram_caches()
+        assert [row["doc_id"] for row in (await searcher.search(["main"], "knownword"))["results"]] == ["safe-page"]
+
+        # A write made outside MatrixIndexer invalidates the stored fingerprint.
+        with sqlite3.connect(shard) as connection:
+            cursor = connection.execute(
+                "INSERT INTO docs (doc_id, wiki_id, title, tags, md_path, doc_type, content_length, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                ("external-page", "main", "External", "", "external-page", "concept", 8, "now"),
+            )
+            connection.execute(
+                "INSERT INTO fts(rowid, title, content, tags) VALUES (?, ?, ?, ?)",
+                (cursor.lastrowid, "External", "lateword", ""),
+            )
+        clear_ram_caches()
+        result = await searcher.search(["main"], "lateword")
+        assert [row["doc_id"] for row in result["results"]] == ["external-page"]
+        assert result["shards_pruned"] == 0
+    finally:
+        await indexer.stop()
+        clear_ram_caches()
+
+
+@pytest.mark.asyncio
+async def test_failed_bloom_update_forces_full_shard_search(tmp_path, monkeypatch):
+    from core.config import save_app_config
+    from services.matrix_indexer import MatrixIndexer
+    from services.matrix_searcher import MatrixSearcher, clear_ram_caches
+    import services.matrix_bloom as bloom
+
+    clear_ram_caches()
+    save_app_config({"ram_cache_ttl_seconds": 18000})
+    monkeypatch.setattr(bloom, "announce_document_terms", lambda *args: False)
+    indexer = MatrixIndexer(data_root=tmp_path / "matrix", wiki_root=tmp_path / "wikis")
+    indexer.shards = 1
+    await indexer.start()
+    try:
+        await indexer.index_document_async("main", "safe-fallback", "Fallback", "always searchable")
+        await indexer.join()
+        result = await MatrixSearcher(data_root=indexer.data_root).search(["main"], "always")
+        assert [row["doc_id"] for row in result["results"]] == ["safe-fallback"]
+        assert result["shards_pruned"] == 0
+    finally:
+        await indexer.stop()
+        clear_ram_caches()
 
 
 def test_unknown_wiki_validation_does_not_create_directory(tmp_project):

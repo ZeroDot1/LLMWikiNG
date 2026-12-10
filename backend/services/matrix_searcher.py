@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager, closing
 import logging
 import re
 import sqlite3
+import sys
 import threading
 import time
 from pathlib import Path
@@ -34,25 +35,136 @@ log = logging.getLogger("llmwiking.matrix.searcher")
 # Pro-Shard-Limit: nur die besten Treffer je Shard holen und global sortieren.
 _PER_SHARD_LIMIT = 10
 _QUERY_TIMEOUT = 10.0
-_SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[int, tuple[Path, ...]]] = OrderedDict()
+_SHARD_PATH_CACHE: OrderedDict[tuple[Path, str], tuple[float, int, tuple[Path, ...]]] = OrderedDict()
 _SHARD_PATH_CACHE_MAX = 512
+_SHARD_PATH_CACHE_MAX_BYTES = 4 * 1024 * 1024
 _SHARD_PATH_CACHE_LOCK = threading.Lock()
-_SEARCH_CACHE: OrderedDict[tuple, tuple[float, dict]] = OrderedDict()
+_SEARCH_CACHE: OrderedDict[tuple, tuple[float, float, int, dict]] = OrderedDict()
 _SEARCH_CACHE_TTL = 7.0
 _SEARCH_CACHE_MAX = 512
+_SEARCH_CACHE_MAX_BYTES = 16 * 1024 * 1024
 _SEARCH_CACHE_LOCK = threading.Lock()
+_SEARCH_CACHE_BYTES = 0
+_RAM_CACHE_DEFAULT_TTL_SECONDS = 18000
+_RAM_CACHE_MAX_TTL_SECONDS = 86400
+
+
+def _configured_ram_cache_ttl_seconds() -> int:
+    try:
+        from core.config import load_app_config
+        value = int(load_app_config().get("ram_cache_ttl_seconds", _RAM_CACHE_DEFAULT_TTL_SECONDS))
+        return max(0, min(_RAM_CACHE_MAX_TTL_SECONDS, value))
+    except (TypeError, ValueError, OSError):
+        return _RAM_CACHE_DEFAULT_TTL_SECONDS
+
+
+def _deep_size(value, seen: set[int] | None = None) -> int:
+    """Approximate retained Python payload size for the JSON-shaped cache values."""
+    if seen is None:
+        seen = set()
+    identity = id(value)
+    if identity in seen:
+        return 0
+    seen.add(identity)
+    size = sys.getsizeof(value)
+    if isinstance(value, dict):
+        size += sum(_deep_size(key, seen) + _deep_size(item, seen) for key, item in value.items())
+    elif isinstance(value, (list, tuple, set, frozenset)):
+        size += sum(_deep_size(item, seen) for item in value)
+    return size
+
+
+def get_ram_cache_stats() -> dict[str, int]:
+    """Return bounded, approximate Matrix cache occupancy without scanning shards."""
+    with _SEARCH_CACHE_LOCK:
+        search_entries = len(_SEARCH_CACHE)
+        search_bytes = _SEARCH_CACHE_BYTES
+    with _SHARD_PATH_CACHE_LOCK:
+        path_entries = len(_SHARD_PATH_CACHE)
+        path_bytes = sum(_deep_size(paths) for _, _, paths in _SHARD_PATH_CACHE.values())
+    from services.matrix_bloom import cache_stats as bloom_cache_stats
+    bloom = bloom_cache_stats()
+    return {
+        "ttl_seconds": _configured_ram_cache_ttl_seconds(),
+        "search_cache_entries": search_entries,
+        "search_cache_estimated_bytes": search_bytes,
+        "shard_path_cache_entries": path_entries,
+        "shard_path_cache_estimated_bytes": path_bytes,
+        "estimated_bytes": search_bytes + path_bytes + bloom["bloom_estimated_bytes"],
+        "read_connections": 0,
+        "bloom_entries": bloom["bloom_entries"],
+        "bloom_estimated_bytes": bloom["bloom_estimated_bytes"],
+        "bitmap_entries": 0,
+    }
+
+
+def clear_ram_caches() -> dict[str, int]:
+    """Clear all Matrix in-memory caches and report the released estimate."""
+    global _SEARCH_CACHE_BYTES
+    with _SEARCH_CACHE_LOCK:
+        search_entries = len(_SEARCH_CACHE)
+        search_bytes = _SEARCH_CACHE_BYTES
+        _SEARCH_CACHE.clear()
+        _SEARCH_CACHE_BYTES = 0
+    with _SHARD_PATH_CACHE_LOCK:
+        path_entries = len(_SHARD_PATH_CACHE)
+        path_bytes = sum(_deep_size(paths) for _, _, paths in _SHARD_PATH_CACHE.values())
+        _SHARD_PATH_CACHE.clear()
+    from services.matrix_bloom import clear_cache as clear_bloom_cache
+    bloom_entries, bloom_bytes = clear_bloom_cache()
+    import gc
+    collected = gc.collect()
+    return {
+        "entries_removed": search_entries + path_entries + bloom_entries,
+        "estimated_bytes_freed": search_bytes + path_bytes + bloom_bytes,
+        "objects_collected": collected,
+    }
+
+
+def evict_expired_caches(now: float | None = None) -> dict[str, int]:
+    """Evict idle Matrix cache entries; result freshness remains capped at 7 seconds."""
+    global _SEARCH_CACHE_BYTES
+    now = time.monotonic() if now is None else now
+    ttl = _configured_ram_cache_ttl_seconds()
+    removed_search = removed_paths = 0
+    with _SEARCH_CACHE_LOCK:
+        for key, (last_used, created, size, _response) in list(_SEARCH_CACHE.items()):
+            if ttl == 0 or now - last_used >= ttl or now - created >= _SEARCH_CACHE_TTL:
+                _SEARCH_CACHE.pop(key, None)
+                _SEARCH_CACHE_BYTES = max(0, _SEARCH_CACHE_BYTES - size)
+                removed_search += 1
+    with _SHARD_PATH_CACHE_LOCK:
+        for key, (last_used, _directory_mtime, _paths) in list(_SHARD_PATH_CACHE.items()):
+            if ttl == 0 or now - last_used >= ttl:
+                _SHARD_PATH_CACHE.pop(key, None)
+                removed_paths += 1
+    from services.matrix_bloom import evict_expired as evict_bloom_cache
+    removed_bloom = evict_bloom_cache(ttl, now)
+    removed = removed_search + removed_paths + removed_bloom
+    if removed:
+        import gc
+        gc.collect()
+    return {
+        "search_entries_removed": removed_search,
+        "path_entries_removed": removed_paths,
+        "bloom_entries_removed": removed_bloom,
+    }
 
 
 def invalidate_search_cache(wiki: str | None = None) -> None:
     """Invalidate short lived result and shard caches after an index update."""
+    global _SEARCH_CACHE_BYTES
     with _SEARCH_CACHE_LOCK:
         if wiki is None:
             _SEARCH_CACHE.clear()
+            _SEARCH_CACHE_BYTES = 0
         else:
             slug = slugify_wiki(wiki)
             for key in list(_SEARCH_CACHE):
                 if slug in key[1]:
-                    _SEARCH_CACHE.pop(key, None)
+                    removed = _SEARCH_CACHE.pop(key, None)
+                    if removed:
+                        _SEARCH_CACHE_BYTES = max(0, _SEARCH_CACHE_BYTES - removed[2])
     with _SHARD_PATH_CACHE_LOCK:
         if wiki is None:
             _SHARD_PATH_CACHE.clear()
@@ -205,6 +317,12 @@ def _read_shard_rows(shard_path: Path, sql: str, parameters: tuple) -> list[dict
         return [dict(row) for row in conn.execute(sql, parameters).fetchall()]
 
 
+def _fts_query_terms(query: str) -> set[str]:
+    """Use FTS' porter/unicode tokenizer for recall-safe shard Bloom checks."""
+    from services.matrix_bloom import tokenize_fts
+    return tokenize_fts(query)
+
+
 def _build_query_plan(
     query: str, tag_filters: list[str], wikis: list[str], limit: int
 ) -> tuple[str, tuple] | None:
@@ -252,6 +370,7 @@ class MatrixSearcher:
             Dict mit den Schlüsseln ``results``, ``total``, ``search_time_ms``
             und ``shards_queried``.
         """
+        global _SEARCH_CACHE_BYTES
         if limit < 1:
             raise ValueError("Search limit must be positive")
         start = time.perf_counter()
@@ -266,17 +385,20 @@ class MatrixSearcher:
         # them off the event loop just like the SQLite queries themselves.
         wikis = await run_blocking(self._resolve_wikis, wiki_ids)
         query_text = query.strip()
+        cache_ttl = _configured_ram_cache_ttl_seconds()
         cache_key = (str(self.data_root.resolve()), tuple(sorted(wikis)), query_text.casefold(), limit, tuple(tag_filters))
         now = time.monotonic()
-        with _SEARCH_CACHE_LOCK:
-            cached = _SEARCH_CACHE.get(cache_key)
-            if cached and now - cached[0] < _SEARCH_CACHE_TTL:
-                _SEARCH_CACHE.move_to_end(cache_key)
-                cached_response = cached[1]
-            else:
-                cached_response = None
-            if cached and cached_response is None:
-                _SEARCH_CACHE.pop(cache_key, None)
+        cached_response = None
+        if cache_ttl > 0:
+            with _SEARCH_CACHE_LOCK:
+                cached = _SEARCH_CACHE.get(cache_key)
+                if cached and now - cached[1] < min(_SEARCH_CACHE_TTL, cache_ttl):
+                    _SEARCH_CACHE[cache_key] = (now, cached[1], cached[2], cached[3])
+                    _SEARCH_CACHE.move_to_end(cache_key)
+                    cached_response = cached[3]
+                elif cached:
+                    removed = _SEARCH_CACHE.pop(cache_key)
+                    _SEARCH_CACHE_BYTES = max(0, _SEARCH_CACHE_BYTES - removed[2])
         if cached_response is not None:
             return {
                 **cached_response,
@@ -292,7 +414,16 @@ class MatrixSearcher:
                 "shards_queried": 0, "shards_available": 0, "shards_failed": 0,
             }
 
-        shard_paths = await run_blocking(self._shard_paths, wikis)
+        shard_paths = await run_blocking(self._shard_paths, wikis, cache_ttl)
+        shards_available = len(shard_paths)
+        query_terms = await run_blocking(_fts_query_terms, query_text)
+        if shard_paths:
+            from services.matrix_bloom import prune_shards
+            shard_paths, shards_pruned = await run_blocking(
+                prune_shards, shard_paths, query_terms, tag_filters, cache_ttl
+            )
+        else:
+            shards_pruned = 0
         shards_queried = 0
         shards_failed = 0
         results: list[dict] = []
@@ -342,17 +473,27 @@ class MatrixSearcher:
             "total": len(results),
             "search_time_ms": elapsed_ms,
             "shards_queried": shards_queried,
-            "shards_available": len(shard_paths),
+            "shards_available": shards_available,
+            "shards_pruned": shards_pruned,
             "shards_failed": shards_failed,
         }
-        with _SEARCH_CACHE_LOCK:
-            _SEARCH_CACHE[cache_key] = (time.monotonic(), response)
-            _SEARCH_CACHE.move_to_end(cache_key)
-            while len(_SEARCH_CACHE) > _SEARCH_CACHE_MAX:
-                _SEARCH_CACHE.popitem(last=False)
+        if cache_ttl > 0:
+            cache_size = _deep_size(response)
+            if cache_size <= _SEARCH_CACHE_MAX_BYTES:
+                with _SEARCH_CACHE_LOCK:
+                    previous = _SEARCH_CACHE.pop(cache_key, None)
+                    if previous:
+                        _SEARCH_CACHE_BYTES = max(0, _SEARCH_CACHE_BYTES - previous[2])
+                    _SEARCH_CACHE[cache_key] = (time.monotonic(), time.monotonic(), cache_size, response)
+                    _SEARCH_CACHE_BYTES += cache_size
+                    while len(_SEARCH_CACHE) > _SEARCH_CACHE_MAX or _SEARCH_CACHE_BYTES > _SEARCH_CACHE_MAX_BYTES:
+                        _, removed = _SEARCH_CACHE.popitem(last=False)
+                        _SEARCH_CACHE_BYTES = max(0, _SEARCH_CACHE_BYTES - removed[2])
         return response
 
-    def _shard_paths(self, wikis: list[str] | None = None) -> list[Path]:
+    def _shard_paths(
+        self, wikis: list[str] | None = None, cache_ttl: int | None = None
+    ) -> list[Path]:
         """Return only requested wiki shards, without walking the global catalog."""
         if wikis is None:
             try:
@@ -364,26 +505,37 @@ class MatrixSearcher:
         except OSError:
             return []
         requested = sorted({slugify_wiki(wiki) for wiki in wikis if wiki})
+        if cache_ttl is None:
+            cache_ttl = _configured_ram_cache_ttl_seconds()
         paths: list[Path] = []
         for wiki in requested:
             cache_key = (self.data_root, wiki)
-            with _SHARD_PATH_CACHE_LOCK:
-                cached = _SHARD_PATH_CACHE.get(cache_key)
-                if cached and cached[0] == directory_mtime:
-                    _SHARD_PATH_CACHE.move_to_end(cache_key)
-                    paths.extend(cached[1])
-                    continue
+            if cache_ttl > 0:
+                with _SHARD_PATH_CACHE_LOCK:
+                    cached = _SHARD_PATH_CACHE.get(cache_key)
+                    if cached and cached[1] == directory_mtime and time.monotonic() - cached[0] < cache_ttl:
+                        _SHARD_PATH_CACHE[cache_key] = (time.monotonic(), cached[1], cached[2])
+                        _SHARD_PATH_CACHE.move_to_end(cache_key)
+                        paths.extend(cached[2])
+                        continue
+                    if cached:
+                        _SHARD_PATH_CACHE.pop(cache_key, None)
 
             wiki_paths = tuple(
                 shard_path
                 for shard_number in range(self.shards)
                 if (shard_path := self.data_root / f"{wiki}_shard_{shard_number:03d}.db").is_file()
             )
-            with _SHARD_PATH_CACHE_LOCK:
-                _SHARD_PATH_CACHE[cache_key] = (directory_mtime, wiki_paths)
-                _SHARD_PATH_CACHE.move_to_end(cache_key)
-                while len(_SHARD_PATH_CACHE) > _SHARD_PATH_CACHE_MAX:
-                    _SHARD_PATH_CACHE.popitem(last=False)
+            if cache_ttl > 0:
+                with _SHARD_PATH_CACHE_LOCK:
+                    _SHARD_PATH_CACHE[cache_key] = (time.monotonic(), directory_mtime, wiki_paths)
+                    _SHARD_PATH_CACHE.move_to_end(cache_key)
+                    while (
+                        len(_SHARD_PATH_CACHE) > _SHARD_PATH_CACHE_MAX
+                        or sum(_deep_size(value[2]) for value in _SHARD_PATH_CACHE.values())
+                        > _SHARD_PATH_CACHE_MAX_BYTES
+                    ):
+                        _SHARD_PATH_CACHE.popitem(last=False)
             paths.extend(wiki_paths)
         return paths
 

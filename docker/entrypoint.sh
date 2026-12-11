@@ -11,6 +11,45 @@ TS_SERVE_CONFIG="${TS_SERVE_CONFIG:-/config/tailscale/serve.json}"
 TS_AUTHKEY="${TS_AUTHKEY:-}"
 TS_HOSTNAME="${TS_HOSTNAME:-}"
 
+# The UGOS Compose profile opts in to this guard so a mistaken or empty bind
+# mount cannot silently start a blank wiki against the wrong NAS directory.
+if [ "${LLMWIKI_REQUIRE_EXISTING_WIKI:-0}" = "1" ]; then
+  if ! "${LLMWIKI_PYTHON:-/opt/llmwiking-venv/bin/python}" -c '
+import json
+from pathlib import Path
+import sys
+
+root = Path("/app/wikis")
+registry = Path("/app/data/wikis.json")
+index = root / "main" / "index.md"
+try:
+    wikis = json.loads(registry.read_text(encoding="utf-8"))
+except (OSError, json.JSONDecodeError):
+    wikis = None
+valid = (
+    isinstance(wikis, list)
+    and bool(wikis)
+    and index.is_file()
+    and all(
+        isinstance(wiki, dict)
+        and isinstance(wiki.get("slug"), str)
+        and (root / wiki["slug"]).is_dir()
+        for wiki in wikis
+    )
+)
+if not valid:
+    print(
+        "Refusing startup: existing LLMWikiNG data was not found in "
+        "/app/data and /app/wikis. Check the NAS bind mounts for "
+        "/volume1/docker/llmwiking-llmwiking-1.",
+        file=sys.stderr,
+    )
+    raise SystemExit(1)
+'; then
+    exit 1
+  fi
+fi
+
 mkdir -p "$TS_STATE_DIR" "$(dirname "$TS_SERVE_CONFIG")"
 
 # Start tailscaled daemon in background

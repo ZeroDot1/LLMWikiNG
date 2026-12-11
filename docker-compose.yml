@@ -19,6 +19,8 @@ services:
       - TS_SERVE_CONFIG=/config/tailscale/serve.json
       - TS_AUTHKEY=${TS_AUTHKEY:-}
       - TS_EXTRA_ARGS=${TS_EXTRA_ARGS:-}
+      # Refuse to start if a wrong/empty NAS directory was mounted.
+      - LLMWIKI_REQUIRE_EXISTING_WIKI=1
       # Projekt Matrix – persistente Volltextsuche
       - MATRIX_DATA_ROOT=/app/data/matrix
       - MATRIX_SHARDS=256
@@ -30,15 +32,36 @@ services:
         soft: 65536
         hard: 65536
     volumes:
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/data:/app/data
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/wikis:/app/wikis
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/raw:/app/raw
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/output_docs:/app/output_docs
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/config.json:/app/config.json
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/backups:/app/backups
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/ts-data:/var/lib/tailscale
-      - ${DOCKER_VOLUME_BASE:-/volume1/docker/llmwiking}/ts-config:/config/tailscale
-      - /dev/net/tun:/dev/net/tun
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/app_data
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/app_wikis
+        target: /app/wikis
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/app_raw
+        target: /app/raw
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/app_output_docs
+        target: /app/output_docs
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/config_tailscale
+        target: /config/tailscale
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /volume1/docker/llmwiking-llmwiking-1/var_lib_tailscale
+        target: /var/lib/tailscale
+        bind:
+          create_host_path: false
     cap_add:
       - NET_ADMIN
       - NET_RAW

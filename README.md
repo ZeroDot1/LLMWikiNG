@@ -894,13 +894,7 @@ JS is located as ES modules under `static/js/` (app.js, navigation.js, auth.js, 
 The project provides direct support for Docker and is explicitly optimized for **UGreen NAS (UGOS)** to ensure out-of-the-box compatibility.
 
 ### UGreen NAS (UGOS) Setup
-The `Dockerfile` declares container volume mount points; it does not by itself attach existing NAS data. The default `docker-compose.yml` binds these host directories under `/volume1/docker/llmwiking` (override with `DOCKER_VOLUME_BASE`):
-* `/app/data` -> `/volume1/docker/llmwiking/data` (user & API-key databases)
-* `/app/wikis` -> `/volume1/docker/llmwiking/wikis` (all wiki directories)
-* `/app/raw` -> `/volume1/docker/llmwiking/raw` (unprocessed sources)
-* `/app/output_docs` -> `/volume1/docker/llmwiking/output_docs` (exported documents)
-
-To run it via Docker Compose on your UGreen NAS, the default paths in `docker-compose.yml` are pre-configured to point directly to these directories.
+The `Dockerfile` contains container paths only; NAS bind mounts are defined by the standard [`docker-compose.yml`](docker-compose.yml). Its default paths now point to the existing UGOS directory `/volume1/docker/llmwiking-llmwiking-1/` and its `app_data/`, `app_wikis/`, `app_raw/`, `app_output_docs/`, `config_tailscale/`, and `var_lib_tailscale/` subdirectories. Long bind syntax sets `create_host_path: false`, so Compose fails if a source directory is missing instead of silently creating an empty one. The container entrypoint also checks the wiki registry and main index before starting, and refuses to serve an empty or incorrect mount.
 
 #### Importing a Versioned Container Archive (`.tar`)
 After every in-container self-update, rebuild or load the updated image and recreate the container. The updater changes files in the running container's writable layer and restarts its process, but Docker still uses the original image on a later recreation; a restart alone does not deploy the updated image or its system/runtime dependencies. Keep the host-mounted data directories so your wikis, accounts, configuration, and indexes persist.
@@ -912,20 +906,16 @@ docker load -i llmwiking-v3.3.1.7-<sha>-py315.tar
 docker compose up -d --no-build
 ```
 
-The compose service publishes host port 8082 to container port 8080 and keeps host-mounted `data/`, `wikis/`, `raw/`, `output_docs/`, `config.json`, backup, and Tailscale state directories. Recreating the container with this compose file reuses those same paths; do not remove the host directories when replacing the container. If an older container has backups only in its writable layer, copy `/app/backups` to the host before removing that old container.
+The standard Compose service publishes host port 8082 to container port 8080 and mounts the existing NAS directories listed above. Recreating the container reuses those same paths; do not remove the host directories when replacing the container. If an older container has backups only in its writable layer, copy `/app/backups` to the host before removing that old container.
 
 ### Local Development / Alternative Host Setup
-If you want to build and run the Docker container locally on another host system, you can use the configurable environment variable `DOCKER_VOLUME_BASE` in the `docker-compose.yml`.
+For another host or a local development copy, make a separate local Compose override and change the six bind source paths there. The standard file intentionally keeps the NAS paths fixed so an inherited shell or `.env` value cannot redirect the container to another directory. The startup data guard is enabled by default for this data-preserving deployment; set `LLMWIKI_REQUIRE_EXISTING_WIKI=0` only when intentionally initializing a new, empty wiki.
 
-1. Create a local `.env` file in the project root:
+1. Make a separate local copy of `docker-compose.yml` and change its six host source paths to your local data directories. For a fresh, empty development wiki, set `LLMWIKI_REQUIRE_EXISTING_WIKI=0` in that local Compose copy.
+2. Run your local compose setup:
    ```bash
-   DOCKER_VOLUME_BASE=.
+   docker compose -f docker-compose.local.yml up --build
    ```
-2. Run your compose setup:
-   ```bash
-   docker compose up --build
-   ```
-This will mount the files and folders relative to the current project directory (preventing directory-over-file mount issues with `config.json` on local hosts).
 
 ## ⚙️ Configuration
 

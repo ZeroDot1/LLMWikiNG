@@ -109,17 +109,8 @@ async def sources_missing_update(request: Request):
         offset = 0
     from core.paths import safe_page_path, UnsafePathError
     try:
-        filepath = safe_page_path(wiki, slug)
-        if not filepath.is_file():
-            raise ValueError("Page not found")
-        original = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
         raw_sources = str(form.get("sources") or "")
-        if not raw_sources.strip():
-            raise ValueError("Enter at least one source")
-        updated = ensure_source_attribution(original, raw_sources)
-        if updated == original:
-            raise ValueError("Enter at least one source")
-        await run_blocking(filepath.write_text, updated, encoding="utf-8")
+        await run_blocking(_update_missing_sources_sync, wiki, slug, raw_sources)
         request_sync_background(wiki, force=True)
         current_user = get_current_user(request) or {}
         await log_action_async(
@@ -133,6 +124,24 @@ async def sources_missing_update(request: Request):
         f"{BASE_PATH}/sources/missing?wiki={urlencode(wiki)}&offset={offset}"
         f"&all_pages={'1' if all_pages else '0'}&success_msg={urlencode(msg)}"
     )
+
+
+def _update_missing_sources_sync(wiki: str, slug: str, raw_sources: str) -> None:
+    from core.paths import safe_page_path
+    from core.file_locks import lock_path
+    from core.config import _atomic_write
+
+    if not raw_sources.strip():
+        raise ValueError("Enter at least one source")
+    filepath = safe_page_path(wiki, slug)
+    with lock_path(filepath):
+        if not filepath.is_file():
+            raise ValueError("Page not found")
+        original = filepath.read_text(encoding="utf-8", errors="replace")
+        updated = ensure_source_attribution(original, raw_sources)
+        if updated == original:
+            raise ValueError("Enter at least one source")
+        _atomic_write(filepath, updated)
 
 
 @router.get("/sources/review")

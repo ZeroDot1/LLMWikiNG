@@ -307,79 +307,81 @@ def list_wikis(*, include_stats: bool = True) -> list[dict]:
 
 def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
     """Speichert Anzeigename/Beschreibung eines Wikis in data/wikis.json."""
-    from datetime import UTC, datetime
-    wikis_file = DATA_DIR / "wikis.json"
-    wikis = list_wikis()
-    found = False
-    for w in wikis:
-        if w["slug"] == name:
-            w["name"] = display_name
-            w["description"] = description
-            found = True
-            break
-    if not found:
-        wikis.append({
-            "slug": name,
-            "name": display_name,
-            "description": description,
-            "created_at": datetime.now(UTC).isoformat(),
-            "page_count": 0,
-            "size": 0,
-            "status": "online"
-        })
-    # Remove dynamic fields before saving
-    for w in wikis:
-        w.pop("page_count", None)
-        w.pop("file_count", None)
-        w.pop("size", None)
-        w.pop("last_modified", None)
-        w.pop("status", None)
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
-    invalidate_wiki_stats(name)
-    invalidate_wiki_list()
+    with _wiki_list_lock:
+        from datetime import UTC, datetime
+        wikis_file = DATA_DIR / "wikis.json"
+        wikis = list_wikis()
+        found = False
+        for w in wikis:
+            if w["slug"] == name:
+                w["name"] = display_name
+                w["description"] = description
+                found = True
+                break
+        if not found:
+            wikis.append({
+                "slug": name,
+                "name": display_name,
+                "description": description,
+                "created_at": datetime.now(UTC).isoformat(),
+                "page_count": 0,
+                "size": 0,
+                "status": "online"
+            })
+        # Remove dynamic fields before saving
+        for w in wikis:
+            w.pop("page_count", None)
+            w.pop("file_count", None)
+            w.pop("size", None)
+            w.pop("last_modified", None)
+            w.pop("status", None)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+        invalidate_wiki_stats(name)
+        invalidate_wiki_list()
     
-    # Also save to old wiki.json for backwards compatibility if needed
-    meta = wiki_path(name) / "wiki.json"
-    try:
-        meta.parent.mkdir(parents=True, exist_ok=True)
-        _atomic_write(
-            meta,
-            json.dumps({"name": display_name, "description": description}, indent=2, ensure_ascii=False),
-        )
-    except Exception:
-        pass
+        # Also save to old wiki.json for backwards compatibility if needed
+        meta = wiki_path(name) / "wiki.json"
+        try:
+            meta.parent.mkdir(parents=True, exist_ok=True)
+            _atomic_write(
+                meta,
+                json.dumps({"name": display_name, "description": description}, indent=2, ensure_ascii=False),
+            )
+        except Exception:
+            pass
 
 
 def delete_wiki(slug: str) -> bool:
     """Löscht ein Wiki-Verzeichnis und den Eintrag in data/wikis.json."""
-    import shutil
-    from core.paths import safe_wiki_root, UnsafePathError
-    if slug == "main":
-        return False
-    try:
-        d = safe_wiki_root(slug)
-    except UnsafePathError:
-        return False
-    existed = d.exists()
-    if existed:
-        shutil.rmtree(d)
-    invalidate_wiki_stats(slug)
-    invalidate_wiki_list()
-    wikis_file = DATA_DIR / "wikis.json"
-    in_json = False
-    if wikis_file.exists():
+    with _wiki_list_lock:
+        import shutil
+        from core.paths import safe_wiki_root, UnsafePathError
+        if slug == "main":
+            return False
         try:
-            wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
-            initial_count = len(wikis)
-            wikis = [w for w in wikis if w.get("slug") != slug]
-            if len(wikis) < initial_count:
-                in_json = True
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
-            _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
-        except Exception:
-            pass
-    return existed or in_json
+            d = safe_wiki_root(slug)
+        except UnsafePathError:
+            return False
+        existed = d.exists()
+        if existed:
+            shutil.rmtree(d)
+        invalidate_wiki_stats(slug)
+        invalidate_wiki_list()
+        wikis_file = DATA_DIR / "wikis.json"
+        in_json = False
+        if wikis_file.exists():
+            try:
+                wikis = json.loads(wikis_file.read_text(encoding="utf-8"))
+                initial_count = len(wikis)
+                wikis = [w for w in wikis if w.get("slug") != slug]
+                if len(wikis) < initial_count:
+                    in_json = True
+                DATA_DIR.mkdir(parents=True, exist_ok=True)
+                _atomic_write(wikis_file, json.dumps(wikis, indent=2, ensure_ascii=False))
+            except Exception:
+                pass
+        return existed or in_json
 
 
 def set_default_lang(lang: str) -> None:

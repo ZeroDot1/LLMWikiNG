@@ -358,3 +358,24 @@ class TestSaveWikiMeta:
         wikis = list_wikis()
         test_wiki = next((w for w in wikis if w["slug"] == "test"), None)
         assert test_wiki["name"] == "Neu"
+
+    def test_concurrent_distinct_wiki_updates_are_preserved(self, tmp_project):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from core.config import save_wiki_meta, list_wikis
+
+        start = Barrier(2)
+
+        def save(slug):
+            start.wait()
+            save_wiki_meta(slug, slug.upper(), "Concurrent")
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(save, "first-wiki")
+            second = pool.submit(save, "second-wiki")
+            first.result()
+            second.result()
+
+        names = {wiki["slug"]: wiki["name"] for wiki in list_wikis(include_stats=False)}
+        assert names["first-wiki"] == "FIRST-WIKI"
+        assert names["second-wiki"] == "SECOND-WIKI"

@@ -1217,3 +1217,31 @@ class TestOkfCompliance:
         # python.md hat timestamp durch unser Fixture
         for field in ["type:", "title:", "tags:", "timestamp:"]:
             assert field in result, f"OKF-Feld '{field}' fehlt in der Ausgabe"
+
+
+class TestOnDemandMcpStandard:
+    """Stellt sicher, dass der On-Demand-Modus der einzige Standard ist."""
+
+    def test_list_tools_returns_only_core_tools(self):
+        from api.routes.mcp import mcp_server
+
+        tools = asyncio.run(mcp_server.list_tools())
+        names = {t.name for t in tools}
+        assert names == {
+            "okf_discover_tools",
+            "okf_call_tool",
+            "okf_matrix_search",
+            "okf_matrix_ingest",
+            "okf_read_concept",
+            "okf_write_concept",
+            "okf_list_wikis",
+        }
+
+    def test_discover_tools_marks_okf_search_as_fallback(self):
+        from api.routes.mcp import mcp_server
+
+        res = asyncio.run(mcp_server.call_tool("okf_discover_tools", {"query": "search"}))
+        text = res.content[0].text
+        assert "okf_matrix_search" in text
+        assert "okf_search" in text
+        assert "FALLBACK ONLY" in text

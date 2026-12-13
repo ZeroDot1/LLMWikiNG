@@ -2492,7 +2492,7 @@ def _schedule_update_restart() -> None:
 
 @router.post("/settings")
 async def settings_post(request: Request):
-    admin = require_admin(request)
+    admin = await run_blocking(require_admin, request)
     form = await request.form()
     verify_request_csrf(request, admin, str(form.get("csrf_token") or ""))
     action = form.get("action", "")
@@ -2549,7 +2549,7 @@ async def settings_post(request: Request):
                     # update.sh already schedules PID 1 termination in a
                     # container. A second signal here races the container
                     # supervisor and can cut off the update response.
-                    _schedule_update_restart()
+                    await run_blocking(_schedule_update_restart)
                 else:
                     update_log_output += (
                         "\n\n[FEHLER] Update fehlgeschlagen – der Server wurde NICHT neu gestartet. "
@@ -2576,14 +2576,14 @@ async def settings_post(request: Request):
         disabled = [c for c in ALL_CATEGORIES if c not in enabled_cats]
         await run_blocking(save_app_config, {"audit_enabled": audit_enabled, "audit_disabled_categories": disabled})
         
-        user = get_current_user(request) or {}
+        user = admin
         await log_action_async(action="settings_change", details=f"Audit-Konfiguration gespeichert: enabled={audit_enabled}, disabled={disabled}", username=user.get("username"), user_id=user.get("id"), request=request)
         config_success_msg = "Audit-Konfiguration gespeichert!"
     elif action == "generate_mcp_keys":
         from core.config import save_app_config
         from core.storage import create_key, create_mcp_key
         
-        user = get_current_user(request) or {}
+        user = admin
         user_id = user.get("id")
         if not user_id:
             admins = [u for u in await run_blocking(list_users) if u.get("role") == "admin"]
@@ -2632,7 +2632,7 @@ async def settings_post(request: Request):
             "llmwiking_mcp_key": llmwiking_mcp_key,
         })
         
-        user = get_current_user(request) or {}
+        user = admin
         await log_action_async(
             action="settings_change",
             details=f"MCP-Konfiguration gespeichert: enabled={enable_mcp_server}",
@@ -2645,7 +2645,7 @@ async def settings_post(request: Request):
         from core.config import save_app_config
         registration_enabled = form.get("registration_enabled") == "1"
         await run_blocking(save_app_config, {"registration_enabled": registration_enabled})
-        user = get_current_user(request) or {}
+        user = admin
         await log_action_async(
             action="settings_change",
             details=f"Registrierung {'aktiviert' if registration_enabled else 'deaktiviert'}",
@@ -2673,7 +2673,7 @@ async def settings_post(request: Request):
         if updates["ram_cache_ttl_seconds"] == 0:
             from services.matrix_searcher import clear_ram_caches
             await run_blocking(clear_ram_caches)
-        user = get_current_user(request) or {}
+        user = admin
         await log_action_async(
             action="settings_change",
             details=f"Such- & Ergebnis-Limits gespeichert: {updates}",
@@ -2682,14 +2682,14 @@ async def settings_post(request: Request):
             request=request,
         )
         from core.config import Translator
-        config_success_msg = Translator((get_current_user(request) or {}).get("language", "de"))(
-            "settings.matrix_search_saved"
+        config_success_msg = await run_blocking(
+            lambda: Translator(admin.get("language", "de"))("settings.matrix_search_saved")
         )
     elif action == "flush_ram_caches":
         from core.config import Translator
         from services.matrix_searcher import clear_ram_caches
         release_stats = await run_blocking(clear_ram_caches)
-        user = get_current_user(request) or {}
+        user = admin
         await log_action_async(
             action="settings_change",
             details=(
@@ -2701,10 +2701,12 @@ async def settings_post(request: Request):
             user_id=user.get("id"),
             request=request,
         )
-        config_success_msg = Translator(user.get("language", "de"))(
-            "settings.ram_cache_flush_success",
-            entries=release_stats["entries_removed"],
-            bytes=release_stats["estimated_bytes_freed"],
+        config_success_msg = await run_blocking(
+            lambda: Translator(user.get("language", "de"))(
+                "settings.ram_cache_flush_success",
+                entries=release_stats["entries_removed"],
+                bytes=release_stats["estimated_bytes_freed"],
+            )
         )
     else:
         smtp_host = form.get("smtp_host", "smtp.gmail.com")

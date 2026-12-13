@@ -319,12 +319,12 @@ def prune_shards(
             kept.append(database)
             continue
         text_possible = not term_positions or any(
-            all(bits[byte_idx] & bit_mask for byte_idx, bit_mask in pos)
-            for pos in term_positions
+            all(bits[pos >> 3] & (1 << (pos & 7)) for pos in positions)
+            for positions in term_positions
         )
         tags_possible = all(
-            all(bits[byte_idx] & bit_mask for byte_idx, bit_mask in pos)
-            for pos in tag_positions
+            all(bits[pos >> 3] & (1 << (pos & 7)) for pos in positions)
+            for positions in tag_positions
         )
         if text_possible and tags_possible:
             kept.append(database)

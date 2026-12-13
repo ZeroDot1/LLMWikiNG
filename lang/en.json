@@ -968,7 +968,10 @@
     "ai_ok": "Available",
     "ai_missing": "Not found",
     "ai_docker_badge": "Docker",
-    "ai_docker_note": "Docker mode: agent tools (opencode, hermes, agy) are usually not available inside the container."
+    "ai_docker_note": "Docker mode: agent tools (opencode, hermes, agy) are usually not available inside the container.",
+    "security_check": "Security Check",
+    "reveal_key_prompt_prefix": "Please enter your password to reveal the key",
+    "reveal_key_prompt_suffix": ":"
   },
   "register": {
     "title": "Register",

@@ -383,10 +383,13 @@ class MatrixSearcher:
             tag_filters = [t.lower() for t in (tags or []) if t]
         # Wiki metadata and shard discovery involve filesystem walks; keep
         # them off the event loop just like the SQLite queries themselves.
-        wikis = await run_blocking(self._resolve_wikis, wiki_ids)
+        wikis, cache_ttl, data_root = await asyncio.gather(
+            run_blocking(self._resolve_wikis, wiki_ids),
+            run_blocking(_configured_ram_cache_ttl_seconds),
+            run_blocking(self.data_root.resolve),
+        )
         query_text = query.strip()
-        cache_ttl = _configured_ram_cache_ttl_seconds()
-        cache_key = (str(self.data_root.resolve()), tuple(sorted(wikis)), query_text.casefold(), limit, tuple(tag_filters))
+        cache_key = (str(data_root), tuple(sorted(wikis)), query_text.casefold(), limit, tuple(tag_filters))
         now = time.monotonic()
         cached_response = None
         if cache_ttl > 0:
@@ -406,7 +409,7 @@ class MatrixSearcher:
                 "search_time_ms": int((time.perf_counter() - start) * 1000),
             }
 
-        query_plan = _build_query_plan(query_text, tag_filters, wikis, limit)
+        query_plan = await run_blocking(_build_query_plan, query_text, tag_filters, wikis, limit)
         if query_plan is None:
             elapsed_ms = int((time.perf_counter() - start) * 1000)
             return {
@@ -558,7 +561,8 @@ class MatrixSearcher:
         query_plan: tuple[str, tuple] | None = None,
     ) -> list[dict] | None:
         async with self._sem, _global_query_semaphore():
-            query_plan = query_plan or _build_query_plan(query, tag_filters, wikis, limit)
+            if query_plan is None:
+                query_plan = await run_blocking(_build_query_plan, query, tag_filters, wikis, limit)
             if query_plan is None:
                 return []
             sql, parameters = query_plan

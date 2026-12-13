@@ -176,6 +176,23 @@ def update_user(user_id: str, **changes) -> dict | None:
         users = list_users()
         for u in users:
             if u.get("id") == user_id:
+                new_name = changes.get("username")
+                if new_name and any(
+                    other.get("id") != user_id
+                    and other.get("username", "").lower() == new_name.lower()
+                    for other in users
+                ):
+                    raise ValueError("Benutzername bereits vergeben")
+                if u.get("role") == "admin" and u.get("active", True) and (
+                    changes.get("role", "admin") != "admin"
+                    or not changes.get("active", True)
+                ) and not any(
+                    other.get("id") != user_id
+                    and other.get("role") == "admin"
+                    and other.get("active", True)
+                    for other in users
+                ):
+                    raise ValueError("Es muss mindestens ein aktiver Administrator bleiben")
                 if "password" in changes:
                     u["password_hash"] = hash_password(changes.pop("password"))
                 u.update(changes)
@@ -190,9 +207,12 @@ def delete_user(user_id: str) -> None:
         target = next((u for u in users if u.get("id") == user_id), None)
         if target is None:
             return
-        if target.get("role") == "admin" and sum(
-            u.get("role") == "admin" for u in users
-        ) <= 1:
+        if target.get("role") == "admin" and target.get("active", True) and not any(
+            u.get("id") != user_id
+            and u.get("role") == "admin"
+            and u.get("active", True)
+            for u in users
+        ):
             raise ValueError("Der letzte Administrator kann nicht gelöscht werden")
         _write(USERS_FILE, [u for u in users if u.get("id") != user_id])
 

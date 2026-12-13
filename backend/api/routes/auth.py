@@ -189,7 +189,10 @@ async def user_edit(user_id: str, request: Request, admin: dict = Depends(requir
     changes = {"username": username, "role": role, "active": active}
     if password:
         changes["password"] = password
-    updated = await run_blocking(update_user, user_id, **changes)
+    try:
+        updated = await run_blocking(update_user, user_id, **changes)
+    except ValueError as exc:
+        return redirect(f"{BASE_PATH}/settings?tab=users&error={urlencode(str(exc))}")
     if not updated:
         return redirect(f"{BASE_PATH}/settings?tab=users&error=Benutzer+nicht+gefunden")
     await log_action_async(

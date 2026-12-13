@@ -2578,7 +2578,10 @@ Willkommen im Wiki **{name}**.
         if not changes:
             return "Keine Aenderungen uebergeben."
 
-        updated = update_user(target_id, **changes)
+        try:
+            updated = update_user(target_id, **changes)
+        except ValueError as exc:
+            return f"Fehler: {exc}"
         if not updated:
             return f"Fehler beim Aktualisieren von Benutzer '{username}'."
         try:

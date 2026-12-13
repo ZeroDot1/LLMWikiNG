@@ -16,6 +16,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - Enforced the last-administrator deletion rule inside the locked user store, including concurrent WebUI, REST API, and MCP requests.
+- Enforced active-administrator retention and unique usernames inside the locked user-update transaction.
 - Prevented wiki existence checks in WebUI update and delete paths from creating missing wiki directories; preserved unrelated catalog entries and the original creation timestamp during wiki rename.
 
 ## [3.3.1.7] - 2026-12-10

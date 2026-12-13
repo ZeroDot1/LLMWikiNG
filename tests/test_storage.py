@@ -95,6 +95,36 @@ class TestUserCRUD:
         result = update_user("nonexistent", username="new")
         assert result is None
 
+    def test_concurrent_admin_demotions_keep_one_active_admin(self, tmp_project):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from core.storage import create_user, list_users, update_user
+
+        first = create_user("first-admin", "pw", role="admin")
+        second = create_user("second-admin", "pw", role="admin")
+        start = Barrier(2)
+
+        def demote(user_id):
+            start.wait()
+            try:
+                update_user(user_id, role="editor")
+                return "demoted"
+            except ValueError:
+                return "retained"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a = pool.submit(demote, first["id"])
+            b = pool.submit(demote, second["id"])
+            assert sorted((a.result(), b.result())) == ["demoted", "retained"]
+        assert sum(u["role"] == "admin" and u["active"] for u in list_users()) == 1
+
+    def test_update_user_rejects_duplicate_name(self, tmp_project):
+        from core.storage import create_user, update_user
+        create_user("alice", "pw", role="admin")
+        bob = create_user("bob", "pw", role="editor")
+        with pytest.raises(ValueError, match="bereits vergeben"):
+            update_user(bob["id"], username="ALICE")
+
     def test_delete_user(self, tmp_project):
         from core.storage import create_user, delete_user, get_user
         user = create_user("max", "pw", role="editor")
@@ -123,6 +153,16 @@ class TestUserCRUD:
             b = pool.submit(delete, second["id"])
             assert sorted((a.result(), b.result())) == ["deleted", "retained"]
         assert sum(u["role"] == "admin" for u in list_users()) == 1
+
+    def test_inactive_admin_does_not_allow_last_active_admin_deletion(self, tmp_project):
+        from core.storage import create_user, delete_user, get_user, update_user
+
+        active = create_user("active-admin", "pw", role="admin")
+        inactive = create_user("inactive-admin", "pw", role="admin")
+        update_user(inactive["id"], active=False)
+        with pytest.raises(ValueError, match="letzte Administrator"):
+            delete_user(active["id"])
+        assert get_user(active["id"]) is not None
 
     def test_delete_nonexistent_user_no_error(self, tmp_project):
         from core.storage import delete_user

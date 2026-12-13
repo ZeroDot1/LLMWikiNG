@@ -755,16 +755,17 @@ async def api_create_user(request: Request, admin: dict = Depends(require_api_ad
 
 
 @router.delete("/users/{user_id}")
-def api_delete_user(user_id: str, admin: dict = Depends(require_api_admin)):
+async def api_delete_user(user_id: str, admin: dict = Depends(require_api_admin)):
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Du kannst dich nicht selbst löschen")
-    delete_user(user_id)
+    await run_blocking(delete_user, user_id)
     return {"ok": True}
 
 
 @router.get("/api-keys")
-def api_list_keys(admin: dict = Depends(require_api_admin)):
-    return {"api_keys": [{"id": k["id"], "name": k["name"], "scopes": k.get("scopes"), "require_password": k.get("require_password", False), "active": k.get("active", True)} for k in list_keys()]}
+async def api_list_keys(admin: dict = Depends(require_api_admin)):
+    keys = await run_blocking(list_keys)
+    return {"api_keys": [{"id": k["id"], "name": k["name"], "scopes": k.get("scopes"), "require_password": k.get("require_password", False), "active": k.get("active", True)} for k in keys]}
 
 
 @router.post("/api-keys")
@@ -783,13 +784,13 @@ async def api_create_key(request: Request, admin: dict = Depends(require_api_adm
 
 
 @router.delete("/api-keys/{key_id}")
-def api_delete_key(key_id: str, admin: dict = Depends(require_api_admin)):
-    delete_key(key_id)
+async def api_delete_key(key_id: str, admin: dict = Depends(require_api_admin)):
+    await run_blocking(delete_key, key_id)
     return {"ok": True}
 
 
 @router.get("/mcp-keys")
-def api_list_mcp_keys(admin: dict = Depends(require_api_admin)):
+async def api_list_mcp_keys(admin: dict = Depends(require_api_admin)):
     return {"mcp_keys": [
         {
             "id": k["id"],
@@ -800,7 +801,7 @@ def api_list_mcp_keys(admin: dict = Depends(require_api_admin)):
             "created_at": k.get("created_at"),
             "last_used": k.get("last_used"),
         }
-        for k in list_mcp_keys()
+        for k in await run_blocking(list_mcp_keys)
     ]}
 
 
@@ -847,8 +848,8 @@ async def api_create_mcp_key(request: Request, admin: dict = Depends(require_api
 
 
 @router.delete("/mcp-keys/{key_id}")
-def api_delete_mcp_key(key_id: str, admin: dict = Depends(require_api_admin)):
-    delete_mcp_key(key_id)
+async def api_delete_mcp_key(key_id: str, admin: dict = Depends(require_api_admin)):
+    await run_blocking(delete_mcp_key, key_id)
     return {"ok": True}
 
 
@@ -1622,15 +1623,15 @@ def api_list_export(user: dict = Depends(get_api_user)):
 
 
 @router.get("/system/users")
-def api_system_users(admin: dict = Depends(require_api_admin)):
+async def api_system_users(admin: dict = Depends(require_api_admin)):
     """Gibt alle registrierten Benutzer zurück (Admin-only)."""
-    return {"users": list_users()}
+    return {"users": await run_blocking(list_users)}
 
 
 @router.get("/system/api-keys")
-def api_system_apikeys(admin: dict = Depends(require_api_admin)):
+async def api_system_apikeys(admin: dict = Depends(require_api_admin)):
     """Gibt alle API-Keys zurück (Admin-only)."""
-    return {"api_keys": list_keys()}
+    return {"api_keys": await run_blocking(list_keys)}
 
 
 # ═══════════════════════════════════════════════════════════════════

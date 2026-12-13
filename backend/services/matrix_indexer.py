@@ -15,6 +15,7 @@ from services.async_utils import run_blocking
 import hashlib
 import logging
 import sys
+import threading
 from datetime import datetime, UTC
 from pathlib import Path
 
@@ -93,6 +94,7 @@ class MatrixIndexer:
         self._worker_task: asyncio.Task | None = None
         self._running = False
         self._stats: dict = {"indexed": 0, "errors": 0, "queue_peak": 0, "batches": 0, "batched_jobs": 0}
+        self._stats_lock = threading.RLock()
         self._registry_path = self.data_root / "registry.db"
 
     # ──────────────────────────────────────────────────────────── Lebenszyklus
@@ -148,9 +150,10 @@ class MatrixIndexer:
             ))
         except asyncio.QueueFull:
             return False
-        self._stats["queue_peak"] = max(
-            self._stats["queue_peak"], self._write_queue.qsize()
-        )
+        with self._stats_lock:
+            self._stats["queue_peak"] = max(
+                self._stats["queue_peak"], self._write_queue.qsize()
+            )
         return True
 
     @staticmethod
@@ -171,7 +174,8 @@ class MatrixIndexer:
         await self._write_queue.put(
             self._index_job(wiki_id, doc_id, title, content, tags, md_path, doc_type)
         )
-        self._stats["queue_peak"] = max(self._stats["queue_peak"], self._write_queue.qsize())
+        with self._stats_lock:
+            self._stats["queue_peak"] = max(self._stats["queue_peak"], self._write_queue.qsize())
         return True
 
     def remove_document(self, wiki_id: str, doc_id: str) -> bool:
@@ -212,16 +216,18 @@ class MatrixIndexer:
                 registry_size = 0
         except Exception:
             pass
+        with self._stats_lock:
+            stats = dict(self._stats)
         return {
             "shard_count": shard_count,
             "total_size_bytes": total_size,
             "registry_size_bytes": registry_size,
             "queue_size": self._write_queue.qsize() if self._running else 0,
-            "indexed": self._stats["indexed"],
-            "errors": self._stats["errors"],
-            "queue_peak": self._stats["queue_peak"],
-            "batches": self._stats["batches"],
-            "batched_jobs": self._stats["batched_jobs"],
+            "indexed": stats["indexed"],
+            "errors": stats["errors"],
+            "queue_peak": stats["queue_peak"],
+            "batches": stats["batches"],
+            "batched_jobs": stats["batched_jobs"],
             "running": self._running,
         }
 
@@ -277,8 +283,9 @@ class MatrixIndexer:
                 try:
                     if len(group) > 1:
                         await self._do_index_batch(group)
-                        self._stats["batches"] += 1
-                        self._stats["batched_jobs"] += len(group)
+                        with self._stats_lock:
+                            self._stats["batches"] += 1
+                            self._stats["batched_jobs"] += len(group)
                         for item in group:
                             self._mark_job_success(item)
                     else:
@@ -298,10 +305,12 @@ class MatrixIndexer:
         from services.matrix_searcher import invalidate_search_cache
         invalidate_search_cache(job.get("wiki_id"))
         if job["_action"] == "index":
-            self._stats["indexed"] += 1
+            with self._stats_lock:
+                self._stats["indexed"] += 1
 
     def _record_job_error(self, job: dict) -> None:
-        self._stats["errors"] += 1
+        with self._stats_lock:
+            self._stats["errors"] += 1
         log.error(
             "MatrixIndexer: Job fehlgeschlagen (%s %s/%s)",
             job["_action"], job.get("wiki_id", "?"), job.get("doc_id", "?"),

@@ -614,6 +614,22 @@ class TestMcpToolsOkfIngestText:
 # C. Suche & Analyse (4 Tools)
 
 
+@pytest.mark.asyncio
+async def test_update_page_sources_keeps_content_and_writes_sources(mcp_wiki, monkeypatch):
+    import api.routes.mcp as mcp_module
+
+    monkeypatch.setattr(mcp_module, "request_sync_background", lambda *args, **kwargs: None)
+    result = await mcp_module.okf_update_page_sources(
+        "python", [{"title": "Python documentation", "resource": "https://docs.python.org/3/"}],
+        wiki="main",
+    )
+    content = (mcp_wiki / "wikis" / "main" / "python.md").read_text(encoding="utf-8")
+    assert result.startswith("Sources updated")
+    assert "Python ist eine interpreted Sprache." in content
+    assert "https://docs.python.org/3/" in content
+    assert "## Sources" in content
+
+
 class TestMcpToolsOkfSearch:
     """Tests fuer das okf_search Tool."""
 

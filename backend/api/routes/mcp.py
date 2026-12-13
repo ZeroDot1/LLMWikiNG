@@ -980,25 +980,35 @@ Willkommen im Wiki **{name}**.
         slug: str, sources: list[dict], wiki: str = "main",
     ) -> str:
         """Set source metadata and a distinct final Sources section on a page."""
+        result = await run_blocking(_update_page_sources_sync, slug, sources, wiki)
+        if result.startswith("ERROR:"):
+            return result
+        await run_blocking(request_sync_background, slugify_wiki(wiki), force=True)
+        return result
+
+    def _update_page_sources_sync(slug: str, sources: list[dict], wiki: str) -> str:
+        from core.file_locks import lock_path
+        from core.config import _atomic_write
+        from core.paths import safe_page_path, UnsafePathError
+        from services.sources import ensure_source_attribution
+
         wiki_slug = slugify_wiki(wiki)
         root = wiki_path(wiki_slug, create=False)
         if not root.is_dir():
             return f"ERROR: Wiki '{wiki_slug}' not found."
-        from core.paths import safe_page_path, UnsafePathError
         try:
             filepath = safe_page_path(wiki_slug, slug)
         except UnsafePathError as exc:
             return f"ERROR: {exc}"
-        if not filepath.is_file():
-            return f"ERROR: Page '{slug}' not found in wiki '{wiki_slug}'."
-        from services.sources import ensure_source_attribution
-        content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
-        try:
-            updated = ensure_source_attribution(content, sources)
-        except ValueError as exc:
-            return f"ERROR: {exc}"
-        await run_blocking(filepath.write_text, updated, encoding="utf-8")
-        request_sync_background(wiki_slug, force=True)
+        with lock_path(filepath):
+            if not filepath.is_file():
+                return f"ERROR: Page '{slug}' not found in wiki '{wiki_slug}'."
+            content = filepath.read_text(encoding="utf-8", errors="replace")
+            try:
+                updated = ensure_source_attribution(content, sources)
+            except ValueError as exc:
+                return f"ERROR: {exc}"
+            _atomic_write(filepath, updated)
         return f"Sources updated for '{slug}' in wiki '{wiki_slug}'."
 
     @mcp_server.tool()

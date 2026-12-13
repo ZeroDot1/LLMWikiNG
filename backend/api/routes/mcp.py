@@ -230,10 +230,11 @@ try:
     mcp_server = FastMCP(
         "LLMWikiNG-OKF",
         instructions=(
-            "LLMWikiNG MCP-Server - Open Knowledge Format (OKF v0.3). "
-            "Lies und schreibe Wiki-Konzepte als standardisiertes Markdown "
-            "mit YAML-Frontmatter. Alle Dokumente sind menschenlesbar und "
-            "maschineninterpretierbar."
+            "LLMWikiNG MCP-Server - Open Knowledge Format (OKF v0.3) im On-Demand-Modus. "
+            "Lies und schreibe Wiki-Konzepte als standardisiertes Markdown mit YAML-Frontmatter. "
+            "Matrix-Tools (okf_matrix_search, okf_matrix_ingest) sind IMMER der Standard; "
+            "nutze okf_search nur als letzte Moeglichkeit, wenn Matrix nicht das gewuenschte Ergebnis liefert. "
+            "Fuer alle weiteren Spezial-Tools nutze okf_discover_tools und okf_call_tool."
         ),
         **({} if _MCP_SDK_V2 else _mcp_transport_options)
     )
@@ -1501,7 +1502,11 @@ Willkommen im Wiki **{name}**.
     @mcp_server.tool()
     @_require_tool("okf_search")
     async def okf_search(query: str, wiki: str = "main") -> str:
-        """Durchsucht das Wiki nach Begriffen (Volltextsuche).
+        """[FALLBACK ONLY - NUR ALS LETZTE MOEGLICHKEIT] Einfache Volltextsuche ohne Matrix.
+
+        WICHTIG fuer Agenten: Matrix-Tools (okf_matrix_search) sind IMMER der Standard!
+        Nutze okf_search ausschliesslich als letzte Moeglichkeit, wenn okf_matrix_search
+        nicht das gewuenschte Ergebnis liefert.
 
         Args:
             query: Suchbegriff.
@@ -3743,6 +3748,58 @@ if _MCP_AVAILABLE and mcp_server is not None:
 
     except ImportError:
         pass  # mcp.types nicht verfuegbar – Prompts werden uebersprungen
+
+
+    ON_DEMAND_CORE_TOOLS = frozenset({
+        "okf_discover_tools",
+        "okf_call_tool",
+        "okf_matrix_search",
+        "okf_matrix_ingest",
+        "okf_read_concept",
+        "okf_write_concept",
+        "okf_list_wikis",
+    })
+
+    @mcp_server.tool()
+    async def okf_discover_tools(query: str = "") -> str:
+        """Listet verfuegbare On-Demand-Tools kompakt auf (Name, Parameter, Kurzbeschreibung).
+
+        Nutze dieses Tool, um Spezial-Tools (z. B. Graph, Lint, Tags, Sync, Raw, Admin, Tailscale, Backup)
+        bei Bedarf zu finden und anschliessend ueber `okf_call_tool` auszufuehren.
+        Hinweis: Matrix-Tools (`okf_matrix_search`, `okf_matrix_ingest`) sind IMMER der Standard;
+        `okf_search` ist nur als letzte Moeglichkeit gedacht.
+        """
+        q = (query or "").strip().lower()
+        tools = mcp_server._tool_manager.list_tools()
+        lines = []
+        for tool in sorted(tools, key=lambda t: t.name):
+            desc = (tool.description or "").strip().splitlines()[0] if tool.description else ""
+            if q and q not in tool.name.lower() and q not in desc.lower():
+                continue
+            props = list((tool.parameters or {}).get("properties", {}).keys())
+            sig = f"{tool.name}({', '.join(props)})"
+            lines.append(f"- `{sig}`: {desc}")
+        if not lines:
+            return f"Keine Tools fuer '{query}' gefunden."
+        return "\n".join(lines)
+
+    @mcp_server.tool()
+    async def okf_call_tool(name: str, arguments: dict | None = None):
+        """Fuehrt ein beliebiges, ueber `okf_discover_tools` gefundenes MCP-Tool on-demand aus."""
+        target = (name or "").strip()
+        if not target:
+            return "Bitte einen Tool-Namen angeben."
+        if target == "okf_call_tool":
+            return "Rekursiver Aufruf von okf_call_tool ist nicht erlaubt."
+        return await mcp_server.call_tool(target, arguments or {})
+
+    _orig_list_tools = mcp_server.list_tools
+
+    async def _on_demand_list_tools():
+        all_tools = await _orig_list_tools()
+        return [t for t in all_tools if t.name in ON_DEMAND_CORE_TOOLS]
+
+    mcp_server.list_tools = _on_demand_list_tools  # type: ignore[method-assign]
 
 
 def get_mcp_sse_app():

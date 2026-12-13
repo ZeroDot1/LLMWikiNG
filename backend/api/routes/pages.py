@@ -875,8 +875,14 @@ ul,ol{margin:.5em 0 .5em 1.5em}
 
 
 @router.get("/wiki/{wiki_name}/{page_name:path}/export")
-def wiki_export(wiki_name: str, page_name: str, request: Request):
+async def wiki_export(wiki_name: str, page_name: str, request: Request):
+    return await run_blocking(_wiki_export_sync, wiki_name, page_name, request)
+
+
+def _wiki_export_sync(wiki_name: str, page_name: str, request: Request):
     user = require_login(request)
+    from core.file_locks import lock_path
+    from core.config import _atomic_write
     page_name = re.sub(r"\.md$", "", page_name)
     page_data = read_wiki_file(f"{page_name}.md", wiki_name)
     if not page_data:
@@ -892,7 +898,8 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
 
     try:
         if export_format == "html":
-            content_md = src_file.read_text(encoding="utf-8")
+            with lock_path(src_file):
+                content_md = src_file.read_text(encoding="utf-8")
             body = re.sub(r"^---.*?---\s*", "", content_md, flags=re.DOTALL)
             title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
             title = title_match.group(1).strip() if title_match else page_name.replace("-", " ").title()
@@ -919,7 +926,8 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
 </body>
 </html>"""
             dest_file = EXPORT_DIR / f"{wiki_name}__{export_stem}.html"
-            dest_file.write_text(html, encoding="utf-8")
+            with lock_path(dest_file):
+                _atomic_write(dest_file, html)
             try:
                 append_okf_log("export", page_name, f"HTML exportiert nach {dest_file.relative_to(PROJECT_ROOT)}", wiki_name)
                 log_action(action="page_export_html", details=f"Seite '{page_name}' (Wiki: {wiki_name}) als HTML exportiert", user_id=user["id"], username=user["username"], request=request)
@@ -928,7 +936,10 @@ def wiki_export(wiki_name: str, page_name: str, request: Request):
             success_msg = f"Seite '{page_name}.html' erfolgreich nach output_docs/ exportiert!"
         else:
             dest_file = EXPORT_DIR / f"{wiki_name}__{export_stem}.md"
-            dest_file.write_text(src_file.read_text(encoding="utf-8"), encoding="utf-8")
+            with lock_path(src_file):
+                content_md = src_file.read_text(encoding="utf-8")
+            with lock_path(dest_file):
+                _atomic_write(dest_file, content_md)
             try:
                 append_okf_log("export", page_name, f"Seite exportiert nach {dest_file.relative_to(PROJECT_ROOT)}", wiki_name)
                 log_action(action="page_export", details=f"Seite '{page_name}' (Wiki: {wiki_name}) exportiert nach output_docs/", user_id=user["id"], username=user["username"], request=request)

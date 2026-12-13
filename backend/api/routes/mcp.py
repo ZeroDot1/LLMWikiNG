@@ -88,6 +88,7 @@ from core.config import (
     slugify_wiki,
     list_wikis,
     save_wiki_meta,
+    wiki_catalog_transaction,
     delete_wiki,
     load_app_config,
     APP_VERSION,
@@ -390,52 +391,50 @@ if _MCP_AVAILABLE:
         if not slug:
             slug = "main"
 
-        root = WIKIS_ROOT / slug
-        existed = root.exists()
-        root = wiki_path(slug, create=False)
-
-        if existed:
-            try:
-                save_wiki_meta(slug, name, description)
-                try:
-                    from services.audit import log_action
-                    log_action("update_wiki", details=f"Wiki '{slug}' existiert bereits, Metadaten aktualisiert (Name: {name}, Desc: {description})", username="mcp-agent")
-                except Exception:
-                    pass
-                return f"Wiki mit Slug '{slug}' existiert bereits. Metadaten (Name, Beschreibung) wurden erfolgreich aktualisiert."
-            except Exception as e:
-                return f"Wiki mit Slug '{slug}' existiert bereits. Aktualisierung fehlgeschlagen: {str(e)}"
-
+        existed = False
         try:
-            root.mkdir(parents=True, exist_ok=True)
-            save_wiki_meta(slug, name, description)
-            index_content = f"""{build_bundle_index_frontmatter(name, description)}
+            with wiki_catalog_transaction():
+                root = wiki_path(slug, create=False)
+                existed = root.exists()
+                if existed:
+                    save_wiki_meta(slug, name, description)
+                else:
+                    root.mkdir(parents=True)
+                    index_content = f"""{build_bundle_index_frontmatter(name, description)}
 # {name}
 
 Willkommen im Wiki **{name}**.
 """
-            (root / "index.md").write_text(index_content, encoding="utf-8")
-            log_content = f"""# Wiki-Aktivitätslogbuch
+                    (root / "index.md").write_text(index_content, encoding="utf-8")
+                    log_content = f"""# Wiki-Aktivitätslogbuch
 
 ## {datetime.datetime.now(datetime.timezone.utc).date().isoformat()}
 - **Create**: Wiki '{name}' via MCP angelegt
 """
-            (root / "log.md").write_text(log_content, encoding="utf-8")
+                    (root / "log.md").write_text(log_content, encoding="utf-8")
+                    save_wiki_meta(slug, name, description)
             try:
                 from services.audit import log_action
-                log_action(
-                    action="mcp_create_wiki",
-                    details=f"Wiki '{name}' (slug: {slug}) via MCP erstellt",
-                    username="mcp-agent"
-                )
+                if existed:
+                    log_action("update_wiki", details=f"Wiki '{slug}' existiert bereits, Metadaten aktualisiert (Name: {name}, Desc: {description})", username="mcp-agent")
+                else:
+                    log_action(
+                        action="mcp_create_wiki",
+                        details=f"Wiki '{name}' (slug: {slug}) via MCP erstellt",
+                        username="mcp-agent"
+                    )
             except Exception:
                 pass
+            if existed:
+                return f"Wiki mit Slug '{slug}' existiert bereits. Metadaten (Name, Beschreibung) wurden erfolgreich aktualisiert."
             return (
                 f"Wiki '{name}' erfolgreich erstellt.\n"
                 f"Slug: `{slug}`\n"
                 f"Pfad: wikis/{slug}/"
             )
         except Exception as e:
+            if existed:
+                return f"Wiki mit Slug '{slug}' existiert bereits. Aktualisierung fehlgeschlagen: {str(e)}"
             return f"Fehler beim Erstellen des Wikis: {e}"
 
     @mcp_server.tool()

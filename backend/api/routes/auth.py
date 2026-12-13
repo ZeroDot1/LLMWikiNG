@@ -18,6 +18,7 @@ from core.security import verify_password, create_session
 from core.storage import (
     list_users,
     create_user,
+    register_user,
     get_user,
     get_user_by_name,
     update_user,
@@ -67,11 +68,10 @@ async def login_post(request: Request):
     if not users:
         if not username or not password:
             return redirect(f"{BASE_PATH}/login?error=Benutzername+und+Passwort+erforderlich")
-        await run_blocking(create_user, username, password, role="admin")
-        user = await run_blocking(get_user_by_name, username)
-        # Nach Erstanlage: Registrierung automatisch deaktivieren
-        from core.config import save_app_config
-        await run_blocking(save_app_config, {"registration_enabled": False})
+        try:
+            user = await run_blocking(register_user, username, password, first_only=True)
+        except ValueError:
+            return redirect(f"{BASE_PATH}/login?error=Administrator+bereits+eingerichtet")
         await log_action_async(action="setup_admin", details=f"Erstes Administrator-Konto erstellt: {username}", user_id=user["id"], username=user["username"], request=request)
         await run_blocking(clear_failures, client_ip)
         return _set_session_and_redirect(user)

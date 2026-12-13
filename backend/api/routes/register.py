@@ -8,8 +8,8 @@ Generiert automatisch einen Default-API-Key für den neu registrierten Benutzer.
 """
 
 from fastapi import APIRouter, Request, HTTPException
-from core.config import BASE_PATH, load_app_config, save_app_config
-from core.storage import list_users, create_user, create_key
+from core.config import BASE_PATH, load_app_config
+from core.storage import list_users, register_user, create_key
 from web import render, redirect
 
 from services.async_utils import run_blocking
@@ -50,27 +50,11 @@ async def register_submit(request: Request):
     if not username or not password:
         return redirect(f"{BASE_PATH}/register?error=Benutzername und Passwort sind Pflichtfelder")
         
-    users = await run_blocking(list_users)
-    is_first = len(users) == 0
-    cfg = await run_blocking(load_app_config)
-    
-    if not is_first and not cfg.get("registration_enabled", True):
-        raise HTTPException(status_code=403, detail="Registrierung deaktiviert")
-        
     try:
-        # Erster User ist Admin, alle weiteren standardmäßig Editor (oder Admin falls gewünscht)
-        role = "admin" if is_first else "editor"
-        user = await run_blocking(create_user, username, password, role=role)
+        user = await run_blocking(register_user, username, password)
+        role = user["role"]
         
         _, raw_key = await run_blocking(create_key, user["id"], "Standard API-Key")
-        
-        # Wenn dies der erste Admin war, Registrierung deaktivieren & secret_key sicherstellen
-        if is_first:
-            import secrets as sec
-            new_cfg = {"registration_enabled": False}
-            if not cfg.get("secret_key"):
-                new_cfg["secret_key"] = sec.token_hex(32)
-            await run_blocking(save_app_config, new_cfg)
             
         # Erfolgsseite mit API-Key anzeigen (wird nur einmal angezeigt)
         return await run_blocking(render,
@@ -81,6 +65,8 @@ async def register_submit(request: Request):
             role=role,
             hide_nav=True
         )
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
     except ValueError as e:
         return redirect(f"{BASE_PATH}/register?error={str(e)}")
     except Exception as e:

@@ -125,19 +125,49 @@ def get_user_by_name(username: str) -> dict | None:
 def create_user(username: str, password: str, role: str = "admin", language: str = "de") -> dict:
     with _locked_write(USERS_FILE):
         users = list_users()
-        if any(u.get("username", "").lower() == username.lower() for u in users):
-            raise ValueError("Benutzer existiert bereits")
-        user = {
-            "id": secrets.token_hex(8),
-            "username": username,
-            "password_hash": hash_password(password),
-            "role": role,
-            "language": language,
-            "active": True,
-            "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        }
-        users.append(user)
+        user = _append_new_user(users, username, password, role, language)
         _write(USERS_FILE, users)
+        return user
+
+
+def _append_new_user(users: list[dict], username: str, password: str,
+                     role: str, language: str = "de") -> dict:
+    if any(u.get("username", "").lower() == username.lower() for u in users):
+        raise ValueError("Benutzer existiert bereits")
+    user = {
+        "id": secrets.token_hex(8),
+        "username": username,
+        "password_hash": hash_password(password),
+        "role": role,
+        "language": language,
+        "active": True,
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    users.append(user)
+    return user
+
+
+def register_user(username: str, password: str, *, first_only: bool = False) -> dict:
+    """Decide first-admin status and create the user under one storage lock."""
+    from core.config import load_app_config, save_app_config
+
+    with _locked_write(USERS_FILE):
+        users = list_users()
+        is_first = not users
+        if first_only and not is_first:
+            raise ValueError("Administrator wurde bereits eingerichtet")
+        cfg = load_app_config()
+        if not is_first and not cfg.get("registration_enabled", True):
+            raise PermissionError("Registrierung deaktiviert")
+        user = _append_new_user(users, username, password,
+                                "admin" if is_first else "editor")
+        _write(USERS_FILE, users)
+        if is_first:
+            settings = {"registration_enabled": False}
+            if not cfg.get("secret_key"):
+                settings["secret_key"] = secrets.token_hex(32)
+            if not save_app_config(settings):
+                raise OSError("Registrierungseinstellungen konnten nicht gespeichert werden")
         return user
 
 

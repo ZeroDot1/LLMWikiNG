@@ -172,3 +172,28 @@ def test_secret_rotation_updates_session_and_key_serializers():
         assert security.current_secret() == "rotation-test-secret-0123456789"
     finally:
         security.rotate_secret(original)
+
+
+def test_concurrent_first_registration_creates_one_admin(tmp_project):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from core.storage import list_users, register_user
+
+    start = Barrier(2)
+
+    def attempt(username):
+        start.wait()
+        try:
+            return register_user(username, "strong-password")
+        except PermissionError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(attempt, "first")
+        second = pool.submit(attempt, "second")
+        results = [first.result(), second.result()]
+
+    assert sum(result is not None for result in results) == 1
+    users = list_users()
+    assert len(users) == 1
+    assert users[0]["role"] == "admin"

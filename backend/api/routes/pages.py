@@ -481,24 +481,26 @@ async def settings_wikis_delete(slug: str, request: Request):
     if slug == "main":
         return JSONResponse(status_code=400, content={"ok": False, "detail": "Das Hauptwiki kann nicht gelöscht werden"})
 
-    root = wiki_path(slug)
-    if not await run_blocking(root.exists):
+    name = await run_blocking(_delete_web_wiki_bundle, slug)
+    if name is None:
         return JSONResponse(status_code=404, content={"ok": False, "detail": f"Wiki '{slug}' nicht gefunden"})
-
-    name = slug
-    from core.config import DATA_DIR
-    wikis_file = DATA_DIR / "wikis.json"
-    if await run_blocking(wikis_file.exists):
-        wikis = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
-        for w in wikis:
-            if w.get("slug") == slug:
-                name = w.get("name", slug)
-                break
-
-    await run_blocking(delete_wiki, slug)
     await log_action_async(action="wiki_delete", details=f"Wiki '{name}' ({slug}) gelöscht",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(content={"ok": True})
+
+
+def _delete_web_wiki_bundle(slug: str) -> str | None:
+    """Read the display name and delete without racing a catalog rename."""
+    with wiki_catalog_transaction():
+        root = wiki_path(slug, create=False)
+        if not root.is_dir():
+            return None
+        name = next(
+            (wiki["name"] for wiki in list_wikis(include_stats=False) if wiki["slug"] == slug),
+            slug,
+        )
+        delete_wiki(slug)
+        return name
 
 
 @router.get("/wikis/new")

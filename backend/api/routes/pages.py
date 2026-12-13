@@ -1852,7 +1852,11 @@ async def search(request: Request):
 
 
 @router.get("/lang/{code}")
-def switch_language(code: str, request: Request):
+async def switch_language(code: str, request: Request):
+    return await run_blocking(_switch_language_sync, code, request)
+
+
+def _switch_language_sync(code: str, request: Request):
     from core.config import get_available_languages
     from core.storage import update_user
 
@@ -1870,7 +1874,11 @@ def switch_language(code: str, request: Request):
 
 
 @router.get("/docs")
-def docs_page(request: Request):
+async def docs_page(request: Request):
+    return await run_blocking(_docs_page_sync, request)
+
+
+def _docs_page_sync(request: Request):
     from core.config import resolve_lang
     lang = resolve_lang(
         request.query_params.get("lang"),
@@ -1929,7 +1937,11 @@ async def about(request: Request):
 
 
 @router.get("/admin/status")
-def admin_status(request: Request):
+async def admin_status(request: Request):
+    return await run_blocking(_admin_status_sync, request)
+
+
+def _admin_status_sync(request: Request):
     from fastapi.responses import JSONResponse
 
     wiki = request.query_params.get("wiki") or _default_wiki()
@@ -1987,12 +1999,12 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
 
 
 @router.get("/admin/update")
-def admin_update(request: Request):
+async def admin_update(request: Request):
     return redirect(f"{BASE_PATH}/settings?tab=update")
 
 
 @router.post("/admin/update/run")
-def admin_update_run(request: Request):
+async def admin_update_run(request: Request):
     return redirect(f"{BASE_PATH}/settings?tab=update")
 
 
@@ -2114,7 +2126,11 @@ async def admin_update_check(request: Request):
 
 
 @router.get("/status")
-def status_dashboard(request: Request):
+async def status_dashboard(request: Request):
+    return await run_blocking(_status_dashboard_sync, request)
+
+
+def _status_dashboard_sync(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     from services.status import get_status_snapshot_for_ui
     snapshot = get_status_snapshot_for_ui(wiki)
@@ -2156,11 +2172,11 @@ def status_dashboard(request: Request):
 
 
 @router.get("/status/refresh-status")
-def status_refresh_status(request: Request):
+async def status_refresh_status(request: Request):
     """Poll the current status worker without computing metrics in the request."""
     from services.status import get_status_refresh_state_for_ui
     wiki = request.query_params.get("wiki") or _default_wiki()
-    return get_status_refresh_state_for_ui(wiki)
+    return await run_blocking(get_status_refresh_state_for_ui, wiki)
 
 
 @router.get("/lint")
@@ -2198,7 +2214,11 @@ async def lint_dashboard(request: Request):
     )
 
 @router.get("/config")
-def config_get(request: Request):
+async def config_get(request: Request):
+    return await run_blocking(_config_get_sync, request)
+
+
+def _config_get_sync(request: Request):
     config_data = load_smtp_config()
     env_user = os.environ.get("GMAIL_USER", "")
     env_pass_exists = bool(os.environ.get("GMAIL_APP_PASSWORD"))
@@ -2345,7 +2365,11 @@ async def settings_syntax_highlighting_set(request: Request):
 
 
 @router.get("/settings/ai-config/json")
-def settings_ai_config_json(request: Request):
+async def settings_ai_config_json(request: Request):
+    return await run_blocking(_settings_ai_config_json_sync, request)
+
+
+def _settings_ai_config_json_sync(request: Request):
     """Gibt nur nicht-sensitive Statusinformationen zur AI-Konfiguration zurück."""
     require_admin(request)
     from services.ai_config import load_ai_config, in_docker
@@ -2733,8 +2757,8 @@ async def settings_post(request: Request):
 
 
 @router.get("/briefings")
-def briefings_get(request: Request):
-    return _briefings(request, form=None)
+async def briefings_get(request: Request):
+    return await run_blocking(_briefings, request, form=None)
 
 
 @router.post("/briefings")

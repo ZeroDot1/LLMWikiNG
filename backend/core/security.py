@@ -10,6 +10,7 @@ via itsdangerous, gehashte API-Keys (SHA-256, roher Key nur einmal sichtbar).
 import hashlib
 import hmac
 import secrets
+import threading
 
 import argon2
 from cryptography.fernet import Fernet
@@ -38,6 +39,7 @@ def _get_persistent_secret() -> str:
     return new_secret
 
 SECRET = _get_persistent_secret()
+_secret_lock = threading.RLock()
 _ph = argon2.PasswordHasher()
 _signer = URLSafeTimedSerializer(SECRET, salt="llmwikisession")
 
@@ -64,27 +66,35 @@ def needs_rehash(hpw: str) -> bool:
 
 
 def create_session(user_id: str) -> str:
-    return _signer.dumps({"uid": user_id})
+    with _secret_lock:
+        signer = _signer
+    return signer.dumps({"uid": user_id})
 
 
 def read_session(token: str | None) -> str | None:
     if not token:
         return None
     try:
-        return _signer.loads(token, max_age=SESSION_MAX_AGE).get("uid")
+        with _secret_lock:
+            signer = _signer
+        return signer.loads(token, max_age=SESSION_MAX_AGE).get("uid")
     except Exception:
         return None
 
 
 def create_csrf_token(session_uid: str) -> str:
-    return _signer.dumps({"csrf": session_uid, "t": "csrf"}, salt="llmwikicsrf")
+    with _secret_lock:
+        signer = _signer
+    return signer.dumps({"csrf": session_uid, "t": "csrf"}, salt="llmwikicsrf")
 
 
 def verify_csrf_token(token: str | None, session_uid: str) -> bool:
     if not token or not session_uid:
         return False
     try:
-        data = _signer.loads(token, max_age=SESSION_MAX_AGE, salt="llmwikicsrf")
+        with _secret_lock:
+            signer = _signer
+        data = signer.loads(token, max_age=SESSION_MAX_AGE, salt="llmwikicsrf")
         return data.get("csrf") == session_uid and data.get("t") == "csrf"
     except Exception:
         return False
@@ -110,9 +120,25 @@ _key_cipher_mcp = URLSafeTimedSerializer(SECRET, salt="llmwikingmcpkey")
 _key_cipher_tailscale = URLSafeTimedSerializer(SECRET, salt="llmwikingtailscale")
 
 
+def current_secret() -> str:
+    with _secret_lock:
+        return SECRET
+
+
+def rotate_secret(new_secret: str) -> None:
+    """Publish the secret and its legacy serializers as one locked state update."""
+    global SECRET, _signer, _key_cipher, _key_cipher_mcp, _key_cipher_tailscale
+    with _secret_lock:
+        SECRET = new_secret
+        _signer = URLSafeTimedSerializer(new_secret, salt="llmwikisession")
+        _key_cipher = URLSafeTimedSerializer(new_secret, salt="llmwikingapikey")
+        _key_cipher_mcp = URLSafeTimedSerializer(new_secret, salt="llmwikingmcpkey")
+        _key_cipher_tailscale = URLSafeTimedSerializer(new_secret, salt="llmwikingtailscale")
+
+
 def _get_fernet(salt: str = "llmwiking") -> Fernet:
     """Leitet einen Fernet-Key aus dem System-Secret ab."""
-    key = hashlib.sha256(f"{SECRET}:{salt}".encode()).digest()
+    key = hashlib.sha256(f"{current_secret()}:{salt}".encode()).digest()
     return Fernet(base64.urlsafe_b64encode(key))
 
 
@@ -129,7 +155,9 @@ def decrypt_api_key(encrypted_key: str) -> str | None:
         return _get_fernet("llmwikingapikey").decrypt(encrypted_key.encode()).decode()
     except Exception:
         try:
-            return _key_cipher.loads(encrypted_key, max_age=None)
+            with _secret_lock:
+                cipher = _key_cipher
+            return cipher.loads(encrypted_key, max_age=None)
         except Exception:
             return None
 
@@ -165,7 +193,9 @@ def decrypt_mcp_key(encrypted_key: str) -> str | None:
         return _get_fernet("llmwikingmcpkey").decrypt(encrypted_key.encode()).decode()
     except Exception:
         try:
-            return _key_cipher_mcp.loads(encrypted_key, max_age=None)
+            with _secret_lock:
+                cipher = _key_cipher_mcp
+            return cipher.loads(encrypted_key, max_age=None)
         except Exception:
             return None
 
@@ -187,7 +217,9 @@ def decrypt_tailscale_key(encrypted_key: str) -> str | None:
         return _get_fernet("llmwikingtailscale").decrypt(encrypted_key.encode()).decode()
     except Exception:
         try:
-            return _key_cipher_tailscale.loads(encrypted_key, max_age=None)
+            with _secret_lock:
+                cipher = _key_cipher_tailscale
+            return cipher.loads(encrypted_key, max_age=None)
         except Exception:
             return None
 

@@ -157,3 +157,18 @@ class TestAPIKeyEncryption:
         e1 = encrypt_api_key("key1")
         e2 = encrypt_api_key("key2")
         assert e1 != e2
+
+
+def test_secret_rotation_updates_session_and_key_serializers():
+    from core import security
+
+    original = security.current_secret()
+    try:
+        security.rotate_secret("rotation-test-secret-0123456789")
+        token = security.create_session("rotated-user")
+        encrypted = security.encrypt_mcp_key("mcp_test_key")
+        assert security.read_session(token) == "rotated-user"
+        assert security.decrypt_mcp_key(encrypted) == "mcp_test_key"
+        assert security.current_secret() == "rotation-test-secret-0123456789"
+    finally:
+        security.rotate_secret(original)

@@ -354,9 +354,9 @@ async def system_secret_reveal(request: Request, admin: dict = Depends(require_a
     if not await run_blocking(verify_password, password, admin["password_hash"]):
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
-    from core.security import SECRET
+    from core.security import current_secret
     await log_action_async(action="system_secret_reveal", details="System-Secret angezeigt", user_id=admin["id"], username=admin["username"], request=request)
-    return JSONResponse({"secret": SECRET})
+    return JSONResponse({"secret": current_secret()})
 
 
 @router.post("/system-secret/regenerate")
@@ -377,21 +377,18 @@ async def system_secret_regenerate(request: Request, admin: dict = Depends(requi
 
     import secrets
     from core.config import save_app_config
-    import core.security
+    from core.security import rotate_secret
 
     new_secret = secrets.token_hex(32)
     try:
-        await run_blocking(save_app_config, {"secret_key": new_secret})
+        saved = await run_blocking(save_app_config, {"secret_key": new_secret})
+        if not saved:
+            raise OSError("Konfiguration konnte nicht gespeichert werden")
     except Exception as e:
         return JSONResponse({"error": f"Fehler beim Speichern in config.json: {str(e)}"}, status_code=500)
 
     # In-Memory-Secret aktualisieren, damit die App das neue Secret direkt verwendet
-    core.security.SECRET = new_secret
-    # Neue Verschlüsselungsobjekte mit dem neuen Secret instanziieren
-    from itsdangerous import URLSafeTimedSerializer
-    core.security._signer = URLSafeTimedSerializer(new_secret, salt="llmwikisession")
-    core.security._key_cipher = URLSafeTimedSerializer(new_secret, salt="llmwikingapikey")
-    core.security._key_cipher_mcp = URLSafeTimedSerializer(new_secret, salt="llmwikingmcpkey")
+    await run_blocking(rotate_secret, new_secret)
 
     await log_action_async(action="system_secret_regenerate", details="System-Secret neu generiert", user_id=admin["id"], username=admin["username"], request=request)
     return JSONResponse({"secret": new_secret, "message": "Geheimnis erfolgreich neu generiert. Hinweis: Zuvor erstellte API-Keys und MCP-Keys sind nicht mehr entschlüsselbar und müssen neu angelegt werden."})

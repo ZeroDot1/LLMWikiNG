@@ -54,7 +54,7 @@ async def login_form(request: Request):
 async def login_post(request: Request):
     from services.rate_limit import is_rate_limited, record_failure, clear_failures
     client_ip = request.client.host if request.client else "unknown"
-    if is_rate_limited(client_ip):
+    if await run_blocking(is_rate_limited, client_ip):
         await log_action_async(action="login_rate_limited", details=f"IP {client_ip}", request=request)
         return redirect(f"{BASE_PATH}/login?error=Zu+viele+Fehlversuche.+Bitte+warten.")
 
@@ -238,7 +238,7 @@ async def api_key_create(request: Request, admin: dict = Depends(require_admin))
     smtp_config = await run_blocking(load_smtp_config)
     cfg = await run_blocking(load_app_config)
     health = await run_blocking(run_lint) if cfg.get("health_run_check", False) else {"orphans": [], "missing": [], "stale": [], "missing_raw": [], "issue_count": 0}
-    return render(
+    return await run_blocking(render,
         request, "settings.html",
         active_page="settings",
         smtp_config=smtp_config,
@@ -327,7 +327,7 @@ async def api_key_reveal(request: Request, admin: dict = Depends(require_admin))
 
     from core.security import decrypt_api_key
     try:
-        raw_key = decrypt_api_key(encrypted)
+        raw_key = await run_blocking(decrypt_api_key, encrypted)
     except Exception:
         raw_key = None
 
@@ -372,7 +372,7 @@ async def system_secret_regenerate(request: Request, admin: dict = Depends(requi
     if not password:
         return JSONResponse({"error": "Passwort erforderlich"}, status_code=400)
 
-    if not verify_password(password, admin["password_hash"]):
+    if not await run_blocking(verify_password, password, admin["password_hash"]):
         return JSONResponse({"error": "Ungültiges Passwort"}, status_code=403)
 
     import secrets
@@ -521,7 +521,7 @@ async def mcp_key_reveal(request: Request, admin: dict = Depends(require_admin))
 
     from core.security import decrypt_mcp_key
     try:
-        raw_key = decrypt_mcp_key(encrypted)
+        raw_key = await run_blocking(decrypt_mcp_key, encrypted)
     except Exception:
         raw_key = None
 

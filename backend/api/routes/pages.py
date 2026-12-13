@@ -1905,6 +1905,10 @@ def _docs_page_sync(request: Request):
 
 @router.get("/about")
 async def about(request: Request):
+    return await run_blocking(_about_sync, request)
+
+
+def _about_sync(request: Request):
     from core.config import resolve_lang
     lang = resolve_lang(
         request.query_params.get("lang"),
@@ -1914,8 +1918,8 @@ async def about(request: Request):
     matrix_ver = f"Matrix {APP_VERSION}"
     try:
         from core.config import MATRIX_DATA_ROOT
-        if await run_blocking(MATRIX_DATA_ROOT.exists):
-            shards = await run_blocking(lambda: list(MATRIX_DATA_ROOT.glob("*_shard_*.db")))
+        if MATRIX_DATA_ROOT.exists():
+            shards = list(MATRIX_DATA_ROOT.glob("*_shard_*.db"))
             matrix_ver = f"Matrix {APP_VERSION} · {len(shards)} Shards"
     except Exception:
         pass

@@ -11,6 +11,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Prefetched same-wiki page links on hover into a short-lived, bounded in-memory cache and swapped the page content on a cached navigation.
 - Deferred layout for offscreen wiki sections, tables, and code blocks with `content-visibility: auto` and an intrinsic-size estimate.
 - Moved remaining pending, ingest, search, and briefing WebUI rendering work into the bounded worker pool.
+- Moved the About page's package-version and Matrix-shard reads into one worker task.
 - Continued the backend async conversion across WebUI, REST API, MCP, Matrix, authentication, and blocking service paths; synchronous filesystem and service work in converted routes runs through the bounded worker pool.
 - Serialized wiki creation, rename, and deletion across WebUI, REST API, and MCP with the shared catalog lock so concurrent requests cannot interleave directory and metadata changes within one process.
 - Moved remaining REST wiki-existence checks into the bounded worker pool and avoided creating a wiki directory while preparing ingest processing.

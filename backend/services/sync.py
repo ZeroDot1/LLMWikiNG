@@ -635,7 +635,7 @@ async def do_matrix_sync_async(
             return {"matrix": False, "index": False, "messages": status.messages,
                     "skipped": False, "duration_ms": status.duration_ms, "_status": status}
 
-        root = wiki_path(wiki, create=False)
+        root = await run_blocking(wiki_path, wiki, create=False)
 
         # Generate missing tags before reading changed documents into Matrix.
         # Otherwise the fingerprint cache records post-tag files while search

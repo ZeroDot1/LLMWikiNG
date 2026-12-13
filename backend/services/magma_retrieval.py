@@ -147,7 +147,7 @@ async def pack_context_for_query(
         page_wiki = str(item.get("wiki") or wiki)
         if wiki in ("all", "__all__"):
             page_wiki = str(item.get("wiki") or "main")
-        root = wiki_path(page_wiki, create=False).resolve()
+        root = await run_blocking(lambda: wiki_path(page_wiki, create=False).resolve())
         slug = str(item.get("slug") or "")
         try:
             path = await run_blocking(safe_context_page_path, root, slug, item)
@@ -161,7 +161,7 @@ async def pack_context_for_query(
                 content = await run_blocking(read_context_prefix, path, _PACK_MAX_PAGE_BYTES)
             else:
                 content = await run_blocking(path.read_text, encoding="utf-8", errors="replace")
-            post = load_okf_frontmatter(content)
+            post = await run_blocking(load_okf_frontmatter, content)
         except (OSError, ValueError):
             continue
         title = str(post.metadata.get("title") or item.get("title") or slug)[:240]

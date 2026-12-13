@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Moved Matrix sync wiki-root resolution and bounded context-pack path/frontmatter work off the event loop.
 - Swapped wiki page content on normal clicks and browser Back/Forward, including when hover prefetch did not finish, while preserving the all-HTML hover prefetch scope.
 - Offloaded Tailscale binary and certificate checks, ran independent status commands concurrently, and serialized serve-config writes.
 - Serialized Tailscale JSON configuration reads and writes, merged concurrent updates atomically, and moved REST configuration I/O off the event loop.

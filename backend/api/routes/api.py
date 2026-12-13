@@ -1713,7 +1713,7 @@ async def api_save_tailscale_config(request: Request, admin: dict = Depends(requ
     auth_key = data.get("auth_key")
     if auth_key and auth_key.strip():
         clean_key = auth_key.strip()
-        updates["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
+        updates["auth_key_encrypted"] = await run_blocking(encrypt_tailscale_key, clean_key)
         hint_start = clean_key[:12] if len(clean_key) >= 12 else clean_key[:4]
         hint_end = clean_key[-4:] if len(clean_key) >= 4 else ""
         updates["auth_key_hint"] = f"{hint_start}…{hint_end}"

@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Offloaded Tailscale binary and certificate checks, ran independent status commands concurrently, and serialized serve-config writes.
 - Serialized Tailscale JSON configuration reads and writes, merged concurrent updates atomically, and moved REST configuration I/O off the event loop.
 - Resolved the editor's target wiki directory in the worker pool before writing a page.
 - Offloaded remaining source-review, ingest, search, sync-catalog, update-check, and editor WebUI storage and file reads from the event loop.

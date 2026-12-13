@@ -208,9 +208,11 @@ def write_serve_config(cfg: dict[str, Any], cert_domain: str | None = None) -> P
     """Writes serve.json configuration file if host directory is writable."""
     try:
         from core.config import _atomic_write
-        SERVE_CONFIG_HOST_DIR.mkdir(parents=True, exist_ok=True)
-        data = build_serve_config(cfg, cert_domain)
-        _atomic_write(SERVE_CONFIG_PATH, json.dumps(data, indent=2, ensure_ascii=False))
+        from core.file_locks import lock_path
+        with lock_path(SERVE_CONFIG_PATH):
+            SERVE_CONFIG_HOST_DIR.mkdir(parents=True, exist_ok=True)
+            data = build_serve_config(cfg, cert_domain)
+            _atomic_write(SERVE_CONFIG_PATH, json.dumps(data, indent=2, ensure_ascii=False))
         return SERVE_CONFIG_PATH
     except Exception as e:
         log.warning("Could not write serve.json: %s", e)
@@ -222,7 +224,7 @@ async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     if cfg is None:
         cfg = await run_blocking(load_config)
 
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {
             "available": False,
             "backend_state": "NotInstalled",
@@ -252,7 +254,10 @@ async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     ips = self_info.get("TailscaleIPs") or []
 
     funnel_info = {}
-    code2, out2, _ = await _run(["tailscale", "funnel", "status", "--json"])
+    (code2, out2, _), (code3, out3, _) = await asyncio.gather(
+        _run(["tailscale", "funnel", "status", "--json"]),
+        _run(["tailscale", "serve", "status", "--json"]),
+    )
     if code2 == 0 and out2.strip():
         try:
             funnel_info = json.loads(out2)
@@ -260,7 +265,6 @@ async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
             pass
 
     serve_info = {}
-    code3, out3, _ = await _run(["tailscale", "serve", "status", "--json"])
     if code3 == 0 and out3.strip():
         try:
             serve_info = json.loads(out3)
@@ -273,7 +277,7 @@ async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
         funnel_urls.append(f"https://{dns_name}:{fport}" if fport != 443 else f"https://{dns_name}")
 
     is_online = bool(self_info.get("Online"))
-    https_cert_ok = _check_https_cert(dns_name, serve_info, funnel_info)
+    https_cert_ok = await run_blocking(_check_https_cert, dns_name, serve_info, funnel_info)
 
     return {
         "available": True,
@@ -290,12 +294,12 @@ async def get_status(cfg: dict[str, Any] | None = None) -> dict[str, Any]:
 
 async def up(cfg: dict[str, Any], raw_auth_key: str | None = None) -> dict[str, Any]:
     """Runs `tailscale up` with configured parameters."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     key = raw_auth_key
     if not key and cfg.get("auth_key_encrypted"):
-        key = decrypt_tailscale_key(cfg["auth_key_encrypted"])
+        key = await run_blocking(decrypt_tailscale_key, cfg["auth_key_encrypted"])
     if not key:
         return {"ok": False, "error": "No Auth key configured"}
 
@@ -325,7 +329,7 @@ async def up(cfg: dict[str, Any], raw_auth_key: str | None = None) -> dict[str, 
 
 async def down() -> dict[str, Any]:
     """Runs `tailscale down` to disconnect from Tailnet."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     code, out, err = await _run(["tailscale", "down"])
@@ -334,7 +338,7 @@ async def down() -> dict[str, Any]:
 
 async def fetch_cert(cert_dir: Path | str | None = None) -> dict[str, Any]:
     """Runs `tailscale cert <dns_name>` to provision Let's Encrypt TLS certificate files."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     st = await get_status()
@@ -361,7 +365,7 @@ async def fetch_cert(cert_dir: Path | str | None = None) -> dict[str, Any]:
 
 async def apply_serve_funnel(cfg: dict[str, Any]) -> dict[str, Any]:
     """Applies `tailscale serve` and `tailscale funnel` settings via CLI."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     app_port = int(cfg.get("app_port") or DEFAULT_APP_PORT)
@@ -402,7 +406,7 @@ async def apply_serve_funnel(cfg: dict[str, Any]) -> dict[str, Any]:
 
 async def reset_funnel_serve() -> dict[str, Any]:
     """Resets tailscale funnel and serve configurations."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     c1, o1, e1 = await _run(["tailscale", "funnel", "reset"])
@@ -418,7 +422,7 @@ async def reset_funnel_serve() -> dict[str, Any]:
 
 async def restart_tailscale() -> dict[str, Any]:
     """Restarts Tailscale daemon/connection independently from the main server using targeted PID signal management."""
-    if not _which_tailscale():
+    if not await run_blocking(_which_tailscale):
         return {"ok": False, "error": "tailscale binary not found"}
 
     cfg = await run_blocking(load_config)
@@ -518,7 +522,7 @@ async def setup_all(
 
     if auth_key and auth_key.strip():
         clean_key = auth_key.strip()
-        updates["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
+        updates["auth_key_encrypted"] = await run_blocking(encrypt_tailscale_key, clean_key)
         hint_start = clean_key[:12] if len(clean_key) >= 12 else clean_key[:4]
         hint_end = clean_key[-4:] if len(clean_key) >= 4 else ""
         updates["auth_key_hint"] = f"{hint_start}…{hint_end}"

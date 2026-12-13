@@ -102,18 +102,19 @@ def _set_session_and_redirect(user: dict, request: Request | None = None) -> Red
 
 
 @router.get("/logout")
-def logout(request: Request, user: dict = Depends(require_login)):
+async def logout(request: Request, user: dict = Depends(require_login)):
     from fastapi.responses import RedirectResponse
 
-    log_action(action="logout", details="Benutzer abgemeldet", user_id=user["id"], username=user["username"], request=request)
+    await run_blocking(log_action, action="logout", details="Benutzer abgemeldet", user_id=user["id"], username=user["username"], request=request)
     resp = RedirectResponse(f"{BASE_PATH}/login", status_code=303)
     resp.delete_cookie("session")
     return resp
 
 
 @router.get("/users")
-def users_list(request: Request, admin: dict = Depends(require_admin)):
-    return render(request, "users.html", active_page="users", users=list_users())
+async def users_list(request: Request, admin: dict = Depends(require_admin)):
+    users = await run_blocking(list_users)
+    return await run_blocking(render, request, "users.html", active_page="users", users=users)
 
 
 @router.post("/users")
@@ -199,11 +200,13 @@ async def user_edit(user_id: str, request: Request, admin: dict = Depends(requir
 
 
 @router.get("/api-keys")
-def api_keys_list(request: Request, admin: dict = Depends(require_admin)):
-    return render(
+async def api_keys_list(request: Request, admin: dict = Depends(require_admin)):
+    keys = await run_blocking(list_keys)
+    return await run_blocking(
+        render,
         request, "api_keys.html",
         active_page="apikeys",
-        keys=list_keys(),
+        keys=keys,
         new_key=None,
         error=request.query_params.get("error"),
         success=request.query_params.get("success"),

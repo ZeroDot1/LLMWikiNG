@@ -717,7 +717,7 @@ async def do_matrix_sync_async(
 
         await matrix_indexer._write_queue.join()
         from services.matrix_searcher import invalidate_search_cache
-        invalidate_search_cache(wiki)
+        await run_blocking(invalidate_search_cache, wiki)
         status.matrix = True
         status.messages.append("Matrix-Index aktualisiert")
 
@@ -730,8 +730,10 @@ async def do_matrix_sync_async(
 
         if status.matrix and status.index:
             from services.cache import invalidate_wiki_cache
-            invalidate_wiki_cache(wiki)
-            invalidate_wiki_stats(wiki)
+            await asyncio.gather(
+                run_blocking(invalidate_wiki_cache, wiki),
+                run_blocking(invalidate_wiki_stats, wiki),
+            )
 
         try:
             log_msg = f"matrix: {'ok' if status.matrix else 'err'} | index: {'ok' if status.index else 'err'}"
@@ -984,7 +986,7 @@ async def _run_bg_sync_loop(wiki: str) -> None:
                 await do_sync_async(wiki, force=force)
         except Exception as exc:
             from services.errorlog import append_error
-            append_error("sync", f"Background-Sync für Wiki '{wiki}' fehlgeschlagen", exc=exc)
+            await run_blocking(append_error, "sync", f"Background-Sync für Wiki '{wiki}' fehlgeschlagen", exc=exc)
 
         async with state_lock:
             if wiki in _pending_syncs:

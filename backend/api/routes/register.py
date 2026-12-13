@@ -50,9 +50,9 @@ async def register_submit(request: Request):
     if not username or not password:
         return redirect(f"{BASE_PATH}/register?error=Benutzername und Passwort sind Pflichtfelder")
         
-    users = list_users()
+    users = await run_blocking(list_users)
     is_first = len(users) == 0
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
     
     if not is_first and not cfg.get("registration_enabled", True):
         raise HTTPException(status_code=403, detail="Registrierung deaktiviert")
@@ -60,9 +60,9 @@ async def register_submit(request: Request):
     try:
         # Erster User ist Admin, alle weiteren standardmäßig Editor (oder Admin falls gewünscht)
         role = "admin" if is_first else "editor"
-        user = create_user(username, password, role=role)
+        user = await run_blocking(create_user, username, password, role=role)
         
-        _, raw_key = create_key(user["id"], "Standard API-Key")
+        _, raw_key = await run_blocking(create_key, user["id"], "Standard API-Key")
         
         # Wenn dies der erste Admin war, Registrierung deaktivieren & secret_key sicherstellen
         if is_first:
@@ -70,10 +70,10 @@ async def register_submit(request: Request):
             new_cfg = {"registration_enabled": False}
             if not cfg.get("secret_key"):
                 new_cfg["secret_key"] = sec.token_hex(32)
-            save_app_config(new_cfg)
+            await run_blocking(save_app_config, new_cfg)
             
         # Erfolgsseite mit API-Key anzeigen (wird nur einmal angezeigt)
-        return render(
+        return await run_blocking(render,
             request, "register_success.html",
             active_page="register",
             username=username,

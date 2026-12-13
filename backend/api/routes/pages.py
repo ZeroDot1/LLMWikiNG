@@ -416,7 +416,7 @@ def _create_web_wiki_bundle(slug: str, name: str, description: str, update_exist
 @router.post("/settings/wikis/json")
 async def settings_wikis_create(request: Request):
     """JSON-Endpoint für Wiki-Erstellung (session-geschützt)."""
-    user = require_admin(request)
+    user = await run_blocking(require_admin, request)
     verify_request_csrf(request, user)
     try:
         data = await request.json()
@@ -441,7 +441,7 @@ async def settings_wikis_create(request: Request):
 @router.put("/settings/wikis/json/{slug}")
 async def settings_wikis_update(slug: str, request: Request):
     """JSON-Endpoint für Wiki-Bearbeitung (session-geschützt)."""
-    user = require_admin(request)
+    user = await run_blocking(require_admin, request)
     verify_request_csrf(request, user)
     try:
         data = await request.json()
@@ -475,7 +475,7 @@ async def settings_wikis_update(slug: str, request: Request):
 @router.delete("/settings/wikis/json/{slug}")
 async def settings_wikis_delete(slug: str, request: Request):
     """JSON-Endpoint für Wiki-Löschung (session-geschützt)."""
-    user = require_admin(request)
+    user = await run_blocking(require_admin, request)
     verify_request_csrf(request, user)
 
     if slug == "main":
@@ -510,7 +510,7 @@ async def wiki_new_form(request: Request):
 
 @router.post("/wikis/new")
 async def wiki_new_create(request: Request):
-    user = require_login(request)
+    user = await run_blocking(require_login, request)
     form = await request.form()
     name = (form.get("name") or "").strip()
     description = (form.get("description") or "").strip()
@@ -1007,7 +1007,7 @@ hr{{margin:2rem 0;border:none;border-top:1px solid #e2e8f0}}
 
 @router.get("/wiki/{wiki_name}/{page_name:path}/delete")
 async def wiki_delete(wiki_name: str, page_name: str, request: Request):
-    user = require_login(request)
+    user = await run_blocking(require_login, request)
     page_name = re.sub(r"\.md$", "", page_name)
     if Path(page_name).name.casefold() in {"index", "log", "ingestlater"}:
         abort(403, "System-Dateien können nicht gelöscht werden.")
@@ -1015,7 +1015,7 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
     if not page_data:
         abort(404, f"Seite '{page_name}' existiert nicht.")
     src_file = (PROJECT_ROOT / page_data["path"]).resolve()
-    wiki_root = wiki_path(wiki_name, create=False).resolve()
+    wiki_root = await run_blocking(lambda: wiki_path(wiki_name, create=False).resolve())
     if not src_file.is_relative_to(wiki_root) or not await run_blocking(src_file.is_file):
         abort(404, f"Seite '{page_name}' existiert nicht.")
 
@@ -1137,7 +1137,7 @@ async def pending_ingest_single(filename: str, request: Request):
         backend = os.environ.get("LLM_BACKEND", "ollama")
         env = os.environ.copy()
         env["LLM_BACKEND"] = backend
-        env["WIKI_DIR"] = str(wiki_path(wiki))
+        env["WIKI_DIR"] = str(await run_blocking(wiki_path, wiki))
         env["RAW_DIR"] = str(RAW_DIR)
         env["PROJECT_ROOT"] = str(PROJECT_ROOT)
         from services.sources import archive_ingest_source
@@ -1212,7 +1212,7 @@ async def pending_ingest_all(request: Request):
         try:
             env = os.environ.copy()
             env["LLM_BACKEND"] = backend
-            env["WIKI_DIR"] = str(wiki_path(wiki))
+            env["WIKI_DIR"] = str(await run_blocking(wiki_path, wiki))
             env["RAW_DIR"] = str(RAW_DIR)
             env["PROJECT_ROOT"] = str(PROJECT_ROOT)
             from services.sources import archive_ingest_source

@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Moved WebUI wiki-management authentication and ingest/delete path resolution off the event loop.
 - Moved syntax-highlighting and AI settings POST authentication and configuration writes into the bounded worker pool.
 - Reused the authenticated administrator snapshot in settings POST actions and moved translation loads and restart environment checks off the event loop.
 - Moved the settings POST page's lint, configuration and account reads, and template rendering into one bounded worker task; SMTP configuration saves now run there too.

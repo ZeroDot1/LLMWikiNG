@@ -3044,7 +3044,7 @@ async def edit_save(request: Request):
             return JSONResponse(status_code=400, content={"detail": "Path-Traversal blockiert"})
         return redirect(f"{BASE_PATH}/edit?folder={urlencode(folder)}&error_msg={urlencode('Path-Traversal blockiert')}")
 
-    target_dir = _wiki_root_or_404(wiki) if folder == "wiki" else RAW_DIR
+    target_dir = await run_blocking(_wiki_root_or_404, wiki) if folder == "wiki" else RAW_DIR
     await run_blocking(target_dir.mkdir, parents=True, exist_ok=True)
 
     def _resolve_editor_target() -> tuple[Path, bool]:

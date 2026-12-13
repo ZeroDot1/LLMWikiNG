@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Moved syntax-highlighting and AI settings POST authentication and configuration writes into the bounded worker pool.
 - Reused the authenticated administrator snapshot in settings POST actions and moved translation loads and restart environment checks off the event loop.
 - Moved the settings POST page's lint, configuration and account reads, and template rendering into one bounded worker task; SMTP configuration saves now run there too.
 - Prefetched internal HTML links across the WebUI on hover, using browser document speculation where supported and bounded in-memory page swaps for same-wiki navigation.

@@ -2374,12 +2374,12 @@ def _settings_get_sync(request: Request):
 @router.post("/settings/syntax-highlighting/set")
 async def settings_syntax_highlighting_set(request: Request):
     """Speichert die globale Option für Syntax-Highlighting in config.json."""
-    user = require_admin(request)
+    user = await run_blocking(require_admin, request)
     verify_request_csrf(request, user)
     form = await request.form()
     enabled = form.get("value") == "1" or form.get("enabled") == "1" or form.get("value") == "on"
     from core.config import save_app_config
-    ok = save_app_config({"syntax_highlighting": bool(enabled)})
+    ok = await run_blocking(save_app_config, {"syntax_highlighting": bool(enabled)})
     msg = "Syntax-Highlighting aktiviert." if enabled else "Syntax-Highlighting deaktiviert."
     if not ok:
         msg = "Fehler beim Speichern der Einstellung."
@@ -2407,10 +2407,10 @@ def _settings_ai_config_json_sync(request: Request):
 @router.post("/settings/ai-config")
 async def settings_ai_config_post(request: Request):
     """Speichert die AI-Integrations-Konfiguration in ai.config.json."""
-    admin = require_admin(request)
+    admin = await run_blocking(require_admin, request)
     form = await request.form()
     verify_request_csrf(request, admin, str(form.get("csrf_token") or ""))
-    from services.ai_config import load_ai_config, save_ai_config
+    from services.ai_config import save_ai_config
 
     def _int(name: str, fallback: int) -> int:
         raw = (form.get(name) or "").strip()
@@ -2433,7 +2433,7 @@ async def settings_ai_config_post(request: Request):
     submitted_password = (form.get("ollama_password") or "").strip()
     if submitted_password:
         updates["ollama_password"] = submitted_password
-    ok = save_ai_config(updates)
+    ok = await run_blocking(save_ai_config, updates)
     msg = "AI-Integration gespeichert." if ok else "Fehler beim Speichern der AI-Integration."
     return redirect(f"{BASE_PATH}/settings?tab=ai&ai_msg={urlencode(msg)}")
 

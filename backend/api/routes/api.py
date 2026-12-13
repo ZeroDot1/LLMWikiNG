@@ -481,11 +481,11 @@ async def api_context_pack(wiki: str, request: Request, user: dict = Depends(get
 
 
 @router.get("/wikis/{wiki}/graph/tda")
-def api_graph_tda(wiki: str, user: dict = Depends(get_api_user)):
+async def api_graph_tda(wiki: str, user: dict = Depends(get_api_user)):
     """Liefert Topologische Datenanalyse (Dichte, Betti-0/1/2, Hohlkugeln) für das Wiki."""
     if wiki not in ("all", "__all__"):
-        _wiki_or_404(wiki)
-    return analyze_graph_tda("__all__" if wiki in ("all", "__all__") else wiki)
+        await run_blocking(_wiki_or_404, wiki)
+    return await run_blocking(analyze_graph_tda, "__all__" if wiki in ("all", "__all__") else wiki)
 
 
 @router.get("/wikis/{wiki}/graph/magma")
@@ -522,7 +522,7 @@ async def api_graph_magma(
 
 
 @router.get("/wikis/{wiki}/graph/paginated")
-def api_graph_paginated(
+async def api_graph_paginated(
     wiki: str,
     page: int = 0,
     page_size: int = 200,
@@ -536,9 +536,10 @@ def api_graph_paginated(
         page_size: Knoten pro Seite (default 200, max 1000).
         tag: Optionaler Tag-Filter.
     """
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     page_size = min(max(1, page_size), 1000)
-    return build_graph_data_paginated(
+    return await run_blocking(
+        build_graph_data_paginated,
         wiki,
         page=page,
         page_size=page_size,

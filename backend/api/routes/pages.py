@@ -324,21 +324,28 @@ def _wiki_root_or_404(wiki: str) -> Path:
 
 
 @router.get("/")
-def dashboard(request: Request):
+async def dashboard(request: Request):
     query = request.query_params.get("q", "").strip()
     if query:
         return redirect(f"{BASE_PATH}/search?q={urlencode(query)}")
 
-    wikis = list_wikis(include_stats=False)
-    default = _default_wiki()
+    wikis = await run_blocking(list_wikis, include_stats=False)
+    default = await run_blocking(_default_wiki)
     from services.status import get_dashboard_snapshot_for_ui
-    dashboard_data = get_dashboard_snapshot_for_ui(wikis, default)
-    try:
-        readiness = get_all_wikis_readiness(wikis)
-    except Exception:
-        readiness = {"ready": False, "issues": 0, "changed_sources": 0, "usage": {}, "wiki_count": len(wikis), "attention_wikis": []}
 
-    return render(
+    async def _safe_readiness() -> dict:
+        try:
+            return await run_blocking(get_all_wikis_readiness, wikis)
+        except Exception:
+            return {"ready": False, "issues": 0, "changed_sources": 0, "usage": {}, "wiki_count": len(wikis), "attention_wikis": []}
+
+    dashboard_data, readiness = await asyncio.gather(
+        run_blocking(get_dashboard_snapshot_for_ui, wikis, default),
+        _safe_readiness(),
+    )
+
+    return await run_blocking(
+        render,
         request, "dashboard.html",
         active_page="home",
         wikis=wikis,
@@ -360,10 +367,10 @@ def dashboard(request: Request):
 
 
 @router.get("/dashboard/refresh-status")
-def dashboard_refresh_status(request: Request):
+async def dashboard_refresh_status(request: Request):
     """Poll the existing dashboard worker without rescanning the wiki corpus."""
     from services.status import get_dashboard_refresh_state_for_ui
-    return get_dashboard_refresh_state_for_ui()
+    return await run_blocking(get_dashboard_refresh_state_for_ui)
 
 
 @router.get("/settings/wikis/json")

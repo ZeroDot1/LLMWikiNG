@@ -1575,46 +1575,62 @@ async def api_direct_sync(request: Request, wiki_name: str, user: dict = Depends
 
 
 @router.delete("/raw/{filename:path}")
-def api_delete_raw(filename: str, admin: dict = Depends(require_api_admin)):
+async def api_delete_raw(filename: str, admin: dict = Depends(require_api_admin)):
     """Loescht eine Rohquellen-Datei aus dem raw/-Verzeichnis (Admin only)."""
+    result = await run_blocking(_delete_raw_sync, filename)
+    await log_action_async(action="raw_delete", details=f"Raw source deleted via REST API: {filename}",
+                           user_id=admin.get("id"), username=admin.get("username"))
+    return result
+
+
+def _delete_raw_sync(filename: str) -> dict:
+    from core.file_locks import lock_path
     filepath = (RAW_DIR / filename).resolve()
     if not filepath.is_relative_to(RAW_DIR.resolve()):
         raise HTTPException(status_code=400, detail="Pfad-Traversale nicht erlaubt")
-    if not filepath.exists() or not filepath.is_file():
-        raise HTTPException(status_code=404, detail="Rohquelle nicht gefunden")
-    try:
-        filepath.unlink()
-        return {"ok": True, "deleted": filename}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Fehler beim Loeschen: {e}")
+    with lock_path(filepath):
+        if not filepath.is_file():
+            raise HTTPException(status_code=404, detail="Rohquelle nicht gefunden")
+        try:
+            filepath.unlink()
+            return {"ok": True, "deleted": filename}
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Fehler beim Loeschen: {e}") from e
 
 
 @router.post("/raw/delete")
-def api_delete_raw_batch(body: dict, admin: dict = Depends(require_api_admin)):
+async def api_delete_raw_batch(body: dict, admin: dict = Depends(require_api_admin)):
     """Loescht mehrere Rohquellen-Dateien auf einmal (Admin only)."""
+    result = await run_blocking(_delete_raw_batch_sync, body)
+    if result["deleted"]:
+        await log_action_async(action="raw_delete_batch",
+                               details=f"Raw sources deleted via REST API: {', '.join(result['deleted'])}",
+                               user_id=admin.get("id"), username=admin.get("username"))
+    return result
+
+
+def _delete_raw_batch_sync(body: dict) -> dict:
     filenames = body.get("filenames", [])
     if not filenames:
         raise HTTPException(status_code=400, detail="Keine Dateinamen angegeben")
     deleted = []
     errors = []
     for filename in filenames:
-        filepath = (RAW_DIR / filename).resolve()
-        if not filepath.is_relative_to(RAW_DIR.resolve()):
-            errors.append(f"{filename}: Ungueltiger Pfad")
-        elif not filepath.exists() or not filepath.is_file():
-            errors.append(f"{filename}: Nicht gefunden")
-        else:
-            try:
-                filepath.unlink()
-                deleted.append(filename)
-            except Exception as e:
-                errors.append(f"{filename}: {e}")
+        try:
+            _delete_raw_sync(filename)
+            deleted.append(filename)
+        except HTTPException as exc:
+            errors.append(f"{filename}: {exc.detail}")
     return {"ok": True, "deleted": deleted, "errors": errors, "deleted_count": len(deleted), "error_count": len(errors)}
 
 
 @router.get("/raw")
-def api_list_raw(user: dict = Depends(get_api_user)):
+async def api_list_raw(user: dict = Depends(get_api_user)):
     """Listet alle Rohdateien auf."""
+    return await run_blocking(_list_raw_sync)
+
+
+def _list_raw_sync() -> dict:
     files = []
     if RAW_DIR.exists():
         for p in RAW_DIR.rglob("*"):
@@ -1624,8 +1640,12 @@ def api_list_raw(user: dict = Depends(get_api_user)):
 
 
 @router.get("/export")
-def api_list_export(user: dict = Depends(get_api_user)):
+async def api_list_export(user: dict = Depends(get_api_user)):
     """Listet alle exportierten Dateien auf."""
+    return await run_blocking(_list_export_sync)
+
+
+def _list_export_sync() -> dict:
     files = []
     if EXPORT_DIR.exists():
         for p in EXPORT_DIR.rglob("*"):

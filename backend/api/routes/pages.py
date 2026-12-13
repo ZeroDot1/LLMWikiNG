@@ -38,6 +38,7 @@ from core.config import (
     list_wikis,
     save_wiki_meta,
     delete_wiki,
+    wiki_catalog_transaction,
     MCP_TOOL_GROUPS,
 )
 from web import render, abort, redirect, urlencode
@@ -390,6 +391,27 @@ async def settings_wikis_list(request: Request):
     return {"wikis": await run_blocking(list_wikis)}
 
 
+def _create_web_wiki_bundle(slug: str, name: str, description: str, update_existing: bool) -> bool:
+    """Keep the existence check, system pages and metadata in one worker transaction."""
+    with wiki_catalog_transaction():
+        root = wiki_path(slug, create=False)
+        if root.exists() and not update_existing:
+            return False
+        root.mkdir(parents=True, exist_ok=True)
+        if not (root / "index.md").exists():
+            (root / "index.md").write_text(
+                f"{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki-Index von **{name}**.\n",
+                encoding="utf-8",
+            )
+            (root / "log.md").write_text(
+                f"# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
+                f"- **Create**: Wiki '{name}' angelegt\n",
+                encoding="utf-8",
+            )
+        save_wiki_meta(slug, name, description)
+        return True
+
+
 @router.post("/settings/wikis/json")
 async def settings_wikis_create(request: Request):
     """JSON-Endpoint für Wiki-Erstellung (session-geschützt)."""
@@ -408,22 +430,8 @@ async def settings_wikis_create(request: Request):
         return JSONResponse(status_code=400, content={"ok": False, "detail": "Name und Slug sind erforderlich"})
 
     slug = slugify_wiki(slug)
-    root = wiki_path(slug, create=False)
-    if await run_blocking(root.exists):
+    if not await run_blocking(_create_web_wiki_bundle, slug, name, description, False):
         return JSONResponse(status_code=409, content={"ok": False, "detail": f"Wiki '{slug}' existiert bereits"})
-
-    await run_blocking(root.mkdir, parents=True, exist_ok=True)
-    await run_blocking((root / "index.md").write_text,
-        f"{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki-Index von **{name}**.\n",
-        encoding="utf-8",
-    )
-    await run_blocking((root / "log.md").write_text,
-        f"# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
-        f"- **Create**: Wiki '{name}' angelegt\n",
-        encoding="utf-8",
-    )
-
-    await run_blocking(save_wiki_meta, slug, name, description)
     await log_action_async(action="wiki_create", details=f"Wiki '{name}' ({slug}) erstellt",
                username=user.get("username"), user_id=user.get("id"), request=request)
     return JSONResponse(status_code=201, content={"ok": True, "slug": slug})
@@ -534,18 +542,7 @@ async def wiki_new_create(request: Request):
     if not name:
         return redirect(f"{BASE_PATH}/wikis/new?error=Name+ist+erforderlich")
     safe = slugify_wiki(name)
-    root = wiki_path(safe)
-    if not await run_blocking((root / "index.md").exists):
-        await run_blocking((root / "index.md").write_text,
-            f"{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki-Index von **{name}**.\n",
-            encoding="utf-8",
-        )
-        await run_blocking((root / "log.md").write_text,
-            f"# Wiki-Aktivitätslogbuch\n\n## {date.today().isoformat()}\n"
-            f"- **Create**: Wiki '{name}' angelegt\n",
-            encoding="utf-8",
-        )
-    await run_blocking(save_wiki_meta, safe, name, description)
+    await run_blocking(_create_web_wiki_bundle, safe, name, description, True)
     await log_action_async(action="wiki_create", details=f"Neues Wiki '{name}' (Slug: {safe}) angelegt", user_id=user["id"], username=user["username"], request=request)
     return redirect(f"{BASE_PATH}/wiki/{safe}/")
 

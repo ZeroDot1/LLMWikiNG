@@ -808,112 +808,115 @@ Willkommen im Wiki **{name}**.
         except ValueError:
             return "ERROR: Invalid or protected page slug."
 
-        existed = filepath.exists()
+        from core.file_locks import lock_path
+        from core.config import _atomic_write
+        with lock_path(filepath):
+            existed = filepath.exists()
 
-        now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        content_body = content
-        if not content.startswith("#"):
-            content_body = f"\n# {title}\n\n{content}"
+            now_iso = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            content_body = content
+            if not content.startswith("#"):
+                content_body = f"\n# {title}\n\n{content}"
 
-        # content_hash für Conflict-Detection berechnen
-        import hashlib as _hl, re as _re
-        _body_for_hash = _re.sub(r"^---.*?---\s*", "", content_body, flags=_re.DOTALL)
-        _content_hash = _hl.sha256(_body_for_hash.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
+            # content_hash für Conflict-Detection berechnen
+            import hashlib as _hl, re as _re
+            _body_for_hash = _re.sub(r"^---.*?---\s*", "", content_body, flags=_re.DOTALL)
+            _content_hash = _hl.sha256(_body_for_hash.encode("utf-8"), usedforsecurity=False).hexdigest()[:16]
 
-        # Conflict-Detection: Prüfe ob Seite seit dem letzten Schreiben geändert wurde
-        if existed and not force:
-            from services.editor import detect_conflict
-            conflict = detect_conflict(wiki_slug, raw_slug, content_body)
-            if conflict:
-                return (
-                    f"CONFLICT: Page '{raw_slug}' was modified since last read.\n"
-                    f"Stored hash: {conflict.get('stored_hash', '?')}\n"
-                    f"Incoming hash: {conflict.get('incoming_hash', '?')}\n"
-                    f"Use force=True to overwrite."
-                )
+            # Conflict-Detection: Prüfe ob Seite seit dem letzten Schreiben geändert wurde
+            if existed and not force:
+                from services.editor import detect_conflict
+                conflict = detect_conflict(wiki_slug, raw_slug, content_body)
+                if conflict:
+                    return (
+                        f"CONFLICT: Page '{raw_slug}' was modified since last read.\n"
+                        f"Stored hash: {conflict.get('stored_hash', '?')}\n"
+                        f"Incoming hash: {conflict.get('incoming_hash', '?')}\n"
+                        f"Use force=True to overwrite."
+                    )
 
-        if not isinstance(status, str):
-            return "ERROR: status must be a string."
-        if not status:
-            status = "stable"
-        if concept_type == "Attested Computation" and not runtime:
-            return "ERROR: Attested Computation requires runtime."
+            if not isinstance(status, str):
+                return "ERROR: status must be a string."
+            if not status:
+                status = "stable"
+            if concept_type == "Attested Computation" and not runtime:
+                return "ERROR: Attested Computation requires runtime."
 
-        metadata = dict(extra_fields or {})
-        metadata.update(dict(
-            type=concept_type,
-            title=title,
-            description=description,
-            tags=tags or [],
-            generated={"by": generated_by or "llmwiking/server", "at": now_iso},
-            status=status,
-        ))
-        if resource:
-            metadata["resource"] = resource
-        if sources is not None:
-            metadata["sources"] = sources
-        if usage_window is not None:
-            metadata["usage_window"] = usage_window
-        if verified is not None:
-            metadata["verified"] = verified
-        if stale_after:
-            metadata["stale_after"] = stale_after
-        if runtime:
-            metadata["runtime"] = runtime
-        if parameters is not None:
-            metadata["parameters"] = parameters
-        if computation:
-            metadata["computation"] = computation
-        if executor is not None:
-            metadata["executor"] = executor
-        if attester is not None:
-            metadata["attester"] = attester
-        post = frontmatter.Post(content=content_body)
-        post.metadata.update(extra_fields or {})
-        post.metadata.update(metadata)
-        post.metadata.update({
-            "timestamp": now_iso,
-            "updated": now_iso,
-            "updated_by": "mcp",
-            "content_hash": _content_hash,
-        })
-        post.metadata.setdefault("author", f"Agent ({agent_name})")
-        from services.editor import ensure_okf_frontmatter
-        from services.sources import ensure_source_attribution
-        okf_content = ensure_okf_frontmatter(
-            stamp_source_fingerprints(frontmatter.dumps(post)),
-            title=title, tags=tags, updated_by="mcp",
-        )
-        if existed:
-            try:
-                from services.okf import preserve_existing_metadata
-                previous_content = filepath.read_text(encoding="utf-8", errors="replace")
-                okf_content = preserve_existing_metadata(okf_content, previous_content)
-            except OSError:
-                pass
-        okf_content = ensure_source_attribution(okf_content, sources)
-        validation_errors = validate_concept(okf_content)
-        if validation_errors:
-            return "ERROR: invalid OKF v0.3 document: " + "; ".join(validation_errors)
+            metadata = dict(extra_fields or {})
+            metadata.update(dict(
+                type=concept_type,
+                title=title,
+                description=description,
+                tags=tags or [],
+                generated={"by": generated_by or "llmwiking/server", "at": now_iso},
+                status=status,
+            ))
+            if resource:
+                metadata["resource"] = resource
+            if sources is not None:
+                metadata["sources"] = sources
+            if usage_window is not None:
+                metadata["usage_window"] = usage_window
+            if verified is not None:
+                metadata["verified"] = verified
+            if stale_after:
+                metadata["stale_after"] = stale_after
+            if runtime:
+                metadata["runtime"] = runtime
+            if parameters is not None:
+                metadata["parameters"] = parameters
+            if computation:
+                metadata["computation"] = computation
+            if executor is not None:
+                metadata["executor"] = executor
+            if attester is not None:
+                metadata["attester"] = attester
+            post = frontmatter.Post(content=content_body)
+            post.metadata.update(extra_fields or {})
+            post.metadata.update(metadata)
+            post.metadata.update({
+                "timestamp": now_iso,
+                "updated": now_iso,
+                "updated_by": "mcp",
+                "content_hash": _content_hash,
+            })
+            post.metadata.setdefault("author", f"Agent ({agent_name})")
+            from services.editor import ensure_okf_frontmatter
+            from services.sources import ensure_source_attribution
+            okf_content = ensure_okf_frontmatter(
+                stamp_source_fingerprints(frontmatter.dumps(post)),
+                title=title, tags=tags, updated_by="mcp",
+            )
+            if existed:
+                try:
+                    from services.okf import preserve_existing_metadata
+                    previous_content = filepath.read_text(encoding="utf-8", errors="replace")
+                    okf_content = preserve_existing_metadata(okf_content, previous_content)
+                except OSError:
+                    pass
+            okf_content = ensure_source_attribution(okf_content, sources)
+            validation_errors = validate_concept(okf_content)
+            if validation_errors:
+                return "ERROR: invalid OKF v0.3 document: " + "; ".join(validation_errors)
 
-        if not existed and not force:
-            similar = find_similar_pages(wiki_slug, title, content_body, exclude_slug=raw_slug)
-            if similar:
-                return (
-                    "DUPLICATE: Similar pages already exist. "
-                    + json.dumps(similar, ensure_ascii=False)
-                    + " Use force=True only after reviewing the matches."
-                )
+            if not existed and not force:
+                similar = find_similar_pages(wiki_slug, title, content_body, exclude_slug=raw_slug)
+                if similar:
+                    return (
+                        "DUPLICATE: Similar pages already exist. "
+                        + json.dumps(similar, ensure_ascii=False)
+                        + " Use force=True only after reviewing the matches."
+                    )
 
-        if existed:
-            try:
-                from services.history import save_version
-                old_content = filepath.read_text(encoding="utf-8", errors="replace")
-                save_version(wiki_slug, raw_slug, old_content)
-            except Exception:
-                pass
+            if existed:
+                try:
+                    from services.history import save_version
+                    old_content = filepath.read_text(encoding="utf-8", errors="replace")
+                    save_version(wiki_slug, raw_slug, old_content)
+                except Exception:
+                    pass
 
-        filepath.write_text(okf_content, encoding="utf-8")
+            _atomic_write(filepath, okf_content)
 
         action = "update" if existed else "create"
         try:

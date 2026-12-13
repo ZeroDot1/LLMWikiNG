@@ -274,7 +274,8 @@ async def run_ingest_async(
     if title:
         safe_title = re.sub(r"[\x00-\x1f\x7f]", "", title)[:200]
         cmd += ["--title", safe_title]
-    run_env = env if env is not None else os.environ.copy()
+    # Never mutate a caller-owned environment mapping across concurrent ingests.
+    run_env = dict(env) if env is not None else os.environ.copy()
     run_env["PROJECT_ROOT"] = str(PROJECT_ROOT)
     result = await run_blocking(
         subprocess.run,
@@ -286,7 +287,7 @@ async def run_ingest_async(
         env=run_env,
     )
     if result.returncode == 0:
-        invalidate_wiki_storage_stats()
+        await run_blocking(invalidate_wiki_storage_stats)
     return result
 
 
@@ -315,7 +316,7 @@ async def run_sync_async(wiki: str, force: bool = False) -> dict:
     else:
         result = await do_sync_async(wiki, force=force)
 
-    invalidate_wiki_storage_stats(wiki)
+    await run_blocking(invalidate_wiki_storage_stats, wiki)
     return result
 
 

@@ -722,16 +722,18 @@ async def api_wiki_sync(request: Request, wiki: str, user: dict = Depends(get_ap
 
 
 @router.get("/status")
-def api_status(user: dict = Depends(get_api_user)):
+async def api_status(user: dict = Depends(get_api_user)):
+    wikis = await run_blocking(list_wikis)
     return {
         "authenticated_user": user.get("username"),
-        "wikis": [w["name"] for w in list_wikis()],
+        "wikis": [w["name"] for w in wikis],
     }
 
 
 @router.get("/users")
-def api_list_users(admin: dict = Depends(require_api_admin)):
-    return {"users": [{"id": u.get("id"), "username": u.get("username"), "role": u.get("role"), "active": u.get("active", True)} for u in list_users()]}
+async def api_list_users(admin: dict = Depends(require_api_admin)):
+    users = await run_blocking(list_users)
+    return {"users": [{"id": u.get("id"), "username": u.get("username"), "role": u.get("role"), "active": u.get("active", True)} for u in users]}
 
 
 @router.post("/users")

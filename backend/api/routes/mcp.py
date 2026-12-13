@@ -1955,8 +1955,10 @@ Willkommen im Wiki **{name}**.
         if err or filepath is None:
             return err or f"Rohquelle '{filename}' nicht gefunden."
         try:
-            content = filepath.read_text(encoding="utf-8", errors="replace")
-            size = filepath.stat().st_size
+            from core.file_locks import lock_path
+            with lock_path(filepath):
+                content = filepath.read_text(encoding="utf-8", errors="replace")
+                size = filepath.stat().st_size
             return (
                 f"# Rohquelle: {filename}\n"
                 f"Groesse: {_format_size(size)}\n\n"
@@ -2013,7 +2015,14 @@ Willkommen im Wiki **{name}**.
         if err or filepath is None:
             return err or f"Rohquelle '{filename}' nicht gefunden."
         try:
-            filepath.unlink()
+            from core.file_locks import lock_path
+            with lock_path(filepath):
+                if not filepath.is_file():
+                    return f"Rohquelle '{filename}' nicht gefunden."
+                filepath.unlink()
+            from services.audit import log_action
+            log_action(action="mcp_delete_raw", details=f"Rohquelle '{filename}' via MCP gelöscht",
+                       username=(mcp_user_ctx.get() or {}).get("username", "mcp-agent"))
             return f"Rohquelle '{filename}' erfolgreich geloescht."
         except Exception as e:
             return f"Fehler beim Loeschen: {e}"

@@ -21,7 +21,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write, invalidate_wiki_list, wiki_catalog_transaction
+from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write, invalidate_wiki_list, wiki_catalog_transaction, update_wiki_bundle
 from api.deps import get_api_user, require_api_admin, require_api_write
 from core.storage import (
     list_users,
@@ -153,9 +153,6 @@ async def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
 @router.put("/wikis/{wiki}")
 async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(require_api_admin)):
     """Bearbeitet die Metadaten eines bestehenden Wikis (Name, Beschreibung, Slug)."""
-    d = WIKIS_ROOT / wiki
-    if not await run_blocking(d.exists):
-        raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
     try:
         body = await request.json()
     except Exception:
@@ -167,42 +164,13 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
     if not name:
         raise HTTPException(status_code=400, detail="Name ist erforderlich")
 
-    if new_slug and new_slug != wiki:
-        new_slug = slugify_wiki(new_slug)
-        if new_slug == wiki:
-            pass
-        else:
-            new_d = WIKIS_ROOT / new_slug
-            if await run_blocking(new_d.exists):
-                raise HTTPException(status_code=409, detail="Ein Wiki mit diesem Slug existiert bereits")
-            await run_blocking(d.rename, new_d)
-            wikis_file = DATA_DIR / "wikis.json"
-            if await run_blocking(wikis_file.exists):
-                try:
-                    wikis_data = json.loads(await run_blocking(wikis_file.read_text, encoding="utf-8"))
-                    wikis_data = [w for w in wikis_data if w.get("slug") != wiki]
-                    wikis_data.append({
-                        "slug": new_slug,
-                        "name": name,
-                        "description": description,
-                        "created_at": datetime.now(UTC).isoformat(),
-                    })
-                    await run_blocking(_atomic_write, wikis_file, json.dumps(wikis_data, indent=2, ensure_ascii=False))
-                except Exception:
-                    pass
-            meta = new_d / "wiki.json"
-            try:
-                await run_blocking(_atomic_write,
-                    meta,
-                    json.dumps({"name": name, "description": description}, indent=2, ensure_ascii=False),
-                )
-            except Exception:
-                pass
-            invalidate_wiki_list()
-            return {"ok": True, "slug": new_slug}
-
-    await run_blocking(save_wiki_meta, wiki, name, description)
-    return {"ok": True, "slug": wiki}
+    target_slug = slugify_wiki(new_slug) if new_slug else wiki
+    result, _, _ = await run_blocking(update_wiki_bundle, wiki, target_slug, name, description)
+    if result == "missing":
+        raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
+    if result == "conflict":
+        raise HTTPException(status_code=409, detail="Ein Wiki mit diesem Slug existiert bereits")
+    return {"ok": True, "slug": target_slug}
 
 
 @router.get("/wikis/{wiki}/pages")

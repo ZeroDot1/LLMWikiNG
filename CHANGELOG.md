@@ -7,6 +7,13 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Continued the backend async conversion across WebUI, REST API, MCP, Matrix, authentication, and blocking service paths; synchronous filesystem and service work in converted routes runs through the bounded worker pool.
+- Serialized wiki creation, rename, and deletion across WebUI, REST API, and MCP with the shared catalog lock so concurrent requests cannot interleave directory and metadata changes within one process.
+
+### Fixed
+- Prevented wiki existence checks in WebUI update and delete paths from creating missing wiki directories; preserved unrelated catalog entries and the original creation timestamp during wiki rename.
+
 ## [3.3.1.7] - 2026-12-10
 
 ### Changed

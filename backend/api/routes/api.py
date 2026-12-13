@@ -73,7 +73,7 @@ async def api_update_okf_bundle_metadata(
     wiki: str, request: Request, user: dict = Depends(require_api_admin),
 ):
     """Update OKF bundle-root metadata without replacing the index document."""
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     try:
         body = await request.json()
         if not isinstance(body, dict) or not body:
@@ -82,7 +82,7 @@ async def api_update_okf_bundle_metadata(
         metadata = await run_blocking(update_bundle_metadata, wiki, body)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    append_okf_log("api-okf-metadata", "index.md", "OKF bundle metadata updated via API", wiki)
+    await run_blocking(append_okf_log, "api-okf-metadata", "index.md", "OKF bundle metadata updated via API", wiki)
     request_sync_background(wiki, force=True)
     await log_action_async(
         action="api_okf_bundle_metadata_update",
@@ -275,7 +275,7 @@ async def api_record_source_spot_check(
 async def api_flag_source_review(
     wiki: str, slug: str, request: Request, user: dict = Depends(require_api_write),
 ):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -320,7 +320,7 @@ async def api_resolve_source_review(
 async def api_update_page_sources(
     wiki: str, slug: str, request: Request, user: dict = Depends(get_api_user),
 ):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     try:
         body = await request.json()
         if not isinstance(body, dict) or "sources" not in body:
@@ -331,7 +331,7 @@ async def api_update_page_sources(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    append_okf_log("api-sources", f"{slug}.md", "Source attribution updated via API", wiki)
+    await run_blocking(append_okf_log, "api-sources", f"{slug}.md", "Source attribution updated via API", wiki)
     request_sync_background(wiki, force=True)
     await log_action_async(
         action="api_page_sources_update",

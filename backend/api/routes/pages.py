@@ -1031,7 +1031,11 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
 
 
 @router.get("/raw")
-def raw_list(request: Request):
+async def raw_list(request: Request):
+    return await run_blocking(_raw_list_sync, request)
+
+
+def _raw_list_sync(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     files = []
     if RAW_DIR.exists():
@@ -1060,7 +1064,11 @@ def raw_list(request: Request):
 
 
 @router.get("/raw/{filename:path}")
-def raw_page(filename: str, request: Request):
+async def raw_page(filename: str, request: Request):
+    return await run_blocking(_raw_page_sync, filename, request)
+
+
+def _raw_page_sync(filename: str, request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     relative = Path(filename)
     if relative.is_absolute() or not relative.parts or any(part in (".", "..") for part in relative.parts):
@@ -1229,7 +1237,11 @@ async def pending_ingest_all(request: Request):
 
 
 @router.get("/export")
-def export_list(request: Request):
+async def export_list(request: Request):
+    return await run_blocking(_export_list_sync, request)
+
+
+def _export_list_sync(request: Request):
     files = []
     if EXPORT_DIR.exists():
         for f in sorted(EXPORT_DIR.iterdir()):
@@ -1243,7 +1255,11 @@ def export_list(request: Request):
 
 
 @router.get("/export/{filename}")
-def export_view(filename: str, request: Request):
+async def export_view(filename: str, request: Request):
+    return await run_blocking(_export_view_sync, filename, request)
+
+
+def _export_view_sync(filename: str, request: Request):
     filepath = EXPORT_DIR / filename
     if not filepath.exists() or not filepath.is_file():
         abort(404, f"Exportiertes Dokument '{filename}' wurde nicht gefunden.")

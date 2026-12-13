@@ -758,7 +758,7 @@ async def api_create_user(request: Request, admin: dict = Depends(require_api_ad
     if not username or not password:
         raise HTTPException(status_code=400, detail="username und password erforderlich")
     try:
-        create_user(username, password, role=role)
+        await run_blocking(create_user, username, password, role=role)
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e))
     return JSONResponse(status_code=201, content={"ok": True, "username": username})
@@ -789,7 +789,10 @@ async def api_create_key(request: Request, admin: dict = Depends(require_api_adm
     scopes = body.get("scopes") or ["read", "write"]
     if not name:
         raise HTTPException(status_code=400, detail="name erforderlich")
-    key_obj, raw = create_key(user_id=admin["id"], name=name, require_password=require_password, scopes=scopes)
+    key_obj, raw = await run_blocking(
+        create_key, user_id=admin["id"], name=name,
+        require_password=require_password, scopes=scopes,
+    )
     return JSONResponse(status_code=201, content={"ok": True, "id": key_obj["id"], "name": name, "api_key": raw})
 
 
@@ -846,7 +849,7 @@ async def api_create_mcp_key(request: Request, admin: dict = Depends(require_api
 
     if not name:
         raise HTTPException(status_code=400, detail="name erforderlich")
-    key_obj, raw = create_mcp_key(
+    key_obj, raw = await run_blocking(create_mcp_key,
         user_id=target_user_id,
         name=name,
         allowed_tools=allowed_tools,
@@ -893,7 +896,7 @@ async def api_update_mcp_key(key_id: str, request: Request, admin: dict = Depend
                 allowed.extend(MCP_TOOL_GROUPS[g]["tools"])
         changes["allowed_tools"] = sorted(set(allowed))
 
-    updated = update_mcp_key(key_id, **changes)
+    updated = await run_blocking(update_mcp_key, key_id, **changes)
     if not updated:
         raise HTTPException(status_code=404, detail="MCP-Key nicht gefunden")
     return {"ok": True, "mcp_key": updated}
@@ -1028,7 +1031,7 @@ async def api_wiki_usage(wiki: str, user: dict = Depends(get_api_user)):
 @router.post("/system/sync")
 async def api_system_sync(request: Request, user: dict = Depends(get_api_user)):
     results = {}
-    for w in list_wikis():
+    for w in await run_blocking(list_wikis):
         try:
             await run_sync_async(w["slug"], force=True)
             results[w["slug"]] = "ok"

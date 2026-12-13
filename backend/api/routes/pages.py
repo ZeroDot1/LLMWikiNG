@@ -626,7 +626,8 @@ def _build_all_wikis_payload() -> dict:
 async def _render_all_wikis_page(request: Request):
     """Render the all-wikis overview without blocking the event loop."""
     data = await run_blocking(_build_all_wikis_payload)
-    return render(
+    return await run_blocking(
+        render,
         request, "all_wikis.html",
         wiki="all",
         active_page="index",

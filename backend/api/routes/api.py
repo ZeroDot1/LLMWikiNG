@@ -547,17 +547,17 @@ def api_graph_paginated(
 
 
 @router.get("/cache/stats")
-def api_cache_stats(admin: dict = Depends(require_api_admin)):
+async def api_cache_stats(admin: dict = Depends(require_api_admin)):
     """Gibt aktuelle Cache-Statistiken zurück (nur Admin)."""
     from services.cache import get_cache
-    return get_cache().stats()
+    return await run_blocking(get_cache().stats)
 
 
 @router.post("/cache/clear")
-def api_cache_clear(admin: dict = Depends(require_api_admin)):
+async def api_cache_clear(admin: dict = Depends(require_api_admin)):
     """Leert den gesamten In-Memory-Cache (nur Admin)."""
     from services.cache import get_cache
-    get_cache().clear()
+    await run_blocking(get_cache().clear)
     return {"ok": True, "message": "Cache geleert"}
 
 
@@ -577,21 +577,21 @@ def _wiki_stats_payload(wiki: str) -> dict:
 
 
 @router.get("/stats")
-def api_stats_default(wiki: str = "main", user: dict = Depends(get_api_user)):
+async def api_stats_default(wiki: str = "main", user: dict = Depends(get_api_user)):
     """Returns the complete statistics payload documented for the API."""
-    return _wiki_stats_payload(wiki)
+    return await run_blocking(_wiki_stats_payload, wiki)
 
 
 @router.get("/wikis/{wiki}/stats")
-def api_stats(wiki: str, user: dict = Depends(get_api_user)):
-    return _wiki_stats_payload(wiki)
+async def api_stats(wiki: str, user: dict = Depends(get_api_user)):
+    return await run_blocking(_wiki_stats_payload, wiki)
 
 
 @router.get("/mcp/stats")
-def api_mcp_stats(wiki: str = "", user: dict = Depends(get_api_user)):
+async def api_mcp_stats(wiki: str = "", user: dict = Depends(get_api_user)):
     """Liefert detaillierte MCP-Nutzungsstatistiken (Tool-Calls, Keys, Channels)."""
     from services.analytics import get_mcp_usage_stats
-    return get_mcp_usage_stats(wiki)
+    return await run_blocking(get_mcp_usage_stats, wiki)
 
 
 @router.get("/wikis/{wiki}/lint")

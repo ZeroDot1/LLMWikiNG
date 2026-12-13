@@ -118,7 +118,7 @@
                 {% for p in mcp_stats.top_pages[:8] %}
                 <li class="flex items-center justify-between gap-2 rounded-lg border border-border bg-bg-sunken px-3 py-1.5">
                     <a href="{{ base_path }}/wiki/{{ p.wiki or current_wiki }}/{{ p.slug }}" class="text-xs font-medium text-primary hover:underline truncate">{{ p.slug }}</a>
-                    <span class="text-xs font-mono text-text-muted shrink-0">Gesamt: {{ p.reads }} · MCP: {{ p.mcp_reads }}</span>
+                    <span class="text-xs font-mono text-text-muted shrink-0">{{ _('common.total') }}: {{ p.reads }} · MCP: {{ p.mcp_reads }}</span>
                 </li>
                 {% endfor %}
             </ul>

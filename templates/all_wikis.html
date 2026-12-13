@@ -151,14 +151,14 @@
             <input type="search" id="all-pages-search" placeholder="{{ _('all_wikis.filter_search') }}" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text focus:border-border-focus">
             <label class="sr-only" for="all-pages-wiki">{{ _('all_wikis.filter_wiki') }}</label>
             <select id="all-pages-wiki" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
-                <option value="">Alle Wikis</option>
+                <option value="">{{ _('common.all_wikis') }}</option>
                 {% for ws in wiki_stats %}
                 <option value="{{ ws.slug }}">{{ ws.name }}</option>
                 {% endfor %}
             </select>
             <label class="sr-only" for="all-pages-type">{{ _('all_wikis.filter_type') }}</label>
             <select id="all-pages-type" class="rounded-lg border border-border bg-bg-sunken px-2.5 py-1.5 text-sm text-text">
-                <option value="">Alle Typen</option>
+                <option value="">{{ _('common.all_types') }}</option>
                 <option value="concept">concept</option>
                 <option value="reference">reference</option>
                 <option value="playbook">playbook</option>

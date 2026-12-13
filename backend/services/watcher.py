@@ -15,6 +15,7 @@ from services.async_utils import run_blocking
 import concurrent.futures
 import logging
 import re
+import threading
 from pathlib import Path
 
 try:
@@ -25,6 +26,8 @@ except ImportError:
     FileSystemEventHandler = object
 
 from core.config import wiki_path
+from core.file_locks import lock_path
+from core.paths import is_safe_bundle_file
 from services.sync import do_matrix_sync_async, do_sync_async
 
 log = logging.getLogger("llmwiking.watcher")
@@ -41,15 +44,27 @@ async def _index_changed_file(
     if matrix_indexer is None or changed_path is None:
         return
     try:
-        rel = changed_path.relative_to(wiki_path(wiki))
-        if rel.parts and rel.parts[0].startswith("."):
-            return  # versteckte Verzeichnisse ignorieren
-        if changed_path.suffix.lower() != ".md":
-            return
-        if changed_path.stem in SYSTEM_STEMS:
-            return
+        document = await run_blocking(_prepare_changed_file, wiki, changed_path)
+        if document is not None:
+            await matrix_indexer.index_document_async(**document)
+    except Exception as e:
+        log.warning("Watcher: Matrix-Index für '%s' fehlgeschlagen: %s", changed_path, e)
 
-        content = await run_blocking(changed_path.read_text, encoding="utf-8", errors="replace")
+
+def _prepare_changed_file(wiki: str, changed_path: Path) -> dict | None:
+    root = wiki_path(wiki, create=False)
+    rel = changed_path.relative_to(root)
+    with lock_path(changed_path):
+        if not is_safe_bundle_file(changed_path, root):
+            return None
+        if rel.parts and rel.parts[0].startswith("."):
+            return None  # versteckte Verzeichnisse ignorieren
+        if changed_path.suffix.lower() != ".md":
+            return None
+        if changed_path.stem in SYSTEM_STEMS:
+            return None
+
+        content = changed_path.read_text(encoding="utf-8", errors="replace")
         body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
         title_match = re.search(r"^#\s+(.+)$", body, re.MULTILINE)
         title = title_match.group(1).strip() if title_match else changed_path.stem.title()
@@ -62,16 +77,9 @@ async def _index_changed_file(
 
             tags = ",".join(parse_tags_from_fm(fm.group(1)))
 
-        await matrix_indexer.index_document_async(
-            wiki_id=wiki,
-            doc_id=doc_id,
-            title=title,
-            content=content,
-            tags=tags,
-            md_path=str(rel).replace("\\", "/"),
-        )
-    except Exception as e:
-        log.warning("Watcher: Matrix-Index für '%s' fehlgeschlagen: %s", changed_path, e)
+        return {"wiki_id": wiki, "doc_id": doc_id, "title": title,
+                "content": content, "tags": tags,
+                "md_path": str(rel).replace("\\", "/")}
 
 
 class WikiChangeHandler(FileSystemEventHandler):
@@ -85,6 +93,7 @@ class WikiChangeHandler(FileSystemEventHandler):
         self.loop = loop
         self.matrix_indexer = matrix_indexer
         self._pending: concurrent.futures.Future | None = None
+        self._pending_lock = threading.Lock()
 
     def on_any_event(self, event):
         if event.is_directory:
@@ -101,15 +110,16 @@ class WikiChangeHandler(FileSystemEventHandler):
         except Exception:
             pass
         try:
-            if self._pending and not self._pending.done():
-                self._pending.cancel()
-            self._pending = asyncio.run_coroutine_threadsafe(
-                self._debounced_sync(
-                    changed_path=src_path,
-                    event_type=event.event_type,
-                ),
-                self.loop,
-            )
+            with self._pending_lock:
+                if self._pending and not self._pending.done():
+                    self._pending.cancel()
+                self._pending = asyncio.run_coroutine_threadsafe(
+                    self._debounced_sync(
+                        changed_path=src_path,
+                        event_type=event.event_type,
+                    ),
+                    self.loop,
+                )
         except RuntimeError as e:
             log.error("Watcher: Event-Loop nicht verfügbar für '%s': %s", self.wiki, e)
 

@@ -1136,11 +1136,13 @@ Willkommen im Wiki **{name}**.
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not filepath.is_relative_to(root):
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
-        if not filepath.exists():
-            return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
 
         try:
-            filepath.unlink()
+            from core.file_locks import lock_path
+            with lock_path(filepath):
+                if not filepath.is_file():
+                    return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
+                filepath.unlink()
             try:
                 append_okf_log("delete", f"{raw_slug}.md", "Via MCP geloescht", wiki_slug)
             except Exception:
@@ -1191,13 +1193,17 @@ Willkommen im Wiki **{name}**.
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
         if not src.is_relative_to(root):
             return "Fehler: Ungueltiger Dateipfad (keine Pfad-Traversale erlaubt)."
-        if not src.exists():
-            return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
-
+        from core.file_locks import lock_path
+        from core.config import _atomic_write
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         dest = EXPORT_DIR / f"{wiki_slug}__{raw_slug}.md"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        with lock_path(src):
+            if not src.is_file():
+                return f"Seite '{raw_slug}' in Wiki '{wiki}' nicht gefunden."
+            content = src.read_text(encoding="utf-8")
+        with lock_path(dest):
+            _atomic_write(dest, content)
         return (
             f"Seite '{raw_slug}' exportiert.\n"
             f"Ziel: output_docs/{wiki_slug}__{raw_slug}.md"

@@ -3134,17 +3134,24 @@ async def edit_save(request: Request):
 
 
 @router.get("/admin/clear-log")
-def clear_log(request: Request, admin: dict = Depends(require_admin)):
+async def clear_log(request: Request, admin: dict = Depends(require_admin)):
+    return await run_blocking(_clear_log_sync, request, admin)
+
+
+def _clear_log_sync(request: Request, admin: dict):
     wiki = request.query_params.get("wiki") or "main"
     log_path = wiki_path(wiki) / "log.md"
     today = date.today().isoformat()
     try:
+        from core.file_locks import lock_path
+        from core.config import _atomic_write
         template = (
             f"# Wiki-Aktivitätslogbuch\n\n"
             f"## {today}\n"
             f"- **Clear**: Logbuch zurückgesetzt\n"
         )
-        log_path.write_text(template, encoding="utf-8")
+        with lock_path(log_path):
+            _atomic_write(log_path, template)
         request_sync_background(wiki)
         log_action(action="activity_log_clear", details=f"Aktivitätslogbuch für Wiki '{wiki}' geleert", user_id=admin["id"], username=admin["username"], request=request)
         return redirect(f"{BASE_PATH}/audit?success_msg={urlencode('Logbuch zurückgesetzt. Alle Aktivitäten werden im Audit-Log erfasst.')}")
@@ -3306,7 +3313,7 @@ async def settings_backup_delete(
 
 
 @router.get("/audit")
-def audit_dashboard(
+async def audit_dashboard(
     request: Request,
     admin: dict = Depends(require_admin),
     limit: int = 50,
@@ -3318,6 +3325,14 @@ def audit_dashboard(
     end_date: str | None = None,
     search: str | None = None,
 ):
+    return await run_blocking(
+        _audit_dashboard_sync, request, admin, limit, offset, action, category,
+        username, start_date, end_date, search,
+    )
+
+
+def _audit_dashboard_sync(request, admin, limit, offset, action, category,
+                          username, start_date, end_date, search):
     from services.audit import get_logs, ALL_CATEGORIES
     from datetime import datetime
     
@@ -3371,7 +3386,7 @@ async def audit_prune(request: Request, admin: dict = Depends(require_admin)):
 
 
 @router.get("/audit/export")
-def audit_export(
+async def audit_export(
     request: Request,
     admin: dict = Depends(require_admin),
     fmt: str = "json",
@@ -3382,6 +3397,14 @@ def audit_export(
     end_date: str | None = None,
     search: str | None = None,
 ):
+    return await run_blocking(
+        _audit_export_sync, request, admin, fmt, action, category, username,
+        start_date, end_date, search,
+    )
+
+
+def _audit_export_sync(request, admin, fmt, action, category, username,
+                       start_date, end_date, search):
     from services.audit import get_all_logs, export_logs_csv
     from starlette.responses import Response, JSONResponse
     

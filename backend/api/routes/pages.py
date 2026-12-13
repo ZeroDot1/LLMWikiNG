@@ -2720,11 +2720,23 @@ async def settings_post(request: Request):
             "smtp_host": smtp_host, "smtp_port": smtp_port, "smtp_user": smtp_user,
             "smtp_pass": smtp_pass, "use_tls": use_tls, "recipients": recipients,
         }
-        if save_smtp_config(new_config):
+        if await run_blocking(save_smtp_config, new_config):
             config_success_msg = "Konfiguration erfolgreich in config.json gespeichert!"
         else:
             config_error_msg = "Fehler beim Speichern der Konfiguration."
 
+    return await run_blocking(
+        _settings_post_render_sync, request, config_success_msg, config_error_msg,
+        app_version_text, update_available_flag, update_log_output, update_restart_ok,
+        new_generated_mcp_key, new_generated_api_key,
+    )
+
+
+def _settings_post_render_sync(
+    request, config_success_msg, config_error_msg, app_version_text,
+    update_available_flag, update_log_output, update_restart_ok,
+    new_generated_mcp_key, new_generated_api_key,
+):
     health_run_check = request.query_params.get("run") == "1"
     if health_run_check:
         h = run_lint(_default_wiki())
@@ -2776,8 +2788,6 @@ async def settings_post(request: Request):
         mcp_tool_groups=MCP_TOOL_GROUPS,
         lang=get_current_user(request).get("language", "de"),
     )
-
-
 @router.get("/briefings")
 async def briefings_get(request: Request):
     return await run_blocking(_briefings, request, form=None)

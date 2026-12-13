@@ -349,13 +349,13 @@ if _MCP_AVAILABLE:
 
     @mcp_server.tool()
     @_require_tool("okf_list_wikis")
-    def okf_list_wikis() -> str:
+    async def okf_list_wikis() -> str:
         """Listet alle verfuegbaren Wikis mit Metadaten auf.
 
         Returns:
             Eine geordnete Liste aller Wikis mit slug, name, Seitenanzahl und Groesse.
         """
-        wikis = list_wikis()
+        wikis = await run_blocking(list_wikis)
         if not wikis:
             return "Keine Wikis vorhanden."
         lines = ["# Verfuegbare Wikis\n"]

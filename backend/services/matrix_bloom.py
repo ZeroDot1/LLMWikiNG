@@ -308,6 +308,9 @@ def prune_shards(
     kept = []
     pruned = 0
     normalized_tags = [normalize_tag(tag) for tag in tags]
+    # Precompute bit positions once per query instead of re-hashing for every shard.
+    term_positions = [tuple(_positions(term)) for term in query_terms]
+    tag_positions = [tuple(_positions("tag:" + tag)) for tag in normalized_tags]
     for database in databases:
         # With TTL zero, read the sidecar for this request but do not retain its
         # bytes in process memory; zero means immediate release, not no filter.
@@ -315,8 +318,14 @@ def prune_shards(
         if bits is None:
             kept.append(database)
             continue
-        text_possible = not query_terms or any(_contains(bits, term) for term in query_terms)
-        tags_possible = all(_contains(bits, "tag:" + tag) for tag in normalized_tags)
+        text_possible = not term_positions or any(
+            all(bits[byte_idx] & bit_mask for byte_idx, bit_mask in pos)
+            for pos in term_positions
+        )
+        tags_possible = all(
+            all(bits[byte_idx] & bit_mask for byte_idx, bit_mask in pos)
+            for pos in tag_positions
+        )
         if text_possible and tags_possible:
             kept.append(database)
         else:

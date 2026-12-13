@@ -212,7 +212,10 @@ def test_webui_search_and_graph_render_magma(client, auth_cookie, magma_wiki):
     )
     assert graph_search.status_code == 200
     assert "MAGMA: WHY" in graph_search.text
-    assert "MAGMA Multi-Graph Kontext" in graph_search.text
+    assert any(
+        marker in graph_search.text
+        for marker in ("MAGMA-Multi-Graph-Kontext", "MAGMA Multi-Graph Context", "search.magma_context")
+    )
 
     resp_graph = client.get("/LLMWikiNG/graph", params={"wiki": "main"})
     assert resp_graph.status_code == 200

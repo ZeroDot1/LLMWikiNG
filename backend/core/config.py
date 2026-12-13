@@ -360,6 +360,60 @@ def save_wiki_meta(name: str, display_name: str, description: str = "") -> None:
             pass
 
 
+def update_wiki_bundle(
+    old_slug: str, new_slug: str, display_name: str | None, description: str | None,
+) -> tuple[str, str, str]:
+    """Update wiki metadata and optional directory rename as one catalog transaction.
+
+    Returns a status (ok, missing, conflict) and the resolved name/description.
+    """
+    from datetime import UTC, datetime
+
+    with _wiki_list_lock:
+        old_root = wiki_path(old_slug, create=False)
+        new_root = wiki_path(new_slug, create=False)
+        if not old_root.is_dir():
+            return "missing", "", ""
+        if old_slug != new_slug and new_root.exists():
+            return "conflict", "", ""
+
+        catalog = list_wikis(include_stats=False)
+        old_entry = next((w for w in catalog if w["slug"] == old_slug), None)
+        name = display_name if display_name is not None else (old_entry or {}).get("name", old_slug)
+        desc = description if description is not None else (old_entry or {}).get("description", "")
+        if old_slug == new_slug:
+            save_wiki_meta(old_slug, name, desc)
+            return "ok", name, desc
+
+        entry = dict(old_entry) if old_entry else {"created_at": datetime.now(UTC).isoformat()}
+        entry.update(slug=new_slug, name=name, description=desc)
+        catalog = [w for w in catalog if w["slug"] != old_slug]
+        catalog.append(entry)
+        for wiki in catalog:
+            for key in ("page_count", "file_count", "size", "last_modified", "status"):
+                wiki.pop(key, None)
+        old_root.rename(new_root)
+        try:
+            wikis_file = DATA_DIR / "wikis.json"
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            _atomic_write(wikis_file, json.dumps(catalog, indent=2, ensure_ascii=False))
+        except Exception:
+            new_root.rename(old_root)
+            raise
+        try:
+            _atomic_write(
+                new_root / "wiki.json",
+                json.dumps({"name": name, "description": desc}, indent=2, ensure_ascii=False),
+            )
+        except Exception:
+            # Keep the canonical catalog authoritative, as save_wiki_meta does.
+            pass
+        invalidate_wiki_stats(old_slug)
+        invalidate_wiki_stats(new_slug)
+        invalidate_wiki_list()
+        return "ok", name, desc
+
+
 def delete_wiki(slug: str) -> bool:
     """Löscht ein Wiki-Verzeichnis und den Eintrag in data/wikis.json."""
     with _wiki_list_lock:

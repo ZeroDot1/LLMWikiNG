@@ -89,6 +89,7 @@ from core.config import (
     list_wikis,
     save_wiki_meta,
     wiki_catalog_transaction,
+    update_wiki_bundle,
     delete_wiki,
     load_app_config,
     APP_VERSION,
@@ -457,40 +458,22 @@ Willkommen im Wiki **{name}**.
             Bestaetigung der Aenderung.
         """
         slug = slugify_wiki(wiki)
-        root = wiki_path(slug, create=False)
-        if not root.exists():
-            return f"Wiki '{wiki}' nicht gefunden."
-
-        meta_file = root / "wiki.json"
-        current_meta = {}
-        if meta_file.exists():
-            try:
-                current_meta = json.loads(meta_file.read_text(encoding="utf-8"))
-            except Exception:
-                pass
-
-        new_name = name or current_meta.get("name", slug)
-        new_desc = description if description != "" else current_meta.get("description", "")
-
         target_slug = slugify_wiki(new_slug) if new_slug else slug
-
-        if target_slug != slug:
-            new_root = wiki_path(target_slug, create=False)
-            if new_root.exists():
-                return f"Wiki mit Slug '{target_slug}' existiert bereits."
-            try:
-                root.rename(new_root)
-            except Exception as e:
-                return f"Fehler beim Umbenennen: {e}"
-            slug = target_slug
-
         try:
-            save_wiki_meta(slug, new_name, new_desc)
+            result, new_name, new_desc = update_wiki_bundle(
+                slug, target_slug, name or None, description or None,
+            )
+            if result == "missing":
+                return f"Wiki '{wiki}' nicht gefunden."
+            if result == "conflict":
+                return f"Wiki mit Slug '{target_slug}' existiert bereits."
             from services.cache import invalidate_wiki_cache
             invalidate_wiki_cache(slug)
+            if target_slug != slug:
+                invalidate_wiki_cache(target_slug)
             return (
                 f"Wiki erfolgreich aktualisiert.\n"
-                f"Slug: `{slug}`\n"
+                f"Slug: `{target_slug}`\n"
                 f"Name: {new_name}\n"
                 f"Beschreibung: {new_desc or '(keine)'}"
             )

@@ -379,3 +379,20 @@ class TestSaveWikiMeta:
         names = {wiki["slug"]: wiki["name"] for wiki in list_wikis(include_stats=False)}
         assert names["first-wiki"] == "FIRST-WIKI"
         assert names["second-wiki"] == "SECOND-WIKI"
+
+    def test_rename_preserves_catalog_and_rejects_existing_target(self, tmp_project):
+        from core.config import DATA_DIR, list_wikis, save_wiki_meta, update_wiki_bundle, wiki_path
+
+        old = wiki_path("old-wiki")
+        (old / "page.md").write_text("# Page", encoding="utf-8")
+        save_wiki_meta("old-wiki", "Old Wiki", "Original")
+        save_wiki_meta("main", "Main Wiki", "Keep")
+        status, name, desc = update_wiki_bundle("old-wiki", "new-wiki", None, None)
+        assert (status, name, desc) == ("ok", "Old Wiki", "Original")
+        assert not old.exists()
+        assert (wiki_path("new-wiki", create=False) / "page.md").exists()
+        catalog = json.loads((DATA_DIR / "wikis.json").read_text(encoding="utf-8"))
+        assert {wiki["slug"] for wiki in catalog} >= {"main", "new-wiki"}
+        assert "old-wiki" not in {wiki["slug"] for wiki in catalog}
+        assert update_wiki_bundle("new-wiki", "main", "Wrong", "Wrong")[0] == "conflict"
+        assert next(w for w in list_wikis(include_stats=False) if w["slug"] == "new-wiki")["name"] == "Old Wiki"

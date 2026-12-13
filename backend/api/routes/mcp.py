@@ -191,14 +191,6 @@ def _require_tool(tool_name: str):
     zeichnet jeden Aufruf im Audit-Log auf."""
     def decorator(func):
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
-            err = _check_tool_permission(tool_name)
-            if err:
-                return err
-            _log_mcp_call(tool_name)
-            return func(*args, **kwargs)
-
-        @functools.wraps(func)
         async def async_wrapper(*args, **kwargs):
             err = _check_tool_permission(tool_name)
             if err:
@@ -207,11 +199,11 @@ def _require_tool(tool_name: str):
             # the ASGI/MCP event loop, where a busy database would stall every
             # in-flight client (including unrelated users and agents).
             await run_blocking(_log_mcp_call, tool_name)
-            return await func(*args, **kwargs)
+            if inspect.iscoroutinefunction(func):
+                return await func(*args, **kwargs)
+            return await run_blocking(func, *args, **kwargs)
 
-        if inspect.iscoroutinefunction(func):
-            return async_wrapper
-        return wrapper
+        return async_wrapper
     return decorator
 
 

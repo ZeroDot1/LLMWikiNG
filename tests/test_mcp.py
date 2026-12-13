@@ -11,6 +11,7 @@ Die Tests rufen die MCP-Tools direkt als Python-Funktionen auf
 trennt. Die API-Key-Middleware wird separat getestet.
 """
 
+import asyncio
 import json
 import pytest
 from pathlib import Path
@@ -155,7 +156,7 @@ class TestMcpToolsOkfListWikis:
     def test_lists_main_wiki(self, mcp_wiki: Path):
         """Sollte das main-Wiki auflisten."""
         from api.routes.mcp import okf_list_wikis
-        result = okf_list_wikis()
+        result = asyncio.run(okf_list_wikis())
         assert "main" in result.lower() or "Main" in result
         assert "Wikis" in result
 
@@ -167,7 +168,7 @@ class TestMcpToolsOkfListWikis:
             "# Test\n", encoding="utf-8"
         )
         from api.routes.mcp import okf_list_wikis
-        result = okf_list_wikis()
+        result = asyncio.run(okf_list_wikis())
         assert "main" in result
 
 
@@ -178,7 +179,7 @@ class TestMcpToolsOkfCreateWiki:
         """Sollte ein neues Wiki erstellen oder bereits vorhanden melden."""
         import frontmatter
         from api.routes.mcp import okf_create_wiki
-        result = okf_create_wiki("Mein Test-Wiki", "mein-test", "Ein Test")
+        result = asyncio.run(okf_create_wiki("Mein Test-Wiki", "mein-test", "Ein Test"))
         # wiki_path() auto-creates dirs, daher kann "existiert bereits" kommen
         assert "erfolgreich erstellt" in result or "existiert bereits" in result
         # In jedem Fall sollte das Verzeichnis existieren
@@ -194,13 +195,13 @@ class TestMcpToolsOkfCreateWiki:
     def test_rejects_duplicate_slug(self, mcp_wiki: Path):
         """Sollte doppelten Slug ablehnen."""
         from api.routes.mcp import okf_create_wiki
-        result = okf_create_wiki("Main Wiki", "main")
+        result = asyncio.run(okf_create_wiki("Main Wiki", "main"))
         assert "existiert bereits" in result
 
     def test_auto_generates_slug(self, mcp_wiki: Path):
         """Sollte Slug automatisch generieren."""
         from api.routes.mcp import okf_create_wiki
-        result = okf_create_wiki("Meine tolle Sammlung")
+        result = asyncio.run(okf_create_wiki("Meine tolle Sammlung"))
         assert "erfolgreich erstellt" in result or "existiert bereits" in result
 
 
@@ -210,8 +211,8 @@ class TestMcpToolsOkfUpdateWiki:
     def test_updates_wiki_name(self, mcp_wiki: Path):
         """Sollte den Namen aktualisieren."""
         from api.routes.mcp import okf_create_wiki, okf_update_wiki
-        okf_create_wiki("Test Wiki", "test-wiki", "")
-        result = okf_update_wiki("test-wiki", name="Neuer Name")
+        asyncio.run(okf_create_wiki("Test Wiki", "test-wiki", ""))
+        result = asyncio.run(okf_update_wiki("test-wiki", name="Neuer Name"))
         assert "erfolgreich aktualisiert" in result
         assert "Neuer Name" in result
 
@@ -222,7 +223,7 @@ class TestMcpToolsOkfUpdateWiki:
         daher kann 'nicht gefunden' oder 'erfolgreich' kommen.
         """
         from api.routes.mcp import okf_update_wiki
-        result = okf_update_wiki("nonexistent", name="Test")
+        result = asyncio.run(okf_update_wiki("nonexistent", name="Test"))
         # wiki_path() erstellt dirs automatisch → kein Fehler
         assert "nicht gefunden" in result or "aktualisiert" in result
 
@@ -233,14 +234,14 @@ class TestMcpToolsOkfDeleteWiki:
     def test_deletes_wiki(self, mcp_wiki: Path):
         """Sollte ein Wiki loeschen."""
         from api.routes.mcp import okf_create_wiki, okf_delete_wiki
-        okf_create_wiki("Loesch-Wiki", "loesch-wiki")
-        result = okf_delete_wiki("loesch-wiki")
+        asyncio.run(okf_create_wiki("Loesch-Wiki", "loesch-wiki"))
+        result = asyncio.run(okf_delete_wiki("loesch-wiki"))
         assert "erfolgreich geloescht" in result
 
     def test_cannot_delete_main(self, mcp_wiki: Path):
         """Sollte main-Wiki nicht loeschen."""
         from api.routes.mcp import okf_delete_wiki
-        result = okf_delete_wiki("main")
+        result = asyncio.run(okf_delete_wiki("main"))
         assert "nicht geloescht werden" in result
 
     def test_returns_error_for_missing_wiki(self, mcp_wiki: Path):
@@ -257,7 +258,7 @@ class TestMcpToolsOkfDeleteWiki:
             shutil.rmtree(nonexistent)
         # Wiki-Temp erzeugen, dann loeschen
         nonexistent.mkdir(parents=True)
-        result = okf_delete_wiki("truly-deleted")
+        result = asyncio.run(okf_delete_wiki("truly-deleted"))
         # Danach sollte es nicht mehr existieren
         assert "geloescht" in result
 
@@ -271,14 +272,14 @@ class TestMcpToolsOkfListPages:
     def test_lists_pages_in_main(self, mcp_wiki: Path):
         """Sollte alle Seiten im main-Wiki auflisten."""
         from api.routes.mcp import okf_list_pages
-        result = okf_list_pages("main")
+        result = asyncio.run(okf_list_pages("main"))
         assert "Python" in result
         assert "Rust" in result
 
     def test_lists_pages_type_info(self, mcp_wiki: Path):
         """Sollte den Seitentyp anzeigen (lowercase)."""
         from api.routes.mcp import okf_list_pages
-        result = okf_list_pages("main")
+        result = asyncio.run(okf_list_pages("main"))
         # wiki.py speichert type als lowercase
         assert "concept" in result.lower()
 
@@ -286,7 +287,7 @@ class TestMcpToolsOkfListPages:
         """Sollte Meldung fuer leeres Wiki zurueckgeben."""
         (mcp_wiki / "wikis" / "empty").mkdir(parents=True, exist_ok=True)
         from api.routes.mcp import okf_list_pages
-        result = okf_list_pages("empty")
+        result = asyncio.run(okf_list_pages("empty"))
         assert "Keine Seiten" in result
 
     def test_returns_error_for_nonexistent_wiki(self, mcp_wiki: Path):
@@ -300,7 +301,7 @@ class TestMcpToolsOkfListPages:
         if nonexistent_dir.exists():
             import shutil
             shutil.rmtree(nonexistent_dir)
-        result = okf_list_pages("nonexistent")
+        result = asyncio.run(okf_list_pages("nonexistent"))
         # wiki_path() auto-creates dirs, daher pruefen wir auf leere Seiten
         assert "Keine Seiten" in result or "nicht gefunden" in result
 
@@ -313,7 +314,7 @@ class TestMcpToolsOkfReadConcept:
         from api.routes.mcp import mcp_server
 
         okf_read_concept = mcp_server._tool_manager._tools["okf_read_concept"].fn
-        result = okf_read_concept("python", "main")
+        result = asyncio.run(okf_read_concept("python", "main"))
         assert "Python Programmiersprache" in result
         assert "OKF-Concept" in result
         assert "Metadaten" in result
@@ -324,7 +325,7 @@ class TestMcpToolsOkfReadConcept:
     def test_shows_frontmatter_metadata(self, mcp_wiki: Path):
         """Sollte YAML-Frontmatter Metadaten anzeigen."""
         from api.routes.mcp import okf_read_concept
-        result = okf_read_concept("python", "main")
+        result = asyncio.run(okf_read_concept("python", "main"))
         assert "type:" in result
         assert "title:" in result
         assert "tags:" in result
@@ -348,9 +349,9 @@ class TestMcpToolsOkfReadConcept:
             (root / f"{slug}.md").write_text(content, encoding="utf-8")
         invalidate_wiki_cache("main")
 
-        result = okf_read_concept("policy-v1", "main")
+        result = asyncio.run(okf_read_concept("policy-v1", "main"))
         okf_lint = mcp_server._tool_manager._tools["okf_lint"].fn
-        lint = okf_lint("main")
+        lint = asyncio.run(okf_lint("main"))
 
         assert "2026-11-30T10:00:00Z" in result
         assert "2026-12-08T10:00:00Z" in result
@@ -361,19 +362,19 @@ class TestMcpToolsOkfReadConcept:
     def test_shows_linked_pages(self, mcp_wiki: Path):
         """Sollte verknuepfte Seiten auflisten."""
         from api.routes.mcp import okf_read_concept
-        result = okf_read_concept("python", "main")
+        result = asyncio.run(okf_read_concept("python", "main"))
         assert "Verkn" in result  # "Verknuepfte Seiten"
 
     def test_returns_error_for_missing_page(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlende Seite geben."""
         from api.routes.mcp import okf_read_concept
-        result = okf_read_concept("nonexistent", "main")
+        result = asyncio.run(okf_read_concept("nonexistent", "main"))
         assert "nicht gefunden" in result
 
     def test_strips_md_extension(self, mcp_wiki: Path):
         """Sollte .md-Extension entfernen."""
         from api.routes.mcp import okf_read_concept
-        result = okf_read_concept("python.md", "main")
+        result = asyncio.run(okf_read_concept("python.md", "main"))
         assert "Python" in result
 
 
@@ -383,7 +384,7 @@ class TestMcpToolsOkfWriteConcept:
     def test_creates_new_page(self, mcp_wiki: Path):
         """Sollte eine neue Seite erstellen."""
         from api.routes.mcp import okf_write_concept
-        result = okf_write_concept(
+        result = asyncio.run(okf_write_concept(
             slug="neues-konzept",
             title="Neues Konzept",
             content="Dies ist ein neues Konzept.",
@@ -392,7 +393,7 @@ class TestMcpToolsOkfWriteConcept:
             tags=["test", "neu"],
             concept_type="Concept",
             agent_name="TestAgent",
-        )
+        ))
         assert "erfolgreich erstellt" in result
         assert "OKF v0.3 concept validation: passed" in result
 
@@ -413,13 +414,13 @@ class TestMcpToolsOkfWriteConcept:
 
         page_file = mcp_wiki / "wikis" / "main" / "python.md"
 
-        result = okf_write_concept(
+        result = asyncio.run(okf_write_concept(
             slug="python",
             title="Python Aktualisiert",
             content="Aktualisierter Inhalt.",
             wiki="main",
             agent_name="TestAgent",
-        )
+        ))
         assert "aktualisiert" in result
 
         # Inhalt hat sich geaendert
@@ -431,7 +432,7 @@ class TestMcpToolsOkfWriteConcept:
         import frontmatter
         from api.routes.mcp import okf_write_concept
 
-        okf_write_concept(
+        asyncio.run(okf_write_concept(
             slug="fm-test",
             title="FM Test",
             content="Testinhalt.",
@@ -439,7 +440,7 @@ class TestMcpToolsOkfWriteConcept:
             tags=["fm", "test"],
             concept_type="Playbook",
             agent_name="FMTestAgent",
-        )
+        ))
 
         page_file = mcp_wiki / "wikis" / "main" / "fm-test.md"
         content = page_file.read_text(encoding="utf-8")
@@ -456,7 +457,7 @@ class TestMcpToolsOkfWriteConcept:
         import frontmatter
         from api.routes.mcp import okf_write_concept
 
-        result = okf_write_concept(
+        result = asyncio.run(okf_write_concept(
             slug="extended-okf",
             title="Extended OKF",
             content="A readable concept body.",
@@ -466,7 +467,7 @@ class TestMcpToolsOkfWriteConcept:
                 "author": "team:research",
                 "custom_extension": {"owner": "team:research", "revision": 4},
             },
-        )
+        ))
         assert "OKF v0.3 concept validation: passed" in result
         post = frontmatter.loads((mcp_wiki / "wikis" / "main" / "extended-okf.md").read_text(encoding="utf-8"))
         assert post["resource"] == "https://example.com/dataset/42"
@@ -477,13 +478,13 @@ class TestMcpToolsOkfWriteConcept:
         import frontmatter
         from api.routes.mcp import okf_write_concept
 
-        result = okf_write_concept(
+        result = asyncio.run(okf_write_concept(
             slug="unknown-status",
             title="Unknown status",
             content="Keep forward-compatible lifecycle values.",
             wiki="main",
             status="experimental",
-        )
+        ))
 
         assert "OKF v0.3 concept validation: passed" in result
         page = frontmatter.loads(
@@ -503,12 +504,12 @@ class TestMcpToolsOkfWriteConcept:
         nonexistent = cfg.WIKIS_ROOT / "truly-nonexistent"
         if nonexistent.exists():
             shutil.rmtree(nonexistent)
-        result = okf_write_concept(
+        result = asyncio.run(okf_write_concept(
             slug="test",
             title="Test",
             content="Test",
             wiki="truly-nonexistent",
-        )
+        ))
         assert "not found" in result
         assert not nonexistent.exists()
 
@@ -519,22 +520,22 @@ class TestMcpToolsOkfDeletePage:
     def test_deletes_page(self, mcp_wiki: Path):
         """Sollte eine Seite loeschen."""
         from api.routes.mcp import okf_write_concept, okf_delete_page
-        okf_write_concept("temp-page", "Temp", "Inhalt", wiki="main")
+        asyncio.run(okf_write_concept("temp-page", "Temp", "Inhalt", wiki="main"))
         assert (mcp_wiki / "wikis" / "main" / "temp-page.md").exists()
-        result = okf_delete_page("temp-page", "main")
+        result = asyncio.run(okf_delete_page("temp-page", "main"))
         assert "geloescht" in result
         assert not (mcp_wiki / "wikis" / "main" / "temp-page.md").exists()
 
     def test_cannot_delete_system_page(self, mcp_wiki: Path):
         """Sollte Systemseiten nicht loeschen."""
         from api.routes.mcp import okf_delete_page
-        result = okf_delete_page("index", "main")
+        result = asyncio.run(okf_delete_page("index", "main"))
         assert "System-Seite" in result
 
     def test_returns_error_for_missing_page(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlende Seite geben."""
         from api.routes.mcp import okf_delete_page
-        result = okf_delete_page("nonexistent", "main")
+        result = asyncio.run(okf_delete_page("nonexistent", "main"))
         assert "nicht gefunden" in result
 
 
@@ -544,7 +545,7 @@ class TestMcpToolsOkfExportPage:
     def test_exports_page(self, mcp_wiki: Path):
         """Sollte eine Seite exportieren."""
         from api.routes.mcp import okf_export_page
-        result = okf_export_page("python", "main")
+        result = asyncio.run(okf_export_page("python", "main"))
         assert "exportiert" in result
         # Datei im Export-Verzeichnis
         export_dir = mcp_wiki / "output_docs"
@@ -555,7 +556,7 @@ class TestMcpToolsOkfExportPage:
     def test_returns_error_for_missing_page(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlende Seite geben."""
         from api.routes.mcp import okf_export_page
-        result = okf_export_page("nonexistent", "main")
+        result = asyncio.run(okf_export_page("nonexistent", "main"))
         assert "nicht gefunden" in result
 
 
@@ -565,13 +566,13 @@ class TestMcpToolsOkfListPending:
     def test_lists_pending_files(self, mcp_wiki_with_raw: Path):
         """Sollte ausstehende Dateien auflisten."""
         from api.routes.mcp import okf_list_pending
-        result = okf_list_pending("main")
+        result = asyncio.run(okf_list_pending("main"))
         assert "test_source.txt" in result or "another_article" in result
 
     def test_shows_empty_when_no_pending(self, mcp_wiki: Path):
         """Sollte leere Meldung anzeigen wenn keine Dateien pending."""
         from api.routes.mcp import okf_list_pending
-        result = okf_list_pending("main")
+        result = asyncio.run(okf_list_pending("main"))
         # raw/ existiert aber ist leer
         assert "Keine ausstehenden" in result
 
@@ -695,14 +696,14 @@ class TestMcpToolsOkfWikiStats:
     def test_shows_stats(self, mcp_wiki: Path):
         """Sollte Statistiken anzeigen."""
         from api.routes.mcp import okf_wiki_stats
-        result = okf_wiki_stats("main")
+        result = asyncio.run(okf_wiki_stats("main"))
         assert "Statistiken" in result
         assert "Seiten:" in result
 
     def test_shows_types(self, mcp_wiki: Path):
         """Sollte Seitentypen auflisten."""
         from api.routes.mcp import okf_wiki_stats
-        result = okf_wiki_stats("main")
+        result = asyncio.run(okf_wiki_stats("main"))
         assert "Seiten nach Typ" in result
 
 
@@ -712,14 +713,14 @@ class TestMcpToolsOkfGraph:
     def test_shows_graph(self, mcp_wiki: Path):
         """Sollte Graph-Daten anzeigen."""
         from api.routes.mcp import okf_graph
-        result = okf_graph("main")
+        result = asyncio.run(okf_graph("main"))
         assert "Wissensgraph" in result
         assert "Knoten" in result
 
     def test_shows_nodes_and_edges(self, mcp_wiki: Path):
         """Sollte Knoten und Kanten auflisten."""
         from api.routes.mcp import okf_graph
-        result = okf_graph("main")
+        result = asyncio.run(okf_graph("main"))
         assert "Knoten (Seiten)" in result or "Kanten (Verknuepfungen)" in result
 
 
@@ -729,7 +730,7 @@ class TestMcpToolsOkfLint:
     def test_shows_lint_report(self, mcp_wiki: Path):
         """Sollte einen Lint-Bericht anzeigen."""
         from api.routes.mcp import okf_lint
-        result = okf_lint("main")
+        result = asyncio.run(okf_lint("main"))
         assert "Lint-Bericht" in result
 
 
@@ -742,14 +743,14 @@ class TestMcpToolsOkfReadRaw:
     def test_reads_existing_raw_file(self, mcp_wiki_with_raw: Path):
         """Sollte eine vorhandene Rohquelle lesen."""
         from api.routes.mcp import okf_read_raw
-        result = okf_read_raw("test_source.txt")
+        result = asyncio.run(okf_read_raw("test_source.txt"))
         assert "Testquelle" in result
         assert "Rohquelle" in result
 
     def test_returns_error_for_missing_file(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlende Datei geben."""
         from api.routes.mcp import okf_read_raw
-        result = okf_read_raw("nonexistent.txt")
+        result = asyncio.run(okf_read_raw("nonexistent.txt"))
         assert "nicht gefunden" in result
 
     def test_raw_dir_not_existing(self, mcp_wiki: Path):
@@ -761,7 +762,7 @@ class TestMcpToolsOkfReadRaw:
         if raw_dir.exists():
             shutil.rmtree(raw_dir)
         from api.routes.mcp import okf_read_raw
-        result = okf_read_raw("any.txt")
+        result = asyncio.run(okf_read_raw("any.txt"))
         assert "nicht vorhanden" in result
 
 
@@ -771,14 +772,14 @@ class TestMcpToolsOkfListRaw:
     def test_lists_raw_files(self, mcp_wiki_with_raw: Path):
         """Sollte Rohquellen auflisten."""
         from api.routes.mcp import okf_list_raw
-        result = okf_list_raw()
+        result = asyncio.run(okf_list_raw())
         assert "Rohquellen" in result
         assert "test_source.txt" in result
 
     def test_empty_raw_dir(self, mcp_wiki: Path):
         """Sollte leere Meldung bei leerem raw/ geben."""
         from api.routes.mcp import okf_list_raw
-        result = okf_list_raw()
+        result = asyncio.run(okf_list_raw())
         assert "Keine Rohquellen" in result
 
 
@@ -791,14 +792,14 @@ class TestMcpToolsOkfSystemStatus:
     def test_shows_status(self, mcp_wiki: Path):
         """Sollte Systemstatus anzeigen."""
         from api.routes.mcp import okf_system_status
-        result = okf_system_status()
+        result = asyncio.run(okf_system_status())
         assert "Systemstatus" in result
         assert "Version" in result
 
     def test_shows_wiki_count(self, mcp_wiki: Path):
         """Sollte Wiki-Anzahl anzeigen."""
         from api.routes.mcp import okf_system_status
-        result = okf_system_status()
+        result = asyncio.run(okf_system_status())
         assert "Wikis:" in result
         assert "Benutzer:" in result
 
@@ -827,14 +828,14 @@ class TestMcpToolsOkfAuditLogs:
     def test_shows_logs(self, mcp_wiki: Path):
         """Sollte Audit-Protokolle anzeigen."""
         from api.routes.mcp import okf_audit_logs
-        result = okf_audit_logs(limit=10)
+        result = asyncio.run(okf_audit_logs(limit=10))
         # Kann entweder Eintraege oder leere Meldung zeigen
         assert "Audit" in result
 
     def test_filters_by_action(self, mcp_wiki: Path):
         """Sollte nach Aktionstyp filtern koennen."""
         from api.routes.mcp import okf_audit_logs
-        result = okf_audit_logs(action="login")
+        result = asyncio.run(okf_audit_logs(action="login"))
         assert "Audit" in result
 
 
@@ -844,7 +845,7 @@ class TestMcpToolsOkfCacheStats:
     def test_shows_cache_stats(self, mcp_wiki: Path):
         """Sollte Cache-Statistiken anzeigen."""
         from api.routes.mcp import okf_cache_stats
-        result = okf_cache_stats()
+        result = asyncio.run(okf_cache_stats())
         assert "Cache-Statistiken" in result
 
 
@@ -854,7 +855,7 @@ class TestMcpToolsOkfCacheClear:
     def test_clears_cache(self, mcp_wiki: Path):
         """Sollte Cache leeren."""
         from api.routes.mcp import okf_cache_clear
-        result = okf_cache_clear()
+        result = asyncio.run(okf_cache_clear())
         assert "erfolgreich geleert" in result
 
 
@@ -869,14 +870,14 @@ class TestMcpToolsOkfListUsers:
         from core.storage import create_user
         create_user("testuser", "pass123", role="editor")
         from api.routes.mcp import okf_list_users
-        result = okf_list_users()
+        result = asyncio.run(okf_list_users())
         assert "testuser" in result
         assert "editor" in result
 
     def test_empty_users(self, mcp_wiki: Path):
         """Sollte leere Meldung anzeigen."""
         from api.routes.mcp import okf_list_users
-        result = okf_list_users()
+        result = asyncio.run(okf_list_users())
         assert "Keine Benutzer" in result
 
 
@@ -886,15 +887,15 @@ class TestMcpToolsOkfCreateUser:
     def test_creates_user(self, mcp_wiki: Path):
         """Sollte einen Benutzer erstellen."""
         from api.routes.mcp import okf_create_user
-        result = okf_create_user("neuer-user", "Passwort123!", "editor")
+        result = asyncio.run(okf_create_user("neuer-user", "Passwort123!", "editor"))
         assert "erfolgreich erstellt" in result
         assert "neuer-user" in result
 
     def test_rejects_duplicate_user(self, mcp_wiki: Path):
         """Sollte doppelten Benutzernamen ablehnen."""
         from api.routes.mcp import okf_create_user
-        okf_create_user("dup-user", "Pass1!")
-        result = okf_create_user("dup-user", "Pass2!")
+        asyncio.run(okf_create_user("dup-user", "Pass1!"))
+        result = asyncio.run(okf_create_user("dup-user", "Pass2!"))
         assert "Fehler" in result
 
 
@@ -906,13 +907,13 @@ class TestMcpToolsOkfDeleteUser:
         from core.storage import create_user
         create_user("del-user", "pass", role="editor")
         from api.routes.mcp import okf_delete_user
-        result = okf_delete_user("del-user")
+        result = asyncio.run(okf_delete_user("del-user"))
         assert "erfolgreich geloescht" in result
 
     def test_returns_error_for_missing_user(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlenden Benutzer geben."""
         from api.routes.mcp import okf_delete_user
-        result = okf_delete_user("nobody")
+        result = asyncio.run(okf_delete_user("nobody"))
         assert "nicht gefunden" in result
 
 
@@ -927,13 +928,13 @@ class TestMcpToolsOkfListApiKeys:
         from core.storage import create_key
         create_key("agent-1", "Test-Key", require_password=False)
         from api.routes.mcp import okf_list_api_keys
-        result = okf_list_api_keys()
+        result = asyncio.run(okf_list_api_keys())
         assert "Test-Key" in result
 
     def test_empty_keys(self, mcp_wiki: Path):
         """Sollte leere Meldung anzeigen."""
         from api.routes.mcp import okf_list_api_keys
-        result = okf_list_api_keys()
+        result = asyncio.run(okf_list_api_keys())
         assert "Keine API-Keys" in result
 
 
@@ -943,7 +944,7 @@ class TestMcpToolsOkfCreateApiKey:
     def test_creates_key(self, mcp_wiki: Path):
         """Sollte einen API-Key erstellen."""
         from api.routes.mcp import okf_create_api_key
-        result = okf_create_api_key("MCP-Agent-Key")
+        result = asyncio.run(okf_create_api_key("MCP-Agent-Key"))
         assert "erfolgreich erstellt" in result
         assert "llmw_" in result  # Key-Prefix
 
@@ -956,13 +957,13 @@ class TestMcpToolsOkfDeleteApiKey:
         from core.storage import create_key
         key_obj, _ = create_key("del-key", "Zum Loeschen", require_password=False)
         from api.routes.mcp import okf_delete_api_key
-        result = okf_delete_api_key(key_obj["id"])
+        result = asyncio.run(okf_delete_api_key(key_obj["id"]))
         assert "erfolgreich geloescht" in result
 
     def test_returns_error_for_missing_key(self, mcp_wiki: Path):
         """Sollte Fehler fuer fehlenden Key geben."""
         from api.routes.mcp import okf_delete_api_key
-        result = okf_delete_api_key("nonexistent-key-id")
+        result = asyncio.run(okf_delete_api_key("nonexistent-key-id"))
         assert "nicht gefunden" in result
 
 
@@ -1166,7 +1167,7 @@ class TestOkfCompliance:
         import frontmatter
         from api.routes.mcp import okf_write_concept
 
-        okf_write_concept(
+        asyncio.run(okf_write_concept(
             slug="okf-test",
             title="OKF Test Seite",
             content="Testinhalt fuer OKF.",
@@ -1175,7 +1176,7 @@ class TestOkfCompliance:
             tags=["okf", "test"],
             concept_type="Reference",
             agent_name="OKFTestAgent",
-        )
+        ))
 
         page_file = mcp_wiki / "wikis" / "main" / "okf-test.md"
         content = page_file.read_text(encoding="utf-8")
@@ -1196,7 +1197,7 @@ class TestOkfCompliance:
     def test_read_displays_okf_metadata(self, mcp_wiki: Path):
         """Lese-Ausgabe sollte alle OKF-Metadaten anzeigen."""
         from api.routes.mcp import okf_read_concept
-        result = okf_read_concept("python", "main")
+        result = asyncio.run(okf_read_concept("python", "main"))
         # python.md hat timestamp durch unser Fixture
         for field in ["type:", "title:", "tags:", "timestamp:"]:
             assert field in result, f"OKF-Feld '{field}' fehlt in der Ausgabe"

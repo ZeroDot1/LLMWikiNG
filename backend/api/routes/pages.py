@@ -1115,7 +1115,7 @@ def _raw_page_sync(filename: str, request: Request):
 @router.get("/pending")
 async def pending_list(request: Request):
     files = await run_blocking(get_pending_files, "all")
-    return render(
+    return await run_blocking(render,
         request, "pending_list.html",
         active_page="pending_list",
         files=files,
@@ -1630,7 +1630,7 @@ async def ingest_post(request: Request):
         if archive_temp and await run_blocking(archive_temp.exists):
             await run_blocking(archive_temp.unlink, missing_ok=True)
 
-    return render(
+    return await run_blocking(render,
         request, "ingest.html",
         active_page="ingest", wiki=wiki,
         wikis=await run_blocking(list_wikis),
@@ -1725,7 +1725,7 @@ async def search(request: Request):
                 from services.tags import list_all_tags as _list_tags
                 available_tags = await run_blocking(_list_tags, wiki) if wiki != "all" else []
                 _tag_filter = tag_filter or ""
-                return render(
+                return await run_blocking(render,
                     request, "search.html",
                     active_page="search", wiki=wiki, wikis=wiki_items,
                     query=query, results=results, error=error, sync_hint=sync_hint,
@@ -1845,7 +1845,7 @@ async def search(request: Request):
         except Exception:
             pass
 
-    return render(
+    return await run_blocking(render,
         request, "search.html",
         active_page="search", wiki=wiki, wikis=wiki_items,
         query=query, results=results, error=error, sync_hint=sync_hint,
@@ -2782,7 +2782,7 @@ async def briefings_get(request: Request):
 @router.post("/briefings")
 async def briefings_post(request: Request):
     form = await request.form()
-    return _briefings(request, form=form)
+    return await run_blocking(_briefings, request, form=form)
 
 
 def _briefings(request: Request, form):

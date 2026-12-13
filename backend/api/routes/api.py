@@ -1064,7 +1064,11 @@ async def api_system_audit(
 
 
 @router.get("/system/health")
-def api_system_health(user: dict = Depends(get_api_user)):
+async def api_system_health(user: dict = Depends(get_api_user)):
+    return await run_blocking(_system_health_payload, user)
+
+
+def _system_health_payload(user: dict):
     """Gesundheitscheck des gesamten Systems.
     
     Prüft kritische Komponenten und gibt Status für jedes Wiki zurück.

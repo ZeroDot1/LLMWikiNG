@@ -12,23 +12,27 @@ from core.config import BASE_PATH, load_app_config, save_app_config
 from core.storage import list_users, create_user, create_key
 from web import render, redirect
 
+from services.async_utils import run_blocking
+
 router = APIRouter(prefix=BASE_PATH)
 
 @router.get("/register")
-def register_form(request: Request):
-    users = list_users()
+async def register_form(request: Request):
+    users = await run_blocking(list_users)
     is_first = len(users) == 0
-    cfg = load_app_config()
+    cfg = await run_blocking(load_app_config)
     
     if not is_first and not cfg.get("registration_enabled", True):
-        return render(
+        return await run_blocking(
+            render,
             request, "error.html",
             active_page="error",
             content="<h1>403 – Registrierung deaktiviert</h1><p>Die Registrierung für neue Benutzer wurde vom Administrator deaktiviert.</p>",
             hide_nav=True
         )
 
-    return render(
+    return await run_blocking(
+        render,
         request, "register.html",
         active_page="register",
         is_first=is_first,

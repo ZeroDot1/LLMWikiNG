@@ -35,11 +35,12 @@ router = APIRouter(prefix=BASE_PATH)
 
 
 @router.get("/login")
-def login_form(request: Request):
-    if len(list_users()) == 0:
+async def login_form(request: Request):
+    if len(await run_blocking(list_users)) == 0:
         return redirect(f"{BASE_PATH}/register")
-    cfg = load_app_config()
-    return render(
+    cfg = await run_blocking(load_app_config)
+    return await run_blocking(
+        render,
         request, "login.html",
         active_page="login",
         setup=False,

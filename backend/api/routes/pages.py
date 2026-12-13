@@ -87,7 +87,8 @@ async def sources_missing_page(request: Request):
         list_pages_missing_sources, wiki, limit=limit, offset=offset,
         include_complete=include_complete,
     )
-    return render(
+    return await run_blocking(
+        render,
         request, "sources_missing.html", active_page="sources_missing",
         wiki=wiki, wikis=list_wikis(include_stats=False), report=result,
         include_complete=include_complete,
@@ -152,7 +153,8 @@ async def sources_review_page(request: Request):
     report = await run_blocking(
         list_source_reviews, wiki, status=status, limit=limit, offset=offset,
     )
-    return render(
+    return await run_blocking(
+        render,
         request, "sources_review.html", active_page="sources_review", wiki=wiki,
         wikis=list_wikis(include_stats=False), report=report, status=status,
         success_msg=request.query_params.get("success_msg"),
@@ -170,7 +172,8 @@ async def sources_spot_check_page(request: Request):
     except ValueError:
         week = current_week()
         sample = await run_blocking(get_weekly_claim_sample, week)
-    return render(
+    return await run_blocking(
+        render,
         request, "source_spot_check.html", active_page="sources_spot_check",
         sample=sample, week=week, is_current_week=week == current_week(),
         success_msg=request.query_params.get("success_msg"),

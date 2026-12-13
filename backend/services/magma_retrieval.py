@@ -147,6 +147,8 @@ async def pack_context_for_query(
         page_wiki = str(item.get("wiki") or wiki)
         if wiki in ("all", "__all__"):
             page_wiki = str(item.get("wiki") or "main")
+        slug = str(item.get("slug") or "")
+
         def _load_candidate_page() -> tuple[Path, object] | None:
             resolved_root = wiki_path(page_wiki, create=False).resolve()
             resolved_path = safe_context_page_path(resolved_root, slug, item)

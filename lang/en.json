@@ -241,7 +241,8 @@
     "context_pack_budget": "Estimated tokens (not model-specific)",
     "context_pack_no_pages": "No matching page excerpts could be packed.",
     "context_pack_error": "Could not build context",
-    "placeholder": "Search wikis…"
+    "placeholder": "Search wikis…",
+    "magma_context": "MAGMA Multi-Graph Context"
   },
   "ingest": {
     "page_title": "Ingest / Save for Later",
@@ -1391,5 +1392,10 @@
     "filter_all_wikis": "All Wikis",
     "filter_all_relations": "All MAGMA Relations",
     "empty": "No wiki pages found."
+  },
+  "common": {
+    "all_types": "All Types",
+    "total": "Total",
+    "all_wikis": "All Wikis"
   }
 }

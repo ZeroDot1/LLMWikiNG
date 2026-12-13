@@ -123,16 +123,16 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
 
 
 @router.delete("/wikis/{wiki}")
-def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
+async def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
     if wiki == "main":
         raise HTTPException(status_code=400, detail="Standard-Wiki kann nicht gelöscht werden")
     d = WIKIS_ROOT / wiki
-    if not d.exists():
+    if not await run_blocking(d.exists):
         raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
-    delete_wiki(wiki)
+    await run_blocking(delete_wiki, wiki)
     from services.cache import invalidate_wiki_cache
-    invalidate_wiki_cache(wiki)
-    log_action(
+    await run_blocking(invalidate_wiki_cache, wiki)
+    await run_blocking(log_action,
         action="wiki_delete",
         details=f"Wiki '{wiki}' deleted via REST API",
         user_id=admin.get("id"),
@@ -360,17 +360,17 @@ def _update_page_source_content(wiki: str, slug: str, sources):
 
 @router.get("/wikis/{wiki}/page/{slug}")
 @router.get("/wikis/{wiki}/pages/{slug:path}")
-def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
+async def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
+    await run_blocking(_wiki_or_404, wiki)
     slug = re.sub(r"\.md$", "", slug)
-    data = read_wiki_file(f"{slug}.md", wiki)
+    data = await run_blocking(read_wiki_file, f"{slug}.md", wiki)
     if not data:
         raise HTTPException(status_code=404, detail="Seite nicht gefunden")
-    record_usage(wiki, slug, "api")
+    await run_blocking(record_usage, wiki, slug, "api")
     from services.okf import assess_concept, load_okf_frontmatter
-    parsed = load_okf_frontmatter(data["content"])
+    parsed = await run_blocking(load_okf_frontmatter, data["content"])
     from core.config import wiki_path, PROJECT_ROOT
-    wiki_root = wiki_path(wiki)
+    wiki_root = await run_blocking(wiki_path, wiki)
     bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
     reserved_name = Path(bundle_path).name.casefold()
     is_reserved = reserved_name in {"index.md", "log.md"}
@@ -389,7 +389,7 @@ def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
             "bundle-log" if reserved_name == "log.md" else
             "concept" if is_concept else "markdown-document"
         ),
-        "okf_assessment": assess_concept(
+        "okf_assessment": await run_blocking(assess_concept,
             data["content"], bundle_root=wiki_root, wiki=wiki, source_path=bundle_path,
         ) if is_concept else None,
     }
@@ -806,7 +806,7 @@ async def api_list_mcp_keys(admin: dict = Depends(require_api_admin)):
 
 
 @router.get("/mcp-keys/tool-groups")
-def api_list_mcp_tool_groups():
+async def api_list_mcp_tool_groups():
     """Listet alle verfügbaren MCP-Tool-Gruppen auf."""
     from core.config import MCP_TOOL_GROUPS
     return {"tool_groups": MCP_TOOL_GROUPS}
@@ -917,9 +917,9 @@ async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(ge
 
 
 @router.get("/wikis/{wiki}/pending")
-def api_pending(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
-    return {"wiki": wiki, "pending": get_pending_files(wiki)}
+async def api_pending(wiki: str, user: dict = Depends(get_api_user)):
+    await run_blocking(_wiki_or_404, wiki)
+    return {"wiki": wiki, "pending": await run_blocking(get_pending_files, wiki)}
 
 
 @router.post("/wikis/{wiki}/ingest/process")

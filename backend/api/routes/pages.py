@@ -374,9 +374,9 @@ async def dashboard_refresh_status(request: Request):
 
 
 @router.get("/settings/wikis/json")
-def settings_wikis_list(request: Request):
+async def settings_wikis_list(request: Request):
     """JSON-Endpoint für Wiki-Liste (session-geschützt, kein API-Key nötig)."""
-    return {"wikis": list_wikis()}
+    return {"wikis": await run_blocking(list_wikis)}
 
 
 @router.post("/settings/wikis/json")
@@ -510,8 +510,8 @@ async def settings_wikis_delete(slug: str, request: Request):
 
 
 @router.get("/wikis/new")
-def wiki_new_form(request: Request):
-    return render(request, "wiki_new.html", active_page="wiki_new", error=request.query_params.get("error"))
+async def wiki_new_form(request: Request):
+    return await run_blocking(render, request, "wiki_new.html", active_page="wiki_new", error=request.query_params.get("error"))
 
 
 @router.post("/wikis/new")
@@ -1273,32 +1273,36 @@ def export_view(filename: str, request: Request):
 
 
 @router.get("/tags")
-def tags_page(request: Request):
+async def tags_page(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     tag_filter = request.query_params.get("tag", "").strip()
     from services.tags import get_tag_cloud, get_pages_by_tag, get_all_tags_aggregated
-    tag_cloud = get_tag_cloud(wiki)
+    tag_cloud, tag_stats, wikis = await asyncio.gather(
+        run_blocking(get_tag_cloud, wiki),
+        run_blocking(get_all_tags_aggregated, wiki),
+        run_blocking(list_wikis, include_stats=False),
+    )
     max_count = max((t["count"] for t in tag_cloud), default=1)
-    tag_stats = get_all_tags_aggregated(wiki)
 
     if tag_filter:
-        tagged_pages = get_pages_by_tag(tag_filter, wiki)
+        tagged_pages = await run_blocking(get_pages_by_tag, tag_filter, wiki)
         def _sort_key(p):
             return 0 if tag_filter.lower() in p["title"].lower() else 1
         tagged_pages.sort(key=_sort_key)
-        return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(include_stats=False),
+        return await run_blocking(render, request, "tags.html", active_page="tags", wiki=wiki, wikis=wikis,
                       tag_filter=tag_filter, tagged_pages=tagged_pages,
                       tag_cloud=tag_cloud, max_count=max_count, tag_stats=tag_stats, page_tags=None)
 
-    return render(request, "tags.html", active_page="tags", wiki=wiki, wikis=list_wikis(include_stats=False),
+    return await run_blocking(render, request, "tags.html", active_page="tags", wiki=wiki, wikis=wikis,
                   tag_filter=None, tagged_pages=[], tag_cloud=tag_cloud,
                   max_count=max_count, tag_stats=tag_stats, page_tags=None)
 
 
 @router.get("/graph")
-def graph_page(request: Request):
+async def graph_page(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
-    return render(request, "graph.html", active_page="graph", wiki=wiki, wikis=list_wikis(include_stats=False))
+    wikis = await run_blocking(list_wikis, include_stats=False)
+    return await run_blocking(render, request, "graph.html", active_page="graph", wiki=wiki, wikis=wikis)
 
 
 @router.get("/graph/data")
@@ -1342,13 +1346,14 @@ async def graph_data_paginated(request: Request):
 
 
 @router.get("/ingest")
-def ingest_get(request: Request):
+async def ingest_get(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
-    _wiki_root_or_404(wiki)
-    return render(
+    await run_blocking(_wiki_root_or_404, wiki)
+    wikis = await run_blocking(list_wikis, include_stats=False)
+    return await run_blocking(render,
         request, "ingest.html",
         active_page="ingest", wiki=wiki,
-        wikis=list_wikis(include_stats=False),
+        wikis=wikis,
         success_msg=None, error_msg=None, new_slug=None, new_slugs=[], is_later=False,
     )
 

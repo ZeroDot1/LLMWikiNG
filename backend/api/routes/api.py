@@ -64,8 +64,8 @@ def _wiki_or_404(wiki: str):
 
 
 @router.get("/wikis")
-def api_list_wikis(user: dict = Depends(get_api_user)):
-    return {"wikis": list_wikis()}
+async def api_list_wikis(user: dict = Depends(get_api_user)):
+    return {"wikis": await run_blocking(list_wikis)}
 
 
 @router.patch("/wikis/{wiki}/okf-metadata")
@@ -197,9 +197,9 @@ async def api_update_wiki(wiki: str, request: Request, admin: dict = Depends(req
 
 
 @router.get("/wikis/{wiki}/pages")
-def api_list_pages(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
-    return {"wiki": wiki, "pages": get_all_wiki_pages(wiki)}
+async def api_list_pages(wiki: str, user: dict = Depends(get_api_user)):
+    await run_blocking(_wiki_or_404, wiki)
+    return {"wiki": wiki, "pages": await run_blocking(get_all_wiki_pages, wiki)}
 
 
 @router.get("/sources/missing")
@@ -446,17 +446,17 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
 
 
 @router.get("/wikis/{wiki}/graph")
-def api_graph(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
-    return build_graph_data(wiki)
+async def api_graph(wiki: str, user: dict = Depends(get_api_user)):
+    await run_blocking(_wiki_or_404, wiki)
+    return await run_blocking(build_graph_data, wiki)
 
 
 @router.get("/wikis/{wiki}/graph/multi")
-def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
+async def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
     """Liefert die 4 orthogonalen MAGMA-Graph-Sichten (temporal, causal, entity, semantic)."""
     if wiki != "all":
-        _wiki_or_404(wiki)
-    return build_multi_graph("__all__" if wiki == "all" else wiki)
+        await run_blocking(_wiki_or_404, wiki)
+    return await run_blocking(build_multi_graph, "__all__" if wiki == "all" else wiki)
 
 
 @router.post("/wikis/{wiki}/context-pack")

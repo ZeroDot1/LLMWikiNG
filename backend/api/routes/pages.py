@@ -952,44 +952,29 @@ def _wiki_export_sync(wiki_name: str, page_name: str, request: Request):
 
 
 @router.get("/wiki/{wiki_name}/export/bundle")
-def wiki_export_bundle(wiki_name: str, request: Request):
+async def wiki_export_bundle(wiki_name: str, request: Request):
+    return await run_blocking(_wiki_export_bundle_sync, wiki_name, request)
+
+
+def _wiki_export_bundle_sync(wiki_name: str, request: Request):
     user = require_login(request)
     from services.wiki import get_all_wiki_pages
+    from core.file_locks import lock_path
+    import tempfile
 
     pages = get_all_wiki_pages(wiki_name)
     if not pages:
         abort(404, f"Keine Seiten im Wiki '{wiki_name}' gefunden.")
 
     EXPORT_DIR.mkdir(exist_ok=True)
-    pages_html = ""
-
-    for p in pages:
-        slug = p["slug"]
-        fp = wiki_path(wiki_name) / p.get("bundle_path", f"{slug}.md")
-        if not fp.exists():
-            continue
+    dest_file = EXPORT_DIR / f"{wiki_name}__bundle.html"
+    with lock_path(dest_file):
+        temp_path = None
         try:
-            content_md = fp.read_text(encoding="utf-8", errors="replace")
-            body = re.sub(r"^---.*?---\s*", "", content_md, flags=re.DOTALL)
-            title = p["title"]
-            from services.markdown import render_markdown
-            rendered = render_markdown(body, page_name=p.get("bundle_path", f"{slug}.md").removesuffix(".md"), wiki=wiki_name)
-            from services.tags import extract_tags
-            tags = extract_tags(content_md)
-            tags_html = ""
-            if tags:
-                tags_html = '<div class="tags">' + "".join(f'<span class="tag">#{t}</span>' for t in tags) + "</div>"
-            pages_html += f"""<section id="{slug}">
-<h2>{title}</h2>
-{tags_html}
-{rendered}
-<hr class="my-8 border-border">
-</section>
-"""
-        except Exception:
-            continue
-
-    html = f"""<!DOCTYPE html>
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=EXPORT_DIR,
+                                             prefix=".bundle-", suffix=".tmp", delete=False) as output:
+                temp_path = Path(output.name)
+                output.write(f"""<!DOCTYPE html>
 <html lang="de">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wiki-Bundle: {wiki_name} – LLMWikiNG Export</title>
@@ -1000,11 +985,35 @@ hr{{margin:2rem 0;border:none;border-top:1px solid #e2e8f0}}
 <body>
 <h1>📦 Wiki-Bundle: {wiki_name}</h1>
 <div class="meta">Exportiert aus LLMWikiNG · {len(pages)} Seiten · {datetime.now().strftime('%Y-%m-%d')}</div>
-{pages_html}
-</body>
-</html>"""
-    dest_file = EXPORT_DIR / f"{wiki_name}__bundle.html"
-    dest_file.write_text(html, encoding="utf-8")
+""")
+                for p in pages:
+                    slug = p["slug"]
+                    fp = wiki_path(wiki_name) / p.get("bundle_path", f"{slug}.md")
+                    try:
+                        with lock_path(fp):
+                            if not fp.is_file():
+                                continue
+                            content_md = fp.read_text(encoding="utf-8", errors="replace")
+                        body = re.sub(r"^---.*?---\s*", "", content_md, flags=re.DOTALL)
+                        from services.markdown import render_markdown
+                        rendered = render_markdown(body, page_name=p.get("bundle_path", f"{slug}.md").removesuffix(".md"), wiki=wiki_name)
+                        from services.tags import extract_tags
+                        tags = extract_tags(content_md)
+                        tags_html = '<div class="tags">' + "".join(f'<span class="tag">#{t}</span>' for t in tags) + "</div>" if tags else ""
+                        output.write(f"""<section id="{slug}">
+<h2>{p['title']}</h2>
+{tags_html}
+{rendered}
+<hr class="my-8 border-border">
+</section>
+""")
+                    except Exception:
+                        continue
+                output.write("</body>\n</html>")
+            os.replace(temp_path, dest_file)
+        finally:
+            if temp_path is not None:
+                temp_path.unlink(missing_ok=True)
     try:
         log_action(action="bundle_export", details=f"Gesamtes Wiki '{wiki_name}' als HTML-Bundle exportiert ({len(pages)} Seiten)", user_id=user["id"], username=user["username"], request=request)
     except Exception:

@@ -13,6 +13,7 @@ import os
 import threading
 import time
 import re
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +47,13 @@ _wiki_stats_cache: dict[tuple[str, Path], tuple[float, dict[str, int | str]]] = 
 _WIKI_LIST_TTL_SECONDS = 2.0
 _wiki_list_lock = threading.RLock()
 _wiki_list_cache: tuple[float, Path, Path, list[dict]] | None = None
+
+
+@contextmanager
+def wiki_catalog_transaction():
+    """Serialize multi-file wiki lifecycle operations with catalog updates."""
+    with _wiki_list_lock:
+        yield
 
 
 def invalidate_wiki_list() -> None:

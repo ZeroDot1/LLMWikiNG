@@ -21,7 +21,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write, invalidate_wiki_list
+from core.config import BASE_PATH, wiki_path, list_wikis, RAW_DIR, EXPORT_DIR, PROJECT_ROOT, APP_VERSION, Path, DATA_DIR, WIKIS_ROOT, save_wiki_meta, slugify_wiki, delete_wiki, SCRATCH_DIR, load_app_config, _atomic_write, invalidate_wiki_list, wiki_catalog_transaction
 from api.deps import get_api_user, require_api_admin, require_api_write
 from core.storage import (
     list_users,
@@ -105,20 +105,24 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
         raise HTTPException(status_code=400, detail="name und slug erforderlich")
     slug = slugify_wiki(slug)
     
-    d = WIKIS_ROOT / slug
-    if await run_blocking(d.exists):
-        raise HTTPException(status_code=409, detail="Wiki existiert bereits")
-    await run_blocking(d.mkdir, parents=True)
-    await run_blocking((d / "index.md").write_text,
-        f'{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki index for **{name}**.\n',
-        encoding="utf-8",
-    )
-    await run_blocking((d / "log.md").write_text,
-        f'# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
-        f"- **Create**: Wiki '{name}' created via API\n",
-        encoding="utf-8",
-    )
-    await run_blocking(save_wiki_meta, slug, name, description)
+    def create_bundle():
+        with wiki_catalog_transaction():
+            d = WIKIS_ROOT / slug
+            if d.exists():
+                raise HTTPException(status_code=409, detail="Wiki existiert bereits")
+            d.mkdir(parents=True)
+            (d / "index.md").write_text(
+                f'{build_bundle_index_frontmatter(name, description)}\n# {name}\n\n> Wiki index for **{name}**.\n',
+                encoding="utf-8",
+            )
+            (d / "log.md").write_text(
+                f'# Wiki activity log\n\n## {datetime.now(UTC).date().isoformat()}\n'
+                f"- **Create**: Wiki '{name}' created via API\n",
+                encoding="utf-8",
+            )
+            save_wiki_meta(slug, name, description)
+
+    await run_blocking(create_bundle)
     return {"ok": True, "slug": slug}
 
 

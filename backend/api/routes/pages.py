@@ -2355,7 +2355,7 @@ def _settings_get_sync(request: Request):
         app_version=app_version_text,
         update_available=update_available_flag if is_admin else False,
         update_log=update_log_output if is_admin else None,
-        update_show_countdown=not reloaded,
+        update_show_countdown=False,
         users=list_users() if is_admin else [],
         keys=list_keys() if is_admin else [],
         new_key=None,

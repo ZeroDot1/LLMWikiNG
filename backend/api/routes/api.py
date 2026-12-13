@@ -986,22 +986,26 @@ def api_export_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
 
 
 @router.get("/system/status")
-def api_system_status(user: dict = Depends(get_api_user)):
-    wikis = list_wikis()
-    stats = {w["slug"]: get_wiki_stats(w["slug"]) for w in wikis}
+async def api_system_status(user: dict = Depends(get_api_user)):
+    wikis = await run_blocking(list_wikis)
+    stats, users, keys = await asyncio.gather(
+        run_blocking(lambda: {w["slug"]: get_wiki_stats(w["slug"]) for w in wikis}),
+        run_blocking(list_users),
+        run_blocking(list_keys),
+    )
     return {
         "version": APP_VERSION,
         "authenticated_user": user.get("username"),
-        "users": len(list_users()),
-        "api_keys": len(list_keys()),
+        "users": len(users),
+        "api_keys": len(keys),
         "wikis": [{"name": w["name"], "slug": w["slug"], "stats": stats[w["slug"]]} for w in wikis],
     }
 
 
 @router.get("/wikis/{wiki}/usage")
-def api_wiki_usage(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
-    return {"wiki": wiki, **usage_summary(wiki)}
+async def api_wiki_usage(wiki: str, user: dict = Depends(get_api_user)):
+    await run_blocking(_wiki_or_404, wiki)
+    return {"wiki": wiki, **(await run_blocking(usage_summary, wiki))}
 
 
 @router.post("/system/sync")
@@ -1029,7 +1033,7 @@ async def api_system_sync(request: Request, user: dict = Depends(get_api_user)):
 
 
 @router.get("/system/audit")
-def api_system_audit(
+async def api_system_audit(
     limit: int = 50,
     offset: int = 0,
     action: str | None = None,
@@ -1041,21 +1045,18 @@ def api_system_audit(
     admin: dict = Depends(require_api_admin),
 ):
     from services.audit import get_logs, get_category_stats, get_total_count
-    logs, total = get_logs(
-        limit=limit,
-        offset=offset,
-        action=action,
-        category=category,
-        username=username,
-        start_date=start_date,
-        end_date=end_date,
-        search=search
+    (logs, total), total_all, category_stats = await asyncio.gather(
+        run_blocking(get_logs, limit=limit, offset=offset, action=action,
+                     category=category, username=username, start_date=start_date,
+                     end_date=end_date, search=search),
+        run_blocking(get_total_count),
+        run_blocking(get_category_stats),
     )
     return {
         "logs": logs,
         "total": total,
-        "total_all": get_total_count(),
-        "category_stats": get_category_stats(),
+        "total_all": total_all,
+        "category_stats": category_stats,
         "limit": limit,
         "offset": offset,
     }

@@ -1401,9 +1401,7 @@ async def api_direct_ingest(
 ):
     """Direkter Ingest von Dateien, URLs oder reinem Text für ein spezifisches Wiki."""
     slug = slugify_wiki(wiki_name)
-    root = wiki_path(slug)
-    if not await run_blocking(root.exists):
-        raise HTTPException(status_code=404, detail=f"Wiki '{wiki_name}' nicht gefunden")
+    root = await run_blocking(_wiki_or_404, slug)
         
     try:
         form = await request.form()

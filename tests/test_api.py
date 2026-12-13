@@ -666,14 +666,15 @@ class TestDirectIngest:
         assert page.count("## Sources") == 1
 
     def test_ingest_nonexistent_wiki_returns_404(self, api_env, monkeypatch):
-        _, admin_key, _, client = api_env
+        tmp_path, admin_key, _, client = api_env
         self._mock_subprocess(monkeypatch)
         resp = client.post(
             "/LLMWikiNG/wiki/niemals/api/ingest",
             headers={"X-API-Key": admin_key},
             data={"text": "Test"},
         )
-        assert resp.status_code in (200, 404)
+        assert resp.status_code == 404
+        assert not (tmp_path / "wikis" / "niemals").exists()
 
     def test_ingest_without_content(self, api_env, monkeypatch):
         tmp_path, admin_key, _, client = api_env

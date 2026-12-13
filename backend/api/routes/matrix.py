@@ -102,14 +102,21 @@ async def _audit(action: str, details: str, actor: dict | None, request: Request
 
 
 async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Path) -> None:
+    document = await run_blocking(_prepare_index_document, wiki_id, md_file)
+    if document is not None:
+        await indexer.index_document_async(**document)
+
+
+def _prepare_index_document(wiki_id: str, md_file: Path) -> dict | None:
+    """Read and parse one source away from the event loop."""
     from services.tags import extract_tags, normalize_tag
 
     if not is_safe_bundle_file(md_file, WIKIS_ROOT / wiki_id):
-        return
+        return None
     try:
-        content = await run_blocking(md_file.read_text, encoding="utf-8", errors="replace")
+        content = md_file.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return
+        return None
     import re
 
     body = re.sub(r"^---.*?---\s*", "", content, flags=re.DOTALL)
@@ -117,28 +124,22 @@ async def _index_markdown_file(indexer: MatrixIndexer, wiki_id: str, md_file: Pa
     title = title_match.group(1).strip() if title_match else md_file.stem.title()
     frontmatter_match = re.search(r"^---\s*\n(.*?)\n---", content, re.DOTALL)
     if not frontmatter_match:
-        return
+        return None
     from services.okf import _frontmatter
 
     has_frontmatter, metadata, parse_error = _frontmatter(content)
     if not has_frontmatter or parse_error or metadata is None:
-        return
+        return None
     concept_type = metadata.get("type")
     if not isinstance(concept_type, str) or not concept_type.strip():
-        return
+        return None
     doc_type = concept_type.strip().lower()
     tag_list = [normalize_tag(t) for t in extract_tags(content)]
     md_path = str(md_file.relative_to(WIKIS_ROOT / wiki_id)).replace("\\", "/")
     doc_id = md_path[:-3] if md_path.endswith(".md") else md_path
-    await indexer.index_document_async(
-        wiki_id=wiki_id,
-        doc_id=doc_id,
-        title=title,
-        content=content,
-        tags=",".join(tag_list),
-        md_path=md_path,
-        doc_type=doc_type,
-    )
+    return {"wiki_id": wiki_id, "doc_id": doc_id, "title": title,
+            "content": content, "tags": ",".join(tag_list),
+            "md_path": md_path, "doc_type": doc_type}
 
 
 async def _rebuild_index_async(wiki_id: str, app_state) -> None:
@@ -289,7 +290,7 @@ async def matrix_ingest(
     indexer = _get_indexer(request)
     if not payload.doc_id:
         raise HTTPException(status_code=400, detail="doc_id ist erforderlich")
-    content = _content_with_sources(payload)
+    content = await run_blocking(_content_with_sources, payload)
     accepted = await indexer.index_document_async(
         wiki_id=payload.wiki_id,
         doc_id=payload.doc_id,
@@ -320,7 +321,7 @@ async def matrix_ingest_bulk(
     if not payloads:
         raise HTTPException(status_code=400, detail="Leere Bulk-Anfrage")
     try:
-        contents = [_content_with_sources(payload) for payload in payloads]
+        contents = await run_blocking(lambda: [_content_with_sources(payload) for payload in payloads])
     except HTTPException as exc:
         raise HTTPException(
             status_code=400,

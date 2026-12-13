@@ -3458,17 +3458,17 @@ def _audit_export_sync(request, admin, fmt, action, category, username,
 
 @router.get("/wiki/{wiki_name}/{page_name:path}/history")
 async def wiki_page_history(wiki_name: str, page_name: str, request: Request):
-    user = require_login(request)
+    await run_blocking(require_login, request)
     from services.history import list_versions
-    versions = list_versions(wiki_name, page_name)
+    versions = await run_blocking(list_versions, wiki_name, page_name)
     return JSONResponse(content={"wiki": wiki_name, "slug": page_name, "versions": versions})
 
 
 @router.get("/wiki/{wiki_name}/{page_name:path}/history/{version_id}")
 async def wiki_page_version(wiki_name: str, page_name: str, version_id: str, request: Request):
-    user = require_login(request)
+    await run_blocking(require_login, request)
     from services.history import get_version
-    content = get_version(wiki_name, page_name, version_id)
+    content = await run_blocking(get_version, wiki_name, page_name, version_id)
     if content is None:
         raise HTTPException(status_code=404, detail="Version nicht gefunden")
     return JSONResponse(content={"wiki": wiki_name, "slug": page_name, "version_id": version_id, "content": content})
@@ -3477,6 +3477,12 @@ async def wiki_page_version(wiki_name: str, page_name: str, version_id: str, req
 @router.get("/wiki/{wiki_name}/assets/{asset_path:path}")
 async def wiki_bundle_asset(wiki_name: str, asset_path: str):
     """Serve an in-bundle OKF asset without allowing traversal or symlink escape."""
+    filepath = await run_blocking(_wiki_bundle_asset_path, wiki_name, asset_path)
+    return FileResponse(filepath)
+
+
+def _wiki_bundle_asset_path(wiki_name: str, asset_path: str) -> Path:
+    """Validate the bundle path together in one bounded worker task."""
     from core.paths import is_safe_bundle_file
     from services.okf import resolve_bundle_reference
 
@@ -3489,7 +3495,7 @@ async def wiki_bundle_asset(wiki_name: str, asset_path: str):
     filepath = root / relative
     if not is_safe_bundle_file(filepath, root) or not filepath.is_file() or filepath.suffix.lower() == ".md":
         raise HTTPException(status_code=404, detail="Asset not found")
-    return FileResponse(filepath)
+    return filepath
 
 
 @router.get("/wiki/{wiki_name}/{page_name:path}")

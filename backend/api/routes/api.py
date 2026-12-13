@@ -130,10 +130,15 @@ async def api_create_wiki(request: Request, admin: dict = Depends(require_api_ad
 async def api_delete_wiki(wiki: str, admin: dict = Depends(require_api_admin)):
     if wiki == "main":
         raise HTTPException(status_code=400, detail="Standard-Wiki kann nicht gelöscht werden")
-    d = WIKIS_ROOT / wiki
-    if not await run_blocking(d.exists):
+    def delete_bundle():
+        with wiki_catalog_transaction():
+            d = wiki_path(wiki, create=False)
+            if not d.is_dir():
+                return False
+            return delete_wiki(wiki)
+
+    if not await run_blocking(delete_bundle):
         raise HTTPException(status_code=404, detail="Wiki nicht gefunden")
-    await run_blocking(delete_wiki, wiki)
     from services.cache import invalidate_wiki_cache
     await run_blocking(invalidate_wiki_cache, wiki)
     await run_blocking(log_action,

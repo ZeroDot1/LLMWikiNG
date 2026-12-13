@@ -33,6 +33,19 @@ def log_path() -> Path:
 
 
 _lock = threading.Lock()
+_MAX_LOG_BYTES = 10 * 1024 * 1024  # 10 MiB
+
+
+def _write_log_entry(payload: str) -> None:
+    """Append payload to error.log, rotating to error.log.1 at 10 MiB."""
+    target = log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload_bytes = len(payload.encode("utf-8", errors="replace"))
+    with _lock:
+        if target.exists() and target.stat().st_size + payload_bytes > _MAX_LOG_BYTES:
+            target.replace(target.with_name(f"{target.name}.1"))
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write(payload)
 
 
 def append_error(
@@ -73,9 +86,7 @@ def append_error(
             lines.append(f"Kontext: {extra}")
         lines.append("-" * 50)
         payload = "\n".join(lines) + "\n"
-        with _lock:
-            with open(log_path(), "a", encoding="utf-8") as fh:
-                fh.write(payload)
+        _write_log_entry(payload)
     except Exception:
         try:
             print("[ERRORLOG] Fehler beim Schreiben des Error-Logs", flush=True)
@@ -106,6 +117,19 @@ class _ErrorLogHandler(logging.Handler):
 
 _installed_handler: logging.Handler | None = None
 _install_lock = threading.Lock()
+_MAX_LOG_BYTES = 10 * 1024 * 1024  # 10 MiB
+
+
+def _write_log_entry(payload: str) -> None:
+    """Append payload to error.log, rotating to error.log.1 at 10 MiB."""
+    target = log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload_bytes = len(payload.encode("utf-8", errors="replace"))
+    with _lock:
+        if target.exists() and target.stat().st_size + payload_bytes > _MAX_LOG_BYTES:
+            target.replace(target.with_name(f"{target.name}.1"))
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write(payload)
 
 
 def install_file_handler(level: int = logging.ERROR) -> logging.Handler | None:
@@ -130,6 +154,19 @@ def install_file_handler(level: int = logging.ERROR) -> logging.Handler | None:
 _orig_sys_excepthook = None
 _orig_thread_excepthook = None
 _hooks_lock = threading.Lock()
+_MAX_LOG_BYTES = 10 * 1024 * 1024  # 10 MiB
+
+
+def _write_log_entry(payload: str) -> None:
+    """Append payload to error.log, rotating to error.log.1 at 10 MiB."""
+    target = log_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload_bytes = len(payload.encode("utf-8", errors="replace"))
+    with _lock:
+        if target.exists() and target.stat().st_size + payload_bytes > _MAX_LOG_BYTES:
+            target.replace(target.with_name(f"{target.name}.1"))
+        with open(target, "a", encoding="utf-8") as fh:
+            fh.write(payload)
 
 
 def install_global_hooks(loop: asyncio.AbstractEventLoop | None = None) -> None:

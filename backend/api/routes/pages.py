@@ -1161,14 +1161,22 @@ async def pending_ingest_single(filename: str, request: Request):
 
 
 @router.get("/pending/delete/{filename}")
-def pending_delete_single(filename: str, request: Request):
-    user = require_login(request)
-    filepath = RAW_DIR / filename
-    if not filepath.exists() or not filepath.is_file():
-        return redirect(f"{BASE_PATH}/pending?error_msg=" + urlencode(f"Datei '{filename}' nicht gefunden."))
+async def pending_delete_single(filename: str, request: Request):
+    return await run_blocking(_pending_delete_single_sync, filename, request)
 
+
+def _pending_delete_single_sync(filename: str, request: Request):
+    user = require_login(request)
+    from core.file_locks import lock_path
+    raw_root = RAW_DIR.resolve()
+    filepath = (raw_root / filename).resolve()
+    if not filepath.is_relative_to(raw_root):
+        return redirect(f"{BASE_PATH}/pending?error_msg=" + urlencode("Ungültiger Rohdateipfad."))
     try:
-        filepath.unlink()
+        with lock_path(filepath):
+            if not filepath.is_file():
+                return redirect(f"{BASE_PATH}/pending?error_msg=" + urlencode(f"Datei '{filename}' nicht gefunden."))
+            filepath.unlink()
         log_action(
             action="pages_delete",
             details=f"Rohdatei aus Pending Ingest gelöscht: '{filename}'",
@@ -2269,7 +2277,11 @@ async def config_post(request: Request):
 
 
 @router.get("/settings")
-def settings_get(request: Request):
+async def settings_get(request: Request):
+    return await run_blocking(_settings_get_sync, request)
+
+
+def _settings_get_sync(request: Request):
     current_user = get_current_user(request) or {}
     is_admin = current_user.get("role") == "admin"
     app_version_text = _read_version()
@@ -2901,7 +2913,11 @@ def _briefings(request: Request, form):
 
 
 @router.get("/edit")
-def edit_get(request: Request):
+async def edit_get(request: Request):
+    return await run_blocking(_edit_get_sync, request)
+
+
+def _edit_get_sync(request: Request):
     wiki = request.query_params.get("wiki") or _default_wiki()
     filename = request.query_params.get("filename", "")
     folder = request.query_params.get("folder", "wiki")
@@ -3140,7 +3156,11 @@ from fastapi.responses import FileResponse
 from fastapi import UploadFile, File
 
 @router.get("/settings/backup")
-def settings_backup(request: Request, admin: dict = Depends(require_admin)):
+async def settings_backup(request: Request, admin: dict = Depends(require_admin)):
+    return await run_blocking(_settings_backup_sync, request)
+
+
+def _settings_backup_sync(request: Request):
     from services.backup import create_backup_xz
     from datetime import datetime
     
@@ -3216,7 +3236,11 @@ async def settings_backup_create(
     return redirect(f"{BASE_PATH}/settings?tab=backup&config_success_msg={urlencode(f'Server-Backup {b_path.name} erfolgreich erstellt!')}")
 
 @router.get("/settings/backup/download/{filename}")
-def settings_backup_download(filename: str, request: Request, admin: dict = Depends(require_admin)):
+async def settings_backup_download(filename: str, request: Request, admin: dict = Depends(require_admin)):
+    return await run_blocking(_settings_backup_download_sync, filename)
+
+
+def _settings_backup_download_sync(filename: str):
     """Lädt ein bestimmtes Server-Backup herunter."""
     from services.backup import get_backup_filepath
     b_path = get_backup_filepath(filename)

@@ -967,21 +967,28 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
 
 
 @router.post("/wikis/{wiki}/pages/{slug}/export")
-def api_export_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
+async def api_export_page(wiki: str, slug: str, user: dict = Depends(get_api_user)):
+    return await run_blocking(_export_page_sync, wiki, slug)
+
+
+def _export_page_sync(wiki: str, slug: str):
     _wiki_or_404(wiki)
     slug = re.sub(r"\.md$", "", slug)
     from core.paths import safe_page_path, UnsafePathError
+    from core.file_locks import lock_path
     try:
         src = safe_page_path(wiki, slug, create_parents=False)
     except UnsafePathError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if not src.exists():
-        raise HTTPException(status_code=404, detail="Seite nicht gefunden")
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     dest = EXPORT_DIR / f"{wiki}__{slug}.md"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    content = src.read_text(encoding="utf-8")
-    dest.write_text(content, encoding="utf-8")
+    with lock_path(src):
+        if not src.is_file():
+            raise HTTPException(status_code=404, detail="Seite nicht gefunden")
+        content = src.read_text(encoding="utf-8")
+    with lock_path(dest):
+        _atomic_write(dest, content)
     return {"ok": True, "wiki": wiki, "slug": slug, "exported_to": str(dest.relative_to(PROJECT_ROOT))}
 
 

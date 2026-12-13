@@ -147,23 +147,25 @@ async def pack_context_for_query(
         page_wiki = str(item.get("wiki") or wiki)
         if wiki in ("all", "__all__"):
             page_wiki = str(item.get("wiki") or "main")
-        root = await run_blocking(lambda: wiki_path(page_wiki, create=False).resolve())
-        slug = str(item.get("slug") or "")
-        try:
-            path = await run_blocking(safe_context_page_path, root, slug, item)
-        except (OSError, ValueError):
-            continue
-        if not path or not await run_blocking(is_safe_bundle_file, path, root):
-            continue
-        try:
-            stat = await run_blocking(path.stat)
+        def _load_candidate_page() -> tuple[Path, object] | None:
+            resolved_root = wiki_path(page_wiki, create=False).resolve()
+            resolved_path = safe_context_page_path(resolved_root, slug, item)
+            if not resolved_path or not is_safe_bundle_file(resolved_path, resolved_root):
+                return None
+            stat = resolved_path.stat()
             if stat.st_size > _PACK_MAX_PAGE_BYTES:
-                content = await run_blocking(read_context_prefix, path, _PACK_MAX_PAGE_BYTES)
+                raw = read_context_prefix(resolved_path, _PACK_MAX_PAGE_BYTES)
             else:
-                content = await run_blocking(path.read_text, encoding="utf-8", errors="replace")
-            post = await run_blocking(load_okf_frontmatter, content)
+                raw = resolved_path.read_text(encoding="utf-8", errors="replace")
+            return resolved_path, load_okf_frontmatter(raw)
+
+        try:
+            loaded = await run_blocking(_load_candidate_page)
         except (OSError, ValueError):
             continue
+        if not loaded:
+            continue
+        path, post = loaded
         title = str(post.metadata.get("title") or item.get("title") or slug)[:240]
         description = str(post.metadata.get("description") or "")[:400]
         source_values = post.metadata.get("sources") or []

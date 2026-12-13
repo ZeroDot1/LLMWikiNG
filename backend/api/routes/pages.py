@@ -113,7 +113,7 @@ async def sources_missing_update(request: Request):
     try:
         raw_sources = str(form.get("sources") or "")
         await run_blocking(_update_missing_sources_sync, wiki, slug, raw_sources)
-        await run_blocking(request_sync_background, wiki, force=True)
+        request_sync_background(wiki, force=True)
         current_user = await run_blocking(get_current_user, request) or {}
         await log_action_async(
             action="page_sources_update", details=f"Source attribution updated for '{slug}' in '{wiki}'",

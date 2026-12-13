@@ -1435,6 +1435,25 @@ class TestAuditApi:
         assert "Timestamp" in resp_csv.text
 
 
+def test_web_bundle_export_writes_complete_html_atomically(client, auth_cookie, tmp_project):
+    client.cookies.update(auth_cookie)
+    slug = _create_test_wiki(client, tmp_project, "bundle-export")
+    wiki_dir = tmp_project / "wikis" / slug
+    (wiki_dir / "first.md").write_text(
+        "---\ntype: Concept\ntitle: First Page\n---\n# First Page\n\nBundle content.\n",
+        encoding="utf-8",
+    )
+
+    response = client.get(f"/LLMWikiNG/wiki/{slug}/export/bundle", follow_redirects=False)
+    assert response.status_code in (302, 303, 307)
+    exported = tmp_project / "output_docs" / f"{slug}__bundle.html"
+    html = exported.read_text(encoding="utf-8")
+    assert "First Page" in html
+    assert "Bundle content." in html
+    assert html.endswith("</body>\n</html>")
+    assert not list(exported.parent.glob(".bundle-*.tmp"))
+
+
 
 class TestServerBackupApi:
     """Tests für die Server-Backup REST API Endpunkte."""

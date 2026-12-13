@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
+
 ### Changed
 - Moved Matrix sync wiki-root resolution and bounded context-pack path/frontmatter work off the event loop.
 - Swapped wiki page content on normal clicks and browser Back/Forward, including when hover prefetch did not finish, while preserving the all-HTML hover prefetch scope.

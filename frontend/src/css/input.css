@@ -790,6 +790,12 @@ main#main-content :where(button, a)[aria-disabled="true"] { cursor: not-allowed;
 .wiki-article > pre, .wiki-article .codehilite { width: 100%; }
 .wiki-article :where(li + li) { margin-top: .35em; }
 .wiki-article :where(a) { text-underline-offset: .18em; }
+@supports (content-visibility: auto) {
+  .wiki-article > :where(section, table, .codehilite, pre) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 480px;
+  }
+}
 
 .search-results-list > li { transition: transform 180ms var(--ui-ease), border-color 180ms ease, box-shadow 180ms ease; }
 .search-results-list > li:nth-child(-n+5) { animation: ui-enter 320ms var(--ui-ease) both; }

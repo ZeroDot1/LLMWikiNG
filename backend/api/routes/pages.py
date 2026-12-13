@@ -83,14 +83,15 @@ async def sources_missing_page(request: Request):
     limit = min(max(int(request.query_params.get("limit", "100")), 1), 500)
     offset = max(int(request.query_params.get("offset", "0")), 0)
     include_complete = request.query_params.get("all_pages", "false").lower() in ("1", "true", "yes")
-    result = await run_blocking(
-        list_pages_missing_sources, wiki, limit=limit, offset=offset,
-        include_complete=include_complete,
+    result, wikis = await asyncio.gather(
+        run_blocking(list_pages_missing_sources, wiki, limit=limit, offset=offset,
+                     include_complete=include_complete),
+        run_blocking(list_wikis, include_stats=False),
     )
     return await run_blocking(
         render,
         request, "sources_missing.html", active_page="sources_missing",
-        wiki=wiki, wikis=list_wikis(include_stats=False), report=result,
+        wiki=wiki, wikis=wikis, report=result,
         include_complete=include_complete,
         success_msg=request.query_params.get("success_msg"),
     )
@@ -150,13 +151,14 @@ async def sources_review_page(request: Request):
         offset = max(int(request.query_params.get("offset", "0")), 0)
     except ValueError:
         offset = 0
-    report = await run_blocking(
-        list_source_reviews, wiki, status=status, limit=limit, offset=offset,
+    report, wikis = await asyncio.gather(
+        run_blocking(list_source_reviews, wiki, status=status, limit=limit, offset=offset),
+        run_blocking(list_wikis, include_stats=False),
     )
     return await run_blocking(
         render,
         request, "sources_review.html", active_page="sources_review", wiki=wiki,
-        wikis=list_wikis(include_stats=False), report=report, status=status,
+        wikis=wikis, report=report, status=status,
         success_msg=request.query_params.get("success_msg"),
     )
 
@@ -2220,10 +2222,13 @@ async def lint_dashboard(request: Request):
             "okf_format_issues": [], "short_pages": [], "link_suggestions": [], "issue_count": 0,
         }
     from services.maintenance_audit import get_latest_maintenance_audit
-    maintenance_audit = await run_blocking(get_latest_maintenance_audit, wiki)
-    return render(
+    maintenance_audit, wikis = await asyncio.gather(
+        run_blocking(get_latest_maintenance_audit, wiki),
+        run_blocking(list_wikis, include_stats=False),
+    )
+    return await run_blocking(render,
         request, "lint.html",
-        active_page="lint", wiki=wiki, wikis=list_wikis(include_stats=False),
+        active_page="lint", wiki=wiki, wikis=wikis,
         run_check=run_check,
         maintenance_audit=maintenance_audit,
         orphans=res.get("orphans", []),
@@ -2278,14 +2283,14 @@ async def config_post(request: Request):
         "smtp_host": smtp_host, "smtp_port": smtp_port, "smtp_user": smtp_user,
         "smtp_pass": smtp_pass, "use_tls": use_tls, "recipients": recipients,
     }
-    ok = save_smtp_config(new_config)
+    ok = await run_blocking(save_smtp_config, new_config)
     success_msg = "Konfiguration erfolgreich in config.json gespeichert!" if ok else "Fehler beim Speichern der Konfiguration."
     error_msg = None if ok else "Fehler beim Speichern der Konfiguration."
 
-    config_data = load_smtp_config()
+    config_data = await run_blocking(load_smtp_config)
     env_user = os.environ.get("GMAIL_USER", "")
     env_pass_exists = bool(os.environ.get("GMAIL_APP_PASSWORD"))
-    return render(
+    return await run_blocking(render,
         request, "config.html",
         active_page="config",
         config=config_data,
@@ -3000,7 +3005,7 @@ def _edit_get_sync(request: Request):
 async def edit_preview(request: Request):
     form = await request.form()
     text = str(form.get("content") or "")
-    return HTMLResponse(render_markdown_preview(text))
+    return HTMLResponse(await run_blocking(render_markdown_preview, text))
 
 
 @router.post("/edit/save")

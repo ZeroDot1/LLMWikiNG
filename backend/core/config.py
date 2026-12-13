@@ -468,16 +468,18 @@ def load_app_config() -> dict[str, Any]:
 def save_app_config(config_dict: dict[str, Any]) -> bool:
     """Speichert App-Konfigurationsparameter in config.json und setzt strikte Rechte."""
     try:
-        current = load_app_config()
-        current.update(config_dict)
-        _atomic_write(CONFIG_FILE, json.dumps(current, indent=2, ensure_ascii=False))
-        global _app_config_cache
-        with _app_config_lock:
-            _app_config_cache = None
-        try:
-            CONFIG_FILE.chmod(0o600)
-        except OSError:
-            pass
+        from core.file_locks import lock_path
+        with lock_path(CONFIG_FILE):
+            current = load_app_config()
+            current.update(config_dict)
+            _atomic_write(CONFIG_FILE, json.dumps(current, indent=2, ensure_ascii=False))
+            global _app_config_cache
+            with _app_config_lock:
+                _app_config_cache = None
+            try:
+                CONFIG_FILE.chmod(0o600)
+            except OSError:
+                pass
         return True
     except Exception:
         return False

@@ -397,7 +397,6 @@ async def api_get_page(wiki: str, slug: str, user: dict = Depends(get_api_user))
 
 @router.post("/wikis/{wiki}/pages")
 async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
     body = await request.json()
     slug = (body.get("slug") or "").strip()
     content = body.get("content", "")
@@ -408,41 +407,52 @@ async def api_create_page(wiki: str, request: Request, user: dict = Depends(get_
     slug = re.sub(r"\.md$", "", slug)
     if slug in ("index", "log", "ingestlater"):
         raise HTTPException(status_code=400, detail="System-Seite kann nicht überschrieben werden")
-    from core.paths import safe_page_path, UnsafePathError
+    slug = await run_blocking(_create_page_sync, wiki, slug, content, tags,
+                              allow_duplicate, body.get("sources"))
     try:
-        filepath = safe_page_path(wiki, slug)
-    except UnsafePathError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    slug = filepath.relative_to(wiki_path(wiki)).with_suffix("").as_posix()
-    filepath_exists = await run_blocking(filepath.exists)
-    if not filepath_exists and not allow_duplicate:
-        similar = find_similar_pages(wiki, slug, content, exclude_slug=slug)
-        if similar:
-            raise HTTPException(
-                status_code=409,
-                detail={"message": "Potential duplicate page detected", "matches": similar, "resolution": "Use allow_duplicate=true to create it anyway."},
-            )
-    previous_content = None
-    if filepath_exists:
-        try:
-            from services.history import save_version
-            old_content = await run_blocking(filepath.read_text, encoding="utf-8", errors="replace")
-            previous_content = old_content
-            await run_blocking(save_version, wiki, slug, old_content)
-        except Exception:
-            pass
-    content = ensure_okf_frontmatter(content, title=slug, tags=tags)
-    if previous_content:
-        from services.okf import preserve_existing_metadata
-        content = preserve_existing_metadata(content, previous_content)
-    content = ensure_source_attribution(content, body.get("sources"))
-    await run_blocking(filepath.write_text, content, encoding="utf-8")
-    try:
-        append_okf_log("api-create", f"{slug}.md", "Über API erstellt", wiki)
+        await run_blocking(append_okf_log, "api-create", f"{slug}.md", "Über API erstellt", wiki)
         request_sync_background(wiki)
     except Exception:
         pass
     return {"ok": True, "wiki": wiki, "slug": slug}
+
+
+def _create_page_sync(wiki: str, slug: str, content: str, tags,
+                      allow_duplicate: bool, sources) -> str:
+    from core.file_locks import lock_path
+    from core.config import _atomic_write
+    _wiki_or_404(wiki)
+    from core.paths import safe_page_path, UnsafePathError
+    try:
+        filepath = safe_page_path(wiki, slug)
+    except UnsafePathError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    slug = filepath.relative_to(wiki_path(wiki)).with_suffix("").as_posix()
+    with lock_path(filepath):
+        filepath_exists = filepath.exists()
+        if not filepath_exists and not allow_duplicate:
+            similar = find_similar_pages(wiki, slug, content, exclude_slug=slug)
+            if similar:
+                raise HTTPException(
+                    status_code=409,
+                    detail={"message": "Potential duplicate page detected", "matches": similar, "resolution": "Use allow_duplicate=true to create it anyway."},
+                )
+        previous_content = None
+        if filepath_exists:
+            try:
+                from services.history import save_version
+                old_content = filepath.read_text(encoding="utf-8", errors="replace")
+                previous_content = old_content
+                save_version(wiki, slug, old_content)
+            except Exception:
+                pass
+        content = ensure_okf_frontmatter(content, title=slug, tags=tags)
+        if previous_content:
+            from services.okf import preserve_existing_metadata
+            content = preserve_existing_metadata(content, previous_content)
+        content = ensure_source_attribution(content, sources)
+        _atomic_write(filepath, content)
+    return slug
 
 
 @router.get("/wikis/{wiki}/graph")

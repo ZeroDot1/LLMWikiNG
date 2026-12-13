@@ -37,6 +37,8 @@ if (typeof document !== "undefined") {
   const ttlMs = 10000;
   let hoverTimer;
   let navigationInProgress = false;
+  let displayedUrl = location.href;
+  const scrollPositions = new Map();
   const speculationSupported = typeof HTMLScriptElement !== "undefined" && HTMLScriptElement.supports?.("speculationrules");
   const speculativeRules = [];
 
@@ -45,8 +47,8 @@ if (typeof document !== "undefined") {
     return eligibleHtmlUrl(link.href, location.href, window.BASE_PATH || "");
   }
 
-  function prefetch(url) {
-    const canSwap = eligibleWikiSwap(url, location.href, window.BASE_PATH || "") && document.querySelector(".wiki-article");
+  function prefetch(url, fromHref = displayedUrl) {
+    const canSwap = eligibleWikiSwap(url, fromHref, window.BASE_PATH || "") && document.querySelector(".wiki-article");
     if (!canSwap && speculationSupported) {
       if (speculativeRules.some((entry) => entry.url === url)) return;
       const rule = document.createElement("script");
@@ -81,33 +83,68 @@ if (typeof document !== "undefined") {
     const url = candidate(link);
     if (!url || (event.relatedTarget instanceof Node && link.contains(event.relatedTarget))) return;
     clearTimeout(hoverTimer);
-    hoverTimer = setTimeout(() => { prefetch(url); }, 90);
+    hoverTimer = setTimeout(() => { prefetch(url); }, 60);
   });
   document.addEventListener("pointerout", () => { clearTimeout(hoverTimer); });
 
-  document.addEventListener("click", async (event) => {
+  function rememberScroll(url) {
+    scrollPositions.delete(url);
+    scrollPositions.set(url, window.scrollY);
+    if (scrollPositions.size > 20) scrollPositions.delete(scrollPositions.keys().next().value);
+  }
+
+  async function navigateWiki(url, fromHistory = false) {
+    try {
+      const parsed = await prefetch(url, displayedUrl);
+      const currentMain = document.querySelector("main#main-content");
+      const nextMainSource = parsed?.querySelector("main#main-content");
+      if (!currentMain?.querySelector(".wiki-article") || !nextMainSource?.querySelector(".wiki-article")) {
+        if (fromHistory) location.reload();
+        else location.assign(url);
+        return;
+      }
+      rememberScroll(displayedUrl);
+      const nextMain = document.importNode(nextMainSource, true);
+      currentMain.replaceWith(nextMain);
+      document.title = parsed.title;
+      if (!fromHistory) history.pushState({ wikiPrefetch: true }, "", url);
+      displayedUrl = url;
+      window.scrollTo(0, fromHistory ? (scrollPositions.get(url) || 0) : 0);
+      if (!fromHistory) nextMain.focus({ preventScroll: true });
+    } catch (_) {
+      if (fromHistory) location.reload();
+      else location.assign(url);
+    } finally {
+      document.body.classList.remove("is-navigating");
+      navigationInProgress = false;
+    }
+  }
+
+  document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || navigationInProgress) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
     const url = candidate(link);
-    const cached = url && eligibleWikiSwap(url, location.href, window.BASE_PATH || "") && cache.get(url);
-    if (!cached || Date.now() - cached.at >= ttlMs) return;
+    if (!url || !eligibleWikiSwap(url, displayedUrl, window.BASE_PATH || "") || !document.querySelector("main#main-content .wiki-article")) return;
     event.preventDefault();
     navigationInProgress = true;
-    const parsed = await cached.promise;
-    if (!parsed || !parsed.querySelector(".wiki-article") || !document.querySelector(".wiki-article")) {
-      location.assign(url);
-      return;
-    }
-    const nextMain = document.importNode(parsed.querySelector("main#main-content"), true);
-    document.querySelector("main#main-content").replaceWith(nextMain);
-    document.title = parsed.title;
-    history.pushState({ wikiPrefetch: true }, "", url);
-    window.scrollTo(0, 0);
-    document.body.classList.remove("is-navigating");
-    cache.clear();
-    navigationInProgress = false;
+    history.scrollRestoration = "manual";
+    void navigateWiki(url);
   });
 
-  window.addEventListener("popstate", () => { location.reload(); });
+  window.addEventListener("popstate", () => {
+    const url = location.href;
+    const current = new URL(displayedUrl);
+    const target = new URL(url);
+    if (current.pathname === target.pathname && current.search === target.search) {
+      displayedUrl = url;
+      return;
+    }
+    if (navigationInProgress || !eligibleWikiSwap(url, displayedUrl, window.BASE_PATH || "")) {
+      location.reload();
+      return;
+    }
+    navigationInProgress = true;
+    void navigateWiki(url, true);
+  });
   window.addEventListener("pagehide", () => { cache.clear(); speculativeRules.forEach((entry) => entry.rule.remove()); });
 }

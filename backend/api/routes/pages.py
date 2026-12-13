@@ -634,6 +634,45 @@ async def _render_all_wikis_page(request: Request):
     )
 
 
+def _prepare_page_metadata(
+    wiki_name: str,
+    wiki_root: Path,
+    bundle_path: str,
+    raw_content: str,
+    is_system_page: bool,
+) -> tuple[list[dict], list[str], dict | None, list[str]]:
+    """Compute page catalog, missing wikilinks, OKF assessment, and tags in one worker call."""
+    wiki_pages = get_all_wiki_pages(wiki_name)
+    all_page_slugs = {p["slug"] for p in wiki_pages}
+    for sys_slug in ("index", "log", "ingestlater"):
+        if (wiki_root / f"{sys_slug}.md").exists():
+            all_page_slugs.add(sys_slug)
+    wikilinks_slugs = set(
+        extract_links_from_content(raw_content, bundle_path, bundle_root=wiki_root)
+    )
+    existing_bundle_links = _existing_bundle_link_slugs(raw_content, bundle_path, wiki_root)
+    missing_links = sorted(wikilinks_slugs - all_page_slugs - existing_bundle_links)
+
+    from services.okf import assess_concept, load_okf_frontmatter
+    is_okf_concept = False
+    if not is_system_page:
+        try:
+            concept_metadata = load_okf_frontmatter(raw_content).metadata
+            concept_type = concept_metadata.get("type") if isinstance(concept_metadata, dict) else None
+            is_okf_concept = isinstance(concept_type, str) and bool(concept_type.strip())
+        except Exception:
+            # Ordinary Markdown and malformed documents remain readable; only
+            # parsed OKF concepts receive trust/lifecycle indicators.
+            is_okf_concept = False
+    okf_assessment = None if not is_okf_concept else assess_concept(
+        raw_content, bundle_root=wiki_root, wiki=wiki_name, source_path=bundle_path
+    )
+
+    from services.tags import extract_tags
+    page_tags = extract_tags(raw_content)
+    return wiki_pages, missing_links, okf_assessment, page_tags
+
+
 async def _render_page(wiki_name: str, page_name: str, request: Request):
     page_name = re.sub(r"\.md$", "", page_name)
     if wiki_name in ("all", "__all__"):
@@ -667,20 +706,44 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     from services.quality import record_usage
     asyncio.create_task(run_blocking(record_usage, wiki_name, page_name, "web"))
 
-    wiki_pages = await run_blocking(get_all_wiki_pages, wiki_name)
-    all_page_slugs = {p["slug"] for p in wiki_pages}
     wiki_root = wiki_path(wiki_name, create=False)
-    for sys_slug in ("index", "log", "ingestlater"):
-        if await run_blocking((wiki_root / f"{sys_slug}.md").exists):
-            all_page_slugs.add(sys_slug)
     bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
-    wikilinks_slugs = set(await run_blocking(
-        extract_links_from_content, data["content"], bundle_path, bundle_root=wiki_root,
-    ))
-    existing_bundle_links = await run_blocking(
-        _existing_bundle_link_slugs, data["content"], bundle_path, wiki_root,
+
+    reserved_basename = Path(bundle_path).name.casefold()
+    is_index = reserved_basename == "index.md"
+    is_log = reserved_basename == "log.md"
+    is_system_page = reserved_basename in {"index.md", "log.md", "ingestlater.md"}
+
+    raw_content = data["content"]
+    if is_log:
+        first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
+        if first_h2:
+            header_part = raw_content[:first_h2.start()]
+            body_part = raw_content[first_h2.start():]
+            matches = list(re.finditer(r"^##\s+\d{4}-\d{2}-\d{2}", body_part, re.MULTILINE))
+            log_entries = []
+            for i, m in enumerate(matches):
+                start = m.start()
+                end = matches[i + 1].start() if i + 1 < len(matches) else len(body_part)
+                log_entries.append(body_part[start:end].strip())
+            log_entries.reverse()
+            raw_content = header_part + "\n\n" + "\n\n".join(log_entries)
+
+    async def _fetch_magma() -> dict[str, list[dict]]:
+        if is_log:
+            return {}
+        try:
+            from services.magma_retrieval import get_page_magma_relations
+            return await run_blocking(get_page_magma_relations, wiki_name, data["slug"])
+        except Exception:
+            return {}
+
+    (wiki_pages, missing_links, okf_assessment, page_tags), html_content, trails, magma_relations = await asyncio.gather(
+        run_blocking(_prepare_page_metadata, wiki_name, wiki_root, bundle_path, data["content"], is_system_page),
+        run_blocking(render_markdown, raw_content, page_name, wiki_name),
+        run_blocking(get_wiki_trails, wiki_name),
+        _fetch_magma(),
     )
-    missing_links = sorted(wikilinks_slugs - all_page_slugs - existing_bundle_links)
 
     # Give every concept page a lightweight, deterministic path through its
     # wiki. This makes pages discoverable even when ingested source pages have
@@ -698,45 +761,6 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             "position": current_page_index + 1,
             "total": len(wiki_pages),
         }
-
-    reserved_basename = Path(bundle_path).name.casefold()
-    is_index = reserved_basename == "index.md"
-    is_log = reserved_basename == "log.md"
-    is_system_page = reserved_basename in {"index.md", "log.md", "ingestlater.md"}
-
-    raw_content = data["content"]
-    from services.okf import assess_concept, load_okf_frontmatter
-    is_okf_concept = False
-    if not is_system_page:
-        try:
-            concept_metadata = (await run_blocking(load_okf_frontmatter, raw_content)).metadata
-            concept_type = concept_metadata.get("type") if isinstance(concept_metadata, dict) else None
-            is_okf_concept = isinstance(concept_type, str) and bool(concept_type.strip())
-        except Exception:
-            # Ordinary Markdown and malformed documents remain readable; only
-            # parsed OKF concepts receive trust/lifecycle indicators.
-            is_okf_concept = False
-    okf_assessment = None if not is_okf_concept else await run_blocking(
-        lambda: assess_concept(raw_content, bundle_root=wiki_root, wiki=wiki_name, source_path=bundle_path)
-    )
-    if is_log:
-        first_h2 = re.search(r"^##\s+\d{4}-\d{2}-\d{2}", raw_content, re.MULTILINE)
-        if first_h2:
-            header_part = raw_content[:first_h2.start()]
-            body_part = raw_content[first_h2.start():]
-            matches = list(re.finditer(r"^##\s+\d{4}-\d{2}-\d{2}", body_part, re.MULTILINE))
-            log_entries = []
-            for i, m in enumerate(matches):
-                start = m.start()
-                end = matches[i + 1].start() if i + 1 < len(matches) else len(body_part)
-                log_entries.append(body_part[start:end].strip())
-            log_entries.reverse()
-            raw_content = header_part + "\n\n" + "\n\n".join(log_entries)
-
-    html_content, trails = await asyncio.gather(
-        run_blocking(render_markdown, raw_content, page_name, wiki_name),
-        run_blocking(get_wiki_trails, wiki_name),
-    )
 
     # Page Title Extraktion
     page_title = data.get("title")
@@ -787,18 +811,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             }
             break
 
-    from services.tags import extract_tags
-    page_tags = await run_blocking(extract_tags, data["content"])
-
-    magma_relations: dict[str, list[dict]] = {}
-    if not is_log:
-        try:
-            from services.magma_retrieval import get_page_magma_relations
-            magma_relations = await run_blocking(get_page_magma_relations, wiki_name, data["slug"])
-        except Exception:
-            magma_relations = {}
-
-    return render(
+    return await run_blocking(
+        render,
         request, "page.html",
         wiki=wiki_name,
         active_page=page_name,

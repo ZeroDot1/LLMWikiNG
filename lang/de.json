@@ -968,7 +968,10 @@
     "ai_ok": "Verfügbar",
     "ai_missing": "Nicht gefunden",
     "ai_docker_badge": "Docker",
-    "ai_docker_note": "Docker-Betrieb: Die Agent-Tools (opencode, hermes, agy) stehen im Container in der Regel nicht zur Verfügung."
+    "ai_docker_note": "Docker-Betrieb: Die Agent-Tools (opencode, hermes, agy) stehen im Container in der Regel nicht zur Verfügung.",
+    "security_check": "Sicherheitsüberprüfung",
+    "reveal_key_prompt_prefix": "Bitte gib dein Passwort ein, um den Schlüssel",
+    "reveal_key_prompt_suffix": "anzuzeigen:"
   },
   "register": {
     "title": "Registrieren",

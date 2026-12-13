@@ -3,18 +3,32 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 
-export function eligibleWikiUrl(href, currentHref, basePath) {
+export function eligibleHtmlUrl(href, currentHref, basePath) {
   const current = new URL(currentHref);
   const target = new URL(href, current);
-  if (target.origin !== current.origin || target.search || target.hash) return null;
+  if (target.origin !== current.origin || target.hash) return null;
   if (target.href === current.href) return null;
+  const prefix = `${basePath.replace(/\/$/, "")}/`;
+  if (!target.pathname.startsWith(prefix)) return null;
+  const path = target.pathname.slice(prefix.length);
+  if (/^(?:api\/|static\/|mcp(?:\/|$)|matrix\/|service-worker\.js$)/.test(path)) return null;
+  if (/(?:\/delete|\/assets|\/download)(?:\/|$)/.test(target.pathname)) return null;
+  if (/^wiki\/.*\/export(?:\/|$)/.test(path)) return null;
+  if (target.searchParams.get("download") === "1") return null;
+  if (/^(?:logout|lang\/|pending\/(?:ingest|delete|ingest-all)|admin\/(?:sync|clear-log))/.test(path)) return null;
+  return target.href;
+}
+
+export function eligibleWikiSwap(href, currentHref, basePath) {
+  const eligible = eligibleHtmlUrl(href, currentHref, basePath);
+  if (!eligible) return false;
+  const current = new URL(currentHref);
+  const target = new URL(eligible);
   const prefix = `${basePath.replace(/\/$/, "")}/wiki/`;
-  if (!current.pathname.startsWith(prefix) || !target.pathname.startsWith(prefix)) return null;
+  if (!current.pathname.startsWith(prefix) || !target.pathname.startsWith(prefix)) return false;
   const currentWiki = current.pathname.slice(prefix.length).split("/")[0];
   const targetWiki = target.pathname.slice(prefix.length).split("/")[0];
-  if (!currentWiki || currentWiki === "all" || targetWiki !== currentWiki) return null;
-  if (/(?:\/export|\/delete|\/history|\/assets)(?:\/|$)/.test(target.pathname)) return null;
-  return target.href;
+  return Boolean(currentWiki && currentWiki !== "all" && targetWiki === currentWiki);
 }
 
 if (typeof document !== "undefined") {
@@ -23,14 +37,26 @@ if (typeof document !== "undefined") {
   const ttlMs = 10000;
   let hoverTimer;
   let navigationInProgress = false;
+  const speculationSupported = typeof HTMLScriptElement !== "undefined" && HTMLScriptElement.supports?.("speculationrules");
+  const speculativeRules = [];
 
   function candidate(link) {
     if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return null;
-    if (!document.querySelector(".wiki-article")) return null;
-    return eligibleWikiUrl(link.href, location.href, window.BASE_PATH || "");
+    return eligibleHtmlUrl(link.href, location.href, window.BASE_PATH || "");
   }
 
   function prefetch(url) {
+    const canSwap = eligibleWikiSwap(url, location.href, window.BASE_PATH || "") && document.querySelector(".wiki-article");
+    if (!canSwap && speculationSupported) {
+      if (speculativeRules.some((entry) => entry.url === url)) return;
+      const rule = document.createElement("script");
+      rule.type = "speculationrules";
+      rule.textContent = JSON.stringify({ prefetch: [{ source: "list", urls: [url] }] });
+      document.head.appendChild(rule);
+      speculativeRules.push({ url, rule });
+      if (speculativeRules.length > 3) speculativeRules.shift().rule.remove();
+      return;
+    }
     const now = Date.now();
     const existing = cache.get(url);
     if (existing && now - existing.at < ttlMs) return existing.promise;
@@ -41,7 +67,7 @@ if (typeof document !== "undefined") {
         const html = await response.text();
         if (html.length > 2_000_000) return null;
         const parsed = new DOMParser().parseFromString(html, "text/html");
-        if (!parsed.querySelector(".wiki-article") || !parsed.querySelector("main#main-content")) return null;
+        if (!parsed.querySelector("main#main-content")) return null;
         return parsed;
       })
       .catch(() => null);
@@ -63,12 +89,12 @@ if (typeof document !== "undefined") {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || navigationInProgress) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
     const url = candidate(link);
-    const cached = url && cache.get(url);
+    const cached = url && eligibleWikiSwap(url, location.href, window.BASE_PATH || "") && cache.get(url);
     if (!cached || Date.now() - cached.at >= ttlMs) return;
     event.preventDefault();
     navigationInProgress = true;
     const parsed = await cached.promise;
-    if (!parsed) {
+    if (!parsed || !parsed.querySelector(".wiki-article") || !document.querySelector(".wiki-article")) {
       location.assign(url);
       return;
     }
@@ -83,5 +109,5 @@ if (typeof document !== "undefined") {
   });
 
   window.addEventListener("popstate", () => { location.reload(); });
-  window.addEventListener("pagehide", () => { cache.clear(); });
+  window.addEventListener("pagehide", () => { cache.clear(); speculativeRules.forEach((entry) => entry.rule.remove()); });
 }

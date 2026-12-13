@@ -8,7 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
-- Prefetched same-wiki page links on hover into a short-lived, bounded in-memory cache and swapped the page content on a cached navigation.
+- Prefetched internal HTML links across the WebUI on hover, using browser document speculation where supported and bounded in-memory page swaps for same-wiki navigation.
 - Deferred layout for offscreen wiki sections, tables, and code blocks with `content-visibility: auto` and an intrinsic-size estimate.
 - Moved remaining pending, ingest, search, and briefing WebUI rendering work into the bounded worker pool.
 - Moved the About page's package-version and Matrix-shard reads into one worker task.

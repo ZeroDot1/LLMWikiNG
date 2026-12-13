@@ -241,7 +241,8 @@
     "context_pack_budget": "Geschätzte Tokens (kein modellbezogener Tokenizer)",
     "context_pack_no_pages": "Es konnten keine passenden Seiten-Auszüge gepackt werden.",
     "context_pack_error": "Kontext konnte nicht erstellt werden",
-    "placeholder": "Wikis durchsuchen…"
+    "placeholder": "Wikis durchsuchen…",
+    "magma_context": "MAGMA-Multi-Graph-Kontext"
   },
   "ingest": {
     "page_title": "Quelle einspielen / merken",
@@ -1391,5 +1392,10 @@
     "filter_all_wikis": "Alle Wikis",
     "filter_all_relations": "Alle MAGMA-Relationen",
     "empty": "Keine Wiki-Seiten gefunden."
+  },
+  "common": {
+    "all_types": "Alle Typen",
+    "total": "Gesamt",
+    "all_wikis": "Alle Wikis"
   }
 }

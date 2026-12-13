@@ -186,8 +186,15 @@ def update_user(user_id: str, **changes) -> dict | None:
 
 def delete_user(user_id: str) -> None:
     with _locked_write(USERS_FILE):
-        users = [u for u in list_users() if u.get("id") != user_id]
-        _write(USERS_FILE, users)
+        users = list_users()
+        target = next((u for u in users if u.get("id") == user_id), None)
+        if target is None:
+            return
+        if target.get("role") == "admin" and sum(
+            u.get("role") == "admin" for u in users
+        ) <= 1:
+            raise ValueError("Der letzte Administrator kann nicht gelöscht werden")
+        _write(USERS_FILE, [u for u in users if u.get("id") != user_id])
 
 
 def list_keys() -> list[dict]:

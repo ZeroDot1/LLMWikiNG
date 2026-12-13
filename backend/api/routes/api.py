@@ -745,7 +745,10 @@ async def api_create_user(request: Request, admin: dict = Depends(require_api_ad
 async def api_delete_user(user_id: str, admin: dict = Depends(require_api_admin)):
     if user_id == admin["id"]:
         raise HTTPException(status_code=400, detail="Du kannst dich nicht selbst löschen")
-    await run_blocking(delete_user, user_id)
+    try:
+        await run_blocking(delete_user, user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"ok": True}
 
 

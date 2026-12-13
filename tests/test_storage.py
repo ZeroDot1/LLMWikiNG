@@ -97,9 +97,32 @@ class TestUserCRUD:
 
     def test_delete_user(self, tmp_project):
         from core.storage import create_user, delete_user, get_user
-        user = create_user("max", "pw")
+        user = create_user("max", "pw", role="editor")
         delete_user(user["id"])
         assert get_user(user["id"]) is None
+
+    def test_concurrent_admin_deletions_keep_one_admin(self, tmp_project):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from core.storage import create_user, delete_user, list_users
+
+        first = create_user("first-admin", "pw", role="admin")
+        second = create_user("second-admin", "pw", role="admin")
+        start = Barrier(2)
+
+        def delete(user_id):
+            start.wait()
+            try:
+                delete_user(user_id)
+                return "deleted"
+            except ValueError:
+                return "retained"
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            a = pool.submit(delete, first["id"])
+            b = pool.submit(delete, second["id"])
+            assert sorted((a.result(), b.result())) == ["deleted", "retained"]
+        assert sum(u["role"] == "admin" for u in list_users()) == 1
 
     def test_delete_nonexistent_user_no_error(self, tmp_project):
         from core.storage import delete_user

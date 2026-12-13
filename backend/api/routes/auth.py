@@ -145,7 +145,10 @@ async def user_delete(user_id: str, request: Request, admin: dict = Depends(requ
         admin_count = sum(1 for u in await run_blocking(list_users) if u.get("role") == "admin")
         if admin_count <= 1:
             return redirect(f"{BASE_PATH}/settings?tab=users&error=Der+letzte+Administrator+kann+nicht+gelöscht+werden")
-    await run_blocking(delete_user, user_id)
+    try:
+        await run_blocking(delete_user, user_id)
+    except ValueError:
+        return redirect(f"{BASE_PATH}/settings?tab=users&error=Der+letzte+Administrator+kann+nicht+gelöscht+werden")
     await log_action_async(action="user_delete", details=f"Benutzer '{target_username}' gelöscht", user_id=admin["id"], username=admin["username"], request=request)
     return redirect(f"{BASE_PATH}/settings?tab=users&success=Benutzer+gelöscht")
 

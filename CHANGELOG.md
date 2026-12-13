@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Offloaded remaining source-review, ingest, search, sync, update-check, and editor WebUI storage and file reads from the event loop.
 - Moved WebUI page-history reads and wiki-asset path validation into the bounded worker pool.
 - Moved WebUI wiki-management authentication and ingest/delete path resolution off the event loop.
 - Moved syntax-highlighting and AI settings POST authentication and configuration writes into the bounded worker pool.

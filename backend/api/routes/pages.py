@@ -113,8 +113,8 @@ async def sources_missing_update(request: Request):
     try:
         raw_sources = str(form.get("sources") or "")
         await run_blocking(_update_missing_sources_sync, wiki, slug, raw_sources)
-        request_sync_background(wiki, force=True)
-        current_user = get_current_user(request) or {}
+        await run_blocking(request_sync_background, wiki, force=True)
+        current_user = await run_blocking(get_current_user, request) or {}
         await log_action_async(
             action="page_sources_update", details=f"Source attribution updated for '{slug}' in '{wiki}'",
             username=current_user.get("username"), user_id=current_user.get("id"), request=request,
@@ -196,7 +196,7 @@ async def sources_spot_check_page(request: Request):
 @router.post("/sources/spot-check")
 async def sources_spot_check_action(request: Request):
     form = await request.form()
-    current_user = require_login(request)
+    current_user = await run_blocking(require_login, request)
     verify_request_csrf(request, current_user, str(form.get("csrf_token") or ""))
     reviewer = str(current_user.get("username") or current_user.get("id") or "user")
     item_id = str(form.get("item_id") or "")
@@ -238,7 +238,7 @@ async def sources_review_action(request: Request):
         offset = max(int(str(form.get("offset") or "0")), 0)
     except ValueError:
         offset = 0
-    current_user = get_current_user(request) or {}
+    current_user = await run_blocking(get_current_user, request) or {}
     actor = f"human:{current_user.get('username') or current_user.get('id') or 'user'}"
     action = str(form.get("action") or "flag")
     try:
@@ -1388,13 +1388,13 @@ async def ingest_get(request: Request):
 @router.post("/ingest/context")
 async def ingest_related_context(request: Request):
     """Prepare bounded related-page context and a safe consolidation prompt."""
-    verify_request_csrf(request, require_login(request))
+    verify_request_csrf(request, await run_blocking(require_login, request))
     try:
         payload = await request.json()
         if not isinstance(payload, dict):
             raise ValueError("JSON object required")
         wiki = slugify_wiki(str(payload.get("wiki") or _default_wiki()))
-        root = _wiki_root_or_404(wiki)
+        root = await run_blocking(_wiki_root_or_404, wiki)
         query = str(payload.get("query") or "").strip()[:1000]
         page_ids = payload.get("slugs") or []
         if isinstance(page_ids, str):
@@ -1415,7 +1415,7 @@ async def ingest_related_context(request: Request):
                     text = await run_blocking(read_context_prefix, path, 512 * 1024)
                 else:
                     text = await run_blocking(path.read_text, encoding="utf-8", errors="replace")
-                post = load_okf_frontmatter(text)
+                post = await run_blocking(load_okf_frontmatter, text)
                 excerpts.append(f"{post.metadata.get('title') or page_id}\n{post.content[:1800]}")
             query = (query + "\n" + "\n".join(excerpts)).strip()[:4000]
         if not query:
@@ -1455,9 +1455,9 @@ async def ingest_post(request: Request):
     is_later = False
     
     form = await request.form()
-    user = require_login(request)
+    user = await run_blocking(require_login, request)
     wiki = (form.get("wiki") or request.query_params.get("wiki") or _default_wiki())
-    wiki_root = _wiki_root_or_404(wiki)
+    wiki_root = await run_blocking(_wiki_root_or_404, wiki)
     ingest_type = form.get("type")
     backend = form.get("backend", "ollama")
 
@@ -1813,7 +1813,7 @@ async def search(request: Request):
         else:
             slug_exists = target_slug in {p["slug"] for p in pages_by_wiki.get(wiki, [])}
             
-        _u = get_current_user(request) or {}
+        _u = await run_blocking(get_current_user, request) or {}
         await run_blocking(
             log_action,
             action="search",
@@ -1983,7 +1983,7 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
         all_ok_matrix = True
         all_ok_index = True
         agg_msgs: list[str] = []
-        for w in list_wikis(include_stats=False):
+        for w in await run_blocking(list_wikis, include_stats=False):
             res = await run_sync_async(w["slug"], force=True)
             all_ok_matrix = all_ok_matrix and res.get("matrix", True)
             all_ok_index = all_ok_index and res.get("index", True)
@@ -2026,7 +2026,7 @@ async def admin_update_run(request: Request):
 @router.post("/admin/update/check")
 async def admin_update_check(request: Request):
     from fastapi.responses import JSONResponse
-    admin = require_admin(request)
+    admin = await run_blocking(require_admin, request)
     verify_request_csrf(request, admin)
     try:
         payload = await request.json()
@@ -3007,7 +3007,7 @@ async def edit_preview(request: Request):
 
 @router.post("/edit/save")
 async def edit_save(request: Request):
-    user = require_login(request)
+    user = await run_blocking(require_login, request)
     is_json = request.headers.get("content-type", "").startswith("application/json")
     if is_json:
         payload = await request.json()

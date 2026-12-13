@@ -7,6 +7,8 @@ Tests configuration saving, encryption, status parsing, and API endpoints.
 """
 
 import pytest
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -14,6 +16,7 @@ from core.security import encrypt_tailscale_key, decrypt_tailscale_key, hash_pas
 from services.tailscale import (
     load_config,
     save_config,
+    update_config,
     build_serve_config,
     get_status,
     reveal_auth_key,
@@ -45,6 +48,22 @@ def test_tailscale_config_roundtrip(tmp_path, monkeypatch):
     loaded = load_config()
     assert loaded["hostname"] == "my-wiki-node"
     assert loaded["funnel_enabled"] is True
+
+
+def test_tailscale_concurrent_config_updates_keep_all_fields(tmp_path, monkeypatch):
+    monkeypatch.setattr("services.tailscale.CONFIG_PATH", tmp_path / "tailscale.json")
+    monkeypatch.setattr("services.tailscale.DATA_DIR", tmp_path)
+    barrier = Barrier(8)
+
+    def update(index):
+        barrier.wait()
+        update_config({f"field_{index}": index})
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        list(pool.map(update, range(8)))
+
+    cfg = load_config()
+    assert all(cfg[f"field_{index}"] == index for index in range(8))
 
 
 def test_build_serve_config():

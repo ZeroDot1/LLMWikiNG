@@ -8,12 +8,14 @@ and funnel (public HTTP/HTTPS proxy) in same-container deployment.
 """
 
 import asyncio
+import copy
 import json
 import logging
 import os
 import shutil
 import shlex
 import tempfile
+import threading
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -26,6 +28,7 @@ from core.security import encrypt_tailscale_key, decrypt_tailscale_key, verify_p
 log = logging.getLogger("llmwiking.tailscale")
 
 CONFIG_PATH = DATA_DIR / "tailscale.json"
+_CONFIG_LOCK = threading.RLock()
 SERVE_CONFIG_HOST_DIR = Path(os.getenv("TS_CONFIG_DIR", "/config/tailscale"))
 SERVE_CONFIG_PATH = SERVE_CONFIG_HOST_DIR / "serve.json"
 STATE_DIR = Path(os.getenv("TS_STATE_DIR", "/var/lib/tailscale"))
@@ -78,25 +81,36 @@ def get_proxy_target(cfg: dict[str, Any]) -> str:
 
 def load_config() -> dict[str, Any]:
     """Loads Tailscale configuration from data/tailscale.json."""
-    if CONFIG_PATH.exists():
-        try:
-            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            return {**DEFAULTS, **data}
-        except Exception as e:
-            log.warning("tailscale.json read error: %s", e)
-    return dict(DEFAULTS)
+    with _CONFIG_LOCK:
+        if CONFIG_PATH.exists():
+            try:
+                data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+                return {**copy.deepcopy(DEFAULTS), **data}
+            except Exception as e:
+                log.warning("tailscale.json read error: %s", e)
+        return copy.deepcopy(DEFAULTS)
 
 
 def save_config(cfg: dict[str, Any]) -> None:
     """Saves Tailscale configuration to data/tailscale.json securely."""
     from core.config import _atomic_write
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    cfg["updated_at"] = datetime.now(UTC).isoformat()
-    _atomic_write(CONFIG_PATH, json.dumps(cfg, indent=2, ensure_ascii=False))
-    try:
-        CONFIG_PATH.chmod(0o600)
-    except Exception:
-        pass
+    with _CONFIG_LOCK:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        saved = {**copy.deepcopy(cfg), "updated_at": datetime.now(UTC).isoformat()}
+        _atomic_write(CONFIG_PATH, json.dumps(saved, indent=2, ensure_ascii=False))
+        try:
+            CONFIG_PATH.chmod(0o600)
+        except OSError:
+            pass
+
+
+def update_config(updates: dict[str, Any]) -> dict[str, Any]:
+    """Merge and persist changes under one lock to avoid lost updates."""
+    with _CONFIG_LOCK:
+        cfg = load_config()
+        cfg.update(updates)
+        save_config(cfg)
+        return cfg
 
 
 def _which_tailscale() -> str | None:
@@ -492,41 +506,38 @@ async def setup_all(
     actor: str,
 ) -> dict[str, Any]:
     """One-Click setup: Save config -> tailscale up -> apply serve/funnel -> get status."""
-    cfg = await run_blocking(load_config)
-    cfg["hostname"] = (hostname or "llmwiking").strip()
-    cfg["app_port"] = int(app_port)
+    updates = {"hostname": (hostname or "llmwiking").strip(), "app_port": int(app_port)}
     if proxy_target is not None:
-        cfg["proxy_target"] = proxy_target.strip()
-    cfg["funnel_port"] = int(funnel_port)
-    cfg["funnel_enabled"] = bool(funnel_enabled)
-    cfg["serve_enabled"] = bool(serve_enabled)
-    cfg["extra_args"] = (extra_args or "").strip()
-    cfg["enabled"] = True
-    cfg["updated_by"] = actor
+        updates["proxy_target"] = proxy_target.strip()
+    updates["funnel_port"] = int(funnel_port)
+    updates["funnel_enabled"] = bool(funnel_enabled)
+    updates["serve_enabled"] = bool(serve_enabled)
+    updates["extra_args"] = (extra_args or "").strip()
+    updates["enabled"] = True
+    updates["updated_by"] = actor
 
     if auth_key and auth_key.strip():
         clean_key = auth_key.strip()
-        cfg["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
+        updates["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
         hint_start = clean_key[:12] if len(clean_key) >= 12 else clean_key[:4]
         hint_end = clean_key[-4:] if len(clean_key) >= 4 else ""
-        cfg["auth_key_hint"] = f"{hint_start}…{hint_end}"
+        updates["auth_key_hint"] = f"{hint_start}…{hint_end}"
 
-    await run_blocking(save_config, cfg)
+    cfg = await run_blocking(update_config, updates)
 
     up_res = await up(cfg, raw_auth_key=auth_key)
     if not up_res.get("ok"):
-        cfg["last_status"] = {"error": up_res.get("stderr") or up_res.get("error")}
-        await run_blocking(save_config, cfg)
+        await run_blocking(update_config, {"last_status": {"error": up_res.get("stderr") or up_res.get("error")}})
         return {"ok": False, "step": "up", **up_res}
 
     apply_res = await apply_serve_funnel(cfg)
     status = apply_res.get("status") or await get_status()
-    cfg["last_status"] = {
+    last_status = {
         **status,
         "updated_at": datetime.now(UTC).isoformat(),
         "error": None if apply_res.get("ok") else "serve/funnel partial failure",
     }
-    await run_blocking(save_config, cfg)
+    await run_blocking(update_config, {"last_status": last_status})
     return {"ok": apply_res.get("ok", False), "up": up_res, "apply": apply_res, "status": status}
 
 

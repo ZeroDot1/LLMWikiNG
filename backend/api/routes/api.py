@@ -1665,7 +1665,7 @@ async def api_system_apikeys(admin: dict = Depends(require_api_admin)):
 async def api_get_tailscale_config(admin: dict = Depends(require_api_admin)):
     """Returns Tailscale configuration (without raw auth key) and current status."""
     from services.tailscale import load_config, get_status, get_proxy_target
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
     status = await get_status()
     # Strip raw/encrypted keys from public response
     safe_cfg = {
@@ -1690,33 +1690,36 @@ async def api_get_tailscale_config(admin: dict = Depends(require_api_admin)):
 @router.post("/system/tailscale")
 async def api_save_tailscale_config(request: Request, admin: dict = Depends(require_api_admin)):
     """Saves Tailscale configuration parameters without changing daemon state."""
-    from services.tailscale import load_config, save_config, encrypt_tailscale_key
+    from services.tailscale import update_config, encrypt_tailscale_key
     try:
         data = await request.json()
     except Exception:
         raise HTTPException(status_code=400, detail="Ungültiges JSON-Format")
 
-    cfg = load_config()
-    cfg["hostname"] = (data.get("hostname") or "llmwiking").strip()
-    cfg["app_port"] = int(data.get("app_port") or cfg.get("app_port", 8080))
+    updates = {"hostname": (data.get("hostname") or "llmwiking").strip()}
+    if data.get("app_port"):
+        updates["app_port"] = int(data["app_port"])
     if "proxy_target" in data:
-        cfg["proxy_target"] = (data.get("proxy_target") or "").strip()
-    cfg["funnel_port"] = int(data.get("funnel_port") or cfg.get("funnel_port", 443))
-    cfg["funnel_enabled"] = bool(data.get("funnel_enabled", cfg.get("funnel_enabled", False)))
-    cfg["serve_enabled"] = bool(data.get("serve_enabled", cfg.get("serve_enabled", True)))
-    cfg["extra_args"] = (data.get("extra_args") or "").strip()
-    cfg["updated_by"] = admin.get("username")
+        updates["proxy_target"] = (data.get("proxy_target") or "").strip()
+    if data.get("funnel_port"):
+        updates["funnel_port"] = int(data["funnel_port"])
+    if "funnel_enabled" in data:
+        updates["funnel_enabled"] = bool(data["funnel_enabled"])
+    if "serve_enabled" in data:
+        updates["serve_enabled"] = bool(data["serve_enabled"])
+    updates["extra_args"] = (data.get("extra_args") or "").strip()
+    updates["updated_by"] = admin.get("username")
 
     auth_key = data.get("auth_key")
     if auth_key and auth_key.strip():
         clean_key = auth_key.strip()
-        cfg["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
+        updates["auth_key_encrypted"] = encrypt_tailscale_key(clean_key)
         hint_start = clean_key[:12] if len(clean_key) >= 12 else clean_key[:4]
         hint_end = clean_key[-4:] if len(clean_key) >= 4 else ""
-        cfg["auth_key_hint"] = f"{hint_start}…{hint_end}"
+        updates["auth_key_hint"] = f"{hint_start}…{hint_end}"
 
-    save_config(cfg)
-    await log_action_async("tailscale_save", details=f"Tailscale-Konfiguration gespeichert (Hostname: {cfg['hostname']})", user_id=admin.get("id"), username=admin.get("username"), request=request)
+    await run_blocking(update_config, updates)
+    await log_action_async("tailscale_save", details=f"Tailscale-Konfiguration gespeichert (Hostname: {updates['hostname']})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return {"ok": True, "message": "Tailscale-Konfiguration gespeichert."}
 
 
@@ -1748,7 +1751,7 @@ async def api_setup_tailscale(request: Request, admin: dict = Depends(require_ap
 async def api_tailscale_up(request: Request, admin: dict = Depends(require_api_admin)):
     """Executes tailscale up."""
     from services.tailscale import load_config, up
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
     res = await up(cfg)
     await log_action_async("tailscale_up", details=f"tailscale up (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
@@ -1767,7 +1770,7 @@ async def api_tailscale_down(request: Request, admin: dict = Depends(require_api
 async def api_tailscale_apply(request: Request, admin: dict = Depends(require_api_admin)):
     """Applies serve and funnel settings."""
     from services.tailscale import load_config, apply_serve_funnel
-    cfg = load_config()
+    cfg = await run_blocking(load_config)
     res = await apply_serve_funnel(cfg)
     await log_action_async("tailscale_apply", details=f"tailscale serve/funnel angewendet (ok={res.get('ok')})", user_id=admin.get("id"), username=admin.get("username"), request=request)
     return res
@@ -1820,7 +1823,7 @@ async def api_tailscale_reveal(request: Request, admin: dict = Depends(require_a
     if not password:
         raise HTTPException(status_code=400, detail="Passwort erforderlich")
 
-    raw_key = reveal_auth_key(password, admin.get("password_hash", ""))
+    raw_key = await run_blocking(reveal_auth_key, password, admin.get("password_hash", ""))
     if not raw_key:
         raise HTTPException(status_code=403, detail="Ungültiges Passwort oder kein Key konfiguriert")
 

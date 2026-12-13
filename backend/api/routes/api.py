@@ -186,7 +186,7 @@ async def api_pages_missing_sources(
     user: dict = Depends(get_api_user),
 ):
     if wiki not in ("all", "__all__"):
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     return await run_blocking(
         list_pages_missing_sources, wiki, limit=limit, offset=offset,
         include_complete=include_complete,
@@ -199,7 +199,7 @@ async def api_list_source_reviews(
     user: dict = Depends(get_api_user),
 ):
     if wiki not in ("all", "__all__"):
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     from services.source_reviews import list_source_reviews
     try:
         return await run_blocking(
@@ -274,7 +274,7 @@ async def api_resolve_source_review(
     wiki: str, slug: str, review_id: str, request: Request,
     user: dict = Depends(require_api_write),
 ):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -450,7 +450,7 @@ async def api_graph_multi(wiki: str, user: dict = Depends(get_api_user)):
 async def api_context_pack(wiki: str, request: Request, user: dict = Depends(get_api_user)):
     """Return query-focused, source-attributed wiki context within a token estimate."""
     if wiki not in ("all", "__all__"):
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -486,7 +486,7 @@ async def api_graph_magma(
     """Liefert den MAGMA-Query-gesteuerten Subgraph inkl. Intent, Pfaden und Linearisierung."""
     is_all = wiki in ("all", "__all__")
     if not is_all:
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     if not q.strip():
         return {"intent": "SEMANTIC", "weights": {}, "subgraph_node_ids": [], "results": [], "neighbors": [], "synthesized_context": ""}
     from services.magma_retrieval import adaptive_hybrid_retrieve, synthesize_magma_context
@@ -584,7 +584,7 @@ async def api_mcp_stats(wiki: str = "", user: dict = Depends(get_api_user)):
 
 @router.get("/wikis/{wiki}/lint")
 async def api_lint(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     return await run_blocking(run_lint, wiki)
 
 
@@ -592,14 +592,14 @@ async def api_lint(wiki: str, user: dict = Depends(get_api_user)):
 async def api_maintenance_audit(wiki: str = "", user: dict = Depends(get_api_user)):
     """Return the latest scheduled all-wiki structural/source-freshness audit."""
     if wiki:
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     from services.maintenance_audit import get_latest_maintenance_audit
     return await run_blocking(get_latest_maintenance_audit, wiki or None)
 
 
 @router.get("/wikis/{wiki}/tags")
 async def api_tags(wiki: str, tag: str = "", user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     import asyncio
     if tag:
         pages = await run_blocking(get_pages_by_tag, tag, wiki)
@@ -618,7 +618,7 @@ async def api_search(
     user: dict = Depends(get_api_user),
 ):
     if wiki != "all":
-        _wiki_or_404(wiki)
+        await run_blocking(_wiki_or_404, wiki)
     if not q:
         return {"query": q, "results": [], "local": []}
     result = await matrix_search(q, wiki)
@@ -657,7 +657,7 @@ async def api_wiki_search(
     user: dict = Depends(get_api_user),
 ):
     """Wiki-spezifische Suche (Alias für GET /search?wiki=…)."""
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     if not q:
         return {"query": q, "wiki": wiki, "results": [], "local": []}
     result = await matrix_search(q, wiki)
@@ -687,7 +687,7 @@ async def api_wiki_search(
 @router.post("/wikis/{wiki}/sync")
 async def api_wiki_sync(request: Request, wiki: str, user: dict = Depends(get_api_user)):
     """Wiki-Sync (Matrix-Index-Update) – Alias für POST /wiki/{wiki}/api/sync."""
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     try:
         await run_sync_async(wiki, force=True)
         try:
@@ -882,7 +882,7 @@ async def api_update_mcp_key(key_id: str, request: Request, admin: dict = Depend
 
 @router.post("/wikis/{wiki}/ingest")
 async def api_ingest_upload(wiki: str, request: Request, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     saved = []
     try:
         form = await request.form()
@@ -914,7 +914,7 @@ async def api_pending(wiki: str, user: dict = Depends(get_api_user)):
 
 @router.post("/wikis/{wiki}/ingest/process")
 async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
-    _wiki_or_404(wiki)
+    await run_blocking(_wiki_or_404, wiki)
     pending = await run_blocking(get_pending_files, wiki)
     processed = []
     errors = []
@@ -932,7 +932,7 @@ async def api_ingest_process(wiki: str, user: dict = Depends(get_api_user)):
             continue
         try:
             from services.sources import archive_ingest_source
-            env["WIKI_DIR"] = str(wiki_path(wiki))
+            env["WIKI_DIR"] = str(await run_blocking(wiki_path, wiki, create=False))
             env["COLLECTION_NAME"] = f"wiki_{wiki}"
             source_name = item.get("source_name", filepath.name)
             env["INGEST_SOURCE_TITLE"] = source_name
@@ -1544,7 +1544,7 @@ async def api_direct_ingest(
 async def api_direct_sync(request: Request, wiki_name: str, user: dict = Depends(get_api_user)):
     """Direktes Syncen (Matrix-Index-Update) für ein spezifisches Wiki."""
     slug = slugify_wiki(wiki_name)
-    _wiki_or_404(slug)
+    await run_blocking(_wiki_or_404, slug)
     try:
         await run_sync_async(slug, force=True)
         try:

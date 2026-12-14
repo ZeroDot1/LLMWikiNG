@@ -11,6 +11,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed
+- Verify during Docker image construction that CPython 3.15t and the application route imports keep the GIL disabled; put the verified virtualenv first on `PATH` and reject invalid runtimes before starting Tailscale.
 - Render HTML error pages and resolve 500 page translations through the bounded worker pool.
 - Made application health/PWA endpoints async, moved the admin update-check HTTP fallback off the event loop, and locked wiki-page deletion around its existence check and unlink.
 - Stop and join filesystem watcher threads during ASGI shutdown through the bounded worker pool; move async-task error-log writes off the event loop.

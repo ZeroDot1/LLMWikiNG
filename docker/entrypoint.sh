@@ -11,6 +11,16 @@ TS_SERVE_CONFIG="${TS_SERVE_CONFIG:-/config/tailscale/serve.json}"
 TS_AUTHKEY="${TS_AUTHKEY:-}"
 TS_HOSTNAME="${TS_HOSTNAME:-}"
 
+APP_PYTHON="${LLMWIKI_PYTHON:-/opt/llmwiking-venv/bin/python}"
+if [ ! -x "$APP_PYTHON" ]; then
+  echo "Free-threaded Python runtime missing at $APP_PYTHON" >&2
+  exit 1
+fi
+if ! "$APP_PYTHON" -c 'import sys,sysconfig; raise SystemExit(sys.version_info < (3, 15) or sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())'; then
+  echo "LLMWikiNG container requires GIL-disabled free-threaded CPython." >&2
+  exit 1
+fi
+
 # The UGOS Compose profile opts in to this guard so a mistaken or empty bind
 # mount cannot silently start a blank wiki against the wrong NAS directory.
 if [ "${LLMWIKI_REQUIRE_EXISTING_WIKI:-0}" = "1" ]; then
@@ -75,16 +85,6 @@ if [ -n "$TS_AUTHKEY" ]; then
     TS_UP_CMD+=(${TS_EXTRA_ARGS:-})
   fi
   "${TS_UP_CMD[@]}" || true
-fi
-
-APP_PYTHON="${LLMWIKI_PYTHON:-/opt/llmwiking-venv/bin/python}"
-if [ ! -x "$APP_PYTHON" ]; then
-  echo "Free-threaded Python runtime missing at $APP_PYTHON" >&2
-  exit 1
-fi
-if ! "$APP_PYTHON" -c 'import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())'; then
-  echo "LLMWikiNG container requires GIL-disabled free-threaded CPython." >&2
-  exit 1
 fi
 
 # Execute application if passed as arguments, or default entry point

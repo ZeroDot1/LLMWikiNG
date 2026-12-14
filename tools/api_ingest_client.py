@@ -11,9 +11,11 @@ Ermöglicht den schnellen, interaktiven Ingest von Dateien, URLs oder Texten
 import os
 import sys
 import json
-import urllib.request
+import asyncio
 import urllib.parse
 from pathlib import Path
+
+import httpx
 
 # Konfigurations-Fallbacks
 DEFAULT_SERVER = "http://localhost:8080/LLMWikiNG"
@@ -47,39 +49,31 @@ def load_config():
     return config
 
 
-def make_api_request(url, method="GET", headers=None, data=None, is_multipart=False):
+async def ainput(prompt: str) -> str:
+    """Read interactive input without blocking the async client loop."""
+    return await asyncio.to_thread(input, prompt)
+
+
+async def make_api_request(url, method="GET", headers=None, data=None, is_multipart=False):
     """Führt eine HTTP-Anfrage an die API aus."""
     if headers is None:
         headers = {}
         
-    req = urllib.request.Request(url, method=method)
-    for k, v in headers.items():
-        req.add_header(k, v)
-        
     try:
-        if is_multipart:
-            # Für Multipart (File Upload) müssen wir die Daten als bytes übergeben
-            with urllib.request.urlopen(req, data=data, timeout=120) as response:
-                return json.loads(response.read().decode('utf-8')), response.status
-        else:
-            # Normales JSON oder Urlencoded
-            encoded_data = None
-            if data:
-                if isinstance(data, dict):
-                    encoded_data = urllib.parse.urlencode(data).encode('utf-8')
-                    req.add_header("Content-Type", "application/x-www-form-urlencoded")
-                elif isinstance(data, str):
-                    encoded_data = data.encode('utf-8')
-                    req.add_header("Content-Type", "application/json")
-                    
-            with urllib.request.urlopen(req, data=encoded_data, timeout=120) as response:
-                return json.loads(response.read().decode('utf-8')), response.status
-    except urllib.error.HTTPError as e:
+        content = data if is_multipart else None
+        form_data = data if isinstance(data, dict) and not is_multipart else None
+        if form_data is not None:
+            headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        elif isinstance(data, str):
+            content = data.encode("utf-8")
+            headers.setdefault("Content-Type", "application/json")
+        async with httpx.AsyncClient(timeout=120) as client:
+            response = await client.request(method, url, headers=headers, content=content, data=form_data)
         try:
-            err_detail = json.loads(e.read().decode('utf-8'))
-            return err_detail, e.code
-        except Exception:
-            return {"detail": e.reason}, e.code
+            payload = response.json()
+        except ValueError:
+            payload = {"detail": response.text or response.reason_phrase}
+        return payload, response.status_code
     except Exception as e:
         return {"detail": str(e)}, 500
 
@@ -112,23 +106,23 @@ def encode_multipart_formdata(fields, files):
     return boundary, b'\r\n'.join(body)
 
 
-def main():
+async def main():
     print("=" * 60)
     print("  🚀 LLMWikiNG API Ingest Client")
     print("=" * 60)
     
-    config = load_config()
+    config = await asyncio.to_thread(load_config)
     
     # 1. API-Key Setup checken
     if not config["api_key"]:
         print("  ⚠ Kein API-Key in Umgebungsvariablen gefunden (LLMWIKI_API_KEY).")
-        config["api_key"] = input("  Bitte gib deinen API-Key ein: ").strip()
+        config["api_key"] = (await ainput("  Bitte gib deinen API-Key ein: ")).strip()
         if not config["api_key"]:
             print("  ❌ API-Key ist erforderlich. Abbruch.")
             sys.exit(1)
             
     # 2. Server-URL checken
-    server_input = input(f"  Server-URL [{config['server_url']}]: ").strip()
+    server_input = (await ainput(f"  Server-URL [{config['server_url']}]: ")).strip()
     if server_input:
         config["server_url"] = server_input.rstrip("/")
         
@@ -140,15 +134,15 @@ def main():
         
     # 3. Wikis abrufen
     print("\n  🔍 Lade Liste der verfügbaren Wikis...")
-    wikis_data, status = make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
+    wikis_data, status = await make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
     
     if status != 200:
         print(f"  ❌ Fehler beim Laden der Wikis (Status {status}): {wikis_data.get('detail', 'Unbekannt')}")
         # Falls Passwort gefordert wird
         if status == 401 and "password" in str(wikis_data).lower():
-            config["api_password"] = input("  API verlangt Passwort. Bitte eingeben: ").strip()
+            config["api_password"] = (await ainput("  API verlangt Passwort. Bitte eingeben: ")).strip()
             headers["X-API-Password"] = config["api_password"]
-            wikis_data, status = make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
+            wikis_data, status = await make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
             if status != 200:
                 print("  ❌ Erneuter Login-Fehler. Abbruch.")
                 sys.exit(1)
@@ -165,7 +159,7 @@ def main():
     for idx, w in enumerate(wikis, 1):
         print(f"    [{idx}] {w['name']} ({w.get('description', 'Keine Beschreibung')})")
         
-    wiki_choice = input(f"  Bitte wähle ein Wiki aus [1-{len(wikis)}]: ").strip()
+    wiki_choice = (await ainput(f"  Bitte wähle ein Wiki aus [1-{len(wikis)}]: ")).strip()
     try:
         wiki_idx = int(wiki_choice) - 1
         if wiki_idx < 0 or wiki_idx >= len(wikis):
@@ -182,18 +176,18 @@ def main():
     print("    [1] Inhalt Ingestieren (Datei, URL oder Text)")
     print("    [2] Volltextsuche im Wiki ausführen")
     
-    action_choice = input("  Auswahl [1-2]: ").strip()
+    action_choice = (await ainput("  Auswahl [1-2]: ")).strip()
     
     if action_choice == "2":
         # Volltextsuche
-        query = input("\n  Suchbegriff eingeben: ").strip()
+        query = (await ainput("\n  Suchbegriff eingeben: ")).strip()
         if not query:
             print("  ❌ Suchbegriff darf nicht leer sein. Abbruch.")
             sys.exit(1)
             
         print(f"  🔍 Suche nach '{query}' in Wiki '{selected_wiki}'...")
         search_url = f"{config['server_url']}/api/v1/search?q={urllib.parse.quote(query)}&wiki={selected_wiki}"
-        res, status = make_api_request(search_url, method="GET", headers=headers)
+        res, status = await make_api_request(search_url, method="GET", headers=headers)
         
         if status == 200:
             results = res.get("results", [])
@@ -219,23 +213,23 @@ def main():
     print("    [2] Web-URL")
     print("    [3] Reinen Text eingeben (Paste)")
     
-    type_choice = input("  Auswahl [1-3]: ").strip()
+    type_choice = (await ainput("  Auswahl [1-3]: ")).strip()
     
     fields = {}
     files_to_upload = []
     
-    title = input("  Titel für die Wiki-Seite (optional): ").strip()
+    title = (await ainput("  Titel für die Wiki-Seite (optional): ")).strip()
     if title:
         fields["title"] = title
         
     if type_choice == "1":
-        filepath_str = input("  Pfad zur lokalen Datei: ").strip()
+        filepath_str = (await ainput("  Pfad zur lokalen Datei: ")).strip()
         filepath = Path(filepath_str)
         if not filepath.exists() or not filepath.is_file():
             print(f"  ❌ Datei '{filepath_str}' existiert nicht. Abbruch.")
             sys.exit(1)
         try:
-            file_bytes = filepath.read_bytes()
+            file_bytes = await asyncio.to_thread(filepath.read_bytes)
             files_to_upload.append(("file", filepath.name, file_bytes))
             print(f"  📁 Datei geladen: {filepath.name} ({len(file_bytes)} Bytes)")
         except Exception as e:
@@ -243,7 +237,7 @@ def main():
             sys.exit(1)
             
     elif type_choice == "2":
-        url = input("  URL zum Ingestieren: ").strip()
+        url = (await ainput("  URL zum Ingestieren: ")).strip()
         if not url.startswith(("http://", "https://")):
             print("  ❌ Ungültige URL. Abbruch.")
             sys.exit(1)
@@ -253,8 +247,7 @@ def main():
         print("  Gib deinen Text ein (Strg+D / Strg+Z + Enter zum Beenden):")
         text_lines = []
         try:
-            for line in sys.stdin:
-                text_lines.append(line)
+            text_lines.append(await asyncio.to_thread(sys.stdin.read))
         except KeyboardInterrupt:
             pass
         text_content = "".join(text_lines)
@@ -281,7 +274,7 @@ def main():
         post_data = fields
         is_multipart = False
         
-    res, status = make_api_request(ingest_url, method="POST", headers=headers, data=post_data, is_multipart=is_multipart)
+    res, status = await make_api_request(ingest_url, method="POST", headers=headers, data=post_data, is_multipart=is_multipart)
     
     # 8. Ergebnis anzeigen
     if status == 200 and res.get("ok"):
@@ -304,4 +297,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

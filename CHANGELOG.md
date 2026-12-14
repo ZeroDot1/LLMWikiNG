@@ -9,6 +9,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.
+- Moved the scheduled GitHub traffic archive from an unpinned synchronous Python 3.x inline script to a tested asynchronous script running under free-threaded CPython 3.15.
+- Converted the interactive API ingest client and raw duplicate cleanup utility to async HTTP; the cleanup utility now requires explicit `--apply` and environment based credentials.
+- Offloaded configuration/key reads and the wiki filesystem diagnostic in the remaining async maintenance entry points; secret values are no longer printed by the remote MCP updater.
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed

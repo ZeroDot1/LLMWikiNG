@@ -19,18 +19,11 @@ from pathlib import Path
 # Lokales Projekt-Root
 PROJECT_ROOT = Path(__file__).resolve().parent
 
-# Konfiguration aus config.json laden
-config_path = PROJECT_ROOT / "config.json"
-try:
+def load_mcp_key():
+    """Read the local MCP key when called from the worker thread."""
+    config_path = PROJECT_ROOT / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
-    MCP_KEY = config.get("llmwiking_mcp_key", "")
-except Exception as e:
-    print(f"❌ Konnte config.json nicht lesen: {e}")
-    sys.exit(1)
-
-if not MCP_KEY:
-    print("❌ Kein MCP-Key in config.json gefunden (llmwiking_mcp_key)")
-    sys.exit(1)
+    return config.get("llmwiking_mcp_key", "")
 
 REMOTE_URL = "https://zerodot1sllmwiking.tail21a7ee.ts.net/LLMWikiNG/mcp"
 SSE_URL = f"{REMOTE_URL}/sse"
@@ -53,27 +46,31 @@ def get_api_key_from_local():
         return None
 
 async def main():
+    try:
+        mcp_key = await asyncio.to_thread(load_mcp_key)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"❌ Konnte config.json nicht lesen: {exc}")
+        sys.exit(1)
+    if not mcp_key:
+        print("❌ Kein MCP-Key in config.json gefunden (llmwiking_mcp_key)")
+        sys.exit(1)
+
     print(f"🌐 Verbinde zu Remote MCP-Server: {SSE_URL}")
-    print(f"🔑 MCP-Key: {MCP_KEY[:20]}...")
 
     # MCP-Key und API-Key aus Kommandozeilen-Argumenten
-    mcp_key = MCP_KEY
     api_key = None
     
     if len(sys.argv) >= 3:
         mcp_key = sys.argv[1]
         api_key = sys.argv[2]
-        print(f"🔑 MCP-Key aus Argument: {mcp_key[:20]}...")
-        print(f"🔑 API-Key aus Argument: {api_key[:15]}...")
+        print("🔑 Zugangsdaten aus Argumenten übernommen.")
     elif len(sys.argv) == 2:
         api_key = sys.argv[1]
-        print(f"🔑 MCP-Key aus config.json: {mcp_key[:20]}...")
-        print(f"🔑 API-Key aus Argument: {api_key[:15]}...")
+        print("🔑 API-Key aus Argument übernommen.")
     else:
-        api_key = get_api_key_from_local()
+        api_key = await asyncio.to_thread(get_api_key_from_local)
         if api_key:
-            print(f"🔑 MCP-Key aus config.json: {mcp_key[:20]}...")
-            print(f"🔑 API-Key lokal entschlüsselt: {api_key[:15]}...")
+            print("🔑 Lokal gespeicherten API-Key übernommen.")
         else:
             print("❌ Kein API-Key gefunden.")
             print("")

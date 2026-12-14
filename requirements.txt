@@ -10,6 +10,7 @@ markdown>=3.5
 PyYAML>=6.0
 argon2-cffi>=23.1
 itsdangerous>=2.1
+httpx>=0.28
 
 # MCP (Model Context Protocol) – Open Knowledge Format Server
 mcp>=1.12.0,<3

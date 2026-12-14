@@ -1,14 +1,13 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
 
 DATA_DIR = Path("data")
 WIKIS_ROOT = Path("wikis")
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-
 def get_directory_size(path):
     total = 0
     for dirpath, _dirnames, filenames in Path(path).walk():
@@ -19,6 +18,7 @@ def get_directory_size(path):
     return total
 
 def list_wikis():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
     wikis_file = DATA_DIR / "wikis.json"
     
     # Initialize from WIKIS_ROOT if wikis.json doesn't exist
@@ -64,4 +64,10 @@ def list_wikis():
 
     return result
 
-print(list_wikis())
+async def main():
+    """Keep the filesystem diagnostic off the event loop."""
+    print(await asyncio.to_thread(list_wikis))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

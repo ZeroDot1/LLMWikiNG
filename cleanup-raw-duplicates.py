@@ -9,6 +9,7 @@ import asyncio
 import os
 import re
 import sys
+import sysconfig
 
 import httpx
 
@@ -32,6 +33,12 @@ def find_duplicates(raw_files: list[str]) -> dict[str, list[str]]:
 
 
 async def run(*, apply: bool) -> int:
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("Raw cleanup requires CPython 3.15 Free-Threaded with the GIL disabled")
     base_url = os.environ.get("LLMWIKI_API_BASE_URL", "").rstrip("/")
     api_key = os.environ.get("LLMWIKI_API_KEY", "")
     if not base_url or not api_key:

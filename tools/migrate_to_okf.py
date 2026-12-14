@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import re
 import sys
+import sysconfig
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -109,8 +111,8 @@ def ensure_okf_frontmatter(text: str, filename: str) -> str:
     return f"---\n{yaml_text}\n---\n\n{converted_body.lstrip(chr(10))}"
 
 
-def migrate_file(filepath: Path) -> bool:
-    """Migrate one Markdown file and report whether it changed."""
+def _migrate_file_sync(filepath: Path) -> bool:
+    """Migrate one Markdown file; called through asyncio.to_thread."""
     if filepath.name in RESERVED_NAMES:
         return False
     try:
@@ -126,20 +128,31 @@ def migrate_file(filepath: Path) -> bool:
         return False
 
 
-def main() -> None:
-    print("OKF v0.2 migration — LLMWikiNG")
+async def main() -> None:
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("OKF migration requires CPython 3.15 Free-Threaded with the GIL disabled")
+    print("Legacy Markdown metadata migration — LLMWikiNG")
     print(f"Wiki directory: {WIKI_DIR}")
-    if not WIKI_DIR.is_dir():
+    if not await asyncio.to_thread(WIKI_DIR.is_dir):
         print(f"Wiki directory not found: {WIKI_DIR}", file=sys.stderr)
         raise SystemExit(1)
 
-    count = sum(
-        migrate_file(path)
-        for path in WIKI_DIR.rglob("*.md")
+    paths = await asyncio.to_thread(lambda: [
+        path for path in WIKI_DIR.rglob("*.md")
         if not any(part.startswith(".") for part in path.relative_to(WIKI_DIR).parts)
-    )
+    ])
+    count = 0
+    for offset in range(0, len(paths), 8):
+        batch = paths[offset:offset + 8]
+        count += sum(await asyncio.gather(*(
+            asyncio.to_thread(_migrate_file_sync, path) for path in batch
+        )))
     print(f"Migrated {count} file(s)." if count else "All concept files already follow the migration rules.")
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

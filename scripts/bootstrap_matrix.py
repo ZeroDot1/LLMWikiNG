@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import logging
 import re
+import sysconfig
 import sys
 from pathlib import Path
 
@@ -22,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "backend"))
 
 from core.config import MATRIX_DATA_ROOT, WIKIS_ROOT, wiki_path, list_wikis  # noqa: E402
 from services.matrix_indexer import MatrixIndexer  # noqa: E402
+from services.async_utils import run_blocking  # noqa: E402
 
 log = logging.getLogger("llmwiking.matrix.bootstrap")
 SYSTEM_STEMS = {"index", "log", "ingestlater"}
@@ -72,18 +74,24 @@ def _collect_files(wiki: str | None) -> list[tuple[str, Path]]:
 
 
 async def bootstrap(wiki: str | None = None) -> int:
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("Matrix bootstrap requires CPython 3.15 Free-Threaded with the GIL disabled")
     indexer = MatrixIndexer(MATRIX_DATA_ROOT, WIKIS_ROOT)
     await indexer.start()
     indexed = 0
     errors = 0
     try:
-        files = _collect_files(wiki)
+        files = await run_blocking(_collect_files, wiki)
         total = len(files)
         log.info("Matrix-Bootstrap: %d Datei(en) zu indexieren", total)
         for i, (slug, md_file) in enumerate(files, start=1):
             try:
-                doc_id, title, content, tags, md_path = _extract_document(md_file, slug)
-                indexer.index_document(
+                doc_id, title, content, tags, md_path = await run_blocking(_extract_document, md_file, slug)
+                await indexer.index_document_async(
                     wiki_id=slug,
                     doc_id=doc_id,
                     title=title,
@@ -98,7 +106,7 @@ async def bootstrap(wiki: str | None = None) -> int:
             if i % 50 == 0 or i == total:
                 print(f"  → {i}/{total} ({slug})", flush=True)
         await indexer._write_queue.join()
-        stats = indexer.get_stats()
+        stats = await run_blocking(indexer.get_stats)
         size_mb = stats.get("total_size_bytes", 0) / (1024 * 1024)
         print(f"Fertig: {indexed} Dokumente indexiert, {errors} Fehler.")
         print(f"Shards: {stats['shard_count']}, Größe: {size_mb:.1f} MB")

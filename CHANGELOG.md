@@ -12,6 +12,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved the scheduled GitHub traffic archive from an unpinned synchronous Python 3.x inline script to a tested asynchronous script running under free-threaded CPython 3.15.
 - Converted the interactive API ingest client and raw duplicate cleanup utility to async HTTP; the cleanup utility now requires explicit `--apply` and environment based credentials.
 - Offloaded configuration/key reads and the wiki filesystem diagnostic in the remaining async maintenance entry points; secret values are no longer printed by the remote MCP updater.
+- Moved Matrix bootstrap scans/document reads and OKF migration file operations to bounded worker threads, and added Python 3.15 Free-Threaded runtime gates to standalone maintenance CLIs.
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed

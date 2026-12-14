@@ -36,5 +36,5 @@ export UV_CACHE_DIR="$RUNTIME_DIR/cache"
 "$UV_BIN" venv --clear --seed --python 3.15.2+freethreaded "$RUNTIME_DIR/venv315t"
 "$UV_BIN" pip install --python "$RUNTIME_DIR/venv315t/bin/python" -r "$PROJECT_DIR/requirements.txt"
 
-"$RUNTIME_DIR/venv315t/bin/python" -c 'import sys,sysconfig; assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1 and not sys._is_gil_enabled(); import fastapi,uvicorn,multipart,jinja2,markdown,yaml,argon2,itsdangerous,mcp,sse_starlette,frontmatter,pypdf,watchdog,aiosqlite; assert not sys._is_gil_enabled()'
+"$RUNTIME_DIR/venv315t/bin/python" -c 'import sys,sysconfig; assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1 and not sys._is_gil_enabled(); import fastapi,uvicorn,multipart,jinja2,markdown,yaml,argon2,itsdangerous,mcp,sse_starlette,frontmatter,pypdf,watchdog,aiosqlite,httpx; assert not sys._is_gil_enabled()'
 printf 'Ready: %s\n' "$RUNTIME_DIR/venv315t/bin/python"

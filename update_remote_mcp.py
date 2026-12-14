@@ -14,6 +14,7 @@ lokal generierten API-Key (muss auf dem Remote-Server registriert sein).
 import asyncio
 import json
 import sys
+import sysconfig
 from pathlib import Path
 
 # Lokales Projekt-Root
@@ -46,6 +47,12 @@ def get_api_key_from_local():
         return None
 
 async def main():
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("Remote MCP updater requires CPython 3.15 Free-Threaded with the GIL disabled")
     try:
         mcp_key = await asyncio.to_thread(load_mcp_key)
     except (OSError, json.JSONDecodeError) as exc:

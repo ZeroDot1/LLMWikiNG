@@ -13,6 +13,7 @@ import sys
 import json
 import asyncio
 import urllib.parse
+import sysconfig
 from pathlib import Path
 
 import httpx
@@ -107,6 +108,12 @@ def encode_multipart_formdata(fields, files):
 
 
 async def main():
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("The API ingest client requires CPython 3.15 Free-Threaded with the GIL disabled")
     print("=" * 60)
     print("  🚀 LLMWikiNG API Ingest Client")
     print("=" * 60)
@@ -225,7 +232,10 @@ async def main():
     if type_choice == "1":
         filepath_str = (await ainput("  Pfad zur lokalen Datei: ")).strip()
         filepath = Path(filepath_str)
-        if not filepath.exists() or not filepath.is_file():
+        exists, is_file = await asyncio.gather(
+            asyncio.to_thread(filepath.exists), asyncio.to_thread(filepath.is_file)
+        )
+        if not exists or not is_file:
             print(f"  ❌ Datei '{filepath_str}' existiert nicht. Abbruch.")
             sys.exit(1)
         try:

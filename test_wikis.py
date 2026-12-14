@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import asyncio
 import json
+import sys
+import sysconfig
 from datetime import datetime
 from pathlib import Path
 
@@ -66,6 +68,12 @@ def list_wikis():
 
 async def main():
     """Keep the filesystem diagnostic off the event loop."""
+    if (
+        sys.version_info[:2] != (3, 15)
+        or sysconfig.get_config_var("Py_GIL_DISABLED") != 1
+        or sys._is_gil_enabled()
+    ):
+        raise RuntimeError("Wiki filesystem diagnostic requires free-threaded CPython 3.15")
     print(await asyncio.to_thread(list_wikis))
 
 

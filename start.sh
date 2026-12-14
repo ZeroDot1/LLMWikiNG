@@ -191,7 +191,7 @@ if [[ -z "$PYTHON" ]]; then
     exit 1
 fi
 
-if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, pypdf, watchdog, aiosqlite; import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
+if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, pypdf, watchdog, aiosqlite, httpx; import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
     echo "❌ Laufzeitabhängigkeiten fehlen in $PYTHON."
     echo "   Installiere sie mit: $PYTHON -m pip install -r requirements.txt"
     exit 1

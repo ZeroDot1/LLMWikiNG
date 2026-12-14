@@ -51,7 +51,7 @@ ENV PATH=/opt/llmwiking-venv/bin:${PATH}
 
 # Fail the image build if the installed native extensions or application
 # imports enable the GIL. Runtime checks alone would catch this only at start.
-RUN PYTHONPATH=/app/backend:/app /opt/llmwiking-venv/bin/python -c 'import sys,sysconfig; assert sys.version_info >= (3, 15); assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1; assert not sys._is_gil_enabled(); import main; import api.routes.pages, api.routes.auth, api.routes.api, api.routes.register, api.routes.matrix, api.routes.mcp; assert not sys._is_gil_enabled(), "an application import enabled the GIL"'
+RUN PYTHONPATH=/app/backend:/app /opt/llmwiking-venv/bin/python -c 'import sys,sysconfig; assert sys.version_info >= (3, 15); assert sysconfig.get_config_var("Py_GIL_DISABLED") == 1; assert not sys._is_gil_enabled(); import httpx; import main; import api.routes.pages, api.routes.auth, api.routes.api, api.routes.register, api.routes.matrix, api.routes.mcp; assert not sys._is_gil_enabled(), "an application import enabled the GIL"'
 
 EXPOSE 8080
 

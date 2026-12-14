@@ -2180,7 +2180,7 @@ Willkommen im Wiki **{name}**.
             Formatierter Status inklusive Proxy-Ziel und Funnel-URLs.
         """
         from services.tailscale import load_config, get_status, get_proxy_target
-        cfg = load_config()
+        cfg = await run_blocking(load_config)
         status = await get_status(cfg)
 
         lines = ["# Tailscale Status\n"]
@@ -2361,7 +2361,7 @@ Willkommen im Wiki **{name}**.
         """Wendet serve/funnel-Konfiguration auf Tailscale an."""
         from services.tailscale import load_config, apply_serve_funnel
         actor = (mcp_user_ctx.get() or {}).get("username", "mcp-agent")
-        cfg = load_config()
+        cfg = await run_blocking(load_config)
         res = await apply_serve_funnel(cfg)
         try:
             from services.audit import log_action

@@ -11,6 +11,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed
+- Moved the remaining MCP Tailscale configuration reads into the bounded worker pool.
 - Offloaded MCP wiki checks and ingest roots, moved all-wiki sync catalog reads to workers, and bounded search usage writes through the worker pool.
 - Moved ASGI lifespan filesystem/configuration work into the bounded worker pool and read startup wiki/config snapshots concurrently.
 - Added automatic 10 MiB size-based rotation (`error.log` -> `error.log.1`) in `backend/services/errorlog.py`.

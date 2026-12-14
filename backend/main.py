@@ -151,7 +151,7 @@ async def lifespan(app: FastAPI):
     try:
         from services.errorlog import install_file_handler, install_global_hooks
 
-        install_file_handler()
+        await run_blocking(install_file_handler)
         install_global_hooks(loop=asyncio.get_running_loop())
     except Exception:
         pass
@@ -161,17 +161,23 @@ async def lifespan(app: FastAPI):
         from services.sync import regenerate_index
         from services.errorlog import append_error as _append_error
 
-        wikis = list_wikis() or [{"slug": "main"}]
+        wikis, cfg = await asyncio.gather(
+            run_blocking(list_wikis),
+            run_blocking(load_app_config),
+        )
+        wikis = wikis or [{"slug": "main"}]
         for w in wikis:
             slug = w.get("slug") or "main"
             try:
-                regenerate_index(slug)
+                await run_blocking(regenerate_index, slug)
             except Exception as e:  # ein fehlerhaftes Wiki darf den Start nicht blockieren
-                _append_error("lifespan", f"Index-Regeneration für '{slug}' fehlgeschlagen", exc=e)
+                await run_blocking(
+                    _append_error, "lifespan",
+                    f"Index-Regeneration für '{slug}' fehlgeschlagen", exc=e,
+                )
                 print(f"[lifespan] WARN: Index-Regeneration für '{slug}' fehlgeschlagen: {e}", flush=True)
         print(f"[lifespan] Wiki-Indizes für {len(wikis)} Wiki(s) neu aufgebaut.", flush=True)
 
-        cfg = load_app_config()
         matrix_indexer = None
         if cfg.get("enable_matrix", False):
             try:
@@ -186,8 +192,8 @@ async def lifespan(app: FastAPI):
 
         if cfg.get("enable_watcher", False):
             from services.watcher import start_watchers
-            watchers = start_watchers(
-                asyncio.get_running_loop(), matrix_indexer=matrix_indexer
+            watchers = await run_blocking(
+                start_watchers, asyncio.get_running_loop(), matrix_indexer=matrix_indexer
             )
             app.state.watchers = watchers
             print(f"[lifespan] File-Watcher für {len(watchers)} Wiki(s) gestartet.", flush=True)
@@ -231,7 +237,7 @@ async def lifespan(app: FastAPI):
     )
     matrix_bloom_backfill_worker = None
     try:
-        cfg = load_app_config()
+        cfg = await run_blocking(load_app_config)
         if cfg.get("enable_matrix", False):
             from core.config import MATRIX_DATA_ROOT
             # Store progress on app.state for the authenticated stats endpoint.

@@ -12,6 +12,21 @@ if mcp_server is None:
     pytest.skip("mcp_server not initialized", allow_module_level=True)
 
 REGISTERED_TOOLS = [tool.name for tool in mcp_server._tool_manager.list_tools()]
+ON_DEMAND_CORE_TOOLS = {
+    "okf_discover_tools", "okf_call_tool", "okf_matrix_search",
+    "okf_matrix_ingest", "okf_read_concept", "okf_write_concept",
+    "okf_list_wikis",
+}
+
+
+def call_discovered_tool(client, name, arguments=None):
+    """Call a core tool directly and dispatch specialized tools on demand."""
+    if name in ON_DEMAND_CORE_TOOLS:
+        return rpc(client, "tools/call", {"name": name, "arguments": arguments or {}})
+    return rpc(client, "tools/call", {
+        "name": "okf_call_tool",
+        "arguments": {"name": name, "arguments": arguments or {}},
+    })
 
 
 @pytest.fixture()
@@ -55,9 +70,16 @@ def test_initialize_and_discover_tools_over_http(rpc_client):
     assert result["serverInfo"]["name"] == "LLMWikiNG-OKF"
     tools = rpc(rpc_client, "tools/list")["tools"]
     from api.routes.mcp import mcp_server
-    assert {tool["name"] for tool in tools} == {tool.name for tool in mcp_server._tool_manager.list_tools()}
-    assert "okf_ingest_file" in {tool["name"] for tool in tools}
-    assert "okf_ingest_url" in {tool["name"] for tool in tools}
+    names = {tool["name"] for tool in tools}
+    assert names == ON_DEMAND_CORE_TOOLS
+    discovered = rpc(rpc_client, "tools/call", {
+        "name": "okf_discover_tools", "arguments": {"query": "ingest_file"},
+    })
+    assert "okf_ingest_file" in str(discovered)
+    discovered = rpc(rpc_client, "tools/call", {
+        "name": "okf_discover_tools", "arguments": {"query": "ingest_url"},
+    })
+    assert "okf_ingest_url" in str(discovered)
     tools_by_name = {tool["name"]: tool for tool in tools}
     for tool_name in ("okf_read_concept", "okf_write_concept"):
         description = tools_by_name[tool_name].get("description", "")
@@ -157,9 +179,12 @@ def test_sources_audit_tool_and_prompt_cover_all_pages(rpc_client, tmp_project):
 
 
 def test_source_review_tools_are_discoverable_and_prompt_requires_evidence(rpc_client):
-    tools = rpc(rpc_client, "tools/list")["tools"]
-    names = {tool["name"] for tool in tools}
-    assert {"okf_list_source_reviews", "okf_flag_source_review", "okf_resolve_source_review"} <= names
+    discovered = rpc(rpc_client, "tools/call", {
+        "name": "okf_discover_tools", "arguments": {"query": "source_review"},
+    })
+    assert all(name in str(discovered) for name in (
+        "okf_list_source_reviews", "okf_flag_source_review", "okf_resolve_source_review",
+    ))
     prompt = rpc(rpc_client, "prompts/get", {"name": "sources-review", "arguments": {"wiki": "all"}})
     prompt_text = str(prompt)
     assert "original" in prompt_text.lower()
@@ -168,16 +193,18 @@ def test_source_review_tools_are_discoverable_and_prompt_requires_evidence(rpc_c
 
 
 def test_context_pack_mcp_tool_and_prompt_are_discoverable(rpc_client, monkeypatch):
-    tools = rpc(rpc_client, "tools/list")["tools"]
-    assert "okf_context_pack" in {tool["name"] for tool in tools}
+    discovered = rpc(rpc_client, "tools/call", {
+        "name": "okf_discover_tools", "arguments": {"query": "context_pack"},
+    })
+    assert "okf_context_pack" in str(discovered)
 
     async def fake_pack(wiki, query, **kwargs):
         return {"wiki": wiki, "query": query, "used_tokens": 24, "max_tokens": kwargs["max_tokens"], "pages": [], "context_markdown": "small context"}
 
     monkeypatch.setattr("services.magma_retrieval.pack_context_for_query", fake_pack)
-    result = rpc(rpc_client, "tools/call", {"name": "okf_context_pack", "arguments": {
+    result = call_discovered_tool(rpc_client, "okf_context_pack", {
         "wiki": "main", "query": "matrix search", "max_tokens": 256,
-    }})
+    })
     assert "small context" in str(result)
     prompts = rpc(rpc_client, "prompts/list")["prompts"]
     assert "context-pack" in {prompt["name"] for prompt in prompts}
@@ -202,9 +229,11 @@ def test_maintenance_audit_mcp_tool_and_prompt_are_discoverable(rpc_client, monk
         "services.maintenance_audit.get_latest_maintenance_audit",
         lambda wiki=None: {"status": "complete", "wikis": [{"wiki": wiki or "main"}]},
     )
-    tools = rpc(rpc_client, "tools/list")["tools"]
-    assert "okf_maintenance_audit_status" in {tool["name"] for tool in tools}
-    result = rpc(rpc_client, "tools/call", {"name": "okf_maintenance_audit_status", "arguments": {"wiki": "main"}})
+    discovered = rpc(rpc_client, "tools/call", {
+        "name": "okf_discover_tools", "arguments": {"query": "maintenance_audit_status"},
+    })
+    assert "okf_maintenance_audit_status" in str(discovered)
+    result = call_discovered_tool(rpc_client, "okf_maintenance_audit_status", {"wiki": "main"})
     assert "complete" in str(result)
     prompt = rpc(rpc_client, "prompts/get", {"name": "maintenance-audit", "arguments": {}})
     assert "archived originals" in str(prompt).lower()
@@ -296,7 +325,8 @@ def test_every_registered_tool_has_a_permission_group():
     from core.config import MCP_TOOL_GROUPS
 
     grouped = {tool for group in MCP_TOOL_GROUPS.values() for tool in group["tools"]}
-    assert grouped == {tool.name for tool in mcp_server._tool_manager.list_tools()}
+    registered = {tool.name for tool in mcp_server._tool_manager.list_tools()}
+    assert grouped == registered - {"okf_discover_tools", "okf_call_tool"}
 
 
 @pytest.mark.parametrize("wiki", ["main", ""])
@@ -436,8 +466,7 @@ async def test_real_sse_sdk_connection(sample_api_keys, monkeypatch):
                 async with ClientSession(*streams) as session:
                     await session.initialize()
                     tools = await session.list_tools()
-                    assert "okf_ingest_file" in {tool.name for tool in tools.tools}
-                    assert "okf_ingest_url" in {tool.name for tool in tools.tools}
+                    assert {tool.name for tool in tools.tools} == ON_DEMAND_CORE_TOOLS
                     result = await session.call_tool("okf_list_wikis", {})
                     assert result.content
     finally:
@@ -485,6 +514,11 @@ def test_every_tool_dispatches_over_http(rpc_client, tmp_project, monkeypatch, t
                  if parameter.default is inspect.Parameter.empty}
     if tool_name == "okf_matrix_ingest":
         arguments = {"doc_id": "matrix-test", "content": "Matrix regression content"}
-    result = rpc(rpc_client, "tools/call", {"name": tool_name, "arguments": arguments})
+    if tool_name == "okf_call_tool":
+        result = rpc(rpc_client, "tools/call", {"name": tool_name, "arguments": {
+            "name": "okf_list_wikis", "arguments": {},
+        }})
+    else:
+        result = call_discovered_tool(rpc_client, tool_name, arguments)
     assert not result.get("isError", result.get("is_error", False)), (tool_name, result)
     assert result.get("content"), tool_name

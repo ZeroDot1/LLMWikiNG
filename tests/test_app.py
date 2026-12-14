@@ -778,6 +778,32 @@ class TestAPIEndpoints:
 class TestErrorHandlers:
     """Tests für Fehlerseiten."""
 
+    def test_404_template_render_uses_bounded_worker(self, client, monkeypatch):
+        import asyncio
+        from fastapi import HTTPException
+        import main
+        from starlette.requests import Request
+
+        original_run_blocking = main.run_blocking
+        offloaded = []
+
+        async def track_render(func, *args, **kwargs):
+            if func is main.render:
+                offloaded.append(func)
+            return await original_run_blocking(func, *args, **kwargs)
+
+        monkeypatch.setattr(main, "run_blocking", track_render)
+        request = Request({
+            "type": "http", "method": "GET", "path": "/LLMWikiNG/wiki/main/missing-page",
+            "query_string": b"", "headers": [], "scheme": "http",
+            "server": ("test", 80), "client": ("127.0.0.1", 1234), "root_path": "",
+        })
+        handler = client.app.exception_handlers[HTTPException]
+        response = asyncio.run(handler(request, HTTPException(status_code=404, detail="missing")))
+
+        assert response.status_code == 404
+        assert offloaded == [main.render]
+
     def test_404_page(self, client):
         resp = client.get("/LLMWikiNG/nonexistent-page", follow_redirects=False)
         # Should return error (307 to login or 404)

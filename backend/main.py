@@ -755,7 +755,8 @@ def create_app() -> FastAPI:
             return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 
         if exc.status_code == 404:
-            return render(
+            return await run_blocking(
+                render,
                 request,
                 "page.html",
                 status_code=exc.status_code,
@@ -798,16 +799,18 @@ def create_app() -> FastAPI:
             return JSONResponse(status_code=500, content={"detail": "Interner Server-Fehler"})
 
         from core.config import resolve_lang, Translator
-        lang = resolve_lang(
+        lang = await run_blocking(
+            resolve_lang,
             request.query_params.get("lang"),
             request.cookies.get("llmwiki_lang"),
         )
-        _t = Translator(lang)
+        _t = await run_blocking(Translator, lang)
         title = _t("500_title") or "Server-Fehler"
         heading = _t("500_heading") or "500 – Interner Server-Fehler"
         detail = _t("500_detail") or "Bitte Logs prüfen."
 
-        return render(
+        return await run_blocking(
+            render,
             request,
             "page.html",
             status_code=500,

@@ -1229,10 +1229,11 @@ Willkommen im Wiki **{name}**.
             Ergebnis des Ingest-Prozesses.
         """
         slug = slugify_wiki(wiki)
-        error = _ensure_wiki_exists(slug)
+        error = await run_blocking(_ensure_wiki_exists, slug)
         if error:
             return error
         from services.wiki import get_pending_files
+        from core.config import load_app_config
         pending = await run_blocking(get_pending_files, slug)
         if not pending:
             return "Keine ausstehenden Dateien zum Verarbeiten."
@@ -1240,12 +1241,15 @@ Willkommen im Wiki **{name}**.
         processed: list[tuple[str, str | None]] = []
         errors = []
         backend = os.environ.get("LLM_BACKEND", "ollama")
-        cfg = await run_blocking(load_app_config)
+        cfg, wiki_root = await asyncio.gather(
+            run_blocking(load_app_config),
+            run_blocking(wiki_path, slug),
+        )
         env = os.environ.copy()
         env["LLM_BACKEND"] = backend
         env["OLLAMA_HOST"] = cfg.get("ollama_host", "http://localhost:11434")
         env["OLLAMA_MODEL"] = cfg.get("ollama_model", "llama3.2:3b")
-        env["WIKI_DIR"] = str(wiki_path(slug))
+        env["WIKI_DIR"] = str(wiki_root)
         env["RAW_DIR"] = str(RAW_DIR)
         env["PROJECT_ROOT"] = str(PROJECT_ROOT)
 
@@ -1328,7 +1332,7 @@ Willkommen im Wiki **{name}**.
             Bestaetigung mit neuem Slug.
         """
         slug = slugify_wiki(wiki)
-        root = wiki_path(slug, create=False)
+        root = await run_blocking(wiki_path, slug, create=False)
         if not await run_blocking(root.exists):
             return f"Wiki '{wiki}' nicht gefunden."
 
@@ -1401,7 +1405,7 @@ Willkommen im Wiki **{name}**.
         final Sources section. Preserve source facts and never invent citations.
         """
         slug = slugify_wiki(wiki)
-        root = wiki_path(slug, create=False)
+        root = await run_blocking(wiki_path, slug, create=False)
         if not await run_blocking(root.exists):
             return f"Wiki '{wiki}' nicht gefunden."
         source = await run_blocking(
@@ -1461,7 +1465,7 @@ Willkommen im Wiki **{name}**.
         a distinct final Sources section. No language model is required.
         """
         slug = slugify_wiki(wiki)
-        root = wiki_path(slug, create=False)
+        root = await run_blocking(wiki_path, slug, create=False)
         if not await run_blocking(root.exists):
             return f"Wiki '{wiki}' nicht gefunden."
         temp_dir = SCRATCH_DIR
@@ -1533,9 +1537,8 @@ Willkommen im Wiki **{name}**.
             def _record_search_usage() -> None:
                 for match in results[:display_limit]:
                     record_usage(match.get("wiki", wiki), match["slug"], "mcp-search")
-            # Usage counters are secondary to the search response; keep their
-            # filesystem/SQLite writes off the MCP latency path.
-            asyncio.create_task(run_blocking(_record_search_usage))
+            # Keep filesystem/SQLite usage writes in the bounded worker pool.
+            await run_blocking(_record_search_usage)
         if not results:
             return f"Keine Ergebnisse fuer '{query}' in Wiki '{wiki}'."
         lines = [f"# Suchergebnisse fuer '{query}' (Wiki: {wiki})\n"]
@@ -1560,7 +1563,10 @@ Willkommen im Wiki **{name}**.
         Token count is an estimate, not a model-specific tokenizer. Read cited
         originals before relying on excerpts for factual edits.
         """
-        err = _ensure_wiki_exists(wiki) if wiki not in ("all", "__all__") else None
+        err = (
+            await run_blocking(_ensure_wiki_exists, wiki)
+            if wiki not in ("all", "__all__") else None
+        )
         if err:
             return err
         try:
@@ -1581,7 +1587,7 @@ Willkommen im Wiki **{name}**.
     async def okf_maintenance_audit_status(wiki: str = "") -> str:
         """Read the latest scheduled structural/freshness audit across wikis."""
         if wiki:
-            err = _ensure_wiki_exists(wiki)
+            err = await run_blocking(_ensure_wiki_exists, wiki)
             if err:
                 return err
         from services.maintenance_audit import get_latest_maintenance_audit
@@ -2061,7 +2067,7 @@ Willkommen im Wiki **{name}**.
         """
         if wiki:
             slug = slugify_wiki(wiki)
-            err = _ensure_wiki_exists(wiki)
+            err = await run_blocking(_ensure_wiki_exists, wiki)
             if err:
                 return err
             try:
@@ -2074,7 +2080,7 @@ Willkommen im Wiki **{name}**.
                 return f"Fehler bei der Synchronisation: {e}"
         else:
             results = {}
-            all_wikis = list_wikis()
+            all_wikis = await run_blocking(list_wikis)
             from services.wiki import run_sync_async
             # Keep indexing work out of the MCP/ASGI event loop and avoid
             # launching one full sync worker per wiki at once. The shared

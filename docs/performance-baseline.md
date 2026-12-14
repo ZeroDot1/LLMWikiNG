@@ -1,5 +1,22 @@
 # Performance Baseline
 
+### Free-threaded duplicate-page similarity scan: 2026-12-14
+
+`find_similar_pages()` previously read, parsed, tokenized, and scored each top-level page serially. For wikis with more than 512 Markdown files, the scan now uses a process-wide four-worker `ThreadPoolExecutor` with batches of 100 and at most four submitted batches at a time. The incoming token set is frozen before workers receive it. Page token cache reads/writes and eviction continue to use `_SIMILARITY_CACHE_LOCK`; each task returns local findings, and the caller merges batches in scan order before applying the existing score threshold and stable sort. Small wikis keep the serial path.
+
+Reproduce with `PYTHONPATH=backend:. .venv-freethreaded/bin/python scripts/benchmark_similarity_free_threaded.py`. The script requires the GIL-disabled runtime and compares the pre-change serial loop with the bounded implementation. It creates a temporary local wiki with 1,500 or 5,000 Markdown pages. Each page has OKF frontmatter, a title, 100 shared-vocabulary terms, and two page-specific terms; the query has a 140-term set from the same 500-term vocabulary. Five cold-cache and nine warmed-cache samples were run per implementation and size, without tracemalloc. All serial and parallel result lists matched exactly.
+
+Environment: local Linux, CPython 3.15.2 free-threaded (`Py_GIL_DISABLED=1`, GIL disabled), temporary local filesystem. Median wall times:
+
+| Pages | Cache | Serial median | Bounded threads median | Change |
+| ---: | --- | ---: | ---: | ---: |
+| 1,500 | cold | 136.31 ms | 45.08 ms | 66.9% lower |
+| 1,500 | warm | 10.42 ms | 10.78 ms | 3.5% higher |
+| 5,000 | cold | 459.94 ms | 150.58 ms | 67.3% lower |
+| 5,000 | warm | 38.15 ms | 36.60 ms | 4.1% lower |
+
+Cold tokenization/parsing is the main gain; warm results are close and include a small regression at 1,500 pages. No user wiki, NAS, production load, or concurrent-user throughput was measured. Filesystem metadata and directory enumeration remain per-call costs, and the worker limit is process-wide. The benchmark does not establish a general speedup for smaller wikis or other workloads.
+
 ### WebUI wiki navigation metadata: 2026-12-07
 
 `list_wikis()` added recursively computed file/page/size statistics for every wiki. The global WebUI render context called it for every authenticated HTML response, so uncached or expired per-wiki statistics could put recursive filesystem walks on normal page navigation. HTML routes that only need sidebar metadata now call `list_wikis(include_stats=False)`. The sync-status badge also returns its cached/stale value immediately and schedules a deduplicated refresh in a bounded two-worker pool instead of scanning Markdown synchronously in the render path; wiki cache invalidation marks the badge as pending and schedules a refresh.

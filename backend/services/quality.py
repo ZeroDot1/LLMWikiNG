@@ -7,7 +7,10 @@ import hashlib
 import json
 import re
 from collections import Counter, OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Iterable, Set
 from datetime import datetime, UTC
+from itertools import batched, chain, islice
 from pathlib import Path
 import threading
 
@@ -23,6 +26,13 @@ _SIMILARITY_CACHE_MAX_BYTES = 64 * 1024 * 1024
 _SIMILARITY_CACHE: OrderedDict[str, tuple[int, int, int, int, int, int, str, frozenset[str]]] = OrderedDict()
 _SIMILARITY_CACHE_BYTES = 0
 _SIMILARITY_CACHE_LOCK = threading.Lock()
+_SIMILARITY_PARALLEL_THRESHOLD = 512
+_SIMILARITY_BATCH_SIZE = 100
+_SIMILARITY_WORKER_COUNT = 4
+_SIMILARITY_WORKERS = ThreadPoolExecutor(
+    max_workers=_SIMILARITY_WORKER_COUNT,
+    thread_name_prefix="page-similarity",
+)
 
 
 def _sha256(path: Path) -> str:
@@ -117,6 +127,25 @@ def _page_similarity_tokens(path: Path) -> tuple[str, frozenset[str]]:
     return title, tokens
 
 
+def _score_similarity_batch(
+    paths: Iterable[Path], incoming: Set[str], exclude_slug: str,
+) -> list[dict[str, object]]:
+    """Score one bounded page batch; shared token cache operations lock internally."""
+    matches: list[dict[str, object]] = []
+    for page in paths:
+        if page.stem in {"index", "log", "ingestlater", exclude_slug}:
+            continue
+        try:
+            existing_title, existing = _page_similarity_tokens(page)
+        except OSError:
+            continue
+        union = incoming | existing
+        score = len(incoming & existing) / len(union) if union else 0.0
+        if score >= 0.72:
+            matches.append({"slug": page.stem, "title": existing_title, "similarity": round(score, 3)})
+    return matches
+
+
 def find_similar_pages(wiki: str, title: str, content: str, exclude_slug: str = "") -> list[dict[str, object]]:
     """Find exact and high-overlap pages without an LLM or external service."""
     parsed_incoming = _frontmatter(content)
@@ -128,17 +157,24 @@ def find_similar_pages(wiki: str, title: str, content: str, exclude_slug: str = 
     root = wiki_path(wiki, create=False)
     if not root.exists():
         return matches
-    for page in root.glob("*.md"):
-        if page.stem in {"index", "log", "ingestlater", exclude_slug}:
-            continue
-        try:
-            existing_title, existing = _page_similarity_tokens(page)
-        except OSError:
-            continue
-        union = incoming | existing
-        score = len(incoming & existing) / len(union) if union else 0.0
-        if score >= 0.72:
-            matches.append({"slug": page.stem, "title": existing_title, "similarity": round(score, 3)})
+    page_iter = iter(root.glob("*.md"))
+    prefix = list(islice(page_iter, _SIMILARITY_PARALLEL_THRESHOLD + 1))
+    if len(prefix) <= _SIMILARITY_PARALLEL_THRESHOLD:
+        matches.extend(_score_similarity_batch(prefix, incoming, exclude_slug))
+    else:
+        # Keep at most four batches queued; both the executor and the
+        # submitted work remain bounded across concurrent page creations.
+        incoming_snapshot = frozenset(incoming)
+        batches = batched(chain(prefix, page_iter), _SIMILARITY_BATCH_SIZE)
+        pending = []
+        for batch in batches:
+            pending.append(_SIMILARITY_WORKERS.submit(
+                _score_similarity_batch, list(batch), incoming_snapshot, exclude_slug,
+            ))
+            if len(pending) >= _SIMILARITY_WORKER_COUNT:
+                matches.extend(pending.pop(0).result())
+        for future in pending:
+            matches.extend(future.result())
     return sorted(matches, key=lambda item: float(item["similarity"]), reverse=True)[:5]
 
 

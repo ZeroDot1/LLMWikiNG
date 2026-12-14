@@ -68,3 +68,33 @@ def test_similarity_token_cache_invalidates_on_edit_and_skips_removed_file(tmp_p
 
     page.unlink()
     assert not find_similar_pages("main", "Unrelated subject", "A unique unrelated body.")
+
+
+def test_parallel_similarity_scan_matches_serial_results_and_survives_concurrent_calls(tmp_project, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from core.config import wiki_path
+    import services.quality as quality
+
+    root = wiki_path("main")
+    body = "shared alpha beta gamma delta epsilon zeta eta theta iota kappa lambda"
+    for index in range(520):
+        (root / f"candidate-{index:04}.md").write_text(
+            f"---\ntype: Concept\ntitle: Shared Candidate {index}\n---\n{body} unique{index}",
+            encoding="utf-8",
+        )
+
+    query = ("Shared Candidate", body)
+    monkeypatch.setattr(quality, "_SIMILARITY_PARALLEL_THRESHOLD", 10_000)
+    expected = quality.find_similar_pages("main", *query)
+
+    monkeypatch.setattr(quality, "_SIMILARITY_PARALLEL_THRESHOLD", 16)
+    with quality._SIMILARITY_CACHE_LOCK:
+        quality._SIMILARITY_CACHE.clear()
+        quality._SIMILARITY_CACHE_BYTES = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: quality.find_similar_pages("main", *query), range(8)))
+    assert results == [expected] * 8
+    with quality._SIMILARITY_CACHE_LOCK:
+        cached_weight = sum(entry[5] for entry in quality._SIMILARITY_CACHE.values())
+        assert quality._SIMILARITY_CACHE_BYTES == cached_weight
+        assert quality._SIMILARITY_CACHE_BYTES <= quality._SIMILARITY_CACHE_MAX_BYTES

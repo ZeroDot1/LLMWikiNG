@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Verification
+- Re-audited the Python 3.15 async/free-threaded paths on CPython 3.15.2t: all 110 tracked Python files compiled, `pip check` found no broken requirements, and the full suite passed (1,015 passed, 7 skipped). The test session confirmed the GIL remained disabled.
+
 ### Fixed
 - Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.
 - Moved the scheduled GitHub traffic archive from an unpinned synchronous Python 3.x inline script to a tested asynchronous script running under free-threaded CPython 3.15.

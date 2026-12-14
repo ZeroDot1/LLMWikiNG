@@ -682,7 +682,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     data = await run_blocking(read_wiki_file, f"{page_name}.md", wiki_name)
     if not data:
         if page_name == "ingestlater":
-            file_path = wiki_path(wiki_name) / "ingestlater.md"
+            file_path = await run_blocking(wiki_path, wiki_name)
+            file_path = file_path / "ingestlater.md"
             template = (
                 "# Ingest Later\n\n"
                 "> Liste von URLs und Text-Schnipseln, die später ins Wiki eingepflegt werden sollen.\n\n"
@@ -700,7 +701,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
     from services.quality import record_usage
     asyncio.create_task(run_blocking(record_usage, wiki_name, page_name, "web"))
 
-    wiki_root = wiki_path(wiki_name, create=False)
+    wiki_root = await run_blocking(wiki_path, wiki_name, create=False)
     bundle_path = Path(data["path"]).relative_to(wiki_root.relative_to(PROJECT_ROOT)).as_posix()
 
     reserved_basename = Path(bundle_path).name.casefold()
@@ -1014,15 +1015,16 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
     page_data = await run_blocking(read_wiki_file, f"{page_name}.md", wiki_name)
     if not page_data:
         abort(404, f"Seite '{page_name}' existiert nicht.")
-    src_file = (PROJECT_ROOT / page_data["path"]).resolve()
+    src_file = await run_blocking(lambda: (PROJECT_ROOT / page_data["path"]).resolve())
     wiki_root = await run_blocking(lambda: wiki_path(wiki_name, create=False).resolve())
-    if not src_file.is_relative_to(wiki_root) or not await run_blocking(src_file.is_file):
+    if not src_file.is_relative_to(wiki_root):
         abort(404, f"Seite '{page_name}' existiert nicht.")
 
     try:
-        await run_blocking(src_file.unlink)
+        if not await run_blocking(_delete_wiki_page_file, src_file):
+            abort(404, f"Seite '{page_name}' existiert nicht.")
         try:
-            append_okf_log("delete", page_name, "Seite gelöscht", wiki_name)
+            await run_blocking(append_okf_log, "delete", page_name, "Seite gelöscht", wiki_name)
             await log_action_async(action="page_delete", details=f"Seite '{page_name}' (Wiki: {wiki_name}) gelöscht", user_id=user["id"], username=user["username"], request=request)
         except Exception:
             pass
@@ -1031,6 +1033,17 @@ async def wiki_delete(wiki_name: str, page_name: str, request: Request):
         return redirect(f"{BASE_PATH}/wiki/{wiki_name}/?sync_status={urlencode(success_msg)}")
     except Exception as e:
         return redirect(f"{BASE_PATH}/wiki/{wiki_name}/{urlencode(page_name)}?error_msg={urlencode(f'Löschen fehlgeschlagen: {e}')}")
+
+
+def _delete_wiki_page_file(src_file: Path) -> bool:
+    """Check and unlink a wiki page under its shared file lock."""
+    from core.file_locks import lock_path
+
+    with lock_path(src_file):
+        if not src_file.is_file():
+            return False
+        src_file.unlink()
+        return True
 
 
 @router.get("/raw")
@@ -2119,9 +2132,10 @@ async def admin_update_check(request: Request):
             try:
                 raw_url = "https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/VERSION"
                 req = urllib.request.Request(raw_url, headers={"User-Agent": "LLMWikiNG-UpdateCheck/2.15"})
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    if resp.status == 200:
-                        github_version = resp.read().decode("utf-8").strip()
+                def _fetch_remote_version() -> str | None:
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        return resp.read().decode("utf-8").strip() if resp.status == 200 else None
+                github_version = await run_blocking(_fetch_remote_version)
             except Exception:
                 pass
 

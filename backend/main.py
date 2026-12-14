@@ -309,7 +309,7 @@ def create_app() -> FastAPI:
         app.mount(f"{BASE_PATH}/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get(f"{BASE_PATH}/manifest.webmanifest", include_in_schema=False)
-    def pwa_manifest():
+    async def pwa_manifest():
         scope = f"{BASE_PATH}/"
         return JSONResponse(
             {
@@ -343,11 +343,10 @@ def create_app() -> FastAPI:
         )
 
     @app.get(f"{BASE_PATH}/service-worker.js", include_in_schema=False)
-    def pwa_service_worker():
+    async def pwa_service_worker():
         worker_path = STATIC_DIR / "service-worker.js"
-        worker_script = worker_path.read_text(encoding="utf-8").replace(
-            "__APP_VERSION__", APP_VERSION
-        )
+        worker_script = await run_blocking(worker_path.read_text, encoding="utf-8")
+        worker_script = worker_script.replace("__APP_VERSION__", APP_VERSION)
         return Response(
             worker_script,
             media_type="application/javascript",
@@ -377,7 +376,7 @@ def create_app() -> FastAPI:
     @app.get(f"{BASE_PATH}/status")
     @app.get("/status")
     @app.get("/health")
-    def health_check():
+    async def health_check():
         return {"status": "ok", "app": APP_NAME, "version": APP_VERSION}
 
     from core.config import ENABLE_MCP_SERVER, LLMWIKING_MCP_KEY

@@ -45,6 +45,16 @@ class TestAppCreation:
             ("join", "one"), ("join", "two"),
         ]
 
+    def test_wiki_page_delete_checks_and_unlinks_under_file_lock(self, tmp_project):
+        from api.routes.pages import _delete_wiki_page_file
+
+        page = tmp_project / "wikis" / "main" / "delete-under-lock.md"
+        page.write_text("# Delete me\n", encoding="utf-8")
+
+        assert _delete_wiki_page_file(page) is True
+        assert not page.exists()
+        assert _delete_wiki_page_file(page) is False
+
     def test_http_response_includes_server_timing(self, client):
         response = client.get("/health")
         assert response.status_code == 200

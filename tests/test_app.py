@@ -23,6 +23,28 @@ class TestAppCreation:
         all_routes = [str(r) for r in app.routes]
         assert any("LLMWikiNG" in r for r in all_routes)
 
+    def test_watchers_stop_before_shutdown_join(self):
+        from main import _stop_watchers
+
+        events = []
+
+        class Observer:
+            def __init__(self, name):
+                self.name = name
+
+            def stop(self):
+                events.append(("stop", self.name))
+
+            def join(self):
+                events.append(("join", self.name))
+
+        _stop_watchers([Observer("one"), Observer("two")])
+
+        assert events == [
+            ("stop", "one"), ("stop", "two"),
+            ("join", "one"), ("join", "two"),
+        ]
+
     def test_http_response_includes_server_timing(self, client):
         response = client.get("/health")
         assert response.status_code == 200

@@ -64,7 +64,7 @@ async def _weekly_claim_spot_check_worker():
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            append_error("claim_spot_check", "Weekly sample generation failed", exc=exc)
+            await run_blocking(append_error, "claim_spot_check", "Weekly sample generation failed", exc=exc)
         await asyncio.sleep(6 * 60 * 60)
 
 
@@ -82,7 +82,7 @@ async def _daily_maintenance_audit_worker():
         except asyncio.CancelledError:
             raise
         except Exception as exc:
-            append_error("maintenance_audit", "Daily all-wiki audit failed", exc=exc)
+            await run_blocking(append_error, "maintenance_audit", "Daily all-wiki audit failed", exc=exc)
         await asyncio.sleep(60 * 60)
 
 
@@ -98,7 +98,7 @@ async def _matrix_ram_cache_eviction_worker():
             raise
         except Exception as exc:
             from services.errorlog import append_error
-            append_error("matrix_cache", "RAM cache eviction failed", exc=exc)
+            await run_blocking(append_error, "matrix_cache", "RAM cache eviction failed", exc=exc)
 
 
 async def _matrix_bloom_sidecar_backfill_worker(app_state, data_root):
@@ -129,6 +129,14 @@ async def _matrix_bloom_sidecar_backfill_worker(app_state, data_root):
         raise
     finally:
         app_state.matrix_bloom_backfill = dict(state)
+
+
+def _stop_watchers(watchers) -> None:
+    """Stop all watchdog threads before joining any of them."""
+    for observer in watchers:
+        observer.stop()
+    for observer in watchers:
+        observer.join()
 
 
 @asynccontextmanager
@@ -263,6 +271,13 @@ async def lifespan(app: FastAPI):
             register_background_sync_runtime(None, None)
         except Exception:
             pass
+        watchers = getattr(app.state, "watchers", None)
+        if watchers:
+            try:
+                await run_blocking(_stop_watchers, watchers)
+                app.state.watchers = []
+            except Exception as e:
+                print(f"[lifespan] WARN: File-Watcher-Stop: {e}", flush=True)
         matrix_indexer = getattr(app.state, "matrix_indexer", None)
         if matrix_indexer is not None:
             try:
@@ -765,7 +780,9 @@ def create_app() -> FastAPI:
         print(f"Exception caught in server_error_handler:\n{tb}", flush=True)
         try:
             from services.errorlog import append_error
-            append_error("http", f"{request.method} {request.url.path}", exc=exc, request=request)
+            await run_blocking(
+                append_error, "http", f"{request.method} {request.url.path}", exc=exc, request=request
+            )
         except Exception as log_ex:
             print(f"Failed to write to error.log: {log_ex}", flush=True)
 

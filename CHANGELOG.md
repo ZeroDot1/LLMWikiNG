@@ -11,6 +11,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed
+- Stop and join filesystem watcher threads during ASGI shutdown through the bounded worker pool; move async-task error-log writes off the event loop.
 - Aligned MCP transport tests with the seven-tool on-demand core and exercised specialized tools through discovery and dispatch.
 - Moved the remaining MCP Tailscale configuration reads into the bounded worker pool.
 - Offloaded MCP wiki checks and ingest roots, moved all-wiki sync catalog reads to workers, and bounded search usage writes through the worker pool.

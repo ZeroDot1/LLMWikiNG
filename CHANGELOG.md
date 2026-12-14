@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed

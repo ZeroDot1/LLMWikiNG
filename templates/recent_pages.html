@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+<!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
+{% block title %}{{ _('index.recent_all_title') }} – {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold mb-1">{{ _('index.recent_all_title') }}</h1>
+        <p class="text-sm text-text-secondary">{{ _('index.recent_all_count', count=total) }}</p>
+    </div>
+    <a href="{{ base_path }}/" class="text-sm text-primary hover:underline">← {{ _('index.recent_all_back') }}</a>
+</div>
+
+<div class="rounded-xl border border-border bg-surface p-4 sm:p-6 shadow-sm">
+    {% if pages %}
+    <div class="divide-y divide-border/60">
+        {% for page in pages %}
+        <article class="py-3 first:pt-0 last:pb-0 flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+                <a href="{{ base_path }}/wiki/{{ page.wiki }}/{{ page.slug }}" class="font-medium text-primary hover:underline break-words">{{ page.title }}</a>
+                <div class="flex flex-wrap items-center gap-2 text-xs text-text-muted mt-1">
+                    <span class="px-1.5 py-0.5 rounded bg-bg-sunken border border-border/60">{{ page.wiki_name }}</span>
+                    <span>{{ page.type }}</span>
+                </div>
+                {% if page.description %}<p class="mt-1 text-sm text-text-secondary">{{ page.description }}</p>{% endif %}
+            </div>
+            <time class="text-xs font-mono text-text-muted whitespace-nowrap">{{ page.updated }}</time>
+        </article>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-sm text-text-muted">{{ _('index.recent_all_empty') }}</p>
+    {% endif %}
+</div>
+
+{% if next_url %}
+<div class="mt-5 flex justify-end">
+    <a href="{{ next_url }}" rel="next" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover">{{ _('index.recent_all_next') }} →</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -386,6 +386,90 @@ async def dashboard_refresh_status(request: Request):
     return await run_blocking(get_dashboard_refresh_state_for_ui)
 
 
+def _recent_pages_payload(before_mtime: float | None = None, before_wiki: str = "", before_slug: str = "") -> dict:
+    """Return one bounded page of the global modification-time listing.
+
+    Unlike ``/wiki/all/``, this path does not construct the multi-graph or
+    reread every page body to extract tags. It scans the cached page catalogs
+    and retains at most one page plus a look-ahead row in memory.
+    """
+    import heapq
+    import math
+
+    page_size = 50
+    wikis = list_wikis(include_stats=False)
+    cursor = (before_mtime, before_wiki, before_slug) if before_mtime is not None else None
+    newest: list[tuple[float, str, str, dict]] = []
+    total = 0
+    for wiki in wikis:
+        wiki_slug = str(wiki.get("slug") or "")
+        if not wiki_slug:
+            continue
+        for page in get_all_wiki_pages(wiki_slug):
+            mtime = page.get("mtime")
+            slug = str(page.get("slug") or "")
+            if not isinstance(mtime, (int, float)) or not math.isfinite(mtime) or not slug:
+                continue
+            total += 1
+            key = (float(mtime), wiki_slug, slug)
+            if cursor is not None and key >= cursor:
+                continue
+            row = {
+                "wiki": wiki_slug,
+                "wiki_name": str(wiki.get("name") or wiki_slug),
+                "slug": slug,
+                "title": str(page.get("title") or slug),
+                "description": str(page.get("desc") or ""),
+                "type": str(page.get("type") or "concept"),
+                "updated": datetime.fromtimestamp(float(mtime), tz=UTC).strftime("%Y-%m-%d %H:%M UTC"),
+            }
+            entry = (key[0], key[1], key[2], row)
+            if len(newest) < page_size + 1:
+                heapq.heappush(newest, entry)
+            elif key > newest[0][:3]:
+                heapq.heapreplace(newest, entry)
+
+    ordered = sorted(newest, key=lambda entry: entry[:3], reverse=True)
+    has_more = len(ordered) > page_size
+    rows = [entry[3] for entry in ordered[:page_size]]
+    next_cursor = None
+    if has_more and rows:
+        last = ordered[page_size - 1]
+        next_cursor = {"before_mtime": last[0], "before_wiki": last[1], "before_slug": last[2]}
+    return {"pages": rows, "total": total, "has_more": has_more, "next_cursor": next_cursor}
+
+
+@router.get("/recent-pages")
+async def recent_pages_page(request: Request):
+    """Paginated global list for the dashboard's recently changed pages."""
+    import math
+
+    raw_mtime = request.query_params.get("before_mtime", "")
+    try:
+        before_mtime = float(raw_mtime) if raw_mtime else None
+        if before_mtime is not None and not math.isfinite(before_mtime):
+            before_mtime = None
+    except ValueError:
+        before_mtime = None
+    data = await run_blocking(
+        _recent_pages_payload,
+        before_mtime,
+        request.query_params.get("before_wiki", ""),
+        request.query_params.get("before_slug", ""),
+    )
+    next_url = None
+    if data["next_cursor"]:
+        cursor = data["next_cursor"]
+        next_url = (
+            f"{BASE_PATH}/recent-pages?before_mtime={urlencode(str(cursor['before_mtime']))}"
+            f"&before_wiki={urlencode(cursor['before_wiki'])}&before_slug={urlencode(cursor['before_slug'])}"
+        )
+    return await run_blocking(
+        render, request, "recent_pages.html", active_page="home",
+        pages=data["pages"], total=data["total"], has_more=data["has_more"], next_url=next_url,
+    )
+
+
 @router.get("/settings/wikis/json")
 async def settings_wikis_list(request: Request):
     """JSON-Endpoint für Wiki-Liste (session-geschützt, kein API-Key nötig)."""

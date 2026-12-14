@@ -55,6 +55,36 @@ class TestAppCreation:
         assert not page.exists()
         assert _delete_wiki_page_file(page) is False
 
+    def test_recent_pages_payload_is_cursor_paginated_and_newest_first(self, monkeypatch):
+        from api.routes import pages
+
+        monkeypatch.setattr(pages, "list_wikis", lambda include_stats=False: [
+            {"slug": "main", "name": "Main"},
+            {"slug": "dev", "name": "Development"},
+        ])
+        monkeypatch.setattr(pages, "get_all_wiki_pages", lambda wiki: [
+            {"slug": f"page-{i:03}", "title": f"Page {i}", "type": "Concept", "mtime": float(i)}
+            for i in range(60)
+        ])
+
+        first = pages._recent_pages_payload()
+        assert first["total"] == 120
+        assert len(first["pages"]) == 50
+        assert first["has_more"] is True
+        assert (first["pages"][0]["wiki"], first["pages"][0]["slug"]) == ("main", "page-059")
+        assert (first["pages"][-1]["wiki"], first["pages"][-1]["slug"]) == ("dev", "page-035")
+
+        cursor = first["next_cursor"]
+        second = pages._recent_pages_payload(**cursor)
+        assert len(second["pages"]) == 50
+        assert (second["pages"][0]["wiki"], second["pages"][0]["slug"]) == ("main", "page-034")
+        assert (second["pages"][-1]["wiki"], second["pages"][-1]["slug"]) == ("dev", "page-010")
+        assert second["has_more"] is True
+
+        last = pages._recent_pages_payload(**second["next_cursor"])
+        assert len(last["pages"]) == 20
+        assert last["has_more"] is False
+
     def test_http_response_includes_server_timing(self, client):
         response = client.get("/health")
         assert response.status_code == 200
@@ -1045,3 +1075,26 @@ def test_lint_dashboard_renders_latest_scheduled_audit(client, auth_cookie, monk
     assert response.status_code == 200
     assert 'id="scheduled-audit-heading"' in response.text
     assert "2026-12-09T10:00:00+00:00" in response.text
+
+
+def test_recent_pages_show_all_renders_descriptions_without_all_wikis_graph(client, auth_cookie, monkeypatch):
+    from api.routes import pages
+
+    client.cookies.update(auth_cookie)
+    monkeypatch.setattr(pages, "list_wikis", lambda include_stats=False: [
+        {"slug": "main", "name": "Main"},
+    ])
+    monkeypatch.setattr(pages, "get_all_wiki_pages", lambda wiki: [
+        {"slug": "design-note", "title": "Design note", "desc": "Explains the storage design.",
+         "type": "Reference", "mtime": 1_800_000_000.0},
+    ])
+    from services import graph
+    monkeypatch.setattr(graph, "build_multi_graph", lambda *_args, **_kwargs: (_ for _ in ()).throw(
+        AssertionError("recent-pages must not build the all-wikis graph")
+    ))
+
+    response = client.get("/LLMWikiNG/recent-pages")
+    assert response.status_code == 200
+    assert "Design note" in response.text
+    assert "Explains the storage design." in response.text
+    assert "Reference" in response.text

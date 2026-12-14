@@ -142,6 +142,11 @@
     "mcp_keys": "MCP Keys",
     "recent_pages_heading": "🕒 Recently Updated Pages",
     "show_all": "Show all →",
+    "recent_all_title": "Recently updated pages",
+    "recent_all_count": "{{count}} pages total, sorted by modification time.",
+    "recent_all_back": "Back to dashboard",
+    "recent_all_empty": "No pages found.",
+    "recent_all_next": "Older pages",
     "graph_short": "Graph",
     "status_short": "Status"
   },

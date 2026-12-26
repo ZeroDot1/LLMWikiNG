@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Sync root CHANGELOG.md into site/
+        run: cp CHANGELOG.md site/CHANGELOG.md
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

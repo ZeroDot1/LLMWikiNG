@@ -30,3 +30,7 @@
 .tailscale-url, code {
   overflow-wrap: anywhere;
 }
+
+code, pre, .font-mono {
+  font-family: ui-monospace, "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
+}

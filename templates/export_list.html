@@ -11,7 +11,7 @@
 <div class="flex flex-wrap gap-3 mb-6">
     {% for w in wikis %}
     <a href="{{ base_path }}/wiki/{{ w.slug }}/export/bundle" class="rounded-lg bg-primary px-4 py-2 text-sm text-white hover:bg-primary-hover">
-        📦 {{ _('export_list.bundle_button', default='Bundle') }}: {{ w.name }}
+        [PKG] {{ _('export_list.bundle_button', default='Bundle') }}: {{ w.name }}
     </a>
     {% endfor %}
 </div>
@@ -31,7 +31,7 @@
             <tbody>
                 {% for file in files %}
                 <tr class="border-t border-border">
-                    <td class="p-3"><span>📄</span> <strong>{{ file.name }}</strong></td>
+                    <td class="p-3"><span>[DOC]</span> <strong>{{ file.name }}</strong></td>
                     <td class="p-3 text-text-secondary">{{ file.size_formatted }}</td>
                     <td class="p-3 text-text-secondary">{{ file.mtime_formatted }}</td>
                     <td class="p-3 text-right whitespace-nowrap">
@@ -46,7 +46,7 @@
 </div>
 {% else %}
 <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-    <p class="text-4xl mb-2">📭</p>
+    <p class="text-4xl mb-2">[EMPTY]</p>
     <p>{{ _('export_list.empty_title') }}</p>
     <p class="text-sm text-text-muted mt-2">{{ _('export_list.empty_hint') }}</p>
 </div>

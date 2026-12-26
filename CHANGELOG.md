@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Added bilingual (DE/EN) **Support & Contribute** (`#support`) section directly below `#quickstart` in `site/index.html` and `site/data/i18n.json` (`?v=3.3.2.1-1`), covering donations, pull requests, issue reporting, and community/docs contributions.
+
 ## [3.3.2.1] - 2026-12-26
 
 ### Changed

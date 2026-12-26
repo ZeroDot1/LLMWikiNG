@@ -59,7 +59,21 @@
     "quick.ugreen_note": "Ideal für den 24/7-Betrieb auf einem UGREEN NAS",
     "quick.ugreen_disclaimer": "Unabhängiges Open-Source-Projekt — wird nicht offiziell von UGREEN unterstützt.",
     "footer.tailwind": "Erstellt mit Tailwind CSS — vielen Dank an das Tailwind-Team für die großartige Arbeit.",
-    "changelog.title": "Versionshistorie (Changelog)"
+    "changelog.title": "Versionshistorie (Changelog)",
+    "support.title": "Projekt unterstützen & mitwirken",
+    "support.desc": "LLMWikiNG ist frei, Open-Source (AGPL-3.0) und wird unabhängig gepflegt. Jeder Beitrag hilft, das Projekt schnell, zuverlässig und vollständig selbst-gehostet zu halten.",
+    "support.donate_title": "Spenden & Sponsoring",
+    "support.donate_desc": "Unterstütze die laufende Entwicklung, Tests und Infrastruktur direkt mit einer Spende.",
+    "support.donate_cta": "Jetzt spenden",
+    "support.pr_title": "Pull Requests & Code",
+    "support.pr_desc": "Reiche Bugfixes, Async-/Free-Threading-Optimierungen, MCP-Tools oder UI-Verbesserungen per PR ein.",
+    "support.pr_cta": "Pull Request öffnen",
+    "support.issue_title": "Fehlermeldungen & Issues",
+    "support.issue_desc": "Einen Bug, Randfall oder ein fehlendes Feature entdeckt? Melde es mit Schritten zur Reproduktion auf GitHub.",
+    "support.issue_cta": "Issue melden",
+    "support.community_title": "Stars, Doku & Feedback",
+    "support.community_desc": "Gib dem Repository einen Stern, verbessere Übersetzungen oder Dokumentation und teile LLMWikiNG mit anderen.",
+    "support.community_cta": "GitHub besuchen"
   },
   "en": {
     "nav.arch": "Architecture",
@@ -121,6 +135,20 @@
     "quick.ugreen_note": "Ideal for 24/7 hosting on a UGREEN NAS",
     "quick.ugreen_disclaimer": "Independent open-source project — not officially supported by UGREEN.",
     "footer.tailwind": "Built with Tailwind CSS — thanks to the Tailwind team for their great work.",
-    "changelog.title": "Release History"
+    "changelog.title": "Release History",
+    "support.title": "Support & Contribute to LLMWikiNG",
+    "support.desc": "LLMWikiNG is free, open-source (AGPL-3.0), and independently maintained. Every contribution helps keep the project fast, reliable, and self-hosted.",
+    "support.donate_title": "Donate & Sponsor",
+    "support.donate_desc": "Support ongoing development, testing, and infrastructure directly with a donation.",
+    "support.donate_cta": "Donate Now",
+    "support.pr_title": "Pull Requests & Code",
+    "support.pr_desc": "Contribute bugfixes, async/free-threading optimizations, MCP tools, or UI improvements via PR.",
+    "support.pr_cta": "Open Pull Request",
+    "support.issue_title": "Bug Reports & Issues",
+    "support.issue_desc": "Found a bug, edge case, or missing feature? Report it with steps to reproduce on GitHub.",
+    "support.issue_cta": "Report Issue",
+    "support.community_title": "Stars, Docs & Feedback",
+    "support.community_desc": "Star the repository, improve translations or documentation, and share LLMWikiNG with others.",
+    "support.community_cta": "Visit GitHub"
   }
 }

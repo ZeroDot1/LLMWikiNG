@@ -56,7 +56,7 @@
   <link rel="manifest" href="site.webmanifest?v=3.3.2.1" />
   <link rel="stylesheet" href="css/tailwind.css?v=3.3.2.1" />
   <link rel="stylesheet" href="css/styles.css?v=3.3.2.1" />
-  <link rel="prefetch" href="data/i18n.json?v=3.3.2.1" as="fetch" crossorigin="anonymous" />
+  <link rel="prefetch" href="data/i18n.json?v=3.3.2.1-1" as="fetch" crossorigin="anonymous" />
   <link rel="prefetch" href="features.html" as="document" />
   <link rel="prefetch" href="interfaces.html" as="document" />
   <link rel="prefetch" href="changelog.html" as="document" />
@@ -295,8 +295,59 @@
             <code id="clone-cmd" class="flex-1 px-4 py-2.5 rounded-lg bg-black border border-white/25 font-mono text-xs sm:text-sm text-white select-all overflow-x-auto whitespace-nowrap">git clone https://github.com/ZeroDot1/LLMWikiNG.git &amp;&amp; cd LLMWikiNG &amp;&amp; ./bootstrap_free_threaded.sh &amp;&amp; ./start.sh</code>
             <button id="copy-clone-btn" type="button" data-i18n="quick.copy"
               class="px-4 py-2.5 rounded-lg border border-turquoise bg-turquoise/15 font-mono text-xs sm:text-sm text-white hover:bg-turquoise/25 transition-colors shrink-0">
-              Kopieren
+              Copy
             </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Support & Contribute Section -->
+    <section id="support" class="py-12 sm:py-16">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="bg-card rounded-2xl border border-amber/35 p-6 sm:p-8 space-y-6">
+          <div>
+            <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-amber">SUPPORT &amp; CONTRIBUTE</span>
+            <h2 data-i18n="support.title" class="mt-3 text-2xl sm:text-3xl font-bold text-white">Support &amp; Contribute to LLMWikiNG</h2>
+            <p data-i18n="support.desc" class="mt-2 text-white/90 text-sm sm:text-base max-w-3xl">LLMWikiNG is free, open-source (AGPL-3.0), and independently maintained. Every contribution helps keep the project fast, reliable, and self-hosted.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 rounded-xl bg-black/80 border border-amber/40 flex flex-col justify-between gap-3">
+              <div>
+                <h3 data-i18n="support.donate_title" class="font-mono text-sm font-semibold text-amber">Donate &amp; Sponsor</h3>
+                <p data-i18n="support.donate_desc" class="mt-1.5 text-xs sm:text-sm text-white/90">Support ongoing development, testing, and infrastructure directly with a donation.</p>
+              </div>
+              <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="support.donate_cta"
+                class="inline-flex items-center justify-center font-mono text-xs px-3 py-2 rounded-lg border border-amber bg-amber/15 text-white hover:bg-amber/25 transition-colors">Donate Now</a>
+            </div>
+
+            <div class="p-4 rounded-xl bg-black/80 border border-neongreen/40 flex flex-col justify-between gap-3">
+              <div>
+                <h3 data-i18n="support.pr_title" class="font-mono text-sm font-semibold text-neongreen">Pull Requests &amp; Code</h3>
+                <p data-i18n="support.pr_desc" class="mt-1.5 text-xs sm:text-sm text-white/90">Contribute bugfixes, async/free-threading optimizations, MCP tools, or UI improvements via PR.</p>
+              </div>
+              <a href="https://github.com/ZeroDot1/LLMWikiNG/pulls" target="_blank" rel="noopener noreferrer" data-i18n="support.pr_cta"
+                class="inline-flex items-center justify-center font-mono text-xs px-3 py-2 rounded-lg border border-neongreen bg-neongreen/15 text-white hover:bg-neongreen/25 transition-colors">Open Pull Request</a>
+            </div>
+
+            <div class="p-4 rounded-xl bg-black/80 border border-pink/40 flex flex-col justify-between gap-3">
+              <div>
+                <h3 data-i18n="support.issue_title" class="font-mono text-sm font-semibold text-pink">Bug Reports &amp; Issues</h3>
+                <p data-i18n="support.issue_desc" class="mt-1.5 text-xs sm:text-sm text-white/90">Found a bug, edge case, or missing feature? Report it with steps to reproduce on GitHub.</p>
+              </div>
+              <a href="https://github.com/ZeroDot1/LLMWikiNG/issues" target="_blank" rel="noopener noreferrer" data-i18n="support.issue_cta"
+                class="inline-flex items-center justify-center font-mono text-xs px-3 py-2 rounded-lg border border-pink bg-pink/15 text-white hover:bg-pink/25 transition-colors">Report Issue</a>
+            </div>
+
+            <div class="p-4 rounded-xl bg-black/80 border border-turquoise/40 flex flex-col justify-between gap-3">
+              <div>
+                <h3 data-i18n="support.community_title" class="font-mono text-sm font-semibold text-turquoise">Stars, Docs &amp; Feedback</h3>
+                <p data-i18n="support.community_desc" class="mt-1.5 text-xs sm:text-sm text-white/90">Star the repository, improve translations or documentation, and share LLMWikiNG with others.</p>
+              </div>
+              <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer" data-i18n="support.community_cta"
+                class="inline-flex items-center justify-center font-mono text-xs px-3 py-2 rounded-lg border border-turquoise bg-turquoise/15 text-white hover:bg-turquoise/25 transition-colors">Visit GitHub</a>
+            </div>
           </div>
         </div>
       </div>

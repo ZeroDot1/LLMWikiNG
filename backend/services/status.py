@@ -39,7 +39,7 @@ _dashboard_cache_generation = -1
 _dashboard_snapshot_refreshing = False
 _dashboard_snapshot_refresh_error = False
 _readiness_workers = ThreadPoolExecutor(
-    max_workers=min(12, max(4, os.cpu_count() or 4)),
+    max_workers=min(24, max(4, os.cpu_count() or 4)),
     thread_name_prefix="wiki-readiness",
 )
 _aggregate_readiness_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wiki-readiness-refresh")

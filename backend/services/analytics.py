@@ -14,6 +14,9 @@ from services.tags import extract_tags
 from services.wiki import get_all_wiki_pages, extract_links_from_content
 
 
+_MAX_ANALYTICS_PAGE_BYTES = 512 * 1024
+
+
 def get_wiki_analytics(wiki: str = "main") -> dict:
     root = wiki_path(wiki)
     cache = get_cache()
@@ -39,7 +42,8 @@ def get_wiki_analytics(wiki: str = "main") -> dict:
         filepath = root / page.get("bundle_path", f"{slug}.md")
         if filepath.exists():
             try:
-                content = filepath.read_text(encoding="utf-8", errors="replace")
+                with filepath.open("r", encoding="utf-8", errors="replace") as f:
+                    content = f.read(_MAX_ANALYTICS_PAGE_BYTES)
                 page_tags = extract_tags(content)
                 slug_tags[slug] = set(page_tags)
                 tagged_pages += bool(page_tags)

@@ -76,12 +76,14 @@ function setupMobileMenu() {
   btn.addEventListener("click", () => {
     const isHidden = menu.classList.toggle("hidden");
     btn.setAttribute("aria-expanded", String(!isHidden));
+    menu.setAttribute("aria-hidden", String(isHidden));
   });
 
   menu.querySelectorAll("a").forEach((link) => {
     link.addEventListener("click", () => {
       menu.classList.add("hidden");
       btn.setAttribute("aria-expanded", "false");
+      menu.setAttribute("aria-hidden", "true");
     });
   });
 }

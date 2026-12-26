@@ -9,6 +9,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.3.2.3] - 2026-12-26
 
+*Special thanks to [@AsvetJasari](https://github.com/AsvetJasari) for proposing and shaping Issues #4, #5, #6, and #7!*
+
 ### Added
 - Added reproducible async & free-threaded scale benchmark CLI (`benchmarks/scale_bench.py`) and smoke test (`tests/test_scale_bench.py`) measuring Matrix FTS5 indexing throughput, sequential/concurrent `p50`/`p95`/`p99` search latency, graph connectivity time, paginated payload size, and Peak RSS on synthetic 1,000–5,000 page OKF v0.3 corpora under `PYTHON_GIL=0` (Closes #6).
 - Added deterministic claim spot-check verification (`backend/services/claim_verification.py`, `evaluate_claim_spot_check()`, `evaluate_claim_spot_check_async()`, `verify_quote_in_raw()`, `validate_claim_date()`) with mandatory `unclear` exit, confidence threshold (`< 0.80`), verbatim raw-source quote grounding, and ISO-8601 date validation wired into `record_weekly_claim_result()` (`backend/services/source_spot_checks.py`), `okf_record_weekly_claim_spot_check` (`backend/api/routes/mcp.py`), and `tests/test_claim_verification.py` (Closes #5).

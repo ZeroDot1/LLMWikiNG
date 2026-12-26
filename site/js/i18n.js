@@ -1,14 +1,14 @@
 /* Async Internationalization (DE / EN) */
 const STORAGE_KEY = "llmwiking_lang";
 let translations = {};
-let currentLang = "de";
+let currentLang = "en";
 
 export async function initI18n() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved === "de" || saved === "en") {
     currentLang = saved;
   } else {
-    currentLang = navigator.language && navigator.language.startsWith("de") ? "de" : "en";
+    currentLang = "en";
   }
 
   try {

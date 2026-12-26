@@ -11,11 +11,14 @@ import os
 import re
 import smtplib
 import ssl
+import threading
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr
 
 from core.config import CONFIG_FILE
+
+_SMTP_CONFIG_LOCK = threading.Lock()
 
 
 def load_smtp_config() -> dict:
@@ -28,31 +31,33 @@ def load_smtp_config() -> dict:
         "recipients": "",
         "registration_enabled": True,
     }
-    if CONFIG_FILE.exists():
-        try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                saved = json.load(f)
-                for k, v in default_config.items():
-                    if k not in saved:
-                        saved[k] = v
-                return saved
-        except Exception:
-            return default_config
-    return default_config
+    with _SMTP_CONFIG_LOCK:
+        if CONFIG_FILE.exists():
+            try:
+                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                    saved = json.load(f)
+                    for k, v in default_config.items():
+                        if k not in saved:
+                            saved[k] = v
+                    return saved
+            except Exception:
+                return default_config
+        return default_config
 
 
 def save_smtp_config(config_dict: dict) -> bool:
     try:
         from core.config import _atomic_write
-        current = {}
-        if CONFIG_FILE.exists():
-            try:
-                with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                    current = json.load(f)
-            except Exception:
-                pass
-        current.update(config_dict)
-        _atomic_write(CONFIG_FILE, json.dumps(current, indent=2, ensure_ascii=False))
+        with _SMTP_CONFIG_LOCK:
+            current = {}
+            if CONFIG_FILE.exists():
+                try:
+                    with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+                        current = json.load(f)
+                except Exception:
+                    pass
+            current.update(config_dict)
+            _atomic_write(CONFIG_FILE, json.dumps(current, indent=2, ensure_ascii=False))
         return True
     except Exception:
         return False

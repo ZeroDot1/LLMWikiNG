@@ -315,7 +315,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Neue REST-Endpunkte** unter `${BASE}/api/v1/matrix`: `GET/POST /search`, `POST /ingest`, `POST /ingest/bulk`, `DELETE /document/{wiki_id}/{doc_id}`, `GET /stats`, `GET /health`, `POST /rebuild?wiki_id=all`, `POST /prune` (entfernt verwaiste Registry-Einträge).
   - **Neue MCP-Tools**: `okf_matrix_search` (Wiki-Lesegruppe) und `okf_matrix_ingest` (Wiki-Schreibgruppe).
   - **Watcher-Integration**: Änderungen an `.md`-Dateien werden direkt in den Matrix-Index überführt (`_index_changed_file`); Delta-Sync `do_matrix_sync_async()` in `services/sync.py` ist der einzige Sync-Pfad.
-  - **Frontend**: Settings-Tab „⚡ Matrix" (`templates/settings/matrix.html`) mit Stats, Rebuild-Progress und Health-Badge; `matrix-search-info`-Leiste und Source-Badge in `search.html`; Dashboard-Karte „Matrix-Index-Status" in `index.html`.
+  - **Frontend**: Settings-Tab „[FAST] Matrix" (`templates/settings/matrix.html`) mit Stats, Rebuild-Progress und Health-Badge; `matrix-search-info`-Leiste und Source-Badge in `search.html`; Dashboard-Karte „Matrix-Index-Status" in `index.html`.
   - **Bootstrapping**: `scripts/bootstrap_matrix.py` (via `./wiki.sh matrix-rebuild`) baut den Index vollständig auf.
 - **MCP-Server: Benutzer-Bearbeitung & Tailscale-Tools** (`backend/api/routes/mcp.py`, `backend/core/config.py`):
   - **Neues Tool `okf_update_user`** — bearbeitet Systembenutzer (Name, Passwort, Rolle, Aktivstatus) mit Schutz vor Selbst-Deaktivierung, Selbst-Degradierung und Entfernung des letzten Admins. Neuer Slash-Command `/user-edit`. Die Tools `okf_list_users`, `okf_create_user` und `okf_delete_user` wurden defensiv gehärtet (`.get()`-Zugriffe, ID-Ausgabe, `user_create`/`user_delete` Audit-Log).
@@ -357,7 +357,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Benutzerverwaltung: Löschen und Bearbeiten von Benutzern/Admins repariert und erweitert** (Settings → Users):
-  - **Neue Bearbeiten-Funktion (Frontend + Backend)**: Jeder Benutzer (auch Admins) kann jetzt direkt in der Tabelle über den neuen ✏️-Bearbeiten-Button geöffnet und über ein Modal angepasst werden — Benutzername, Passwort, Rolle und Aktiv-Status. Backend-Route `POST /users/{user_id}/edit` in `backend/api/routes/auth.py` nutzt die bisher ungenutzte `update_user()`-Funktion aus `core/storage.py`.
+  - **Neue Bearbeiten-Funktion (Frontend + Backend)**: Jeder Benutzer (auch Admins) kann jetzt direkt in der Tabelle über den neuen [EDIT]-Bearbeiten-Button geöffnet und über ein Modal angepasst werden — Benutzername, Passwort, Rolle und Aktiv-Status. Backend-Route `POST /users/{user_id}/edit` in `backend/api/routes/auth.py` nutzt die bisher ungenutzte `update_user()`-Funktion aus `core/storage.py`.
   - **Schutz vor Lockout**: Selbst-Deaktivierung und Selbst-Entzug der Admin-Rolle sind blockiert; der letzte verbliebene Administrator kann weder gelöscht, deaktiviert noch degradiert werden.
   - **Robustes Löschen**: Der Lösch-Button funktioniert nun auch zuverlässig — fehlende Benutzer führen zu einer klaren Fehlermeldung statt eines stillen Fehlschlags, und Benutzer ohne gültige ID werden nicht mehr mit kaputten Formular-Aktionen (Doppel-Slash → 404) gerendert.
   - **Defensive Datenspeicherung** (`backend/core/storage.py`, `backend/api/routes/api.py`): `get_user`, `get_user_by_name`, `update_user`, `delete_user` und der API-`GET /users`-Endpunkt verwenden jetzt `.get()` statt `[]`, sodass fehlerhafte/legacy `users.json`-Einträge ohne `id`/`username` keinen 500er (KeyError) mehr auslösen.
@@ -379,10 +379,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.15.0] - 2026-07-31
 
 ### Added
-- **🦈 Tailscale SSL/TLS Certificate Provisioning & Web UI Integration (`tailscale cert`)**:
+- ** Tailscale SSL/TLS Certificate Provisioning & Web UI Integration (`tailscale cert`)**:
   - **Zertifikatsanforderung & Backend Service** (`backend/services/tailscale.py`): Neue Funktion `fetch_cert()` führt `tailscale cert <dns_name>` aus, um SSL/TLS-Zertifikate von Let's Encrypt abzurufen. Automatische Ausführung bei `apply_serve_funnel`.
   - **Admin REST API Endpunkt** (`backend/api/routes/api.py`): Neuer Endpunkt `POST /api/v1/system/tailscale/cert` zur manuellen Zertifikatsanforderung.
-  - **Web UI Buttons & i18n** (`templates/settings/tailscale.html`, `static/js/tailscale.js`, `lang/de.json`, `lang/en.json`): Schnell-Button `📜 Abrufen` in der Live-Status-Karte sowie Aktions-Button `📜 SSL/TLS Zertifikat abrufen (tailscale cert)`.
+  - **Web UI Buttons & i18n** (`templates/settings/tailscale.html`, `static/js/tailscale.js`, `lang/de.json`, `lang/en.json`): Schnell-Button ` Abrufen` in der Live-Status-Karte sowie Aktions-Button ` SSL/TLS Zertifikat abrufen (tailscale cert)`.
   - **Dokumentations-Updates** (`templates/docs.html`, `templates/docs_de.html`, `README.md`): Erweiterte Anleitungen für Tailscale HTTPS-Zertifikate und `tailscale cert`.
 
 ### Fixed
@@ -396,7 +396,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.14.0] - 2026-07-31
 
 ### Added
-- **🦈 Tailscale & Funnel Integration (Settings -> Tailscale)**: Same-Container Integration von Tailscale (Daemon, `serve` und `funnel`) in den LLMWikiNG-Container.
+- ** Tailscale & Funnel Integration (Settings -> Tailscale)**: Same-Container Integration von Tailscale (Daemon, `serve` und `funnel`) in den LLMWikiNG-Container.
   - **Einstellungen-Tab `Tailscale`** (`templates/settings/tailscale.html`, `static/css/tailscale.css`, `static/js/tailscale.js`): Neues GUI-Modul unter Einstellungen zur One-Click Konfiguration und Verwaltung.
   - **Dauerhafte Host-Persistenz**: Alle Tailscale-Zustände (`tailscaled.state`), Keys und Serve/Funnel Konfigurationen liegen auf persistenten Host-Volumes (`ts-data`, `ts-config`, `data/tailscale.json`). Beim Ersetzen/Neuerstellen des Containers startet Tailscale sofort automatisch mit den bestehenden Zugangsdaten weiter (`auto_restore_on_startup`).
   - **Dynamische Hostname-Konfiguration**: Keine hartcodierten Keys oder Hostnames im Docker-Image/Compose. Die Einstellungen werden ausschließlich über `data/tailscale.json` bzw. den Admin-Settings-Tab definiert.
@@ -626,13 +626,13 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Remote-Update-Skript** (`update_remote_mcp.py`): Python-Skript zum Aktualisieren des Remote-Servers über MCP-Client-Protokoll (SSE + `ClientSession`), aufrufbar mit API-Key als CLI-Argument.
 
 ### Documentation
-- **README.md um Slash Commands Sektion erweitert**: Neuer Abschnitt "🎯 OpenCode Slash Commands" mit Kopieranleitung für alle 37 Befehle. MCP-Prompts-Tabelle mit korrekten Client-Informationen aktualisiert.
+- **README.md um Slash Commands Sektion erweitert**: Neuer Abschnitt " OpenCode Slash Commands" mit Kopieranleitung für alle 37 Befehle. MCP-Prompts-Tabelle mit korrekten Client-Informationen aktualisiert.
 
 
 ## [2.13.3] - 2026-07-27
 
 ### Added & Improved
-- **Sammellöschung aller API-Keys & MCP-Keys** (`templates/settings/apikeys.html`, `backend/api/routes/auth.py`, `backend/core/storage.py`): In den Einstellungen unter *API-Keys & MCP-Keys* stehen zwei neue Buttons **"🗑️ Alle API-Keys löschen"** und **"🗑️ Alle MCP-Schlüssel löschen"** zur Verfügung, die nach Bestätigung mit dem Admin-Passwort alle bisherigen Schlüssel mit einem Klick entfernen.
+- **Sammellöschung aller API-Keys & MCP-Keys** (`templates/settings/apikeys.html`, `backend/api/routes/auth.py`, `backend/core/storage.py`): In den Einstellungen unter *API-Keys & MCP-Keys* stehen zwei neue Buttons **"[DEL] Alle API-Keys löschen"** und **"[DEL] Alle MCP-Schlüssel löschen"** zur Verfügung, die nach Bestätigung mit dem Admin-Passwort alle bisherigen Schlüssel mit einem Klick entfernen.
 - **Fehlerbehebungs-Dokumentation** (`templates/docs.html`, `README.md`): Ausführlicher Abschnitt zur Selbstdokumentation und Behebung von Entschlüsselungsfehlern (*"Entschlüsselung fehlgeschlagen"*) hinzugefügt.
 
 ## [2.13.2] - 2026-07-27
@@ -845,7 +845,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Registrierungs-Toggle in Settings → Users**: Der neue Abschnitt „Sicherheit" erlaubt Administratoren, die öffentliche Benutzerregistrierung per Checkbox zu aktivieren oder zu deaktivieren. Nach dem Anlegen des ersten Admin-Kontos wird die Registrierung automatisch deaktiviert und in der `config.json` persistiert (`settings/smtp.html`, `settings/users.html`, `backend/api/routes/pages.py`, `backend/api/routes/auth.py`).
 
 ### Fixed
-- **Doppelte Emojis in Settings behoben** (`templates/settings.html`, `templates/settings/theme.html`, `templates/settings/update.html`): Entfernung redundanter Emoji-Präfixe in Settings-Headings, Theme-Buttons und Update-Bereichen, wo sowohl das Template als auch der Übersetzungsschlüssel Emojis enthielten (z. B. ⚙️ ⚙️ Einstellungen, ☀️ ☀️ Hell, 🌙 🌑 Dunkel, ✓ 🛡️ Bleibt erhalten, ⚠ ✅ Wird ersetzt).
+- **Doppelte Emojis in Settings behoben** (`templates/settings.html`, `templates/settings/theme.html`, `templates/settings/update.html`): Entfernung redundanter Emoji-Präfixe in Settings-Headings, Theme-Buttons und Update-Bereichen, wo sowohl das Template als auch der Übersetzungsschlüssel Emojis enthielten (z. B. [CFG] [CFG] Einstellungen, [LIGHT] [LIGHT] Hell,   Dunkel, [OK] [SEC] Bleibt erhalten, [WARN] [OK] Wird ersetzt).
 
 ## [2.12.18] - 2026-07-27
 
@@ -1219,7 +1219,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Dokumentation: Neue Sicherheitsseite in Web-Docs integriert
 
 #### Changed
-- **Web-Dokumentation (`templates/docs.html` / `templates/docs_de.html`)**: Neue Sektion "🔑 Cryptographic Secret (LLMWIKI_SECRET)" bzw. "🔑 Kryptografisches Geheimnis (LLMWIKI_SECRET)" hinzugefügt. Beschreibt die Verwaltung über die Web-Oberfläche, die neue config-basierte Persistenz, das Risiko von API-Key-Ungültigkeit nach Rotationen und die Schritte zur Migration von Altsystemen.
+- **Web-Dokumentation (`templates/docs.html` / `templates/docs_de.html`)**: Neue Sektion " Cryptographic Secret (LLMWIKI_SECRET)" bzw. " Kryptografisches Geheimnis (LLMWIKI_SECRET)" hinzugefügt. Beschreibt die Verwaltung über die Web-Oberfläche, die neue config-basierte Persistenz, das Risiko von API-Key-Ungültigkeit nach Rotationen und die Schritte zur Migration von Altsystemen.
 
 ---
 
@@ -1243,7 +1243,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Docker-Compose Secret Variable**: Umgebungsvariable `LLMWIKI_SECRET` in der `docker-compose.yml` gelöscht. Das Geheimnis wird nicht mehr über Umgebungsvariablen an Container übergeben, sondern ausschließlich über die persistenten App-Daten verwaltet.
 
 #### Changed
-- **Dokumentation (Changelog, README, Über)**: Alle Verweise auf `change_secret.sh` und docker-basierte Secret-Konfigurationen gelöscht und durch die neue Web-Steuerung und config-basierte Persistenz unter Einstellungen ➜ Backup & Restore ersetzt.
+- **Dokumentation (Changelog, README, Über)**: Alle Verweise auf `change_secret.sh` und docker-basierte Secret-Konfigurationen gelöscht und durch die neue Web-Steuerung und config-basierte Persistenz unter Einstellungen -> Backup & Restore ersetzt.
 
 ---
 

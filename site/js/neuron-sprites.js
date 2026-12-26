@@ -64,6 +64,18 @@ function drawNeuron(ctx, color, type) {
     for (let i = 0; i < 4; i++) {
       branch(ctx, cx, cy, Math.PI / 2 + rnd(-1.3, 1.3), rnd(18, 28), 2.2, 4, color);
     }
+  } else if (type === "purkinje") {
+    // Dense fan-shaped dendritic arbor
+    for (let i = 0; i < 3; i++) {
+      branch(ctx, cx, cy, -Math.PI / 2 + rnd(-0.55, 0.55), rnd(34, 48), 2.8, 5, color);
+    }
+    branch(ctx, cx, cy, Math.PI / 2 + rnd(-0.2, 0.2), rnd(20, 30), 1.8, 3, color);
+  } else if (type === "astrocyte") {
+    // Star-shaped glia with fine radiating processes
+    const n = 9 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < n; i++) {
+      branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.2, 0.2), rnd(20, 32), 1.8, 4, color);
+    }
   } else {
     // Stellate / multipolar: radial dendrites
     const n = 5 + Math.floor(Math.random() * 3);
@@ -113,11 +125,12 @@ function makeCanvas() {
 }
 
 /** Returns sprite variants; each variant holds [sharp, softBlur, strongBlur] canvases for depth of field. */
-export function buildNeuronSprites(count = 14) {
+export function buildNeuronSprites(count = 28) {
+  const types = ["pyramidal", "stellate", "purkinje", "astrocyte"];
   const sprites = [];
   for (let i = 0; i < count; i++) {
     const color = FLUOR[i % FLUOR.length];
-    const type = i % 3 === 0 ? "stellate" : "pyramidal";
+    const type = types[i % types.length];
     const base = makeCanvas();
     drawNeuron(base.getContext("2d"), color, type);
 

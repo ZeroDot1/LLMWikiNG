@@ -12,7 +12,7 @@ export async function initI18n() {
   }
 
   try {
-    const response = await fetch("data/i18n.json?v=3.3.2.2", {
+    const response = await fetch("data/i18n.json?v=3.3.2.3", {
       cache: "no-cache",
       signal: AbortSignal.timeout?.(8000),
     });

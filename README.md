@@ -2,9 +2,9 @@
 
 # LLMWikiNG (OKF Edition)
 
-**Current release: 3.3.2.2** | [WEB] **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** |  **[Sponsor / Donate](https://shorturl.at/ctzKO)**
+**Current release: 3.3.2.3** | [WEB] **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** |  **[Sponsor / Donate](https://shorturl.at/ctzKO)**
 
-> **v3.3.2.2 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), `minimal_core` (`minimal-core`) 8-tool MCP preset for local LLMs, adaptive multi-core scaling (up to 24 workers via `run_bounded_parallel()`), WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), CSP-safe hover/focus/touch/idle prefetching, zero-external-fonts (`font-src 'self'`), ES2026 `AbortSignal.timeout`/`scheduler.yield`, OpenGraph/Twitter social previews, bilingual Support & Contribute section (`#support`) with full DE/EN parity, and project website links across UI, CLI, and MCP.
+> **v3.3.2.3 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), `minimal_core` (`minimal-core`) 8-tool MCP preset for local LLMs, adaptive multi-core scaling (up to 24 workers via `run_bounded_parallel()`), WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), CSP-safe hover/focus/touch/idle prefetching, zero-external-fonts (`font-src 'self'`), ES2026 `AbortSignal.timeout`/`scheduler.yield`, OpenGraph/Twitter social previews, bilingual Support & Contribute section (`#support`) with full DE/EN parity, and project website links across UI, CLI, and MCP.
 
 LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 
@@ -901,10 +901,10 @@ The `Dockerfile` contains container paths only; NAS bind mounts are defined by t
 #### Importing a Versioned Container Archive (`.tar`)
 After every in-container self-update, rebuild or load the updated image and recreate the container. The updater changes files in the running container's writable layer and restarts its process, but Docker still uses the original image on a later recreation; a restart alone does not deploy the updated image or its system/runtime dependencies. Keep the host-mounted data directories so your wikis, accounts, configuration, and indexes persist.
 
-If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.3.2.2-<sha>-py315.tar`, based on `python:3.15-slim` with `PYTHONUTF8=1` and `/LLMWikiNG/login` healthcheck):
+If you received a pre-built release archive (e.g., `docker-exports/llmwiking-v3.3.2.3-<sha>-py315.tar`, based on `python:3.15-slim` with `PYTHONUTF8=1` and `/LLMWikiNG/login` healthcheck):
 ```bash
-sha256sum -c llmwiking-v3.3.2.2-<sha>-py315.tar.sha256
-docker load -i llmwiking-v3.3.2.2-<sha>-py315.tar
+sha256sum -c llmwiking-v3.3.2.3-<sha>-py315.tar.sha256
+docker load -i llmwiking-v3.3.2.3-<sha>-py315.tar
 docker compose up -d --no-build
 ```
 

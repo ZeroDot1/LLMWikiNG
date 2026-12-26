@@ -2089,6 +2089,7 @@ Willkommen im Wiki **{name}**.
         )
         lines = ["# LLMWikiNG Systemstatus\n"]
         lines.append(f"- **Version:** {APP_VERSION}")
+        lines.append("- **Projektseite:** https://zerodot1.github.io/LLMWikiNG/")
         lines.append(f"- **Wikis:** {len(wikis)}")
         lines.append(f"- **Benutzer:** {len(users)}")
         lines.append(f"- **API-Keys:** {len(keys)}")

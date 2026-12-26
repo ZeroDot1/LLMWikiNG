@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200" width="1200" height="1200">
+  <rect width="1200" height="1200" fill="#000000"/>
+  <rect x="40" y="40" width="1120" height="1120" rx="48" fill="#050505" stroke="#2dd4bf" stroke-width="4" stroke-opacity="0.6"/>
+  <!-- Knowledge Graph Centerpiece -->
+  <line x1="360" y1="300" x2="840" y2="300" stroke="#ffffff" stroke-width="4" stroke-opacity="0.4"/>
+  <line x1="360" y1="300" x2="600" y2="560" stroke="#ffffff" stroke-width="4" stroke-opacity="0.4"/>
+  <line x1="840" y1="300" x2="600" y2="560" stroke="#ffffff" stroke-width="4" stroke-opacity="0.4"/>
+  <circle cx="360" cy="300" r="42" fill="#f59e0b"/>
+  <circle cx="840" cy="300" r="42" fill="#ec4899"/>
+  <circle cx="600" cy="560" r="48" fill="#39ff14"/>
+  <!-- Text -->
+  <text x="600" y="720" text-anchor="middle" fill="#2dd4bf" font-family="monospace" font-size="34" font-weight="bold">LLMWikiNG v3.3.1.7</text>
+  <text x="600" y="820" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="72" font-weight="bold">Your Knowledge.</text>
+  <text x="600" y="905" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="72" font-weight="bold">Your AI.</text>
+  <text x="600" y="990" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="34" opacity="0.9">OKF v0.3 • Matrix FTS5 • 30+ MCP Tools</text>
+</svg>

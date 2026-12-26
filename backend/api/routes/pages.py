@@ -921,7 +921,7 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
 
 _EXPORT_CSS = """\
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;color:#1a1a2e;background:#f8f9fa;padding:2rem;max-width:900px;margin:0 auto}
+body{font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI','Cantarell','Noto Sans',Roboto,'Helvetica Neue',Arial,sans-serif;line-height:1.6;color:#1a1a2e;background:#f8f9fa;padding:2rem;max-width:900px;margin:0 auto}
 h1,h2,h3,h4{color:#16213e;margin-top:1.5em;margin-bottom:.5em}
 h1{border-bottom:2px solid #0f3460;padding-bottom:.3em}
 h2{border-bottom:1px solid #e2e8f0;padding-bottom:.2em}
@@ -2984,7 +2984,7 @@ def _briefings(request: Request, form):
             recipients = [e.strip() for e in to_emails.split(",") if e.strip()]
             subject = f"[NEWS] LLMWikiNG Wochenbericht {year}-W{week_num:02d}"
             email_html = (
-                f"<div style='font-family: sans-serif; max-width: 600px; margin: auto; padding: 1.5rem; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: black;'>"
+                f"<div style='font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Cantarell\", \"Noto Sans\", Roboto, sans-serif; max-width: 600px; margin: auto; padding: 1.5rem; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: black;'>"
                 f"<h2 style='color: #4f46e5; border-bottom: 2px solid #4f46e5; padding-bottom: 0.5rem;'>[NEWS] LLMWikiNG Wochenbericht {year}-W{week_num:02d}</h2>"
                 f"<p style='color: #555;'>Hallo,</p>"
                 f"<p style='color: #555;'>hier ist deine wöchentliche Übersicht über die neuen Themen im Recht-Wiki (Zeitraum: {start_date.strftime('%d.%m.%Y')} bis {end_date.strftime('%d.%m.%Y')}):</p>"

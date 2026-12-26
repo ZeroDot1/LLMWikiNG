@@ -18,9 +18,9 @@
         <div class="flex flex-wrap gap-2">
             <label for="search-wiki" class="sr-only">{{ _('search.wiki_select_label') }}</label>
             <select id="search-wiki" name="wiki" class="rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle min-w-[140px]">
-                <option value="all" {% if wiki == 'all' %}selected{% endif %}>🌍 {{ _('search.all_wikis') }}</option>
+                <option value="all" {% if wiki == 'all' %}selected{% endif %}>[ALL] {{ _('search.all_wikis') }}</option>
                 {% for w in wikis %}
-                <option value="{{ w.slug }}" {% if wiki == w.slug or wiki == w.name %}selected{% endif %}>📄 {{ w.name }}</option>
+                <option value="{{ w.slug }}" {% if wiki == w.slug or wiki == w.name %}selected{% endif %}>[DOC] {{ w.name }}</option>
                 {% endfor %}
             </select>
             {% if available_tags %}
@@ -106,7 +106,7 @@
                 <div class="flex items-center gap-1.5 shrink-0">
                     {% if result.source %}<span class="search-result-source" data-source="{{ result.source }}">{{ result.source }}</span>{% endif %}
                     {% if result.wiki and result.wiki != 'global' %}
-                        <span class="text-xs bg-bg-sunken border border-border text-text-secondary rounded-full px-2.5 py-0.5 font-mono">📁 {{ result.wiki }}</span>
+                        <span class="text-xs bg-bg-sunken border border-border text-text-secondary rounded-full px-2.5 py-0.5 font-mono">[DIR] {{ result.wiki }}</span>
                     {% endif %}
                     {% if result.score %}<span class="text-xs bg-primary-subtle text-primary rounded-full px-2 py-0.5 shrink-0">{{ _('search.score') }} {{ result.score }}</span>{% endif %}
                 </div>
@@ -162,13 +162,13 @@
     <script type="module" src="{{ base_path }}/static/js/search.js?v={{ asset_revision }}"></script>
 {% elif query %}
     <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-        <p class="text-4xl mb-2">🔎</p>
+        <p class="text-4xl mb-2">[SEARCH]</p>
         <p>{{ _('search.no_results') }} <strong>„{{ query }}“</strong> {{ _('search.no_results_found') }}</p>
         <p class="text-xs text-text-muted mt-2">{{ _('search.no_results_hint') }}</p>
     </div>
 {% else %}
     <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-        <p class="text-4xl mb-2">⌨️</p>
+        <p class="text-4xl mb-2">⌨</p>
         <p>{{ _('search.idle_hint') }}</p>
     </div>
 {% endif %}

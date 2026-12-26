@@ -12,6 +12,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added clickable, shareable version anchor links (`#v3.3.1.9`, `#unreleased`) with automatic hash-scroll to `site/js/changelog.js` (`?v=3.3.1.9-1`).
 
 ### Changed
+- Added `:focus-visible` keyboard focus rings, `@media (prefers-reduced-motion: reduce)` guards, `tabular-nums`, and URL wrapping across `static/css/` (`ai.css`, `tailscale.css`, `tags.css`, `audit.css`, `wikis.css`, `graph.css`) and `site/css/` (`styles.css`, `tailwind.css` `.scroll-mt-20`, `?v=3.3.1.9-3`).
 - Scaled `_SEARCH_SYNC_POOL` in `backend/services/search.py` with `os.cpu_count()` and switched `site/js/main.js` bootstrap to `Promise.allSettled` (`?v=3.3.1.9-2`).
 
 ## [3.3.1.9] - 2026-12-26

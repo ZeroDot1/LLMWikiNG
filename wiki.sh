@@ -85,7 +85,7 @@ set -- "${_args[@]}"
 
 check_cmd() {
     if ! command -v "$1" &>/dev/null; then
-        echo -e "${RED}❌ '$1' nicht gefunden. Bitte installieren: $2${NC}"
+        echo -e "${RED}[ERR] '$1' nicht gefunden. Bitte installieren: $2${NC}"
         return 1
     fi
 }
@@ -169,7 +169,7 @@ print(summary)
 update_index() {
     local wiki_name=$(basename "$WIKI_DIR")
     "$PYTHON" -c "import sys; sys.path.insert(0, './backend'); from services.sync import regenerate_index; regenerate_index('$wiki_name')"
-    echo -e "${GREEN}✓ index.md aktualisiert (via Python/OKF)${NC}"
+    echo -e "${GREEN}[OK] index.md aktualisiert (via Python/OKF)${NC}"
 }
 
 append_log() {
@@ -178,7 +178,7 @@ append_log() {
     local details="${3:-}"
     local wiki_name=$(basename "$WIKI_DIR")
     "$PYTHON" -c "import sys; sys.path.insert(0, './backend'); from services.sync import append_okf_log; append_okf_log('$action', '$title', '$details', '$wiki_name')"
-    echo -e "${GREEN}✓ log.md aktualisiert (via Python/OKF)${NC}"
+    echo -e "${GREEN}[OK] log.md aktualisiert (via Python/OKF)${NC}"
 }
 
 show_help() {
@@ -190,22 +190,22 @@ show_help() {
     echo -e "${CYAN}Verwendung:${NC} $0 [befehl] [parameter]"
     echo ""
     echo -e "${YELLOW}Kern-Befehle:${NC}"
-    echo "  search \"text\"         🔍  Matrix-Volltextsuche (FTS5). JSON-Ausgabe (token-sparend!)"
-    echo "  export <datei>         📄  Datei lesen + nach $EXPORT_DIR exportieren"
-    echo "  ingest <quelldatei>    📥  Neue Quelle einspielen (raw/ + wiki/ + index + log)"
-    echo "  lint                   🏥  Wiki-Gesundheitscheck (orphane Seiten, Statistik)"
+    echo "  search \"text\"         [SEARCH]  Matrix-Volltextsuche (FTS5). JSON-Ausgabe (token-sparend!)"
+    echo "  export <datei>         [DOC]  Datei lesen + nach $EXPORT_DIR exportieren"
+    echo "  ingest <quelldatei>    [IN]  Neue Quelle einspielen (raw/ + wiki/ + index + log)"
+    echo "  lint                   [HEALTH]  Wiki-Gesundheitscheck (orphane Seiten, Statistik)"
     echo ""
     echo -e "${YELLOW}Verwaltung:${NC}"
-    echo "  init                   🚀  Ordner anlegen + Matrix-Suchindex initialisieren"
-    echo "  sync                   🔄  Matrix-Index aktualisieren"
-    echo "  reindex                📑  index.md neu aufbauen (nach manuellen Änderungen)"
-    echo "  matrix-rebuild         ⚡  Matrix-Index neu aufbauen (persistente Volltextsuche)"
-    echo "  list                   📋  Alle Wiki-Dokumente anzeigen"
-    echo "  status                 📊  Wiki-Statistiken"
-    echo "  config                 ⚙️   Konfiguration anzeigen"
-    echo "  reset|--reset          ⚠️   Setzt das Wiki zurück (löscht alle User-Dokumente)"
-    echo "  update                 ⬇️  LLMWikiNG via GitHub aktualisieren (curl)"
-    echo "  help                   ❓  Diese Hilfe"
+    echo "  init                   [START]  Ordner anlegen + Matrix-Suchindex initialisieren"
+    echo "  sync                   [SYNC]  Matrix-Index aktualisieren"
+    echo "  reindex                  index.md neu aufbauen (nach manuellen Änderungen)"
+    echo "  matrix-rebuild         [FAST]  Matrix-Index neu aufbauen (persistente Volltextsuche)"
+    echo "  list                   [LIST]  Alle Wiki-Dokumente anzeigen"
+    echo "  status                 [STATS]  Wiki-Statistiken"
+    echo "  config                 [CFG]   Konfiguration anzeigen"
+    echo "  reset|--reset          [WARN]   Setzt das Wiki zurück (löscht alle User-Dokumente)"
+    echo "  update                 ⬇  LLMWikiNG via GitHub aktualisieren (curl)"
+    echo "  help                     Diese Hilfe"
     echo ""
     echo -e "${YELLOW}Beispiele:${NC}"
     echo "  $0 init"
@@ -224,10 +224,10 @@ show_help() {
 }
 
 init_wiki() {
-    echo -e "${YELLOW}🚀 Initialisiere LLM-Wiki-Struktur...${NC}"
+    echo -e "${YELLOW}[START] Initialisiere LLM-Wiki-Struktur...${NC}"
 
     mkdir -p "$WIKI_DIR" "$RAW_DIR" "$EXPORT_DIR"
-    echo -e "${GREEN}✓ Ordner:${NC}"
+    echo -e "${GREEN}[OK] Ordner:${NC}"
     echo "   • $WIKI_DIR      – Wiki-Seiten"
     echo "   • $RAW_DIR       – Rohquellen (immutable)"
     echo "   • $EXPORT_DIR    – Exportierte Dokumente"
@@ -247,7 +247,7 @@ okf_version: "0.2"
 - **Seiten gesamt:** 0
 - **Letzte Aktualisierung:** $(today)
 EOF
-        echo -e "${GREEN}✓ index.md angelegt (OKF-konform)${NC}"
+        echo -e "${GREEN}[OK] index.md angelegt (OKF-konform)${NC}"
     fi
 
     if [ ! -f "$WIKI_DIR/log.md" ]; then
@@ -260,24 +260,24 @@ okf_version: "0.2"
 ## $(today)
 - **Init**: LLM-Wiki eingerichtet — Initiales Setup mit wiki.sh, Matrix-Index, raw/- und output_docs/-Ordnern
 EOF
-        echo -e "${GREEN}✓ log.md angelegt (OKF-konform)${NC}"
+        echo -e "${GREEN}[OK] log.md angelegt (OKF-konform)${NC}"
     fi
 
-    echo -e "${YELLOW}🔍 Prüfe Matrix-Suchindex...${NC}"
+    echo -e "${YELLOW}[SEARCH] Prüfe Matrix-Suchindex...${NC}"
     if [ -d "data/matrix" ] && ls data/matrix/*_shard_*.db &>/dev/null 2>&1; then
-        echo -e "${GREEN}✓ Matrix-Index bereits vorhanden${NC}"
+        echo -e "${GREEN}[OK] Matrix-Index bereits vorhanden${NC}"
     else
-        echo -e "${YELLOW}📦 Erstelle Matrix-Suchindex...${NC}"
+        echo -e "${YELLOW}[PKG] Erstelle Matrix-Suchindex...${NC}"
         "$PYTHON" scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG" 2>/dev/null || \
-            echo -e "${YELLOW}⚠ Matrix-Index kann später via 'wiki.sh matrix-rebuild' aufgebaut werden${NC}"
+            echo -e "${YELLOW}[WARN] Matrix-Index kann später via 'wiki.sh matrix-rebuild' aufgebaut werden${NC}"
     fi
 
-    echo -e "${YELLOW}🔍 Prüfe LLM-Backend...${NC}"
+    echo -e "${YELLOW}[SEARCH] Prüfe LLM-Backend...${NC}"
     case "$LLM_BACKEND" in
         ollama)
             if command -v ollama &>/dev/null; then
                 local models=$(ollama list 2>/dev/null | head -5 || true)
-                echo -e "${GREEN}✓ ollama verfügbar${NC}"
+                echo -e "${GREEN}[OK] ollama verfügbar${NC}"
                 if [ -n "$models" ]; then
                     echo "   Modelle:"
                     echo "$models" | tail -n +2 | while read -r line; do
@@ -285,26 +285,26 @@ EOF
                     done
                 fi
             else
-                echo -e "${YELLOW}⚠ ollama nicht installiert (optional für KI-Zusammenfassungen)${NC}"
+                echo -e "${YELLOW}[WARN] ollama nicht installiert (optional für KI-Zusammenfassungen)${NC}"
             fi
             ;;
         agy)
-            command -v agy &>/dev/null && echo -e "${GREEN}✓ agy verfügbar${NC}" \
-                || echo -e "${YELLOW}⚠ agy nicht gefunden${NC}"
+            command -v agy &>/dev/null && echo -e "${GREEN}[OK] agy verfügbar${NC}" \
+                || echo -e "${YELLOW}[WARN] agy nicht gefunden${NC}"
             ;;
         opencode)
-            command -v opencode &>/dev/null && echo -e "${GREEN}✓ opencode verfügbar${NC}" \
-                || echo -e "${YELLOW}⚠ opencode nicht gefunden${NC}"
+            command -v opencode &>/dev/null && echo -e "${GREEN}[OK] opencode verfügbar${NC}" \
+                || echo -e "${YELLOW}[WARN] opencode nicht gefunden${NC}"
             ;;
     esac
 
     sync_wiki
-    echo -e "${GREEN}✅ Initialisierung abgeschlossen!${NC}"
+    echo -e "${GREEN}[OK] Initialisierung abgeschlossen!${NC}"
 }
 
 sync_wiki() {
     local wiki_name=$(basename "$WIKI_DIR")
-    echo -e "${YELLOW}🔄 Aktualisiere Matrix-Index...${NC}"
+    echo -e "${YELLOW}[SYNC] Aktualisiere Matrix-Index...${NC}"
     "$PYTHON" -c "
 import sys, asyncio
 sys.path.insert(0, './backend')
@@ -321,14 +321,14 @@ async def run():
 
 asyncio.run(run())
 " 2>/dev/null || true
-    echo -e "${GREEN}✓ Matrix-Index aktualisiert${NC}"
+    echo -e "${GREEN}[OK] Matrix-Index aktualisiert${NC}"
 }
 
 
 search_wiki() {
     local QUERY=$1
     if [ -z "$QUERY" ]; then
-        echo -e "${RED}❌ Fehler: Kein Suchbegriff angegeben.${NC}"
+        echo -e "${RED}[ERR] Fehler: Kein Suchbegriff angegeben.${NC}"
         echo "Usage: $0 search \"Suchbegriff\""
         exit 1
     fi
@@ -340,7 +340,7 @@ from services.search import search_wiki as sw
 res = sw('''$QUERY''', wiki='''$WIKI_SLUG''')
 print(json.dumps(res, ensure_ascii=False, indent=2))
 " 2>/dev/null || {
-        echo -e "${RED}❌ Suche fehlgeschlagen (Matrix-Index nicht verfügbar)${NC}"
+        echo -e "${RED}[ERR] Suche fehlgeschlagen (Matrix-Index nicht verfügbar)${NC}"
         exit 1
     }
 }
@@ -348,7 +348,7 @@ print(json.dumps(res, ensure_ascii=False, indent=2))
 export_wiki() {
     local FILE=$1
     if [ -z "$FILE" ]; then
-        echo -e "${RED}❌ Fehler: Keine Datei angegeben.${NC}"
+        echo -e "${RED}[ERR] Fehler: Keine Datei angegeben.${NC}"
         echo "Usage: $0 export [dateiname oder pfad]"
         exit 1
     fi
@@ -364,7 +364,7 @@ export_wiki() {
     fi
 
     if [ ! -f "$TARGET_PATH" ]; then
-        echo -e "${RED}❌ Fehler: Datei '$FILE' nicht gefunden.${NC}"
+        echo -e "${RED}[ERR] Fehler: Datei '$FILE' nicht gefunden.${NC}"
         echo "Vorhandene Wiki-Dateien:"
         list_wiki
         exit 1
@@ -389,7 +389,7 @@ list_wiki() {
     local log_only=$(find "$WIKI_DIR" -maxdepth 1 -name "log.md" | wc -l)
 
     if [ -z "$files" ]; then
-        echo -e "${YELLOW}📭 Keine Inhaltsseiten im Wiki gefunden.${NC}"
+        echo -e "${YELLOW}[EMPTY] Keine Inhaltsseiten im Wiki gefunden.${NC}"
         echo "   (index.md und log.md sind Verwaltungsdateien)"
     else
         echo -e "${BLUE}=== Wiki-Dokumente ===${NC}"
@@ -403,14 +403,14 @@ ingest_wiki() {
     local SOURCE_FILE="$1"
 
     if [ -z "$SOURCE_FILE" ]; then
-        echo -e "${RED}❌ Fehler: Keine Quelldatei angegeben.${NC}"
+        echo -e "${RED}[ERR] Fehler: Keine Quelldatei angegeben.${NC}"
         echo "Usage: $0 ingest /pfad/zur/quelldatei.(md|txt|pdf|epub)"
         echo "       $0 ingest /pfad/zur/quelldatei.epub --title \"Mein Titel\""
         exit 1
     fi
 
     if [ ! -f "$SOURCE_FILE" ]; then
-        echo -e "${RED}❌ Fehler: Datei '$SOURCE_FILE' nicht gefunden.${NC}"
+        echo -e "${RED}[ERR] Fehler: Datei '$SOURCE_FILE' nicht gefunden.${NC}"
         exit 1
     fi
 
@@ -419,7 +419,7 @@ ingest_wiki() {
         CUSTOM_TITLE="$3"
     fi
 
-    echo -e "${YELLOW}📥 Ingest: $SOURCE_FILE${NC}"
+    echo -e "${YELLOW}[IN] Ingest: $SOURCE_FILE${NC}"
 
     local SOURCE_BASENAME=$(basename "$SOURCE_FILE")
     # Verhindere rekursive Präfix-Akkumulation (z.B. 2026-07-21-2026-07-21-...)
@@ -439,7 +439,7 @@ ingest_wiki() {
         SOURCE_BASENAME="$SOURCE_TITLE"
         RAW_PATH="$PROJECT_ROOT$INGEST_SOURCE_RESOURCE"
     fi
-    echo -e "${GREEN}✓ Quelle archiviert: $RAW_PATH${NC}"
+    echo -e "${GREEN}[OK] Quelle archiviert: $RAW_PATH${NC}"
 
     local SOURCE_TEXT
     # EPUB/PDF are binary formats and must be converted before cleaning,
@@ -546,7 +546,7 @@ print(clean_ingest_content(text, sys.argv[2]))
     local PAGE_FILE="$WIKI_DIR/${PAGE_SLUG}.md"
 
     if [ -f "$PAGE_FILE" ]; then
-        echo -e "${YELLOW}⚠ Seite '${PAGE_SLUG}.md' existiert bereits. Aktualisiere...${NC}"
+        echo -e "${YELLOW}[WARN] Seite '${PAGE_SLUG}.md' existiert bereits. Aktualisiere...${NC}"
         local MODE="update"
     else
         local MODE="create"
@@ -554,7 +554,7 @@ print(clean_ingest_content(text, sys.argv[2]))
 
     local SUMMARY=""
     if llm_available; then
-        echo -e "${YELLOW}🧠 Generiere Zusammenfassung via $LLM_BACKEND...${NC}"
+        echo -e "${YELLOW}[AI] Generiere Zusammenfassung via $LLM_BACKEND...${NC}"
         local INGEST_PROMPT="Write a concise, factual summary in the source language, at most five sentences. Preserve names, numbers, dates, qualifications, and uncertainty. Separate facts from interpretation; invent nothing. Return only summary prose, without tags or citations. The system writes source metadata, a distinct final Sources section, and UTC timestamps."
         SUMMARY=$(llm_summarize "$SOURCE_TEXT" "$PAGE_TITLE" "$INGEST_PROMPT")
         case "$SUMMARY" in
@@ -565,9 +565,9 @@ print(clean_ingest_content(text, sys.argv[2]))
         if [ -z "${SUMMARY//[[:space:]]/}" ]; then
             SUMMARY=$(printf '%s\n' "$SOURCE_TEXT" | extractive_summary)
         fi
-        echo -e "${GREEN}✓ Zusammenfassung erstellt${NC}"
+        echo -e "${GREEN}[OK] Zusammenfassung erstellt${NC}"
     else
-        echo -e "${YELLOW}⚠ Kein LLM-Backend verfügbar – verwende Rohtext als Basis${NC}"
+        echo -e "${YELLOW}[WARN] Kein LLM-Backend verfügbar – verwende Rohtext als Basis${NC}"
         SUMMARY=$(printf '%s\n' "$SOURCE_TEXT" | extractive_summary)
     fi
 
@@ -596,7 +596,7 @@ print(",".join(tags))
             FORMATTED+="\"$t\""
         done
         TAGS_LINE="tags: [$FORMATTED]"
-        echo -e "${GREEN}🏷️ Tags aus Inhaltsanalyse übernommen: [$FORMATTED]${NC}"
+        echo -e "${GREEN}[TAG] Tags aus Inhaltsanalyse übernommen: [$FORMATTED]${NC}"
     fi
 
     # Hinweis: "Original-Inhalt" nutzt den bereinigten Text (SOURCE_TEXT),
@@ -705,7 +705,7 @@ $SOURCE_FOOTER
 
 PAGEEOF
 
-    echo -e "${GREEN}✓ ${MODE} Seite: $PAGE_FILE${NC}"
+    echo -e "${GREEN}[OK] ${MODE} Seite: $PAGE_FILE${NC}"
 
     [ -f "$SOURCE_FILE.clean" ] && rm -f "$SOURCE_FILE.clean"
 
@@ -716,7 +716,7 @@ PAGEEOF
     sync_wiki
 
     echo ""
-    echo -e "${GREEN}✅ Ingest abgeschlossen: '$PAGE_TITLE'${NC}"
+    echo -e "${GREEN}[OK] Ingest abgeschlossen: '$PAGE_TITLE'${NC}"
     echo "   • Rohquelle: $RAW_PATH"
     echo "   • Wiki-Seite: $PAGE_FILE"
     echo "   • Export möglich via: $0 export ${PAGE_SLUG}.md"
@@ -724,13 +724,13 @@ PAGEEOF
 
 lint_wiki() {
     echo -e "${BLUE}╔══════════════════════════════════════╗${NC}"
-    echo -e "${BLUE}║   🔍 Wiki-Gesundheitscheck (Lint)    ║${NC}"
+    echo -e "${BLUE}║   [SEARCH] Wiki-Gesundheitscheck (Lint)    ║${NC}"
     echo -e "${BLUE}╚══════════════════════════════════════╝${NC}"
     echo ""
 
     local issues=0
 
-    echo -e "${YELLOW}📄 Orphan-Seiten (keine eingehenden Links):${NC}"
+    echo -e "${YELLOW}[DOC] Orphan-Seiten (keine eingehenden Links):${NC}"
     while IFS= read -r page; do
         local pagename=$(basename "$page")
         local rel_page=$(realpath --relative-to="$WIKI_DIR" "$page")
@@ -740,17 +740,17 @@ lint_wiki() {
         local backlinks=$(rg -l "\]\((/|\./|\.\./)?${page_slug}(\.md)?\)" "$WIKI_DIR" 2>/dev/null \
             | grep -v "$rel_page" || true)
         if [ -z "$backlinks" ]; then
-            echo -e "   ${RED}⚠ $rel_page${NC}"
+            echo -e "   ${RED}[WARN] $rel_page${NC}"
             issues=$((issues + 1))
         fi
     done < <(find "$WIKI_DIR" -type f -name "*.md" | sort)
 
     if [ "$issues" -eq 0 ]; then
-        echo -e "   ${GREEN}✓ Keine verwaisten Seiten gefunden${NC}"
+        echo -e "   ${GREEN}[OK] Keine verwaisten Seiten gefunden${NC}"
     fi
 
     echo ""
-    echo -e "${YELLOW}🔗 Erwähnte aber fehlende Seiten:${NC}"
+    echo -e "${YELLOW}[LINK] Erwähnte aber fehlende Seiten:${NC}"
     local missing=0
     local missing_list=$("$PYTHON" -c '
 import os, re
@@ -783,17 +783,17 @@ for m in sorted(missing): print(m)
     if [ -n "$missing_list" ]; then
         while IFS= read -r ref; do
             [ -z "$ref" ] && continue
-            echo -e "   ${YELLOW}🔗 [$ref] – erwähnt, aber keine Seite vorhanden${NC}"
+            echo -e "   ${YELLOW}[LINK] [$ref] – erwähnt, aber keine Seite vorhanden${NC}"
             missing=$((missing + 1))
         done <<< "$missing_list"
     fi
 
     if [ "$missing" -eq 0 ]; then
-        echo -e "   ${GREEN}✓ Alle verlinkten Seiten existieren${NC}"
+        echo -e "   ${GREEN}[OK] Alle verlinkten Seiten existieren${NC}"
     fi
 
     echo ""
-    echo -e "${YELLOW}📊 Statistik:${NC}"
+    echo -e "${YELLOW}[STATS] Statistik:${NC}"
     local total_files=$(find "$WIKI_DIR" -type f -name "*.md" \
         ! -name "index.md" ! -name "log.md" ! -name "ingestlater.md" | wc -l)
     local raw_files=$(find "$RAW_DIR" -type f 2>/dev/null | wc -l)
@@ -806,20 +806,20 @@ for m in sorted(missing): print(m)
     echo "   • Gefundene Probleme: $issues"
 
     echo ""
-    echo -e "${YELLOW}⚡ Matrix-Index:${NC}"
+    echo -e "${YELLOW}[FAST] Matrix-Index:${NC}"
     local matrix_shards=$(ls "$SCRIPT_DIR/data/matrix/"*_shard_*.db 2>/dev/null | wc -l)
     if [ "$matrix_shards" -gt 0 ]; then
-        echo -e "   ${GREEN}✓ Matrix-Index aktiv ($matrix_shards Shards)${NC}"
+        echo -e "   ${GREEN}[OK] Matrix-Index aktiv ($matrix_shards Shards)${NC}"
     else
-        echo -e "   ${YELLOW}⚠ Matrix-Index nicht aufgebaut – 'wiki.sh matrix-rebuild'${NC}"
+        echo -e "   ${YELLOW}[WARN] Matrix-Index nicht aufgebaut – 'wiki.sh matrix-rebuild'${NC}"
         issues=$((issues + 1))
     fi
 
     echo ""
     if [ "$issues" -eq 0 ]; then
-        echo -e "${GREEN}✅ Wiki ist gesund! Keine Probleme gefunden.${NC}"
+        echo -e "${GREEN}[OK] Wiki ist gesund! Keine Probleme gefunden.${NC}"
     else
-        echo -e "${YELLOW}⚠ $issues potenzielle(r) Verbesserungspunkt(e) gefunden.${NC}"
+        echo -e "${YELLOW}[WARN] $issues potenzielle(r) Verbesserungspunkt(e) gefunden.${NC}"
     fi
 
     append_log "lint" "Gesundheitscheck" "$issues Probleme gefunden"
@@ -827,7 +827,7 @@ for m in sorted(missing): print(m)
 
 status_wiki() {
     echo -e "${BLUE}╔══════════════════════════════════════╗${NC}"
-    echo -e "${BLUE}║   📊 Wiki-Status                     ║${NC}"
+    echo -e "${BLUE}║   [STATS] Wiki-Status                     ║${NC}"
     echo -e "${BLUE}╚══════════════════════════════════════╝${NC}"
     echo ""
 
@@ -838,19 +838,19 @@ status_wiki() {
     local wiki_words=$(find "$WIKI_DIR" -maxdepth 1 -name "*.md" \
         -exec cat {} + 2>/dev/null | wc -w)
 
-    echo -e "${CYAN}📁 Wiki:${NC}"
+    echo -e "${CYAN}[DIR] Wiki:${NC}"
     echo "   Pfad:    $(realpath "$WIKI_DIR")"
     echo "   Seiten:  $wiki_pages"
     echo "   Wörter:  $wiki_words"
     echo ""
-    echo -e "${CYAN}📦 Rohquellen (raw/):${NC}"
+    echo -e "${CYAN}[PKG] Rohquellen (raw/):${NC}"
     echo "   Dateien: $raw_sources"
     echo "   Pfad:    $(realpath "$RAW_DIR")"
     echo ""
-    echo -e "${CYAN}📄 Exportiert (output_docs/):${NC}"
+    echo -e "${CYAN}[DOC] Exportiert (output_docs/):${NC}"
     echo "   Dateien: $exported"
     echo ""
-    echo -e "${CYAN}⚙️  LLM-Backend:${NC}"
+    echo -e "${CYAN}[CFG]  LLM-Backend:${NC}"
     echo "   Aktuell: $LLM_BACKEND"
     if [ "$LLM_BACKEND" = "ollama" ]; then
         echo "   Modell:  $OLLAMA_MODEL"
@@ -859,7 +859,7 @@ status_wiki() {
         fi
     fi
     echo ""
-    echo -e "${CYAN}⚡ Matrix-Suche:${NC}"
+    echo -e "${CYAN}[FAST] Matrix-Suche:${NC}"
     local matrix_shards=$(ls "$SCRIPT_DIR/data/matrix/"*_shard_*.db 2>/dev/null | wc -l)
     if [ "$matrix_shards" -gt 0 ]; then
         echo "   Status: aktiv ($matrix_shards Shards)"
@@ -867,12 +867,12 @@ status_wiki() {
         echo "   Status: Index nicht aufgebaut (wiki.sh matrix-rebuild)"
     fi
     echo ""
-    echo -e "${CYAN}🛠  Tools:${NC}"
+    echo -e "${CYAN}  Tools:${NC}"
     for tool in jq ollama agy opencode; do
         if command -v "$tool" &>/dev/null; then
-            echo "   ✅ $tool"
+            echo "   [OK] $tool"
         else
-            echo "   ❌ $tool (nicht installiert)"
+            echo "   [ERR] $tool (nicht installiert)"
         fi
     done
 
@@ -881,7 +881,7 @@ status_wiki() {
 
 reset_wiki() {
     echo -e "${RED}╔══════════════════════════════════════════════════════╗${NC}"
-    echo -e "${RED}║   ⚠️   WARNUNG: WIKI ZURÜCKSETZEN                     ║${NC}"
+    echo -e "${RED}║   [WARN]   WARNUNG: WIKI ZURÜCKSETZEN                     ║${NC}"
     echo -e "${RED}╚══════════════════════════════════════════════════════╝${NC}"
     echo -e "${YELLOW}Dieser Vorgang löscht unwiderruflich all deine Seiten, Rohquellen und Exporte!${NC}"
     
@@ -894,12 +894,12 @@ reset_wiki() {
         echo -n "Bestätige das Zurücksetzen durch Eingabe von 'RESET': "
         read -r confirm
         if [ "$confirm" != "RESET" ]; then
-            echo -e "${YELLOW}❌ Vorgang abgebrochen.${NC}"
+            echo -e "${YELLOW}[ERR] Vorgang abgebrochen.${NC}"
             return 1
         fi
     fi
 
-    echo -e "${YELLOW}🔄 Setze Datenverzeichnisse zurück...${NC}"
+    echo -e "${YELLOW}[SYNC] Setze Datenverzeichnisse zurück...${NC}"
     
     rm -rf "$WIKI_DIR"/*
     rm -rf "$RAW_DIR"/*
@@ -925,18 +925,18 @@ okf_version: "0.2"
 EOF
 
     if [ -d "data/matrix" ]; then
-        echo -e "${YELLOW}🔄 Bereinige Matrix-Suchindex...${NC}"
+        echo -e "${YELLOW}[SYNC] Bereinige Matrix-Suchindex...${NC}"
         rm -f data/matrix/*.db data/matrix/*.db-wal data/matrix/*.db-shm 2>/dev/null || true
     fi
 
     update_index
 
-    echo -e "${GREEN}✅ Wiki wurde erfolgreich in den Werkszustand zurückgesetzt!${NC}"
+    echo -e "${GREEN}[OK] Wiki wurde erfolgreich in den Werkszustand zurückgesetzt!${NC}"
 }
 
 show_config() {
     echo -e "${BLUE}╔══════════════════════════════════════╗${NC}"
-    echo -e "${BLUE}║   ⚙️  Konfiguration                   ║${NC}"
+    echo -e "${BLUE}║   [CFG]  Konfiguration                   ║${NC}"
     echo -e "${BLUE}╚══════════════════════════════════════╝${NC}"
     echo ""
     echo -e "${CYAN}Verzeichnisse:${NC}"
@@ -967,12 +967,12 @@ case "${1:-help}" in
     reindex)
         update_index
         append_log "reindex" "Index neu generiert"
-        echo -e "${GREEN}✅ Index neu aufgebaut.${NC}"
+        echo -e "${GREEN}[OK] Index neu aufgebaut.${NC}"
         ;;
     matrix-rebuild|matrix_rebuild)
-        echo -e "${YELLOW}⚡ Baue Matrix-Index (persistente Volltextsuche) auf...${NC}"
+        echo -e "${YELLOW}[FAST] Baue Matrix-Index (persistente Volltextsuche) auf...${NC}"
         "$PYTHON" scripts/bootstrap_matrix.py --wiki "$WIKI_SLUG"
-        echo -e "${GREEN}✅ Matrix-Index aktualisiert.${NC}"
+        echo -e "${GREEN}[OK] Matrix-Index aktualisiert.${NC}"
         ;;
     search)
         search_wiki "${2:-}"
@@ -1002,7 +1002,7 @@ case "${1:-help}" in
         if [ -f "./update.sh" ]; then
             exec ./update.sh
         else
-            echo -e "${RED}❌ update.sh nicht gefunden.${NC}"
+            echo -e "${RED}[ERR] update.sh nicht gefunden.${NC}"
             exit 1
         fi
         ;;
@@ -1013,7 +1013,7 @@ case "${1:-help}" in
         show_help
         ;;
     *)
-        echo -e "${RED}❌ Unbekannter Befehl: $1${NC}"
+        echo -e "${RED}[ERR] Unbekannter Befehl: $1${NC}"
         echo ""
         show_help
         exit 1

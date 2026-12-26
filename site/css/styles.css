@@ -1,0 +1,143 @@
+/* LLMWikiNG OLED Dark Theme Stylesheet */
+:root {
+  --oled-bg: #000000;
+  --oled-surface: #070707;
+  --oled-card: #0a0a0a;
+  --text-white: #ffffff;
+  --accent-amber: #f59e0b;
+  --accent-pink: #ec4899;
+  --accent-turquoise: #2dd4bf;
+  --accent-neongreen: #39ff14;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--oled-bg);
+  color: var(--text-white);
+}
+
+body {
+  background-color: var(--oled-bg);
+  color: var(--text-white);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Subtle engineering grid background */
+.oled-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Neon accent borders & subtle glows */
+.border-amber-glow {
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.12);
+}
+.border-amber-glow:hover {
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.28);
+}
+
+.border-pink-glow {
+  border-color: rgba(236, 72, 153, 0.55);
+  box-shadow: 0 0 18px rgba(236, 72, 153, 0.12);
+}
+.border-pink-glow:hover {
+  border-color: var(--accent-pink);
+  box-shadow: 0 0 24px rgba(236, 72, 153, 0.28);
+}
+
+.border-turquoise-glow {
+  border-color: rgba(45, 212, 191, 0.55);
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.12);
+}
+.border-turquoise-glow:hover {
+  border-color: var(--accent-turquoise);
+  box-shadow: 0 0 24px rgba(45, 212, 191, 0.28);
+}
+
+.border-neongreen-glow {
+  border-color: rgba(57, 255, 20, 0.5);
+  box-shadow: 0 0 18px rgba(57, 255, 20, 0.12);
+}
+.border-neongreen-glow:hover {
+  border-color: var(--accent-neongreen);
+  box-shadow: 0 0 24px rgba(57, 255, 20, 0.28);
+}
+
+/* Status pulse */
+@keyframes pulse-neon {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.2);
+  }
+}
+
+.animate-pulse-neon {
+  animation: pulse-neon 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Scroll reveal animations */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal-item.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Active tab indicator */
+.tab-btn {
+  transition: all 0.2s ease;
+  border-bottom: 2px solid transparent;
+}
+.tab-btn.active {
+  border-bottom-color: var(--accent-turquoise);
+  background-color: rgba(45, 212, 191, 0.1);
+}
+
+/* Custom OLED scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #000000;
+}
+::-webkit-scrollbar-thumb {
+  background: #222222;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #333333;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .animate-pulse-neon {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

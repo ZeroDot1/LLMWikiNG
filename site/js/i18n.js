@@ -1,0 +1,55 @@
+/* Async Internationalization (DE / EN) */
+const STORAGE_KEY = "llmwiking_lang";
+let translations = {};
+let currentLang = "de";
+
+export async function initI18n() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved === "de" || saved === "en") {
+    currentLang = saved;
+  } else {
+    currentLang = navigator.language && navigator.language.startsWith("de") ? "de" : "en";
+  }
+
+  try {
+    const response = await fetch("data/i18n.json");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    translations = await response.json();
+    applyTranslations(currentLang);
+  } catch (err) {
+    console.error("Failed to load i18n.json:", err);
+  }
+
+  const toggleBtn = document.getElementById("lang-toggle");
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", async () => {
+      currentLang = currentLang === "de" ? "en" : "de";
+      localStorage.setItem(STORAGE_KEY, currentLang);
+      applyTranslations(currentLang);
+    });
+  }
+}
+
+export function getTranslation(key) {
+  const dict = translations[currentLang] || {};
+  return dict[key] || key;
+}
+
+function applyTranslations(lang) {
+  const dict = translations[lang];
+  if (!dict) return;
+
+  document.documentElement.lang = lang;
+  const elements = document.querySelectorAll("[data-i18n]");
+  for (const el of elements) {
+    const key = el.getAttribute("data-i18n");
+    if (dict[key]) {
+      el.textContent = dict[key];
+    }
+  }
+
+  const toggleBtn = document.getElementById("lang-toggle");
+  if (toggleBtn) {
+    toggleBtn.textContent = lang === "de" ? "EN / DE" : "DE / EN";
+  }
+}

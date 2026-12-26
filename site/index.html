@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="de" class="bg-black text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLMWikiNG v3.3.1.7 — Self-Hosted OKF Knowledge Base</title>
+  <meta name="description" content="LLMWikiNG: Multi-Wiki Knowledge Base with MAGMA Multi-Graph, Matrix FTS5, OKF v0.3 &amp; MCP." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/tailwind-config.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
+
+  <!-- Sticky Top Navigation -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-md border-b border-white/15">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <a href="#hero" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon"></span>
+        <span class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">LLMWikiNG</span>
+        <span class="hidden sm:inline-block font-mono text-xs px-2 py-0.5 rounded border border-amber text-white">v3.3.1.7</span>
+      </a>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
+        <a href="#architecture" data-i18n="nav.arch" class="hover:text-amber transition-colors">Architektur</a>
+        <a href="#features" data-i18n="nav.features" class="hover:text-turquoise transition-colors">Funktionen</a>
+        <a href="#interfaces" data-i18n="nav.interfaces" class="hover:text-pink transition-colors">CLI &amp; MCP</a>
+        <a href="#quickstart" data-i18n="nav.quickstart" class="hover:text-neongreen transition-colors">Quickstart</a>
+      </nav>
+
+      <!-- Actions: Lang Switch + GitHub + Mobile Toggle -->
+      <div class="flex items-center gap-2">
+        <button id="lang-toggle" type="button" aria-label="Switch language"
+          class="font-mono text-xs px-3 py-1.5 rounded border border-turquoise text-white hover:bg-turquoise/15 transition-colors">
+          EN / DE
+        </button>
+        <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer"
+          class="hidden sm:inline-flex items-center gap-1.5 font-mono text-xs px-3 py-1.5 rounded border border-pink text-white hover:bg-pink/15 transition-colors">
+          <span>GitHub</span>
+        </a>
+        <button id="mobile-menu-btn" type="button" aria-label="Menu" aria-expanded="false"
+          class="md:hidden p-2 rounded border border-white/25 text-white hover:border-amber">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden bg-black border-b border-white/15 px-4 py-4 space-y-3">
+      <a href="#architecture" data-i18n="nav.arch" class="block text-sm font-medium text-white py-1">Architektur</a>
+      <a href="#features" data-i18n="nav.features" class="block text-sm font-medium text-white py-1">Funktionen</a>
+      <a href="#interfaces" data-i18n="nav.interfaces" class="block text-sm font-medium text-white py-1">CLI &amp; MCP</a>
+      <a href="#quickstart" data-i18n="nav.quickstart" class="block text-sm font-medium text-white py-1">Quickstart</a>
+      <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer"
+        class="inline-block font-mono text-xs px-3 py-1.5 rounded border border-pink text-white">GitHub Repository</a>
+    </div>
+  </header>
+
+  <main class="pt-16">
+    <!-- Hero Section -->
+    <section id="hero" class="relative overflow-hidden border-b border-white/15">
+      <canvas id="graph-canvas" class="absolute inset-0 w-full h-full pointer-events-auto opacity-75"></canvas>
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28 pointer-events-none">
+        <div class="max-w-3xl space-y-6 pointer-events-auto bg-black/75 backdrop-blur-sm p-5 sm:p-8 rounded-xl border border-white/15">
+          <div class="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
+            <span class="px-2.5 py-1 rounded border border-neongreen text-white">Python 3.15 Free-Threaded</span>
+            <span class="px-2.5 py-1 rounded border border-turquoise text-white">OKF v0.3</span>
+            <span class="px-2.5 py-1 rounded border border-pink text-white">AGPL-3.0</span>
+          </div>
+
+          <h1 data-i18n="hero.title" class="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
+            Multi-Wiki Wissensbasis für Teams &amp; KI-Agenten.
+          </h1>
+
+          <p data-i18n="hero.subtitle" class="text-base sm:text-lg text-white leading-relaxed">
+            Self-hosted Markdown-Wikis mit unveränderlichem Quellenarchiv, Matrix FTS5 Volltextsuche, MAGMA Knowledge Graph und nativem MCP-Server.
+          </p>
+
+          <div class="flex flex-wrap gap-3 pt-2">
+            <a href="#quickstart" data-i18n="hero.cta_start"
+              class="px-5 py-2.5 rounded-lg border border-neongreen bg-neongreen/15 text-white font-mono text-sm font-semibold hover:bg-neongreen/25 transition-colors">
+              ./start.sh ausführen
+            </a>
+            <a href="#architecture" data-i18n="hero.cta_arch"
+              class="px-5 py-2.5 rounded-lg border border-amber text-white font-mono text-sm hover:bg-amber/15 transition-colors">
+              Architektur ansehen
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Section (3 Layers) -->
+    <section id="architecture" class="py-16 sm:py-20 border-b border-white/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-10 reveal-item">
+          <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-amber">01 // ARCHITECTURE</span>
+          <h2 data-i18n="arch.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">Drei-Schichten-Architektur</h2>
+          <p data-i18n="arch.desc" class="mt-2 text-white max-w-2xl">
+            Klare Trennung zwischen unveränderlichen Originalquellen, strukturierten OKF-Markdown-Wikis und automatisierter Steuerung.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <article class="reveal-item bg-card p-6 rounded-xl border border-amber-glow space-y-3">
+            <div class="font-mono text-xs px-2 py-0.5 inline-block rounded border border-amber text-white">raw/&lt;wiki&gt;/</div>
+            <h3 data-i18n="arch.layer1_title" class="text-xl font-bold text-white">1. Rohquellen-Archiv</h3>
+            <p data-i18n="arch.layer1_desc" class="text-sm text-white leading-relaxed">
+              Originale (PDFs, Artikel, Notizen) bleiben als Source of Truth archiviert. Ingest-Workflows lesen Kopien, ohne Originale still zu verändern.
+            </p>
+          </article>
+
+          <article class="reveal-item bg-card p-6 rounded-xl border border-turquoise-glow space-y-3">
+            <div class="font-mono text-xs px-2 py-0.5 inline-block rounded border border-turquoise text-white">wikis/&lt;slug&gt;/</div>
+            <h3 data-i18n="arch.layer2_title" class="text-xl font-bold text-white">2. OKF-Markdown-Wikis</h3>
+            <p data-i18n="arch.layer2_desc" class="text-sm text-white leading-relaxed">
+              Vernetzte Konzepte im Open Knowledge Format (OKF v0.3) mit YAML-Frontmatter, index.md, log.md und bis zu 30 Seitenversionen.
+            </p>
+          </article>
+
+          <article class="reveal-item bg-card p-6 rounded-xl border border-pink-glow space-y-3">
+            <div class="font-mono text-xs px-2 py-0.5 inline-block rounded border border-pink text-white">wiki.sh &amp; FastAPI</div>
+            <h3 data-i18n="arch.layer3_title" class="text-xl font-bold text-white">3. CLI, Web UI &amp; MCP</h3>
+            <p data-i18n="arch.layer3_desc" class="text-sm text-white leading-relaxed">
+              Einheitliche Steuerung über wiki.sh, FastAPI-Weboberfläche, REST API und Model Context Protocol (MCP) für Claude, Cursor &amp; AGY.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features Section -->
+    <section id="features" class="py-16 sm:py-20 border-b border-white/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-10 reveal-item">
+          <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-turquoise">02 // CAPABILITIES</span>
+          <h2 data-i18n="feat.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">Kernfunktionen im Überblick</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div class="reveal-item bg-card p-5 rounded-xl border border-turquoise-glow space-y-2">
+            <h3 data-i18n="feat.matrix_title" class="font-bold text-lg text-white">Matrix FTS5 Suche</h3>
+            <p data-i18n="feat.matrix_desc" class="text-sm text-white">BM25-Ranking, Cross-Wiki-Suche (wiki=all), Tag-Syntax (tag:name, #name) und Token-sparende JSON-Ausgabe.</p>
+          </div>
+          <div class="reveal-item bg-card p-5 rounded-xl border border-pink-glow space-y-2">
+            <h3 data-i18n="feat.graph_title" class="font-bold text-lg text-white">MAGMA Knowledge Graph</h3>
+            <p data-i18n="feat.graph_desc" class="text-sm text-white">Interaktiver 2D-Canvas-Graph mit Paginierung, Tag-Filter, Zoom, Vollbild und Wiki-Umschalter.</p>
+          </div>
+          <div class="reveal-item bg-card p-5 rounded-xl border border-amber-glow space-y-2">
+            <h3 data-i18n="feat.editor_title" class="font-bold text-lg text-white">Dual-Mode Editor</h3>
+            <p data-i18n="feat.editor_desc" class="text-sm text-white">WYSIWYG-Formatierung und Raw-Markdown-Modus inklusive YAML-Frontmatter direkt im Browser.</p>
+          </div>
+          <div class="reveal-item bg-card p-5 rounded-xl border border-neongreen-glow space-y-2">
+            <h3 data-i18n="feat.tailscale_title" class="font-bold text-lg text-white">Tailscale &amp; Funnel</h3>
+            <p data-i18n="feat.tailscale_desc" class="text-sm text-white">One-Click Tailnet-Zugriff, öffentliches HTTPS-Funneling und automatische TLS-Zertifikate für Remote-MCP.</p>
+          </div>
+          <div class="reveal-item bg-card p-5 rounded-xl border border-amber-glow space-y-2">
+            <h3 data-i18n="feat.audit_title" class="font-bold text-lg text-white">SQLite Audit-Logging</h3>
+            <p data-i18n="feat.audit_desc" class="text-sm text-white">Protokollierung aller Sicherheitsaktionen (Logins, Keys, Ingest, Backups) mit JSON/CSV-Export.</p>
+          </div>
+          <div class="reveal-item bg-card p-5 rounded-xl border border-pink-glow space-y-2">
+            <h3 data-i18n="feat.pwa_title" class="font-bold text-lg text-white">PWA &amp; Versionierung</h3>
+            <p data-i18n="feat.pwa_desc" class="text-sm text-white">Installierbare Progressive Web App mit Service Worker und datumsbasierter Seitenhistorie ohne Git.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive CLI / MCP / API Tabs -->
+    <section id="interfaces" class="py-16 sm:py-20 border-b border-white/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-8 reveal-item">
+          <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-pink">03 // INTERFACES</span>
+          <h2 data-i18n="iface.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">CLI, MCP &amp; Server-Start</h2>
+        </div>
+
+        <div class="reveal-item bg-card rounded-xl border border-white/20 overflow-hidden">
+          <div class="flex flex-wrap border-b border-white/15 bg-black">
+            <button type="button" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
+            <button type="button" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
+            <button type="button" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
+          </div>
+
+          <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white overflow-x-auto">
+            <pre id="tab-cli" class="tab-panel whitespace-pre-wrap leading-relaxed">./wiki.sh init                  # Struktur &amp; Matrix-Index initialisieren
+./wiki.sh ingest paper.pdf      # Quelle archivieren &amp; OKF-Seite erzeugen
+./wiki.sh search "MAGMA"        # Token-sparende FTS5-Suche (JSON)
+./wiki.sh lint                  # Verwaiste Seiten &amp; fehlende Links prüfen
+./wiki.sh --wiki dev status     # Status für spezifisches Wiki abrufen</pre>
+
+            <pre id="tab-server" class="tab-panel hidden whitespace-pre-wrap leading-relaxed">./start.sh                      # Startet FastAPI/Uvicorn auf Port 8080
+./start.sh -d                   # Entwicklungsmodus mit Live-Reload
+./start.sh --port 9090 --lang en # Eigener Port &amp; Startsprache</pre>
+
+            <pre id="tab-mcp" class="tab-panel hidden whitespace-pre-wrap leading-relaxed">okf_list_wikis                  # Alle verfügbaren Wikis auflisten
+okf_matrix_search               # Volltextsuche über Matrix FTS5 Index
+okf_read_concept                # OKF-Konzept inkl. Frontmatter lesen
+okf_write_concept               # Konzept schreiben &amp; Index synchronisieren
+okf_matrix_ingest               # Rohquellen asynchron verarbeiten</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quickstart Section -->
+    <section id="quickstart" class="py-16 sm:py-20">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="reveal-item bg-card p-6 sm:p-10 rounded-xl border border-neongreen-glow flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div class="space-y-3 max-w-2xl">
+            <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">04 // QUICKSTART</span>
+            <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">Bereit für den lokalen Start?</h2>
+            <p data-i18n="quick.desc" class="text-sm sm:text-base text-white">
+              Klone das Repository, starte den Free-Threaded Python 3.15 Server und öffne die Weboberfläche unter localhost:8080/LLMWikiNG/.
+            </p>
+          </div>
+          <div class="w-full lg:w-auto flex flex-col sm:flex-row gap-3">
+            <code id="clone-cmd" class="px-4 py-2.5 rounded-lg bg-black border border-white/25 font-mono text-xs sm:text-sm text-white select-all">
+              git clone https://github.com/ZeroDot1/LLMWikiNG.git
+            </code>
+            <button id="copy-clone-btn" type="button" data-i18n="quick.copy"
+              class="px-4 py-2.5 rounded-lg border border-turquoise bg-turquoise/15 font-mono text-xs sm:text-sm text-white hover:bg-turquoise/25 transition-colors shrink-0">
+              Kopieren
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/15 py-8 bg-black">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-white">
+      <div>LLMWikiNG v3.3.1.7 — Copyright (C) 2026 ZeroDot1 (AGPL-3.0-or-later)</div>
+      <div class="flex items-center gap-4">
+        <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer" class="hover:text-amber transition-colors">GitHub</a>
+        <a href="https://github.com/ZeroDot1/LLMWikiNG/blob/main/README.md" target="_blank" rel="noopener noreferrer" class="hover:text-turquoise transition-colors">README</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

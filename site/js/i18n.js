@@ -12,7 +12,10 @@ export async function initI18n() {
   }
 
   try {
-    const response = await fetch("data/i18n.json?v=3.3.2.0", { cache: "no-cache" });
+    const response = await fetch("data/i18n.json?v=3.3.2.0", {
+      cache: "no-cache",
+      signal: AbortSignal.timeout?.(8000),
+    });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     translations = await response.json();
     applyTranslations(currentLang);
@@ -43,7 +46,7 @@ function applyTranslations(lang) {
   const elements = document.querySelectorAll("[data-i18n]");
   for (const el of elements) {
     const key = el.getAttribute("data-i18n");
-    if (dict[key]) {
+    if (Object.hasOwn(dict, key)) {
       el.textContent = dict[key];
     }
   }

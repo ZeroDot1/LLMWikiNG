@@ -1,7 +1,7 @@
 /* Async Application Bootstrapper */
-import { initI18n } from "./i18n.js";
-import { initGraphCanvas } from "./graph-canvas.js";
-import { initAnimations } from "./animations.js";
+import { initI18n } from "./i18n.js?v=3.3.1.7-1";
+import { initGraphCanvas } from "./graph-canvas.js?v=3.3.1.7-1";
+import { initAnimations } from "./animations.js?v=3.3.1.7-1";
 
 async function bootstrap() {
   await Promise.all([

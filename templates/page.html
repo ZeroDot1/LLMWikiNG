@@ -5,15 +5,15 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-border/60 text-xs text-text-muted">
     <nav class="flex flex-wrap items-center gap-1.5" aria-label="{{ _('page.breadcrumb') }}">
-        <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors">🌍 {{ _('search.all_wikis') }}</a>
+        <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors">[ALL] {{ _('search.all_wikis') }}</a>
         <span>/</span>
-        <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors">📚 {{ current_wiki }}</a>
+        <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors">[WIKI] {{ current_wiki }}</a>
         <span>/</span>
         <span class="font-mono text-text">{{ raw_page_name }}</span>
     </nav>
     <div class="flex items-center gap-2">
-        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">🕸️ {{ _('page.graph_label') }}</a>
-        <a href="{{ edit_page_url }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">✏️ {{ _('page.edit_page') }}</a>
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">[GRAPH] {{ _('page.graph_label') }}</a>
+        <a href="{{ edit_page_url }}" class="rounded-md border border-border bg-surface px-2.5 py-1 hover:border-primary hover:text-primary transition-colors">[EDIT] {{ _('page.edit_page') }}</a>
     </div>
 </div>
 
@@ -61,7 +61,7 @@
 </section>
 {% if okf_assessment.outdated_sources %}
 <section class="mb-5 rounded-xl border border-warning/40 bg-warning-subtle px-4 py-3 text-sm" aria-label="{{ _('page.okf_source_may_be_outdated') }}">
-    <h2 class="font-semibold text-warning">⚠ {{ _('page.okf_source_may_be_outdated') }}</h2>
+    <h2 class="font-semibold text-warning">[WARN] {{ _('page.okf_source_may_be_outdated') }}</h2>
     <p class="mt-1 text-text-muted">{{ _('page.okf_source_freshness_limit') }}</p>
     <ul class="mt-2 space-y-2">
         {% for source in okf_assessment.outdated_sources %}

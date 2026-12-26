@@ -225,3 +225,8 @@ def usage_summary(wiki: str = "") -> dict[str, object]:
         "channels": dict(channels),
         "top_pages": top_pages[:10],
     }
+
+
+def shutdown_similarity_workers() -> None:
+    """Shut down similarity worker pool cleanly during ASGI teardown."""
+    _SIMILARITY_WORKERS.shutdown(wait=False, cancel_futures=True)

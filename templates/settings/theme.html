@@ -12,13 +12,13 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="flex flex-wrap gap-2.5">
             <button type="submit" name="value" value="dark" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'dark' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_dark') }}{% if theme == 'dark' %} ✓{% endif %}
+                {{ _('settings.theme_dark') }}{% if theme == 'dark' %} [OK]{% endif %}
             </button>
             <button type="submit" name="value" value="light" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'light' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_light') }}{% if theme == 'light' %} ✓{% endif %}
+                {{ _('settings.theme_light') }}{% if theme == 'light' %} [OK]{% endif %}
             </button>
             <button type="submit" name="value" value="oled" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'oled' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_oled') }}{% if theme == 'oled' %} ✓{% endif %}
+                {{ _('settings.theme_oled') }}{% if theme == 'oled' %} [OK]{% endif %}
             </button>
         </div>
         <p class="text-xs text-text-muted">{{ _('settings.theme_oled_hint') }}</p>
@@ -33,10 +33,10 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="flex flex-wrap gap-2.5">
             <button type="submit" name="value" value="1" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if syntax_highlighting %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                ✅ {{ _('settings.syntax_on') }}{% if syntax_highlighting %} ✓{% endif %}
+                [OK] {{ _('settings.syntax_on') }}{% if syntax_highlighting %} [OK]{% endif %}
             </button>
             <button type="submit" name="value" value="0" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if not syntax_highlighting %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                ⛔ {{ _('settings.syntax_off') }}{% if not syntax_highlighting %} ✓{% endif %}
+                [NO] {{ _('settings.syntax_off') }}{% if not syntax_highlighting %} [OK]{% endif %}
             </button>
         </div>
     </form>

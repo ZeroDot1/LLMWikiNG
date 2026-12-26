@@ -7,7 +7,7 @@ export async function initGraphCanvas() {
     canvas = document.createElement("canvas");
     canvas.id = "neural-bg-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.45;";
+    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.78;";
     document.body.prepend(canvas);
   }
   const ctx = canvas.getContext("2d");
@@ -30,20 +30,22 @@ export async function initGraphCanvas() {
   }
 
   function createNodes() {
-    const count = width < 640 ? 22 : 42;
+    const count = width < 640 ? 32 : 56;
     nodes = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.45,
-      vy: (Math.random() - 0.5) * 0.45,
-      r: 2.5 + Math.random() * 2.5,
+      vx: (Math.random() - 0.5) * 0.65,
+      vy: (Math.random() - 0.5) * 0.65,
+      r: 3 + Math.random() * 3,
+      phase: Math.random() * Math.PI * 2,
       color: ACCENT_COLORS[i % ACCENT_COLORS.length]
     }));
   }
 
-  function drawFrame() {
+  function drawFrame(ts = 0) {
     ctx.clearRect(0, 0, width, height);
-    const maxDist = width < 640 ? 110 : 150;
+    const maxDist = width < 640 ? 130 : 175;
+    const t = ts * 0.002;
 
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
@@ -60,9 +62,9 @@ export async function initGraphCanvas() {
         const dy = a.y - b.y;
         const dist = Math.hypot(dx, dy);
         if (dist < maxDist) {
-          const alpha = (1 - dist / maxDist) * 0.35;
+          const alpha = (1 - dist / maxDist) * 0.55;
           ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-          ctx.lineWidth = 1;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
@@ -82,12 +84,13 @@ export async function initGraphCanvas() {
         ctx.stroke();
       }
 
+      const pulseR = a.r + Math.sin(t + a.phase) * 1.1;
       ctx.save();
       ctx.shadowColor = a.color;
-      ctx.shadowBlur = 12;
+      ctx.shadowBlur = 16;
       ctx.fillStyle = a.color;
       ctx.beginPath();
-      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.arc(a.x, a.y, Math.max(1.5, pulseR), 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }

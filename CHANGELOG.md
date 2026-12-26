@@ -12,7 +12,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added `pythonpath = .` to `pytest.ini` (and `pyproject.toml`) so `pytest` resolves `scripts.*` imports without requiring manual `PYTHONPATH=.`.
 
 ### Changed
-- Added animated neon-tinted OLED grid and ambient radial glow background across all website pages (`?v=3.3.1.8-3`).
+- Enhanced neural network background animations across all website pages with pulsing synaptic nodes, brighter connections, and aurora glow (`?v=3.3.1.8-7`).
 - Unified 5-link desktop and mobile navigation (`Home`, `Features`, `CLI & MCP`, `Quickstart`, `Changelog`) and neon header/card animations across all website pages.
 - Bumped cache-busting query parameters (`?v=3.3.1.8-2`) across all website pages and ES modules.
 - Changelog viewer (`site/js/changelog.js`) now fetches `CHANGELOG.md` directly from `raw.githubusercontent.com` (`main`) with cache-busting instead of using a redundant `site/CHANGELOG.md` copy.

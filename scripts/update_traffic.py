@@ -81,7 +81,7 @@ async def main() -> None:
     }
     async with httpx.AsyncClient(headers=headers, timeout=30) as client:
         await run_traffic_update(client, f"https://api.github.com/repos/{repository}", Path("traffic"))
-    print(f"✅ Traffic-Daten erfolgreich aktualisiert am {datetime.now(UTC).date().isoformat()}")
+    print(f"[OK] Traffic-Daten erfolgreich aktualisiert am {datetime.now(UTC).date().isoformat()}")
 
 
 if __name__ == "__main__":

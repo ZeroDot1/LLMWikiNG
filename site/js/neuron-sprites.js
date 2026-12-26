@@ -76,6 +76,12 @@ function drawNeuron(ctx, color, type) {
     for (let i = 0; i < n; i++) {
       branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.2, 0.2), rnd(20, 32), 1.8, 4, color);
     }
+  } else if (type === "basket") {
+    // Interneuron / basket cell with dense local axonal arbor
+    const n = 7 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.25, 0.25), rnd(24, 36), 2.0, 5, color);
+    }
   } else {
     // Stellate / multipolar: radial dendrites
     const n = 5 + Math.floor(Math.random() * 3);
@@ -125,8 +131,8 @@ function makeCanvas() {
 }
 
 /** Returns sprite variants; each variant holds [sharp, softBlur, strongBlur] canvases for depth of field. */
-export function buildNeuronSprites(count = 28) {
-  const types = ["pyramidal", "stellate", "purkinje", "astrocyte"];
+export function buildNeuronSprites(count = 48) {
+  const types = ["pyramidal", "stellate", "purkinje", "astrocyte", "basket"];
   const sprites = [];
   for (let i = 0; i < count; i++) {
     const color = FLUOR[i % FLUOR.length];

@@ -7,6 +7,11 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Added OpenGraph (`og:image`, `og:image:type`, `og:title`, `og:description`, `og:url`), Twitter Card (`summary_large_image`), `canonical`, and PWA meta tags to `site/changelog.html`, `site/features.html`, `site/interfaces.html`, `site/index.html` (`og:image:type`), and `templates/base.html`, plus dynamic `document.title` updates on version hash navigation in `site/js/changelog.js` (`?v=3.3.2.0-1`).
+- Removed duplicate `is_sync_needed` definition in `backend/services/sync.py` (renamed to `is_source_mtime_sync_needed`) that shadowed `is_sync_needed(wiki="main")` and caused `test_sync.py` failures.
+- Added `tests/test_site_social_meta.py` to verify social meta tags, preview images, and `site/data/i18n.json` integrity.
+
 ## [3.3.2.0] - 2026-12-26
 
 ### Added

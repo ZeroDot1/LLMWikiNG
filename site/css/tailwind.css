@@ -31,6 +31,9 @@ pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 .text-white\/90 { color: rgba(255, 255, 255, 0.9); }
 .text-white\/95 { color: rgba(255, 255, 255, 0.95); }
 .text-turquoise { color: #2dd4bf; }
+.text-amber { color: #f59e0b; }
+.text-pink { color: #ec4899; }
+.text-neongreen { color: #39ff14; }
 .hover\:text-amber:hover { color: #f59e0b; }
 .hover\:text-turquoise:hover { color: #2dd4bf; }
 .hover\:text-pink:hover { color: #ec4899; }
@@ -104,6 +107,10 @@ pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
 .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 1rem; }
 .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 1.5rem; }
+.space-y-8 > :not([hidden]) ~ :not([hidden]) { margin-top: 2rem; }
+.space-y-16 > :not([hidden]) ~ :not([hidden]) { margin-top: 4rem; }
+.list-disc { list-style-type: disc; }
+.pl-5 { padding-left: 1.25rem; }
 
 /* Sizing & Spacing */
 .w-2\.5 { width: 0.625rem; }
@@ -116,6 +123,7 @@ pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 .min-h-screen { min-height: 100vh; }
 .max-h-\[32rem\] { max-height: 32rem; }
 .max-w-2xl { max-width: 42rem; }
+.max-w-5xl { max-width: 64rem; }
 .max-w-7xl { max-width: 80rem; }
 .mx-auto { margin-left: auto; margin-right: auto; }
 .mt-0\.5 { margin-top: 0.125rem; }
@@ -128,7 +136,9 @@ pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 .pt-1 { padding-top: 0.25rem; }
 .pt-2 { padding-top: 0.5rem; }
 .pt-16 { padding-top: 4rem; }
+.pt-24 { padding-top: 6rem; }
 .pb-3 { padding-bottom: 0.75rem; }
+.pb-16 { padding-bottom: 4rem; }
 .p-2 { padding: 0.5rem; }
 .p-3 { padding: 0.75rem; }
 .p-4 { padding: 1rem; }
@@ -187,6 +197,7 @@ pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 
 @media (min-width: 640px) {
   .sm\:inline-block { display: inline-block; }
   .sm\:inline-flex { display: inline-flex; }
+  .sm\:w-72 { width: 18rem; }
   .sm\:flex-row { flex-direction: row; }
   .sm\:items-center { align-items: center; }
   .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }

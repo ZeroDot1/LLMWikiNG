@@ -52,7 +52,7 @@ while [[ $# -gt 0 ]]; do
                 LANG_ARG="--lang $2"
                 shift 2
             else
-                echo "❌ --lang benötigt einen Wert (z.B. de, en)"
+                echo "[ERR] --lang benötigt einen Wert (z.B. de, en)"
                 exit 1
             fi
             ;;
@@ -75,7 +75,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -*)
-            echo "❌ Unbekannte Option: $1"
+            echo "[ERR] Unbekannte Option: $1"
             echo "Verwende --help für Hilfe."
             exit 1
             ;;
@@ -84,7 +84,7 @@ while [[ $# -gt 0 ]]; do
             if [[ -z "$WANTED_PORT" ]]; then
                 WANTED_PORT="$1"
             else
-                echo "❌ Unerwartetes Argument: $1"
+                echo "[ERR] Unerwartetes Argument: $1"
                 exit 1
             fi
             shift
@@ -113,10 +113,10 @@ reset_server() {
 
     echo ""
     echo "╔══════════════════════════════════════════════════════╗"
-    echo "║   ⚠️   SERVER ZURÜCKSETZEN                           ║"
+    echo "║   [WARN]   SERVER ZURÜCKSETZEN                           ║"
     echo "╚══════════════════════════════════════════════════════╝"
     echo ""
-    echo "${RED}⚠  ACHTUNG: Dieser Vorgang löscht unwiderruflich alle${NC}"
+    echo "${RED}[WARN]  ACHTUNG: Dieser Vorgang löscht unwiderruflich alle${NC}"
     echo "${RED}   Benutzerdaten: Wiki-Seiten, Rohquellen und Exporte!${NC}"
     echo ""
 
@@ -124,23 +124,23 @@ reset_server() {
         echo -n "Bestätige mit 'RESET': "
         read -r confirm
         if [[ "$confirm" != "RESET" ]]; then
-            echo "❌ Reset abgebrochen."
+            echo "[ERR] Reset abgebrochen."
             exit 0
         fi
     fi
 
     echo ""
-    echo "🔄 Lösche Wikis (wikis/) …"
+    echo "[SYNC] Lösche Wikis (wikis/) …"
     rm -rf "$SCRIPT_DIR/wikis"/*
-    echo "🔄 Lösche Rohquellen (raw/) …"
+    echo "[SYNC] Lösche Rohquellen (raw/) …"
     rm -rf "$SCRIPT_DIR/raw"/*
-    echo "🔄 Lösche Exporte (output_docs/) …"
+    echo "[SYNC] Lösche Exporte (output_docs/) …"
     rm -rf "$SCRIPT_DIR/output_docs"/*
-    echo "🔄 Lösche Benutzer & API-Keys (data/) …"
+    echo "[SYNC] Lösche Benutzer & API-Keys (data/) …"
     rm -rf "$SCRIPT_DIR/data"/*
 
     # index.md und log.md OKF-konform neu anlegen (Standard-Wiki "main")
-    echo "🔄 Erstelle leeres Wiki-Grundgerüst …"
+    echo "[SYNC] Erstelle leeres Wiki-Grundgerüst …"
     mkdir -p "$SCRIPT_DIR/wikis/main" "$SCRIPT_DIR/raw" "$SCRIPT_DIR/output_docs" "$SCRIPT_DIR/data"
 
     cat > "$SCRIPT_DIR/wikis/main/index.md" <<-EOF
@@ -160,12 +160,12 @@ EOF
 EOF
 
     # Matrix-Suchindex zurücksetzen
-    echo "🔄 Setze Matrix-Suchindex zurück …"
+    echo "[SYNC] Setze Matrix-Suchindex zurück …"
     rm -rf "$SCRIPT_DIR/data/matrix"/*
 
 
     echo ""
-    echo "✅ Server erfolgreich zurückgesetzt!"
+    echo "[OK] Server erfolgreich zurückgesetzt!"
     echo "   Alle Benutzerdaten wurden gelöscht."
     echo "   Du kannst den Server jetzt neu starten: ./start.sh"
     exit 0
@@ -186,24 +186,24 @@ for candidate in "${LLMWIKI_PYTHON:-}" "$SCRIPT_DIR/.runtime/venv315t/bin/python
 done
 
 if [[ -z "$PYTHON" ]]; then
-    echo "❌ Free-threaded CPython 3.15t nicht gefunden."
+    echo "[ERR] Free-threaded CPython 3.15t nicht gefunden."
     echo "   Installiere sie mit: ./bootstrap_free_threaded.sh"
     exit 1
 fi
 
 if ! "$PYTHON" -c 'import fastapi, uvicorn, multipart, jinja2, markdown, yaml, argon2, itsdangerous, mcp, sse_starlette, frontmatter, pypdf, watchdog, aiosqlite, httpx; import sys,sysconfig; raise SystemExit(sysconfig.get_config_var("Py_GIL_DISABLED") != 1 or sys._is_gil_enabled())' 2>/dev/null; then
-    echo "❌ Laufzeitabhängigkeiten fehlen in $PYTHON."
+    echo "[ERR] Laufzeitabhängigkeiten fehlen in $PYTHON."
     echo "   Installiere sie mit: $PYTHON -m pip install -r requirements.txt"
     exit 1
 fi
 
 if [ ! -d "$SCRIPT_DIR/wikis/main" ]; then
-    echo "⚠ Wiki-Verzeichnis nicht gefunden. Starte init..."
+    echo "[WARN] Wiki-Verzeichnis nicht gefunden. Starte init..."
     if [ -f "$SCRIPT_DIR/wiki.sh" ]; then
         bash "$SCRIPT_DIR/wiki.sh" init
     else
         mkdir -p "$SCRIPT_DIR/wikis/main" "$SCRIPT_DIR/raw" "$SCRIPT_DIR/output_docs"
-        echo "📁 Empty main wiki created."
+        echo "[DIR] Empty main wiki created."
     fi
 fi
 
@@ -239,13 +239,13 @@ find_free_port() {
 PORT=$(find_free_port "$WANTED_PORT")
 
 if [ -z "$PORT" ]; then
-    echo "❌ Kein freier Port im Bereich $WANTED_PORT–$((WANTED_PORT + 99)) gefunden."
+    echo "[ERR] Kein freier Port im Bereich $WANTED_PORT–$((WANTED_PORT + 99)) gefunden."
     exit 1
 fi
 
 # Info, wenn nicht der gewünschte Port genutzt wird
 if [ "$PORT" -ne "$WANTED_PORT" ]; then
-    echo "⚠ Port $WANTED_PORT belegt – nutze stattdessen Port $PORT."
+    echo "[WARN] Port $WANTED_PORT belegt – nutze stattdessen Port $PORT."
 fi
 
 echo ""
@@ -254,9 +254,9 @@ echo "║  $APP_NAME"
 echo "║  edition by ZeroDot1"
 echo "║  Version $(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo '3.3.1.7')"
 echo "╠════════════════════════════════════════════════╣"
-echo "║  📂 Wikis:    $SCRIPT_DIR/wikis"
-echo "║  🌐 URL:      http://localhost:${PORT}"
-echo "║  🛑 Stopp:    Strg+C"
+echo "║   Wikis:    $SCRIPT_DIR/wikis"
+echo "║  [WEB] URL:      http://localhost:${PORT}"
+echo "║   Stopp:    Strg+C"
 echo "╚════════════════════════════════════════════════╝"
 echo ""
 

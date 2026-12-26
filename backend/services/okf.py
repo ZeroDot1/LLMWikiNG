@@ -811,3 +811,24 @@ def normalize_concept(text: str) -> str:
     if errors:
         raise ValueError("; ".join(errors))
     return text
+
+
+_KNOWN_OKF_CORE_KEYS = frozenset({
+    "okf", "type", "title", "id", "created", "updated", "tags", "sources", "aliases", "summary",
+})
+
+
+def summarize_okf_compliance(meta: dict[str, Any]) -> dict[str, Any]:
+    """Inspect OKF v0.3 metadata without mutating or stripping producer extensions."""
+    okf_ver = str(meta.get("okf") or "").strip()
+    concept_type = str(meta.get("type") or "").strip()
+    sources = meta.get("sources")
+    has_sources = isinstance(sources, list) and len(sources) > 0
+    extensions = sorted(str(k) for k in meta if k not in _KNOWN_OKF_CORE_KEYS)
+    return {
+        "okf_version": okf_ver or None,
+        "has_type": bool(concept_type),
+        "has_sources": has_sources,
+        "extension_keys": extensions,
+        "compliant": bool(okf_ver and concept_type),
+    }

@@ -771,8 +771,8 @@ async def _render_page(wiki_name: str, page_name: str, request: Request):
             template = (
                 "# Ingest Later\n\n"
                 "> Liste von URLs und Text-Schnipseln, die später ins Wiki eingepflegt werden sollen.\n\n"
-                "## 🔗 Gemerkte URLs\n\n"
-                "## 📝 Gemerkte Texte und Notizen\n\n"
+                "## [LINK] Gemerkte URLs\n\n"
+                "## [NOTE] Gemerkte Texte und Notizen\n\n"
             )
             await run_blocking(file_path.write_text, template, encoding="utf-8")
             await run_sync_async(wiki_name)
@@ -1051,7 +1051,7 @@ hr{{margin:2rem 0;border:none;border-top:1px solid #e2e8f0}}
 </style>
 </head>
 <body>
-<h1>📦 Wiki-Bundle: {wiki_name}</h1>
+<h1>[PKG] Wiki-Bundle: {wiki_name}</h1>
 <div class="meta">Exportiert aus LLMWikiNG · {len(pages)} Seiten · {datetime.now().strftime('%Y-%m-%d')}</div>
 """)
                 for p in pages:
@@ -2097,7 +2097,7 @@ async def admin_sync(request: Request, admin: dict = Depends(require_admin)):
             "index": results.get("index", True),
             "messages": results.get("messages", []),
         })
-    status = "✅ Sync erfolgreich!" if (results.get("matrix", True) and results.get("index", True)) else "⚠ Sync teilweise fehlgeschlagen"
+    status = "[OK] Sync erfolgreich!" if (results.get("matrix", True) and results.get("index", True)) else "[WARN] Sync teilweise fehlgeschlagen"
 
     # Deduplizieren und Säubern der Log-Nachrichten
     raw_msgs = results.get("messages", [])
@@ -2968,11 +2968,11 @@ def _briefings(request: Request, form):
                 f"description: \"Wochenbericht für die Kalenderwoche {week_num:02d} im Jahr {year}\"\n"
                 f"timestamp: {today.isoformat()}T00:00:00Z\n"
                 f"---\n\n"
-                f"# 📰 Wochenbericht: {year}-W{week_num:02d}\n\n"
+                f"# [NEWS] Wochenbericht: {year}-W{week_num:02d}\n\n"
                 f"Zusammenfassung des Wissenszuwachses vom {start_date.strftime('%d.%m.%Y')} bis zum {end_date.strftime('%d.%m.%Y')}.\n\n"
                 f"## 🆕 Neue & geänderte Themen\n\n"
                 f"{list_text}\n\n"
-                f"## 🔮 Ausblick & Synthese\n"
+                f"##  Ausblick & Synthese\n"
                 f"Automatisch generiertes Briefing für den Wissensspeicher.\n"
             )
             briefing_path.write_text(template, encoding="utf-8")
@@ -2982,10 +2982,10 @@ def _briefings(request: Request, form):
         elif action == "email":
             to_emails = (form.get("to_emails") or "").strip()
             recipients = [e.strip() for e in to_emails.split(",") if e.strip()]
-            subject = f"📰 LLMWikiNG Wochenbericht {year}-W{week_num:02d}"
+            subject = f"[NEWS] LLMWikiNG Wochenbericht {year}-W{week_num:02d}"
             email_html = (
                 f"<div style='font-family: sans-serif; max-width: 600px; margin: auto; padding: 1.5rem; border: 1px solid #ddd; border-radius: 8px; background: #fafafa; color: black;'>"
-                f"<h2 style='color: #4f46e5; border-bottom: 2px solid #4f46e5; padding-bottom: 0.5rem;'>📰 LLMWikiNG Wochenbericht {year}-W{week_num:02d}</h2>"
+                f"<h2 style='color: #4f46e5; border-bottom: 2px solid #4f46e5; padding-bottom: 0.5rem;'>[NEWS] LLMWikiNG Wochenbericht {year}-W{week_num:02d}</h2>"
                 f"<p style='color: #555;'>Hallo,</p>"
                 f"<p style='color: #555;'>hier ist deine wöchentliche Übersicht über die neuen Themen im Recht-Wiki (Zeitraum: {start_date.strftime('%d.%m.%Y')} bis {end_date.strftime('%d.%m.%Y')}):</p>"
                 f"<ul style='padding-left: 1.2rem;'>"

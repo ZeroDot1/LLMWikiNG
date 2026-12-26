@@ -12,6 +12,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added clickable, shareable version anchor links (`#v3.3.1.9`, `#unreleased`) with automatic hash-scroll to `site/js/changelog.js` (`?v=3.3.1.9-1`).
 
 ### Changed
+- Improved WCAG screenreader and keyboard accessibility across `site/` (`features.html`, `interfaces.html`, `changelog.html`, `i18n.js`, `animations.js`) and `templates/` (`base.html`, `search.html`, `login.html`): added skip-to-content links, `#sr-status` `aria-live="polite"` announcements for language switches and clipboard copies, `Escape` key handler to close the mobile menu and restore focus, `role="search"` and `aria-label` landmarks, `autocomplete`/`aria-required` attributes on login inputs, and bumped cache-busting to `?v=3.3.1.9-4`.
 - Added `:focus-visible` keyboard focus rings, `@media (prefers-reduced-motion: reduce)` guards, `tabular-nums`, and URL wrapping across `static/css/` (`ai.css`, `tailscale.css`, `tags.css`, `audit.css`, `wikis.css`, `graph.css`) and `site/css/` (`styles.css`, `tailwind.css` `.scroll-mt-20`, `?v=3.3.1.9-3`).
 - Scaled `_SEARCH_SYNC_POOL` in `backend/services/search.py` with `os.cpu_count()` and switched `site/js/main.js` bootstrap to `Promise.allSettled` (`?v=3.3.1.9-2`).
 

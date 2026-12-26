@@ -257,7 +257,7 @@
 
 /* ── IP Address Styling ── */
 .audit-ip {
-  font-family: 'Menlo', 'Consolas', monospace;
+  font-family: ui-monospace, "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
   font-size: 0.7rem;
 }
 

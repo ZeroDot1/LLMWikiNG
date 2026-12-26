@@ -11,7 +11,7 @@
 
 ## Designed for Humans & AI Agents
 - **Human-first Web UI:** Dual-mode WYSIWYG & Markdown editor, 2D MAGMA Knowledge Graph, Tag Cloud, and 30x date-based page version history without Git.
-- **AI-native MCP & OKF v0.3:** 64 native MCP tools (`okf_*`), immutable `raw/<wiki>/` provenance, SQLite FTS5 Matrix shards, and thread-safe Python 3.15t (`PYTHON_GIL=0`) concurrency.
+- **AI-native MCP & OKF v0.3:** 64 native MCP tools (`okf_*`), immutable `raw/<wiki>/` provenance, SQLite FTS5 Matrix shards, bounded LRU RAM caches (`WikiCache`, `rate_limit`, streaming SHA-256), and thread-safe Python 3.15t (`PYTHON_GIL=0`) concurrency.
 
 ## Architecture (3 Layers)
 1. **Raw Sources (`raw/<wiki>/`)**: Immutable original files (PDFs via `pypdf >= 5.0`, web pages via `httpx >= 0.28`, notes, `ingestlater.md`).

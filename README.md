@@ -4,7 +4,7 @@
 
 **Current release: 3.3.2.0** | [WEB] **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** |  **[Sponsor / Donate](https://shorturl.at/ctzKO)**
 
-> **v3.3.2.0 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), bounded free-threaded parallelism (`run_bounded_parallel()`) across `api_system_health`, `matrix_ingest_bulk`, and `_rebuild_index_async`, WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), and CSP-safe hover/focus/touch/idle prefetching.
+> **v3.3.2.0 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), adaptive multi-core scaling (up to 24 workers via `run_bounded_parallel()`), WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), CSP-safe hover/focus/touch/idle prefetching, zero-external-fonts (`font-src 'self'`), ES2026 `AbortSignal.timeout`/`scheduler.yield`, and OpenGraph/Twitter social previews across all site pages.
 
 LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 

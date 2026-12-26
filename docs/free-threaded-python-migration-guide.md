@@ -226,3 +226,4 @@ performance.
 - `api_system_health` (`backend/api/routes/api.py`), `matrix_ingest_bulk`, and `_rebuild_index_async` (`backend/api/routes/matrix.py`) offload and parallelize per-wiki/per-document work across free-threaded workers.
 - `okf_system_status`, `okf_system_sync`, `okf_create_wiki`, and `okf_delete_wiki` (`backend/api/routes/mcp.py`) run as native `async def` coroutines with `asyncio.gather` / `run_blocking`.
 - `tests/test_mcp_api_async.py` verifies `sys._is_gil_enabled() is False`, `run_bounded_parallel()` ordering, and native `async` MCP tool signatures.
+- Adaptive worker-pool scaling (`os.cpu_count()`, up to 24 workers in `async_utils.py`, `quality.py`, `status.py`, `matrix.py`, and up to 16 in `mcp.py`) is verified by `tests/test_adaptive_scaling.py`.

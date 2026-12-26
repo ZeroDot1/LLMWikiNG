@@ -455,9 +455,9 @@ container_menu() {
                     echo; echo "Loesche benannte Volumes:"
                     for v in "${vol_names[@]}"; do
                         if docker volume rm "$v" 2>/dev/null; then
-                            echo -e "  ${GREEN}✓ $v${NC}"
+                            echo -e "  ${GREEN}[OK] $v${NC}"
                         else
-                            echo -e "  ${RED}✗ $v (belegt oder nicht gefunden)${NC}"
+                            echo -e "  ${RED}[ERR] $v (belegt oder nicht gefunden)${NC}"
                         fi
                     done
                 fi

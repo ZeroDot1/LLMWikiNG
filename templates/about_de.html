@@ -8,33 +8,33 @@
     <p><strong>LLMWikiNG (OKF Edition)</strong> ist eine von <strong>ZeroDot1</strong> entwickelte, lokale und datenschutzfreundliche Wiki-Plattform. Sie liest und schreibt das standardisierte <strong>Open Knowledge Format (OKF v0.3)</strong> und ist vom Karpathy LLM-Wiki-Pattern inspiriert. Menschen und KI-Agenten können das Wiki im Browser lesen, durchsuchen und verwalten.</p>
     
     <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 my-6 text-sm text-text-secondary">
-        💛 <strong>Unterstütze das Projekt:</strong> Ich stecke sehr viel Zeit, Geld und Herzblut in die Entwicklung dieses Projekts, um eine freie und datenschutzfreundliche Wissensdatenbank anzubieten. Jede noch so kleine Unterstützung hilft mir enorm, LLMWikiNG weiter zu verbessern! Wenn du mir helfen möchtest, kannst du gerne einen Blick auf meine <a href="https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/" target="_blank" rel="noopener noreferrer" class="text-primary font-semibold hover:underline">Amazon-Wunschliste</a> werfen. Vielen Dank!
+         <strong>Unterstütze das Projekt:</strong> Ich stecke sehr viel Zeit, Geld und Herzblut in die Entwicklung dieses Projekts, um eine freie und datenschutzfreundliche Wissensdatenbank anzubieten. Jede noch so kleine Unterstützung hilft mir enorm, LLMWikiNG weiter zu verbessern! Wenn du mir helfen möchtest, kannst du gerne einen Blick auf meine <a href="https://www.amazon.de/hz/wishlist/ls/WRMQJT0MKFEL/" target="_blank" rel="noopener noreferrer" class="text-primary font-semibold hover:underline">Amazon-Wunschliste</a> werfen. Vielen Dank!
     </div>
 
     <p>Ein ganz besonderer Dank geht an <a href="https://github.com/tevsa" target="_blank" rel="noopener noreferrer">https://github.com/tevsa</a> für die großartige Idee und hervorragende Unterstützung bei der Umsetzung dieses Projekts!</p>
 
     <h2>{{ _('about.features_heading') }}</h2>
     <ul>
-        <li>📦 <strong>Open Knowledge Format (OKF)</strong> – OKF-v0.3-Konzepte mit YAML-1.2-Frontmatter, Quellen- und Vertrauenssignalen, Lebenszyklusstatus, verschachtelter Pfadauflösung, Bundle-Metadaten und Erhalt von Erweiterungsfeldern. Attested-Computations-Verträge werden geprüft, aber nicht ausgeführt oder zur Laufzeit attestiert.</li>
-        <li>🔗 <strong>Native Markdown Links</strong> – Verwendet standardisierte Markdown-Verknüpfungen (<code>[Anzeige](/pfad/zur/seite.md)</code>) anstelle proprietärer Wikilinks.</li>
-        <li>🗂️ <strong>Mehrere Wikis (Multi-Wiki)</strong> – Beliebig viele, voneinander getrennte Wikis unter <code>wikis/&lt;Name&gt;/</code>, verwaltet über die WebUI.</li>
-        <li>✍️ <strong>Universeller Editor (WYSIWYG &amp; Markdown)</strong> – Integrierter Dual-Mode-Editor zum Erstellen und Bearbeiten von Wiki-Seiten und Rohquellen direkt im Browser.</li>
-        <li>🕸️ <strong>Wissensgraph</strong> – Interaktive, farbcodierte visuelle Netzwerkkarte aller Verknüpfungen (vollständig offline – eigene abhängigkeitsfreie Canvas-Engine, keine externen Bibliotheken). Optimiert für große Wikis mit <strong>Lazy Loading</strong>, <strong>Barnes-Hut O(n log n)-Physik</strong>, <strong>Viewport Culling</strong> und <strong>Level-of-Detail-Rendering</strong>. Verknüpft Seiten mit gleichen Tags automatisch über gestrichelte Linien, wenn kein direkter Markdown-Link existiert. Die Graph-Seite bietet <strong>Knoten-Suche</strong>, <strong>Tag-Filter-Leiste</strong>, <strong>Knoten-Detail-Panel</strong>, <strong>Stats-Overlay</strong>, <strong>Zoom-Buttons</strong>, <strong>Vollbild-Modus</strong> und einen <strong>Wiki-Switcher</strong> in der Toolbar. Layout optimiert und gestylt in einem eigenen Stylesheet (<code>graph.css</code>).</li>
-        <li>📜 <strong>Aktivitäts-Timeline</strong> – Chronologische Liste der letzten Ingests, Löschungen und Exporte direkt auf der Startseite.</li>
-        <li>📰 <strong>Wochenberichte &amp; E-Mail-Briefings</strong> – Aggregiert wöchentliche Wiki-Änderungen und versendet sie sicher über einen integrierten SMTP-Client.</li>
-        <li>🔍 <strong>Volltextsuche &amp; Cross-Wiki-Suche</strong> – Superschnelle BM25-Suche im Wiki, in Rohquellen und exportierten Dokumenten mit Treffer-Hervorhebung. Unterstützt das gleichzeitige Durchsuchen aller Wikis (Cross-Wiki-Search) oder das Filtern auf ein spezifisches Wiki mit verbesserter Usability durch Tastatur-Navigation (Pfeiltasten + Shortcuts) via <code>static/js/search.js</code>.</li>
-        <li>🏷️ <strong>Tag-Cloud &amp; Wikipedia-Style-Tags</strong> – Jede Seite zeigt ihre Tags in einer strukturierten *„Kategorien &amp; Tags“*-Box unter dem Artikel. Alle Tags und Inline-<code>#hashtags</code> sind klickbare Links, die zur <strong>Tag-Cloud-Seite</strong> (<code>/tags</code>) führen. Tags werden bei Ingest &amp; Sync automatisch generiert und zentral in <code>data/tags.json</code> gespeichert.</li>
+        <li>[PKG] <strong>Open Knowledge Format (OKF)</strong> – OKF-v0.3-Konzepte mit YAML-1.2-Frontmatter, Quellen- und Vertrauenssignalen, Lebenszyklusstatus, verschachtelter Pfadauflösung, Bundle-Metadaten und Erhalt von Erweiterungsfeldern. Attested-Computations-Verträge werden geprüft, aber nicht ausgeführt oder zur Laufzeit attestiert.</li>
+        <li>[LINK] <strong>Native Markdown Links</strong> – Verwendet standardisierte Markdown-Verknüpfungen (<code>[Anzeige](/pfad/zur/seite.md)</code>) anstelle proprietärer Wikilinks.</li>
+        <li> <strong>Mehrere Wikis (Multi-Wiki)</strong> – Beliebig viele, voneinander getrennte Wikis unter <code>wikis/&lt;Name&gt;/</code>, verwaltet über die WebUI.</li>
+        <li>[WRITE] <strong>Universeller Editor (WYSIWYG &amp; Markdown)</strong> – Integrierter Dual-Mode-Editor zum Erstellen und Bearbeiten von Wiki-Seiten und Rohquellen direkt im Browser.</li>
+        <li>[GRAPH] <strong>Wissensgraph</strong> – Interaktive, farbcodierte visuelle Netzwerkkarte aller Verknüpfungen (vollständig offline – eigene abhängigkeitsfreie Canvas-Engine, keine externen Bibliotheken). Optimiert für große Wikis mit <strong>Lazy Loading</strong>, <strong>Barnes-Hut O(n log n)-Physik</strong>, <strong>Viewport Culling</strong> und <strong>Level-of-Detail-Rendering</strong>. Verknüpft Seiten mit gleichen Tags automatisch über gestrichelte Linien, wenn kein direkter Markdown-Link existiert. Die Graph-Seite bietet <strong>Knoten-Suche</strong>, <strong>Tag-Filter-Leiste</strong>, <strong>Knoten-Detail-Panel</strong>, <strong>Stats-Overlay</strong>, <strong>Zoom-Buttons</strong>, <strong>Vollbild-Modus</strong> und einen <strong>Wiki-Switcher</strong> in der Toolbar. Layout optimiert und gestylt in einem eigenen Stylesheet (<code>graph.css</code>).</li>
+        <li> <strong>Aktivitäts-Timeline</strong> – Chronologische Liste der letzten Ingests, Löschungen und Exporte direkt auf der Startseite.</li>
+        <li>[NEWS] <strong>Wochenberichte &amp; E-Mail-Briefings</strong> – Aggregiert wöchentliche Wiki-Änderungen und versendet sie sicher über einen integrierten SMTP-Client.</li>
+        <li>[SEARCH] <strong>Volltextsuche &amp; Cross-Wiki-Suche</strong> – Superschnelle BM25-Suche im Wiki, in Rohquellen und exportierten Dokumenten mit Treffer-Hervorhebung. Unterstützt das gleichzeitige Durchsuchen aller Wikis (Cross-Wiki-Search) oder das Filtern auf ein spezifisches Wiki mit verbesserter Usability durch Tastatur-Navigation (Pfeiltasten + Shortcuts) via <code>static/js/search.js</code>.</li>
+        <li>[TAG] <strong>Tag-Cloud &amp; Wikipedia-Style-Tags</strong> – Jede Seite zeigt ihre Tags in einer strukturierten *„Kategorien &amp; Tags“*-Box unter dem Artikel. Alle Tags und Inline-<code>#hashtags</code> sind klickbare Links, die zur <strong>Tag-Cloud-Seite</strong> (<code>/tags</code>) führen. Tags werden bei Ingest &amp; Sync automatisch generiert und zentral in <code>data/tags.json</code> gespeichert.</li>
         <li>⏳ <strong>Ausstehender Ingest</strong> – Manuell abgelegte Dateien per Knopfdruck einzeln oder im Stapel ins Wiki überführen.</li>
-        <li>📤 <strong>Export &amp; Verwaltung</strong> – Wiki-Seiten in den Exportordner kopieren und dort ansehen oder herunterladen.</li>
-        <li>📥 <strong>Netzwerk- &amp; Web-Ingest</strong> – Unterstützt manuellen Datei-Upload, Text-Paste, URL-Notizen sowie vollautomatischen, API-Key-geschützten Direkt-Ingest über das Netzwerk mittels curl oder Skripten.</li>
-        <li>🩹 <strong>Gesundheitscheck (Lint)</strong> – Spürt verwaiste Seiten, nicht existierende Link-Ziele, veraltete Seiten, taglose Seiten sowie sehr kurze Seiten (< 100 Wörter) auf und generiert automatische Verlinkungsvorschläge.</li>
-        <li>🌗 <strong>Erscheinungsbild (Theme)</strong> – Dunkles oder helles Design, dauerhaft in <code>config.json</code> gespeichert (Standard: Dunkel).</li>
-        <li>🔐 <strong>Authentifizierung &amp; API</strong> – Login mit Argon2-Hashes, automatischer Setup-Umleitung, selbsttätiger API-Key-Generierung auf der Registrierungsseite, API-Key-Verwaltung mit sicherer **API-Key Recovery** nach Passwortverifizierung sowie JSON-API unter <code>/api/v1</code>.</li>
-        <li>⬇️ <strong>Self-Update</strong> – Integrierte Update-Funktion per Klick. Sichert Datenbanken und Konfigurationen vor dem Update sicher nach <code>/tmp</code> und stellt sie danach wieder her.</li>
-        <li>🐋 <strong>Docker &amp; UGreen NAS Optimierung</strong> – Speziell für <strong>UGreen NAS (UGOS)</strong> optimiertes Docker-Setup zur automatischen Volume-Erkennung und direkten Kompatibilität. Über die Pfadvariable <code>DOCKER_VOLUME_BASE</code> auch problemlos lokal einsetzbar.</li>
-        <li>⚙️ <strong>Einstellungen (Settings) &amp; Schlüssel-Verwaltung</strong> &ndash; Zentrale Konfigurationsseite mit Tabs für Sprache, Erscheinungsbild, <strong>AI-Integration</strong> (Ollama &amp; KI-Tool-Pfade), SMTP, Wiki-Verwaltung (Tabelle mit Name, Slug, Seiten, Dateien, Größe), Benutzerverwaltung (Anlegen, Bearbeiten und Löschen von Benutzern inkl. Name, Passwort, Rolle und Aktivstatus), Schlüssel (API-Schlüssel &amp; Per-User MCP-Keys mit Tool-Berechtigungseditor, Benutzerzuweisung und Passwortwiederherstellung), Server-Backups (`.tar.xz` Verwaltung: Erstellen, Wiederherstellen, Herunterladen, Löschen), interaktiver Client-Konfigurator für KI-Assistenten, Registrierungssteuerung, Gesundheitscheck und Update.</li>
-        <li>🛡️ <strong>Erweitertes Audit-Logging &amp; Daten-Export</strong> &ndash; SQLite-basiertes Logging (konfigurierbar pro Kategorie). Protokolliert Suchanfragen, Ingests, API-Keys, MCP-Keys, Backups, Seiten, Wikis, Logins. Mit Dashboard-Widget, Kategorie-Filter und <strong>JSON / CSV Export</strong>.</li>
-        <li>🤖 <strong>Model Context Protocol (MCP)</strong> &ndash; Nativer HTTP-SSE-basierter MCP-Server für KI-Assistenten zum Lesen, Schreiben, Suchen und Verwalten von OKF-v0.3-Konzepten. Er unterstützt Paginierung, Tool-Berechtigungen, Ähnlichkeitsvorschläge und <strong>Konflikterkennung</strong> über <code>content_hash</code>.</li>
+        <li>[OUT] <strong>Export &amp; Verwaltung</strong> – Wiki-Seiten in den Exportordner kopieren und dort ansehen oder herunterladen.</li>
+        <li>[IN] <strong>Netzwerk- &amp; Web-Ingest</strong> – Unterstützt manuellen Datei-Upload, Text-Paste, URL-Notizen sowie vollautomatischen, API-Key-geschützten Direkt-Ingest über das Netzwerk mittels curl oder Skripten.</li>
+        <li> <strong>Gesundheitscheck (Lint)</strong> – Spürt verwaiste Seiten, nicht existierende Link-Ziele, veraltete Seiten, taglose Seiten sowie sehr kurze Seiten (< 100 Wörter) auf und generiert automatische Verlinkungsvorschläge.</li>
+        <li> <strong>Erscheinungsbild (Theme)</strong> – Dunkles oder helles Design, dauerhaft in <code>config.json</code> gespeichert (Standard: Dunkel).</li>
+        <li>[AUTH] <strong>Authentifizierung &amp; API</strong> – Login mit Argon2-Hashes, automatischer Setup-Umleitung, selbsttätiger API-Key-Generierung auf der Registrierungsseite, API-Key-Verwaltung mit sicherer **API-Key Recovery** nach Passwortverifizierung sowie JSON-API unter <code>/api/v1</code>.</li>
+        <li>⬇ <strong>Self-Update</strong> – Integrierte Update-Funktion per Klick. Sichert Datenbanken und Konfigurationen vor dem Update sicher nach <code>/tmp</code> und stellt sie danach wieder her.</li>
+        <li> <strong>Docker &amp; UGreen NAS Optimierung</strong> – Speziell für <strong>UGreen NAS (UGOS)</strong> optimiertes Docker-Setup zur automatischen Volume-Erkennung und direkten Kompatibilität. Über die Pfadvariable <code>DOCKER_VOLUME_BASE</code> auch problemlos lokal einsetzbar.</li>
+        <li>[CFG] <strong>Einstellungen (Settings) &amp; Schlüssel-Verwaltung</strong> &ndash; Zentrale Konfigurationsseite mit Tabs für Sprache, Erscheinungsbild, <strong>AI-Integration</strong> (Ollama &amp; KI-Tool-Pfade), SMTP, Wiki-Verwaltung (Tabelle mit Name, Slug, Seiten, Dateien, Größe), Benutzerverwaltung (Anlegen, Bearbeiten und Löschen von Benutzern inkl. Name, Passwort, Rolle und Aktivstatus), Schlüssel (API-Schlüssel &amp; Per-User MCP-Keys mit Tool-Berechtigungseditor, Benutzerzuweisung und Passwortwiederherstellung), Server-Backups (`.tar.xz` Verwaltung: Erstellen, Wiederherstellen, Herunterladen, Löschen), interaktiver Client-Konfigurator für KI-Assistenten, Registrierungssteuerung, Gesundheitscheck und Update.</li>
+        <li>[SEC] <strong>Erweitertes Audit-Logging &amp; Daten-Export</strong> &ndash; SQLite-basiertes Logging (konfigurierbar pro Kategorie). Protokolliert Suchanfragen, Ingests, API-Keys, MCP-Keys, Backups, Seiten, Wikis, Logins. Mit Dashboard-Widget, Kategorie-Filter und <strong>JSON / CSV Export</strong>.</li>
+        <li> <strong>Model Context Protocol (MCP)</strong> &ndash; Nativer HTTP-SSE-basierter MCP-Server für KI-Assistenten zum Lesen, Schreiben, Suchen und Verwalten von OKF-v0.3-Konzepten. Er unterstützt Paginierung, Tool-Berechtigungen, Ähnlichkeitsvorschläge und <strong>Konflikterkennung</strong> über <code>content_hash</code>.</li>
     </ul>
 
     <h2>{{ _('about.version_heading') }}</h2>
@@ -53,7 +53,7 @@
 
     <h2>{{ _('about.project_structure_heading') }}</h2>
     <pre>LLMWikiNG/
-50: ├── run.py               # 🚀 Einstiegspunkt (startet den FastAPI-Server)
+50: ├── run.py               # [START] Einstiegspunkt (startet den FastAPI-Server)
 ├── backend/             # FastAPI-Backend (core/, api/, services/)
 52: │   ├── main.py          # create_app(), uvicorn-Einstieg
 53: │   ├── web.py           # Jinja2Templates, base_context()
@@ -62,8 +62,8 @@
 56: │   └── services/        # wiki, markdown, search, graph, lint, cache, …
 57: ├── frontend/            # Tailwind-CSS-v4-Pipeline
 58: ├── wiki.sh              # CLI-Tool (Suche, Ingest, Export, Lint, Update)
-59: ├── update.sh            # ⬇️ Selbstupdate-Skript (Git-basiert)
-60: ├── config.json          # ⚙️ Theme, SMTP &amp; Sprache
+59: ├── update.sh            # ⬇ Selbstupdate-Skript (Git-basiert)
+60: ├── config.json          # [CFG] Theme, SMTP &amp; Sprache
 61: ├── start.sh             # Starter-Skript
 62: ├── wikis/               # Multi-Wiki-Speicher (wiki/ → wikis/main/)
 63: ├── raw/                 # Archivierte Rohquellen
@@ -90,19 +90,19 @@
         <tr><td><code>/briefings</code></td><td>Generiert Wochenberichte und versendet sie per E-Mail</td></tr>
         <tr><td><code>/config</code></td><td>SMTP-Konfiguration</td></tr>
         <tr><td><code>/ingest</code></td><td>Datei-Upload, Textpaste oder Merkzettel-Import</td></tr>
-        <tr><td><code>/graph</code></td><td>🕸️ Interaktiver Wissensgraph (Lazy Loading, LOD)</td></tr>
+        <tr><td><code>/graph</code></td><td>[GRAPH] Interaktiver Wissensgraph (Lazy Loading, LOD)</td></tr>
         <tr><td><code>/graph/data/paginated</code></td><td>Paginiertes Graph-JSON für große Wikis (Lazy Loading)</td></tr>
         <tr><td><code>/pending</code></td><td>⏳ Ausstehende Ingests</td></tr>
-        <tr><td><code>/raw</code></td><td>📦 Rohquellen-Übersicht</td></tr>
-        <tr><td><code>/edit</code></td><td>✍️ Universeller Editor</td></tr>
-        <tr><td><code>/settings</code></td><td>⚙️ Einstellungen (Sprache, Erscheinungsbild, SMTP, Wiki-Verwaltung, Benutzer, API-Schlüssel, Health, Update)</td></tr>
-        <tr><td><code>/docs</code></td><td>📚 Dokumentation</td></tr>
-        <tr><td><code>/about</code></td><td>ℹ️ Über-Seite</td></tr>
-        <tr><td><code>/api/v1/*</code></td><td>🔌 JSON-API (Key-geschützt oder Session-Cookie): Wikis, Seiten, Suche, Graph, Stats, Lint, Status, User, API-Keys, Ingest, Export, System</td></tr>
-        <tr><td><code>/mcp/sse</code>, <code>/mcp/messages</code></td><td>🤖 Model Context Protocol (MCP) SSE/JSON-RPC Kanäle (Key-geschützt)</td></tr>
+        <tr><td><code>/raw</code></td><td>[PKG] Rohquellen-Übersicht</td></tr>
+        <tr><td><code>/edit</code></td><td>[WRITE] Universeller Editor</td></tr>
+        <tr><td><code>/settings</code></td><td>[CFG] Einstellungen (Sprache, Erscheinungsbild, SMTP, Wiki-Verwaltung, Benutzer, API-Schlüssel, Health, Update)</td></tr>
+        <tr><td><code>/docs</code></td><td>[WIKI] Dokumentation</td></tr>
+        <tr><td><code>/about</code></td><td>ℹ Über-Seite</td></tr>
+        <tr><td><code>/api/v1/*</code></td><td> JSON-API (Key-geschützt oder Session-Cookie): Wikis, Seiten, Suche, Graph, Stats, Lint, Status, User, API-Keys, Ingest, Export, System</td></tr>
+        <tr><td><code>/mcp/sse</code>, <code>/mcp/messages</code></td><td> Model Context Protocol (MCP) SSE/JSON-RPC Kanäle (Key-geschützt)</td></tr>
     </table>
 
-    <h2>🚀 Server-Parameter</h2>
+    <h2>[START] Server-Parameter</h2>
     <p>Der Webserver kann mit folgenden Parametern gestartet werden (direkt oder via <code>start.sh</code>):</p>
     <table>
         <tr><th>Parameter</th><th>Via start.sh</th><th>Beschreibung</th></tr>
@@ -112,7 +112,7 @@
         <tr><td><code>--lang, -l CODE</code></td><td><code>./start.sh --lang en</code></td><td>Startsprache</td></tr>
     </table>
 
-    <h2>🛠️ CLI-Befehle &amp; Wiki-Reset</h2>
+    <h2> CLI-Befehle &amp; Wiki-Reset</h2>
     <table>
         <tr><th>Befehl</th><th>Beschreibung</th></tr>
         <tr><td><code>./wiki.sh init</code></td><td>Initialisiert die Ordnerstruktur, den Matrix-Suchindex, index.md und log.md</td></tr>
@@ -128,19 +128,19 @@
         <tr><td><code>./wiki.sh watcher</code></td><td>Startet den Hintergrund-Dateiüberwacher für Auto-Sync</td></tr>
         <tr><td><code>./wiki.sh history &lt;seite&gt;</code></td><td>Zeigt die Versionshistorie einer Wiki-Seite an</td></tr>
         <tr><td><code>./wiki.sh export &lt;seite&gt; --pdf</code></td><td>Exportiert eine Seite als PDF nach <code>output_docs/</code></td></tr>
-        <tr><td><code>./wiki.sh reset</code></td><td>⚠️ Setzt das Wiki auf den Werkszustand zurück</td></tr>
-        <tr><td><code>./wiki.sh update</code></td><td>⬇️ Selbstupdate via GitHub</td></tr>
+        <tr><td><code>./wiki.sh reset</code></td><td>[WARN] Setzt das Wiki auf den Werkszustand zurück</td></tr>
+        <tr><td><code>./wiki.sh update</code></td><td>⬇ Selbstupdate via GitHub</td></tr>
         <tr><td><code>./wiki.sh help</code></td><td>Zeigt die Hilfe an</td></tr>
     </table>
 
-    <h2>⚖️ Lizenz</h2>
+    <h2>[LIC] Lizenz</h2>
     <p>
         Dieses Projekt ist unter der <strong>GNU Affero General Public License v3.0 (AGPL-3.0)</strong> lizenziert.<br>
         Unter dieser Lizenz müssen alle modifizierten Versionen der Software, die als Dienst über ein Netzwerk bereitgestellt werden, ihren vollständigen Quellcode unter denselben Lizenzbedingungen offenlegen.<br>
         Siehe die <a href="{{ base_path }}/LICENSE" class="underline">LICENSE</a>-Datei für den vollständigen Lizenztext.
     </p>
 
-    <h2>📦 Lizenzen von Drittanbieter-Komponenten</h2>
+    <h2>[PKG] Lizenzen von Drittanbieter-Komponenten</h2>
     <p>Dieses Projekt nutzt folgende eigene/externe Komponenten:</p>
     <h3>Canvas-Graph-Engine (Wissensgraph)</h3>
     <p>
@@ -150,7 +150,7 @@
 
 
 
-    <h2>🔗 Links</h2>
+    <h2>[LINK] Links</h2>
     <ul>
         <li><a href="https://github.com/GoogleCloudPlatform/knowledge-catalog" target="_blank" rel="noopener noreferrer">Google Cloud Platform - Knowledge Catalog (OKF Repository)</a></li>
         <li><a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f" target="_blank" rel="noopener noreferrer">Original Karpathy LLM-Wiki Gist</a></li>

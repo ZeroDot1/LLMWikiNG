@@ -86,6 +86,15 @@ function setupMobileMenu() {
       menu.setAttribute("aria-hidden", "true");
     });
   });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !menu.classList.contains("hidden")) {
+      menu.classList.add("hidden");
+      btn.setAttribute("aria-expanded", "false");
+      menu.setAttribute("aria-hidden", "true");
+      btn.focus();
+    }
+  });
 }
 
 function setupCopyButton() {
@@ -97,6 +106,10 @@ function setupCopyButton() {
     try {
       await navigator.clipboard.writeText(cloneCmd.textContent.trim());
       copyBtn.textContent = getTranslation("quick.copied");
+      const srStatus = document.getElementById("sr-status");
+      if (srStatus) {
+        srStatus.textContent = getTranslation("quick.copied");
+      }
       setTimeout(() => {
         copyBtn.textContent = getTranslation("quick.copy");
       }, 2000);

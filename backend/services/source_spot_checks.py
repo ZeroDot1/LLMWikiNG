@@ -380,6 +380,10 @@ def record_weekly_claim_result(
     claim: str = "",
     reason: str = "",
     source_ids: list[str] | None = None,
+    verdict: str = "",
+    confidence: float | None = None,
+    quote: str = "",
+    claim_date: str | None = None,
 ) -> dict:
     """Persist a human finding and open a review for newly found mismatches."""
     if not isinstance(outcome, str) or outcome not in OUTCOMES:
@@ -411,6 +415,27 @@ def record_weekly_claim_result(
             raise ValueError("Spot-check sample item not found")
         item = dict(row)
         sources = json.loads(item["sources_json"])
+        verification = None
+        if verdict:
+            from core.config import RAW_ROOT, slugify_wiki
+            from services.claim_verification import evaluate_claim_spot_check
+
+            wiki_raw = RAW_ROOT / slugify_wiki(item["wiki"])
+            raw_paths = [
+                wiki_raw / Path(str(src.get("resource") or "")).name
+                for src in sources
+                if src.get("resource")
+            ]
+            verification = evaluate_claim_spot_check(
+                verdict=verdict,
+                confidence=confidence,
+                quote=quote,
+                raw_paths=raw_paths,
+                claim_date=claim_date,
+            )
+            if verification["needs_review"]:
+                tag = f"[needs_review: {', '.join(verification['review_reasons'])}]"
+                notes = f"{notes} {tag}".strip()[:2000]
         existing_reviews = json.loads(item["existing_reviews_json"])
         source_lookup = {str(source.get("id") or source["resource"]): source for source in sources}
         existing_review_id = str(existing_review_id or "")
@@ -442,4 +467,7 @@ def record_weekly_claim_result(
         connection.commit()
     finally:
         connection.close()
-    return get_weekly_claim_sample(item["week"])
+    sample = get_weekly_claim_sample(item["week"])
+    if verification is not None:
+        sample["verification"] = verification
+    return sample

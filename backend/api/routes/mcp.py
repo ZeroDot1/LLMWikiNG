@@ -1063,6 +1063,10 @@ Willkommen im Wiki **{name}**.
         notes: str = "", existing_review_id: str = "", claim: str = "",
         reason: str = "", source_ids: list[str] | None = None,
         agent_name: str = "MCP agent",
+        verdict: str = "",
+        confidence: float | None = None,
+        quote: str = "",
+        claim_date: str | None = None,
     ) -> str:
         """Record a source comparison; newly observed mismatches are opened for review."""
         from services.source_spot_checks import record_weekly_claim_result
@@ -1072,6 +1076,7 @@ Willkommen im Wiki **{name}**.
                 outcome=outcome, claim_locator=claim_locator, notes=notes,
                 existing_review_id=existing_review_id, claim=claim, reason=reason,
                 source_ids=source_ids, reviewed_by=f"agent:{agent_name}",
+                verdict=verdict, confidence=confidence, quote=quote, claim_date=claim_date,
             )
         except ValueError as exc:
             return f"ERROR: {exc}"

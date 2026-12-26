@@ -7,6 +7,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.2.1] - 2026-12-26
+
 ### Changed
 - Scaled adaptive multi-core worker caps up to 24 workers (`os.cpu_count()`) in `backend/services/async_utils.py`, `quality.py`, `status.py`, `backend/api/routes/matrix.py`, and up to 16 workers in `mcp.py` (`okf_system_sync`), added refresh-rate-independent delta-time and HiDPI scaling in `site/js/graph-canvas.js`, adaptive `hardwareConcurrency` chunking in `site/js/neuron-sprites.js` (`?v=3.3.2.0-4`), and `tests/test_adaptive_scaling.py`.
 - Modernized JavaScript modules (`site/js/` and `static/js/`) to ES2026 async patterns: added `AbortSignal.timeout` to `i18n.js`, `changelog.js`, `search.js`, `editor.js`, and `wiki-prefetch.js`, added `AbortController` preview cancellation in `editor.js`, replaced legacy `var` with `const` in `search.js`, added non-blocking `buildNeuronSpritesAsync()` with `scheduler.yield()` in `neuron-sprites.js` + `graph-canvas.js`, bumped cache-busting to `?v=3.3.2.0-3`, and added `tests/test_js_syntax_es2026.py`.

@@ -39,6 +39,9 @@
             {{ _('login.no_account') }} <a href="{{ base_path }}/register" class="text-primary hover:underline font-semibold">{{ _('login.register_here') }}</a>
         </div>
         {% endif %}
+        <div class="mt-4 text-center text-xs text-text-muted">
+            <a href="https://zerodot1.github.io/LLMWikiNG/" target="_blank" rel="noopener noreferrer" class="hover:text-primary hover:underline">{{ _('global.project_website') }} ↗</a>
+        </div>
     </div>
 </section>
 <script type="module" src="{{ base_path }}/static/js/auth.js?v={{ asset_revision }}"></script>

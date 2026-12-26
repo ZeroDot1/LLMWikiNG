@@ -9,6 +9,7 @@ export async function initChangelog() {
     const md = await res.text();
     const sections = parseReleases(md);
     renderReleases(sections, container);
+    scrollToHashTarget();
 
     const searchInput = document.getElementById("changelog-search");
     if (searchInput) {
@@ -45,6 +46,20 @@ function parseReleases(md) {
   return sections;
 }
 
+function makeAnchorId(title) {
+  const m = title.match(/\[([^\]]+)\]/);
+  const raw = m ? m[1].trim() : title.trim();
+  if (/^\d/.test(raw)) return `v${raw.toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`;
+  return raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-|-$/g, "") || "release";
+}
+
+function scrollToHashTarget() {
+  const id = window.location.hash.replace(/^#/, "");
+  if (!id) return;
+  const target = document.getElementById(id);
+  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function renderReleases(sections, container) {
   container.replaceChildren();
   if (!sections.length) {
@@ -56,12 +71,18 @@ function renderReleases(sections, container) {
   }
 
   for (const sec of sections) {
+    const anchorId = makeAnchorId(sec.title);
     const card = document.createElement("article");
-    card.className = "reveal-item is-visible bg-card p-5 sm:p-6 rounded-xl border border-turquoise-glow space-y-2";
+    card.id = anchorId;
+    card.className = "reveal-item is-visible bg-card p-5 sm:p-6 rounded-xl border border-turquoise-glow space-y-2 scroll-mt-20";
 
     const h2 = document.createElement("h2");
     h2.className = "font-mono text-base sm:text-lg font-bold text-amber border-b border-white/15 pb-2";
-    h2.textContent = sec.title;
+    const link = document.createElement("a");
+    link.href = `#${anchorId}`;
+    link.className = "inline-flex items-center gap-2 hover:text-turquoise transition-colors";
+    link.textContent = `# ${sec.title}`;
+    h2.appendChild(link);
     card.appendChild(h2);
 
     let list = null;

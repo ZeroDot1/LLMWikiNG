@@ -503,3 +503,9 @@ def invalidate_status_snapshot(wiki: str) -> None:
         _health_snapshots.pop(wiki, None)
     with _aggregate_readiness_lock:
         _aggregate_readiness_generation += 1
+
+
+def shutdown_readiness_executors() -> None:
+    """Shut down readiness worker pools cleanly during ASGI teardown."""
+    _readiness_workers.shutdown(wait=False, cancel_futures=True)
+    _aggregate_readiness_workers.shutdown(wait=False, cancel_futures=True)

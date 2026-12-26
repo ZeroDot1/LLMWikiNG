@@ -11,7 +11,7 @@
 {% if tag_cloud %}
 <div class="rounded-xl border border-border bg-surface p-4 mb-6 shadow-sm">
     <h2 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3 flex items-center justify-between">
-        <span>🏷️ {{ _('tags.all_tags') }} ({{ tag_cloud|length }})</span>
+        <span>[TAG] {{ _('tags.all_tags') }} ({{ tag_cloud|length }})</span>
         {% if tag_filter %}
         <a href="{{ base_path }}/tags?wiki={{ current_wiki }}" class="text-xs text-primary font-normal hover:underline">← {{ _('tags.show_all') }}</a>
         {% endif %}
@@ -46,7 +46,7 @@
         {% for page in tagged_pages %}
         <div class="rounded-xl border border-border bg-surface p-4 shadow-sm hover:border-primary transition-colors flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <span class="text-xl">📄</span>
+                <span class="text-xl">[DOC]</span>
                 <div>
                     <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-lg font-semibold text-primary no-underline hover:underline">{{ page.title }}</a>
                     <div class="text-xs text-text-muted font-mono mt-0.5">slug: {{ page.slug }}</div>
@@ -66,7 +66,7 @@
 
 {% if tag_stats %}
 <div class="mt-8 rounded-xl border border-border bg-surface p-6 shadow-sm">
-    <h2 class="text-lg font-semibold mb-3">📊 {{ _('tags.statistics') }}</h2>
+    <h2 class="text-lg font-semibold mb-3">[STATS] {{ _('tags.statistics') }}</h2>
     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 text-sm">
         <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:0">
             <div class="metric-value text-3xl font-bold text-primary">{{ tag_stats.total_tags }}</div>

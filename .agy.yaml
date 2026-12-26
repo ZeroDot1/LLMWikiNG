@@ -23,9 +23,9 @@ agent:
 
   # Wiki-Struktur (Karpathy-Pattern: 3 Ebenen)
   wiki:
-    base_path: "./wikis/main/"   # 🧠 Das Wiki (LLM-geschrieben)
-    raw: "./raw/"                # 📦 Rohquellen (immutable)
-    export: "./output_docs/"     # 📄 Exportierte Dokumente
+    base_path: "./wikis/main/"   # [AI] Das Wiki (LLM-geschrieben)
+    raw: "./raw/"                # [PKG] Rohquellen (immutable)
+    export: "./output_docs/"     # [DOC] Exportierte Dokumente
     index: "./wikis/main/index.md" # Inhaltsverzeichnis
     log: "./wikis/main/log.md"   # Änderungslog
     collection: "matrix_main"    # Matrix-Collection-Name

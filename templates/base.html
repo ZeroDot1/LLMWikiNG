@@ -140,7 +140,7 @@
     </div>
     {% endif %}
 
-    <main id="main-content" tabindex="-1" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
+    <main id="main-content" tabindex="-1" aria-label="{{ _('global.main_content') | default('Main content', true) }}" class="flex-1 px-4 py-6 md:px-8 max-w-6xl w-full mx-auto">
         {% block content %}{% endblock %}
     </main>
 

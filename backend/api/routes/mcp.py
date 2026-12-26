@@ -1688,13 +1688,17 @@ Willkommen im Wiki **{name}**.
             indexer = MatrixIndexer()
             await indexer.start()
             eff_title = _derive_ingest_title(title, content, doc_id)
+            eff_tags = tags.strip()
+            if not eff_tags:
+                from services.tags import extract_tags
+                eff_tags = ", ".join(extract_tags(content)[:12])
             try:
                 await indexer.index_document_async(
                     wiki_id=target_wiki,
                     doc_id=doc_id,
                     title=eff_title,
                     content=content,
-                    tags=tags,
+                    tags=eff_tags,
                     md_path=md_path,
                 )
                 await indexer._write_queue.join()

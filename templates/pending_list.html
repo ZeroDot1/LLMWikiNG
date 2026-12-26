@@ -33,7 +33,7 @@
                 {% for file in files %}
                 <tr class="border-t border-border">
                     <td class="p-3">{{ file.wiki }}</td>
-                    <td class="p-3"><span>📄</span> <strong>{{ file.source_name }}</strong></td>
+                    <td class="p-3"><span>[DOC]</span> <strong>{{ file.source_name }}</strong></td>
                     <td class="p-3 text-text-secondary">{{ file.size_formatted }}</td>
                     <td class="p-3 text-text-secondary">{{ file.mtime_formatted }}</td>
                     <td class="p-3 text-right whitespace-nowrap space-x-1">
@@ -49,7 +49,7 @@
 </div>
 {% else %}
 <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-    <p class="text-4xl mb-2">🎉</p>
+    <p class="text-4xl mb-2">[DONE]</p>
     <p>{{ _('pending_list.empty_title') }}</p>
 </div>
 {% endif %}

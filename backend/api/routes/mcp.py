@@ -554,7 +554,7 @@ Willkommen im Wiki **{name}**.
 
     @mcp_server.tool()
     @_require_tool("okf_delete_wiki")
-    def okf_delete_wiki(wiki: str) -> str:
+    async def okf_delete_wiki(wiki: str) -> str:
         """Loescht ein Wiki und alle zugehoerigen Dateien.
 
         ACHTUNG: Standard-Wiki 'main' kann nicht geloescht werden!
@@ -568,10 +568,11 @@ Willkommen im Wiki **{name}**.
         slug = slugify_wiki(wiki)
         if slug == "main":
             return "Das Standard-Wiki 'main' kann nicht geloescht werden."
-        try:
+
+        def _delete_wiki_sync() -> bool:
             deleted = delete_wiki(slug)
             if not deleted:
-                return f"Wiki '{wiki}' (slug: `{slug}`) nicht gefunden."
+                return False
             from services.cache import invalidate_wiki_cache
             invalidate_wiki_cache(slug)
             try:
@@ -583,6 +584,12 @@ Willkommen im Wiki **{name}**.
                 )
             except Exception:
                 pass
+            return True
+
+        try:
+            deleted = await run_blocking(_delete_wiki_sync)
+            if not deleted:
+                return f"Wiki '{wiki}' (slug: `{slug}`) nicht gefunden."
             return f"Wiki '{wiki}' (slug: `{slug}`) erfolgreich geloescht."
         except Exception as e:
             return f"Fehler beim Loeschen: {e}"

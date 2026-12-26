@@ -10,7 +10,7 @@ bzw. `api_password` (Anforderung 4).
 
 import asyncio
 
-from services.async_utils import run_blocking
+from services.async_utils import run_blocking, run_bounded_parallel
 from datetime import datetime, UTC
 import json
 import os
@@ -1065,39 +1065,38 @@ async def api_system_audit(
 
 @router.get("/system/health")
 async def api_system_health(user: dict = Depends(get_api_user)):
-    return await run_blocking(_system_health_payload, user)
-
-
-def _system_health_payload(user: dict):
-    """Gesundheitscheck des gesamten Systems.
-    
-    Prüft kritische Komponenten und gibt Status für jedes Wiki zurück.
-    Nutzt persistente SyncStatus-Daten (Plan §6).
-    """
+    """Gesundheitscheck des gesamten Systems."""
+    import asyncio
     import shutil
     from services.cache import get_cache
     from services.sync import SyncStatus
     from services.status import get_wikis_health_snapshots
-    
-    wikis_data = []
-    all_ok = True
-    wikis = list_wikis()
-    snapshots = get_wikis_health_snapshots([str(w["slug"]) for w in wikis])
-    for w in wikis:
+
+    wikis = await run_blocking(list_wikis)
+    snapshots, app_cfg, cache_stats, usage, git_path = await asyncio.gather(
+        run_blocking(get_wikis_health_snapshots, [str(w["slug"]) for w in wikis]),
+        run_blocking(load_app_config),
+        run_blocking(lambda: get_cache().stats()),
+        run_blocking(usage_summary),
+        run_blocking(shutil.which, "git"),
+    )
+
+    def _build_wiki_info(w: dict) -> dict:
         w_slug = w["slug"]
         root = wiki_path(w_slug)
+        exists = root.exists()
         sync_status = SyncStatus.load(w_slug)
         health = snapshots[w_slug]
         wiki_info = {
             "name": w["name"],
             "slug": w_slug,
-            "exists": root.exists(),
+            "exists": exists,
             "page_count": health["page_count"],
             "sync_needed": health["sync_needed"],
             "status": "unknown",
-            "sync": sync_status.to_dict() if root.exists() else None,
+            "sync": sync_status.to_dict() if exists else None,
         }
-        if root.exists():
+        if exists:
             wiki_info["status"] = "ok" if not wiki_info["sync_needed"] else "sync_pending"
             wiki_info["readiness"] = {
                 "okf_issues": health["okf_issues"],
@@ -1105,22 +1104,24 @@ def _system_health_payload(user: dict):
                 "broken_references": health["broken_references"],
                 "ready": health["ready"],
             }
-            if not wiki_info["readiness"]["ready"]:
-                all_ok = False
-        wikis_data.append(wiki_info)
-        if wiki_info["status"] != "ok":
-            all_ok = False
+        return wiki_info
+
+    wikis_data = await run_bounded_parallel(_build_wiki_info, wikis)
+    all_ok = all(
+        info["status"] == "ok" and info.get("readiness", {}).get("ready", True)
+        for info in wikis_data
+    )
 
     return {
         "status": "healthy" if all_ok else "degraded",
         "version": APP_VERSION,
         "wikis": wikis_data,
         "tools": {
-            "matrix": bool(load_app_config().get("enable_matrix", False)),
-            "git": shutil.which("git") is not None,
+            "matrix": bool(app_cfg.get("enable_matrix", False)),
+            "git": git_path is not None,
         },
-        "cache_entries": get_cache().stats().get("entries", 0),
-        "usage": usage_summary(),
+        "cache_entries": cache_stats.get("entries", 0),
+        "usage": usage,
         "timestamp": datetime.now(UTC).isoformat(),
     }
 

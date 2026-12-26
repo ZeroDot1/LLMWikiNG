@@ -4,6 +4,7 @@
 """Quality controls for source freshness, duplicate detection, usage, and readiness."""
 
 import hashlib
+import os
 import json
 import re
 from collections import Counter, OrderedDict
@@ -28,7 +29,7 @@ _SIMILARITY_CACHE_BYTES = 0
 _SIMILARITY_CACHE_LOCK = threading.Lock()
 _SIMILARITY_PARALLEL_THRESHOLD = 512
 _SIMILARITY_BATCH_SIZE = 100
-_SIMILARITY_WORKER_COUNT = 4
+_SIMILARITY_WORKER_COUNT = min(12, max(4, os.cpu_count() or 4))
 _SIMILARITY_WORKERS = ThreadPoolExecutor(
     max_workers=_SIMILARITY_WORKER_COUNT,
     thread_name_prefix="page-similarity",

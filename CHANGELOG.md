@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Clamped `okf_context_pack` (`max_tokens <= 64,000`, `limit <= 64`) and `okf_matrix_search` (`limit <= 200`) in `backend/api/routes/mcp.py`, switched `estimate_context_tokens` to `finditer` (avoiding list allocation), and added German umlaut support in MAGMA intent patterns (`backend/services/magma_retrieval.py`).
 - Bounded `WikiCache` with LRU `max_entries` eviction (`backend/services/cache.py`), capped `rate_limit._failures` to `MAX_TRACKED_IPS` (`backend/services/rate_limit.py`), capped per-page analytics reads to 512 KiB (`backend/services/analytics.py`), streamed SHA-256 hashing (`backend/services/quality.py`), lowered default similarity cache cap to 32 MiB, and tightened `okf._parse_timestamp_string` `lru_cache` to 1024 to prevent RAM growth.
 - Guarded server backup creation and deletion (`backend/services/backup.py`) with `threading.Lock()` for free-threaded Python 3.15.
 - Guarded SMTP config load/save (`backend/services/email_sender.py`) and page history snapshot save/pruning (`backend/services/history.py`) with `threading.Lock()` for free-threaded Python 3.15.

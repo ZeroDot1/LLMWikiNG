@@ -2133,7 +2133,7 @@ Willkommen im Wiki **{name}**.
             results = {}
             all_wikis = await run_blocking(list_wikis)
             from services.wiki import run_sync_async
-            sem = asyncio.Semaphore(min(8, max(2, os.cpu_count() or 4)))
+            sem = asyncio.Semaphore(min(16, max(4, os.cpu_count() or 4)))
 
             async def _sync_one(slug_name: str) -> None:
                 async with sem:

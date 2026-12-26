@@ -1,4 +1,4 @@
-# LLMWikiNG (OKF Edition v3.3.2.1)
+# LLMWikiNG (OKF Edition v3.3.2.2)
 > Self-hosted Multi-Wiki Knowledge Base for teams and AI agents. Stores Markdown concepts in Open Knowledge Format (OKF v0.3), archives immutable raw sources, and provides Matrix FTS5 full-text search, a 2D MAGMA Knowledge Graph, Web UI, REST API, and a native MCP server (64 tools).
 
 ## Core Links

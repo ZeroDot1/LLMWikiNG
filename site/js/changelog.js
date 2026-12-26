@@ -1,17 +1,48 @@
-/* Native JS 2025 Markdown Changelog Parser & Filterable Viewer (Zero External CDNs) */
+/* Native JS 2026 Markdown Changelog Parser & Filterable Viewer (Zero External CDNs) */
+const CHANGELOG_URL = "https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/CHANGELOG.md";
+const CACHE_KEY = "llmwiking_changelog_cache_v1";
+const CACHE_TTL_MS = 300_000;
+const INITIAL_RENDER_LIMIT = 15;
+
+async function fetchChangelogMarkdown() {
+  try {
+    const raw = sessionStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached?.md && Date.now() - cached.ts < CACHE_TTL_MS) return cached.md;
+    }
+  } catch { /* ignore storage errors */ }
+
+  const res = await fetch(CHANGELOG_URL, {
+    cache: "default",
+    signal: AbortSignal.timeout?.(10000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const md = await res.text();
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ ts: Date.now(), md }));
+  } catch { /* ignore quota errors */ }
+  return md;
+}
+
 export async function initChangelog() {
   const container = document.getElementById("changelog-content");
   if (!container) return;
 
   try {
-    const res = await fetch(`https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/CHANGELOG.md?t=${Date.now()}`, {
-      cache: "no-store",
-      signal: AbortSignal.timeout?.(10000),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const md = await res.text();
+    const md = await fetchChangelogMarkdown();
     const sections = parseReleases(md);
-    renderReleases(sections, container);
+    const hasHash = Boolean(window.location.hash.replace(/^#/, ""));
+    const initial = hasHash ? sections : sections.slice(0, INITIAL_RENDER_LIMIT);
+    renderReleases(initial, container);
+    if (!hasHash && sections.length > INITIAL_RENDER_LIMIT) {
+      const moreBtn = document.createElement("button");
+      moreBtn.type = "button";
+      moreBtn.className = "w-full py-3 rounded-xl bg-card border border-amber/40 font-mono text-xs sm:text-sm text-white hover:bg-amber/15 transition-colors";
+      moreBtn.textContent = `Show all ${sections.length} releases`;
+      moreBtn.addEventListener("click", () => renderReleases(sections, container));
+      container.appendChild(moreBtn);
+    }
     scrollToHashTarget();
 
     const searchInput = document.getElementById("changelog-search");
@@ -20,7 +51,7 @@ export async function initChangelog() {
         const q = searchInput.value.trim().toLowerCase();
         const filtered = q
           ? sections.filter((s) => s.title.toLowerCase().includes(q) || s.raw.toLowerCase().includes(q))
-          : sections;
+          : sections.slice(0, INITIAL_RENDER_LIMIT);
         renderReleases(filtered, container);
       });
     }

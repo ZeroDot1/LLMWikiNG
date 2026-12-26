@@ -7,6 +7,11 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.2.2] - 2026-12-26
+
+### Fixed
+- Sped up `site/changelog.html` and `site/js/changelog.js` loading: added `<link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin />`, removed cache-busting `?t=` query parameter in favor of CDN caching + 5-minute `sessionStorage` cache, and enabled progressive rendering of the latest 15 releases with a "Show all releases" button.
+
 ### Added
 - Added project website links (`https://zerodot1.github.io/LLMWikiNG/`) across `LLMWikiNG` (`templates/base.html`, `login.html`, `about.html`, `about_de.html`, `docs.html`, `docs_de.html`, `status.html`), `lang/de.json` + `lang/en.json` (`global.project_website`), `backend/api/routes/mcp.py` (`okf_system_status`), `wiki.sh`, `start.sh`, and `tests/test_project_website_links.py`.
 - Added unified `Support` / `Unterstützen` navigation link (desktop + mobile) and complete `data-i18n` / `data-i18n-placeholder` bindings (`nav.skip`, `nav.home`, `nav.support`, `nav.changelog`, `changelog.filter`, `changelog.loading`) across `site/index.html`, `site/features.html`, `site/interfaces.html`, `site/changelog.html`, `site/js/i18n.js`, and `site/data/i18n.json` (`?v=3.3.2.1-2`), aligned `README` footer links across all 4 pages, and added `tests/test_i18n_parity.py`.

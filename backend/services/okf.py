@@ -359,7 +359,7 @@ def build_bundle_index_frontmatter(title: str, description: str = "") -> str:
     return f"---\n{serialized}\n---"
 
 
-@lru_cache(maxsize=4096)
+@lru_cache(maxsize=1024)
 def _parse_timestamp_string(value: str) -> datetime | None:
     """Parse the bounded set of RFC 3339 timestamp strings used by a wiki."""
     if _RFC3339_DATE_RE.fullmatch(value):

@@ -51,20 +51,20 @@
         if (state === "Running" && isOnline) {
             if (hasFunnel) {
                 badgeClass += "bg-primary/10 text-primary border-primary/30";
-                badgeText = "🌐 Online (Funnel aktiv)";
+                badgeText = "[WEB] Online (Funnel aktiv)";
             } else {
                 badgeClass += "bg-success/10 text-success border-success/30";
-                badgeText = "🟢 Online (Tailnet)";
+                badgeText = " Online (Tailnet)";
             }
         } else if (state === "NeedsLogin") {
             badgeClass += "bg-warning/10 text-warning border-warning/30";
-            badgeText = "🔑 Login erforderlich";
+            badgeText = " Login erforderlich";
         } else if (state === "NotInstalled") {
             badgeClass += "bg-error/10 text-error border-error/30";
-            badgeText = "⚠️ Tailscale nicht installiert";
+            badgeText = "[WARN] Tailscale nicht installiert";
         } else {
             badgeClass += "bg-bg-sunken text-text-secondary border-border";
-            badgeText = "⚪ Off-line (" + state + ")";
+            badgeText = "[IDLE] Off-line (" + state + ")";
         }
 
         badge.className = badgeClass;
@@ -96,7 +96,7 @@
 
         var certEl = document.getElementById("ts-live-cert");
         if (certEl) {
-            certEl.innerText = status.https_cert_ok ? "✅ Aktiv (HTTPS OK)" : "❌ Inaktiv";
+            certEl.innerText = status.https_cert_ok ? "[OK] Aktiv (HTTPS OK)" : "[ERR] Inaktiv";
             certEl.className = status.https_cert_ok ? "font-semibold text-success" : "font-semibold text-text-secondary";
         }
 
@@ -227,16 +227,16 @@
             })
             .then(function (res) {
                 if (res.ok) {
-                    showMsg("✅ Tailscale & Funnel wurden erfolgreich eingerichtet!", false);
+                    showMsg("[OK] Tailscale & Funnel wurden erfolgreich eingerichtet!", false);
                     document.getElementById("ts-auth-key").value = "";
                     window.loadTailscaleData();
                 } else {
                     var err = res.error || (res.up && res.up.stderr) || "Setup teilweise fehlgeschlagen";
-                    showMsg("⚠️ Setup-Fehler: " + err, true);
+                    showMsg("[WARN] Setup-Fehler: " + err, true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Fehler: " + err.message, true);
+                showMsg("[ERR] Fehler: " + err.message, true);
             })
             .finally(function () {
                 if (btn) {
@@ -285,15 +285,15 @@
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 if (data.ok) {
-                    showMsg("💾 Konfiguration gespeichert.", false);
+                    showMsg("[SAVE] Konfiguration gespeichert.", false);
                     document.getElementById("ts-auth-key").value = "";
                     window.loadTailscaleData();
                 } else {
-                    showMsg("❌ Fehler beim Speichern.", true);
+                    showMsg("[ERR] Fehler beim Speichern.", true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Speicherfehler: " + err.message, true);
+                showMsg("[ERR] Speicherfehler: " + err.message, true);
             })
             .finally(function () {
                 setBtnLoading(btn, false);
@@ -313,14 +313,14 @@
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 if (data.ok) {
-                    showMsg("🛑 Tailscale Verbindung getrennt.", false);
+                    showMsg(" Tailscale Verbindung getrennt.", false);
                     window.refreshTailscaleStatus();
                 } else {
-                    showMsg("❌ Fehler beim Trennen: " + (data.stderr || data.error), true);
+                    showMsg("[ERR] Fehler beim Trennen: " + (data.stderr || data.error), true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Fehler: " + err.message, true);
+                showMsg("[ERR] Fehler: " + err.message, true);
             })
             .finally(function () {
                 setBtnLoading(btn, false);
@@ -340,14 +340,14 @@
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 if (data.ok) {
-                    showMsg("↩️ Tailscale Funnel & Serve zurückgesetzt.", false);
+                    showMsg("↩ Tailscale Funnel & Serve zurückgesetzt.", false);
                     window.refreshTailscaleStatus();
                 } else {
-                    showMsg("❌ Fehler beim Zurücksetzen.", true);
+                    showMsg("[ERR] Fehler beim Zurücksetzen.", true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Fehler: " + err.message, true);
+                showMsg("[ERR] Fehler: " + err.message, true);
             })
             .finally(function () {
                 setBtnLoading(btn, false);
@@ -372,14 +372,14 @@
             })
             .then(function (data) {
                 if (data.ok) {
-                    showMsg("✅ SSL/TLS-Zertifikat für " + (data.dns_name || "Tailscale") + " erfolgreich abgerufen!", false);
+                    showMsg("[OK] SSL/TLS-Zertifikat für " + (data.dns_name || "Tailscale") + " erfolgreich abgerufen!", false);
                     window.refreshTailscaleStatus();
                 } else {
-                    showMsg("⚠️ Zertifikatsfehler: " + (data.stderr || data.error || "Zertifikat konnte nicht erstellt werden"), true);
+                    showMsg("[WARN] Zertifikatsfehler: " + (data.stderr || data.error || "Zertifikat konnte nicht erstellt werden"), true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Fehler: " + err.message, true);
+                showMsg("[ERR] Fehler: " + err.message, true);
             })
             .finally(function () {
                 setBtnLoading(btn, false);
@@ -400,15 +400,15 @@
             .then(function (res) { return res.json(); })
             .then(function (data) {
                 if (data.ok) {
-                    showMsg("🔄 Tailscale Daemon erfolgreich neugestartet.", false);
+                    showMsg("[SYNC] Tailscale Daemon erfolgreich neugestartet.", false);
                     if (data.status) updateStatusOverview(data.status);
                     else window.refreshTailscaleStatus();
                 } else {
-                    showMsg("❌ Fehler beim Neustarten: " + (data.error || "Unbekannter Fehler"), true);
+                    showMsg("[ERR] Fehler beim Neustarten: " + (data.error || "Unbekannter Fehler"), true);
                 }
             })
             .catch(function (err) {
-                showMsg("❌ Neustart-Fehler: " + err.message, true);
+                showMsg("[ERR] Neustart-Fehler: " + err.message, true);
             })
             .finally(function () {
                 setBtnLoading(btn, false);
@@ -456,7 +456,7 @@
             var btn = document.getElementById("ts-copy-dns-btn");
             if (btn) {
                 var orig = btn.innerText;
-                btn.innerText = "✓ Kopiert!";
+                btn.innerText = "[OK] Kopiert!";
                 setTimeout(function () { btn.innerText = orig; }, 2000);
             }
         }).catch(function (err) {
@@ -467,7 +467,7 @@
     window.copyTsFunnelUrl = function () {
         if (!currentFunnelUrl) return;
         copyTextToClipboard(currentFunnelUrl).then(function () {
-            showMsg("📋 Funnel URL in die Zwischenablage kopiert: " + currentFunnelUrl, false);
+            showMsg("[LIST] Funnel URL in die Zwischenablage kopiert: " + currentFunnelUrl, false);
         }).catch(function (err) {
             alert("Kopieren fehlgeschlagen: " + err);
         });
@@ -523,7 +523,7 @@
 
                 copyBtn.onclick = function () {
                     copyTextToClipboard(decryptedAuthKey).then(function () {
-                        copyBtn.innerText = "✓ Kopiert!";
+                        copyBtn.innerText = "[OK] Kopiert!";
                         setTimeout(function () { copyBtn.innerText = "Kopieren"; }, 2000);
                     });
                 };

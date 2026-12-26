@@ -55,7 +55,8 @@
     "quick.step1": "1. Klonen & Python 3.15 einrichten",
     "quick.step2": "2. Wiki initialisieren & Quelle einlesen",
     "quick.step3": "3. Web-Server starten & öffnen",
-    "quick.step4": "4. Alternativ: Docker / NAS"
+    "quick.step4": "4. Alternativ: Docker / NAS",
+    "footer.tailwind": "Erstellt mit ❤️ und Tailwind CSS — vielen Dank an das Tailwind-Team für die großartige Arbeit."
   },
   "en": {
     "nav.arch": "Architecture",
@@ -113,6 +114,7 @@
     "quick.step1": "1. Clone & Setup Python 3.15",
     "quick.step2": "2. Initialize Wiki & Ingest Source",
     "quick.step3": "3. Start Web Server & Open",
-    "quick.step4": "4. Alternative: Docker / NAS"
+    "quick.step4": "4. Alternative: Docker / NAS",
+    "footer.tailwind": "Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work."
   }
 }

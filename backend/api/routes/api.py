@@ -818,11 +818,12 @@ async def api_create_mcp_key(request: Request, admin: dict = Depends(require_api
     if allowed_tools is None:
         tool_groups = body.get("tool_groups") or []
         if tool_groups:
-            from core.config import MCP_TOOL_GROUPS
+            from core.config import MCP_TOOL_GROUPS, normalize_mcp_tool_group
             allowed_tools = []
             for g in tool_groups:
-                if g in MCP_TOOL_GROUPS:
-                    allowed_tools.extend(MCP_TOOL_GROUPS[g]["tools"])
+                norm = normalize_mcp_tool_group(g)
+                if norm in MCP_TOOL_GROUPS:
+                    allowed_tools.extend(MCP_TOOL_GROUPS[norm]["tools"])
             allowed_tools = sorted(set(allowed_tools))
         else:
             allowed_tools = []
@@ -869,11 +870,12 @@ async def api_update_mcp_key(key_id: str, request: Request, admin: dict = Depend
         changes["allowed_tools"] = body["allowed_tools"] or []
     elif "tool_groups" in body:
         tool_groups = body["tool_groups"] or []
-        from core.config import MCP_TOOL_GROUPS
+        from core.config import MCP_TOOL_GROUPS, normalize_mcp_tool_group
         allowed = []
         for g in tool_groups:
-            if g in MCP_TOOL_GROUPS:
-                allowed.extend(MCP_TOOL_GROUPS[g]["tools"])
+            norm = normalize_mcp_tool_group(g)
+            if norm in MCP_TOOL_GROUPS:
+                allowed.extend(MCP_TOOL_GROUPS[norm]["tools"])
         changes["allowed_tools"] = sorted(set(allowed))
 
     updated = await run_blocking(update_mcp_key, key_id, **changes)

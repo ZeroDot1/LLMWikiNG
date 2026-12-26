@@ -128,7 +128,12 @@
 ./start.sh --lang en            # Override start language (-l de|en)
 ./start.sh --reset [-y]         # Irreversibly reset server to factory state</pre>
 
-        <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># 1. Wikis &amp; Concepts (11)
+        <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Recommended for local LLMs (minimal context overhead):
+# Select the "minimal_core" ("minimal-core") MCP key preset -> 8 core tools:
+#   okf_matrix_search, okf_search, okf_read_concept, okf_write_concept,
+#   okf_context_pack, okf_audit_sources, okf_discover_tools, okf_call_tool
+
+# 1. Wikis &amp; Concepts (11)
 okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_update_bundle_metadata, okf_delete_wiki
 okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page, okf_export_page, okf_list_tags
 

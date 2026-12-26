@@ -157,10 +157,12 @@ def _check_tool_permission(tool_name: str) -> str | None:
     if "__all__" in allowed:
         return None
     # Tool-Gruppen auflösen: z.B. "wiki_read" → okf_list_wikis, okf_read_concept, ...
+    from core.config import MCP_TOOL_GROUPS, normalize_mcp_tool_group
     resolved = set()
     for entry in allowed:
-        if entry in MCP_TOOL_GROUPS:
-            resolved.update(MCP_TOOL_GROUPS[entry]["tools"])
+        norm = normalize_mcp_tool_group(entry)
+        if norm in MCP_TOOL_GROUPS:
+            resolved.update(MCP_TOOL_GROUPS[norm]["tools"])
         else:
             resolved.add(entry)
     if tool_name in resolved:
@@ -2787,9 +2789,11 @@ Willkommen im Wiki **{name}**.
         if "__all__" in tool_inputs or not tool_inputs:
             final_tools = []
         else:
+            from core.config import normalize_mcp_tool_group
             for item in tool_inputs:
-                if item in MCP_TOOL_GROUPS:
-                    final_tools.extend(MCP_TOOL_GROUPS[item]["tools"])
+                norm = normalize_mcp_tool_group(item)
+                if norm in MCP_TOOL_GROUPS:
+                    final_tools.extend(MCP_TOOL_GROUPS[norm]["tools"])
                 else:
                     final_tools.append(item)
             final_tools = sorted(list(set(final_tools)))

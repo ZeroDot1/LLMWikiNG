@@ -646,6 +646,21 @@ class Translator:
 # ═══════════════════════════════════════════════════════════════════
 
 MCP_TOOL_GROUPS: dict[str, dict] = {
+    "minimal_core": {
+        "label_de": "Minimal-Core (Empfohlen für lokale LLMs, 8 Tools)",
+        "label_en": "Minimal Core (Recommended for local LLMs, 8 tools)",
+        "recommended_default": True,
+        "tools": [
+            "okf_matrix_search",
+            "okf_search",
+            "okf_read_concept",
+            "okf_write_concept",
+            "okf_context_pack",
+            "okf_audit_sources",
+            "okf_discover_tools",
+            "okf_call_tool",
+        ],
+    },
     "wiki_read": {
         "label_de": "Wikis lesen",
         "label_en": "Read Wikis",
@@ -731,3 +746,12 @@ def resolve_lang(request_lang: str | None = None, cookie_lang: str | None = None
     if cookie_lang and cookie_lang in get_available_languages():
         return cookie_lang
     return cfg.get("language") or get_default_lang() or DEFAULT_LANG
+
+
+def normalize_mcp_tool_group(name: str) -> str:
+    """Normalize MCP tool group aliases (e.g. 'minimal-core' -> 'minimal_core')."""
+    cleaned = str(name or "").strip()
+    if cleaned in MCP_TOOL_GROUPS:
+        return cleaned
+    underscored = cleaned.replace("-", "_")
+    return underscored if underscored in MCP_TOOL_GROUPS else cleaned

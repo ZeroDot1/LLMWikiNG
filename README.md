@@ -4,7 +4,7 @@
 
 **Current release: 3.3.2.2** | [WEB] **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** |  **[Sponsor / Donate](https://shorturl.at/ctzKO)**
 
-> **v3.3.2.2 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), adaptive multi-core scaling (up to 24 workers via `run_bounded_parallel()`), WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), CSP-safe hover/focus/touch/idle prefetching, zero-external-fonts (`font-src 'self'`), ES2026 `AbortSignal.timeout`/`scheduler.yield`, OpenGraph/Twitter social previews, bilingual Support & Contribute section (`#support`) with full DE/EN parity, and project website links across UI, CLI, and MCP.
+> **v3.3.2.2 Highlights:** Native `async def` MCP tools (`okf_system_status`, `okf_system_sync`, `okf_create_wiki`, `okf_delete_wiki`), `minimal_core` (`minimal-core`) 8-tool MCP preset for local LLMs, adaptive multi-core scaling (up to 24 workers via `run_bounded_parallel()`), WCAG screenreader/keyboard landmarks (`skip-link`, `aria-live`, `Escape` menu close), CSP-safe hover/focus/touch/idle prefetching, zero-external-fonts (`font-src 'self'`), ES2026 `AbortSignal.timeout`/`scheduler.yield`, OpenGraph/Twitter social previews, bilingual Support & Contribute section (`#support`) with full DE/EN parity, and project website links across UI, CLI, and MCP.
 
 LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 

@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Added preconfigured `minimal_core` (`minimal-core`) 8-tool MCP key preset (`okf_matrix_search`, `okf_search`, `okf_read_concept`, `okf_write_concept`, `okf_context_pack`, `okf_audit_sources`, `okf_discover_tools`, `okf_call_tool`) in `backend/core/config.py` (`MCP_TOOL_GROUPS`, `normalize_mcp_tool_group()`), `backend/api/routes/api.py`, `backend/api/routes/mcp.py`, `site/interfaces.html`, `README.md`, and `tests/test_mcp_minimal_core.py` (Closes #4).
+
 ### Fixed
 - Completed the REST & Matrix API reference in `site/interfaces.html` and `site/llms.txt` to list all 78 `/api/v1/...` and `/api/v1/matrix/...` endpoints with `X-API-Key` authentication.
 - Regenerated all site PNG images (`site/og-en-wide.png`, `site/og-en-square.png`, `site/icon-512.png`, `site/apple-touch-icon.png`) with detailed multi-layer confocal Brainbow neurons (dendrites, spines, synaptic boutons, curved axons, depth-of-field bokeh) and zero version numbers (`?v=3` cache-busted in `site/*.html`).

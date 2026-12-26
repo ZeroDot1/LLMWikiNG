@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Attached the 3D neural network background canvas directly to `document.body` (`z-index: 0`) with `main, footer` at `z-index: 1` (`?v=3.3.1.8-11`) so all content remains visible and interactive across every page.
 - Replaced `overflow-x: hidden` with `overflow-x: clip` and tightened mobile header button sizing (`?v=3.3.1.8-5`) so the fixed top bar stays pinned and fits small screens without horizontal scrolling.
 - Added `pythonpath = .` to `pytest.ini` (and `pyproject.toml`) so `pytest` resolves `scripts.*` imports without requiring manual `PYTHONPATH=.`.
 

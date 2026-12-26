@@ -25,7 +25,7 @@
                         {% elif role == "editor" %}
                             [WRITE] {{ _('users.role_editor') }}
                         {% else %}
-                            [VIEW] {{ _('users.role_viewer') }}
+                            <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> {{ _('users.role_viewer') }}
                         {% endif %}
                     </span>
                 </div>
@@ -33,7 +33,7 @@
 
             <div class="rounded-xl bg-yellow-500/10 border border-yellow-500/30 p-5">
                 <span class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-yellow-600 mb-2">
-                    [WARN] {{ _('register.success_key_title') }}
+                    <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> {{ _('register.success_key_title') }}
                 </span>
                 <p class="text-xs text-text-secondary leading-relaxed mb-4">
                     {{ _('register.success_key_desc') }}

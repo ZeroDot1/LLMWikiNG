@@ -21,6 +21,11 @@
     <link rel="apple-touch-icon" href="{{ base_path }}/static/images/pwa-icon-192.png?v={{ asset_revision }}">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='28' font-size='28'></text></svg>">
     <meta name="description" content="{{ _('global.meta_description') }}">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="LLMWikiNG">
+    <meta property="og:title" content="LLMWikiNG">
+    <meta property="og:description" content="{{ _('global.meta_description') }}">
+    <meta name="twitter:card" content="summary">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <script>
       window.BASE_PATH = "{{ base_path }}";

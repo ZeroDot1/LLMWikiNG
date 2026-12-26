@@ -7,9 +7,9 @@ export async function initGraphCanvas() {
     canvas = document.createElement("canvas");
     canvas.id = "neural-bg-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.85;";
     document.body.prepend(canvas);
   }
+  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;opacity:0.88;";
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
@@ -71,7 +71,13 @@ export async function initGraphCanvas() {
     const angleY = prefersReducedMotion ? 0.2 : t * 0.14 + (pointer.active ? pointer.x * 0.3 : 0);
     const angleX = prefersReducedMotion ? 0.1 : Math.sin(t * 0.2) * 0.18 + (pointer.active ? pointer.y * 0.2 : 0);
 
-    const projected = nodes.map((n) => ({ n, p: project(n, angleY, angleX) })).filter((item) => item.p);
+    const projected = nodes.map((n) => {
+      if (!prefersReducedMotion) {
+        n.z -= 1.35;
+        if (n.z < -220) n.z = 480;
+      }
+      return { n, p: project(n, angleY, angleX) };
+    }).filter((item) => item.p);
     projected.sort((a, b) => b.p.z - a.p.z);
 
     const maxDist = width < 640 ? 120 : 165;

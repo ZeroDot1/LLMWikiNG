@@ -12,10 +12,10 @@
 {% if health_run_check %}
 <div class="rounded-lg border p-3.5 mt-4 text-sm flex items-center gap-2 {% if health_issue_count == 0 %}border-success/30 bg-success-subtle{% else %}border-warning/30 bg-warning-subtle{% endif %}">
     {% if health_issue_count == 0 %}
-    <span class="text-success font-bold">[OK]</span>
+    <span class="text-success font-bold"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
     <span><strong class="text-success">{{ _('lint.no_issues') }}</strong> {{ _('lint.no_issues_detail') }}</span>
     {% else %}
-    <span class="text-warning font-bold">[WARN]</span>
+    <span class="text-warning font-bold"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
     <span><strong class="text-warning">{{ health_issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}</span>
     {% endif %}
 </div>
@@ -27,13 +27,13 @@
     <ul class="space-y-2">
         {% for orphan in health_orphans %}
         <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center text-sm">
-            <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline hover:underline">[DOC] {{ orphan.title }}</a>
+            <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline hover:underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ orphan.title }}</a>
             <code class="text-xs font-mono text-text-muted bg-surface px-2 py-0.5 rounded border border-border">{{ orphan.filename }}</code>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">[OK] {{ _('lint.orphans_empty') }}</p>
+    <p class="text-sm text-success font-medium"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('lint.orphans_empty') }}</p>
     {% endif %}
 </div>
 
@@ -45,7 +45,7 @@
         {% for ref in health_missing %}
         <li class="rounded-lg border border-border p-3 bg-bg-sunken">
             <div class="flex justify-between items-center gap-2">
-                <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline hover:underline">[LINK] [[{{ ref.title }}]]</a>
+                <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline hover:underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> [[{{ ref.title }}]]</a>
                 <span class="text-[10px] font-bold bg-warning-subtle text-warning border border-warning/20 rounded-full px-2.5 py-0.5 uppercase tracking-wide">{{ ref.count }} {{ _('lint.missing_refs') }}</span>
             </div>
             <div class="text-xs text-text-secondary mt-2">
@@ -58,7 +58,7 @@
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">[OK] {{ _('lint.missing_empty') }}</p>
+    <p class="text-sm text-success font-medium"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('lint.missing_empty') }}</p>
     {% endif %}
 </div>
 
@@ -70,14 +70,14 @@
         {% for page in health_stale %}
         <li class="rounded-lg border border-border p-2.5 bg-bg-sunken text-sm">
             <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-text-secondary flex justify-between w-full no-underline hover:text-text">
-                <span>[DOC] {{ page.title }}</span>
+                <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ page.title }}</span>
                 <span class="text-xs font-mono text-text-muted">{{ _('lint.stale_last_modified') }} {{ page.mtime_formatted }}</span>
             </a>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">[OK] {{ _('lint.stale_empty') }}</p>
+    <p class="text-sm text-success font-medium"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('lint.stale_empty') }}</p>
     {% endif %}
 </div>
 
@@ -94,7 +94,7 @@
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">[OK] {{ _('lint.raw_refs_empty') }}</p>
+    <p class="text-sm text-success font-medium"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('lint.raw_refs_empty') }}</p>
     {% endif %}
 </div>
 {% else %}

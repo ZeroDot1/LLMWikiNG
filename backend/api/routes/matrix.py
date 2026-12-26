@@ -456,14 +456,15 @@ async def matrix_health(
 ) -> dict:
     indexer = getattr(request.app.state, "matrix_indexer", None)
     healthy = False
+    registry_exists = False
     registry_rows = 0
     shard_readable = False
     try:
         if indexer is not None:
-            def _probe_matrix() -> tuple[int, bool, bool]:
+            def _probe_matrix() -> tuple[bool, int, bool, bool]:
                 registry_path = indexer._registry_path
                 if not registry_path.exists():
-                    return 0, False, False
+                    return False, 0, False, False
                 with closing(sqlite3.connect(str(registry_path), timeout=5)) as conn:
                     row_count = conn.execute("SELECT COUNT(*) FROM doc_registry").fetchone()[0]
                 shards = list(indexer.data_root.glob("*_shard_*.db"))
@@ -472,15 +473,15 @@ async def matrix_health(
                     with closing(sqlite3.connect(str(shards[0]), timeout=5)) as conn:
                         conn.execute("SELECT COUNT(*) FROM docs").fetchone()
                     readable = True
-                return row_count, readable, row_count >= 0 and (not shards or readable)
+                return True, row_count, readable, row_count >= 0 and (not shards or readable)
 
-            registry_rows, shard_readable, healthy = await run_blocking(_probe_matrix)
+            registry_exists, registry_rows, shard_readable, healthy = await run_blocking(_probe_matrix)
     except Exception as exc:
         log.warning("Matrix-Health-Check Fehler: %s", exc)
     return {
         "status": "ok" if healthy else "degraded",
         "healthy": healthy,
-        "registry_exists": indexer is not None and await run_blocking(indexer._registry_path.exists),
+        "registry_exists": registry_exists,
         "registry_rows": registry_rows,
         "shard_readable": shard_readable,
     }

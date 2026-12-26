@@ -51,6 +51,20 @@ body {
   animation: grid-drift 14s linear infinite;
 }
 
+/* Unified button & touch-target consistency */
+header a,
+header button,
+#hero a,
+#quickstart button,
+#quickstart a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
 /* Neon accent borders & subtle glows + hover lift */
 .border-amber-glow,
 .border-pink-glow,

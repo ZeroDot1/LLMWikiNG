@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Bumped cache-busting query parameters (`?v=3.3.1.8-1`) across all website pages and ES modules.
 - Changelog viewer (`site/js/changelog.js`) now fetches `CHANGELOG.md` directly from `raw.githubusercontent.com` (`main`) with cache-busting instead of using a redundant `site/CHANGELOG.md` copy.
 
 ## [3.3.1.8] - 2026-12-26

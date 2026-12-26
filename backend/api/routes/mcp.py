@@ -2055,32 +2055,39 @@ Willkommen im Wiki **{name}**.
 
     @mcp_server.tool()
     @_require_tool("okf_system_status")
-    def okf_system_status() -> str:
+    async def okf_system_status() -> str:
         """Zeigt den Systemstatus von LLMWikiNG an.
 
         Returns:
             Systeminformationen wie Version, Wikis, Benutzer und API-Keys.
         """
         from core.storage import list_users, list_keys
-        wikis = list_wikis()
-        users = list_users()
-        keys = list_keys()
+
+        def _safe_mcp_stats() -> dict | None:
+            try:
+                from services.analytics import get_mcp_usage_stats
+                return get_mcp_usage_stats()
+            except Exception:
+                return None
+
+        wikis, users, keys, mcp_s = await asyncio.gather(
+            run_blocking(list_wikis),
+            run_blocking(list_users),
+            run_blocking(list_keys),
+            run_blocking(_safe_mcp_stats),
+        )
         lines = ["# LLMWikiNG Systemstatus\n"]
         lines.append(f"- **Version:** {APP_VERSION}")
         lines.append(f"- **Wikis:** {len(wikis)}")
         lines.append(f"- **Benutzer:** {len(users)}")
         lines.append(f"- **API-Keys:** {len(keys)}")
-        try:
-            from services.analytics import get_mcp_usage_stats
-            mcp_s = get_mcp_usage_stats()
+        if mcp_s is not None:
             lines.append(f"- **MCP-Tool-Aufrufe:** {mcp_s['total_calls']}")
             lines.append(f"- **MCP-Keys aktiv:** {mcp_s['active_keys']} / {mcp_s['total_keys']}")
             lines.append(f"- **Seiten-Reads (MCP / Web / API):** {mcp_s['mcp_reads']} / {mcp_s['web_reads']} / {mcp_s['api_reads']}")
             if mcp_s.get("top_tools"):
                 top_str = ", ".join(f"{t['tool']} ({t['count']})" for t in mcp_s["top_tools"][:5])
                 lines.append(f"- **Top MCP-Tools:** {top_str}")
-        except Exception:
-            pass
         if wikis:
             lines.append("\n## Wikis\n")
             for w in wikis:

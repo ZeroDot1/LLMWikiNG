@@ -2,7 +2,7 @@
 
 # LLMWikiNG (OKF Edition)
 
-**Current release: 3.3.1.8** | 🌐 **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** | 💖 **[Sponsor / Donate](https://shorturl.at/ctzKO)**
+**Current release: 3.3.1.8** | [WEB] **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** |  **[Sponsor / Donate](https://shorturl.at/ctzKO)**
 
 LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 
@@ -23,7 +23,7 @@ Ingested material is converted into structured wiki pages that can be read and e
 
 ---
 
-## 🏗️ Architecture
+##  Architecture
 
 The project is built on three layers:
 
@@ -33,7 +33,7 @@ The project is built on three layers:
 
 ---
 
-## 🛠️ Features & Commands (`wiki.sh`)
+##  Features & Commands (`wiki.sh`)
 
 The CLI script `wiki.sh` bundles all operations for managing the wiki:
 
@@ -55,27 +55,27 @@ The CLI script `wiki.sh` bundles all operations for managing the wiki:
 
 ---
 
-## 🌐 Web Interface (`run.py` / FastAPI)
+## [WEB] Web Interface (`run.py` / FastAPI)
 
 In addition to the CLI, the project provides a browser interface for administration and wiki use:
 
-*   **🏠 Dashboard & Navigation**: Overview of all current wiki pages, statistics, and system state.
-*   **✍️ Universal Editor (WYSIWYG & Markdown)**: Integrated dual-mode editor for creating and editing wiki pages under `wikis/<slug>/` and raw sources under `raw/` directly in the browser — with WYSIWYG formatting (bold, italic, lists, quotes, code, links, images) and raw Markdown source mode including YAML frontmatter.
-*   **🕸️ Interactive Knowledge Graph**: Visualizes page relationships in a 2D network using the project's Canvas renderer. It supports paginated loading, node search, tag filtering, a detail panel with direct page links, graph statistics, zoom controls, fullscreen mode, and a wiki switcher. Graph relationships are structural signals; the graph does not independently verify factual contradictions.
-*   **📰 Weekly Reports & Email Briefings**: Aggregate weekly changes, generate new briefing files in the wiki, and send them securely via the integrated SMTP client to your recipients. Configuration is done via the web interface (saved in `config.json`) with integrated quick presets for **Gmail**, **ProtonMail Bridge**, and **Mail.ru**.
+*   ** Dashboard & Navigation**: Overview of all current wiki pages, statistics, and system state.
+*   **[WRITE] Universal Editor (WYSIWYG & Markdown)**: Integrated dual-mode editor for creating and editing wiki pages under `wikis/<slug>/` and raw sources under `raw/` directly in the browser — with WYSIWYG formatting (bold, italic, lists, quotes, code, links, images) and raw Markdown source mode including YAML frontmatter.
+*   **[GRAPH] Interactive Knowledge Graph**: Visualizes page relationships in a 2D network using the project's Canvas renderer. It supports paginated loading, node search, tag filtering, a detail panel with direct page links, graph statistics, zoom controls, fullscreen mode, and a wiki switcher. Graph relationships are structural signals; the graph does not independently verify factual contradictions.
+*   **[NEWS] Weekly Reports & Email Briefings**: Aggregate weekly changes, generate new briefing files in the wiki, and send them securely via the integrated SMTP client to your recipients. Configuration is done via the web interface (saved in `config.json`) with integrated quick presets for **Gmail**, **ProtonMail Bridge**, and **Mail.ru**.
 *   **⏳ Pending Ingest**: Shows un-ingested files in `raw/` and allows ingesting them individually or as a batch ("Ingest All") via the web interface.
-*   **📥 Network & Web Ingest**:
+*   **[IN] Network & Web Ingest**:
     - **Web Interface**: Upload files, import public web pages, paste text, or bookmark a URL in `ingestlater.md`.
     - **REST API and MCP**: Submit text, supported files, or public web URLs for processing. Ingestion archives the original and writes source metadata plus a final Sources section; summaries use the configured language model or a deterministic extractive fallback.
-*   **📤 Export Management**: View all exported documents in the browser, read them rendered, or download them directly.
-*   **🏷️ Tag Cloud & Wikipedia-Style Tags**: Each wiki page displays its tags in a clean, Wikipedia-style category/tags box at the bottom of the article. All tags and inline `#hashtags` in body content are clickable links leading to the **Tag Cloud** page (`/tags`). Tags are automatically generated during ingest and sync if missing, and centrally persisted in `data/tags.json`. The search page supports **`tag:name`** and **`#name`** syntax with score boosting.
-*   **🔍 Search with Term Highlighting & Tag Syntax**: Full-text search with BM25 ranking and **Cross-Wiki-Search** (`wiki=all`). Supports **`tag:name`** and **`#name`** inline syntax with tag pills rendered on search results. Tag autocomplete appears when typing `tag:`. Results show term highlights and wiki labels and support arrow-key navigation.
-*   **⬇️ Self-Update**: Integrated update function — checks for a newer GitHub version and updates with one click. Before replacing code, it backs up user state (data, wikis, raw sources, exports, configuration, and selected working files) under `/tmp`, installs the target version dependencies, and restores the backed-up state.
-*   **⚙️ Settings & Keys Management**: Central configuration page with tabs for language selection, **Appearance (Dark/Light)**, **AI-Integration** (Ollama Endpoint configuration and dynamic AI tool paths `opencode`, `hermes`, `agy`), **Wiki Management** (create, edit, delete wikis with responsive table view showing page count, file count, total size, and last modified date per wiki), **User Management** (create, edit, delete users; change name, password, role, active status with self/last-admin lockout protection), **API-Key & Per-User MCP-Key Management** (with interactive permission editing for tool groups, allowed tools, active status, user assignments, and secure password-based recovery), **🦈 Tailscale & Funnel Integration** (same-container One-Click Tailscale setup, Tailnet private access via `serve`, public HTTPS ingress via `funnel`, and automated/manual SSL/TLS certificate fetching via `tailscale cert` for remote MCP/API access by Claude, Grok, Cursor, or AGY), **Server-Side Backups** (create `.tar.xz` server backups, restore, download, delete), **Interactive MCP Client Configurator** (build customized config snippets for Antigravity `agy`/IDE, OpenCode, and Hermes Agent), SMTP email configuration, health check, and update function.
-*   **🛡️ Audit Logging & Data Export**: SQLite-based, per-category toggleable logging system recording all security actions (search, ingest, logins, API-keys, MCP-keys, Tailscale operations, backups, pages, wikis). Captures timestamps, usernames, IPs. Admins can search, filter by category/action, and export logs to **JSON** or **CSV**. Replaces logbuch entirely.
-*   **🔄 Background File Watcher**: Optional watchdog-based file watcher (`enable_watcher` in configuration) that monitors wiki directories for `.md` changes and triggers incremental sync automatically. It is an application setting, not a `wiki.sh watcher` CLI command.
-*   **📜 Page Version History**: Date-based versioning without Git. Supported page update paths save snapshots, retaining up to 30 versions per page. The history endpoints are `/wiki/<name>/<page>/history` and `/wiki/<name>/<page>/history/<version-id>`; the CLI does not provide a `history` command.
-*   **🌗 Appearance**: The theme (Dark/Light) is changed exclusively in the settings (`/settings?tab=theme`) and persisted in `config.json`. Dark mode is the default and is loaded server-side — without a toggle in the sidebar.
+*   **[OUT] Export Management**: View all exported documents in the browser, read them rendered, or download them directly.
+*   **[TAG] Tag Cloud & Wikipedia-Style Tags**: Each wiki page displays its tags in a clean, Wikipedia-style category/tags box at the bottom of the article. All tags and inline `#hashtags` in body content are clickable links leading to the **Tag Cloud** page (`/tags`). Tags are automatically generated during ingest and sync if missing, and centrally persisted in `data/tags.json`. The search page supports **`tag:name`** and **`#name`** syntax with score boosting.
+*   **[SEARCH] Search with Term Highlighting & Tag Syntax**: Full-text search with BM25 ranking and **Cross-Wiki-Search** (`wiki=all`). Supports **`tag:name`** and **`#name`** inline syntax with tag pills rendered on search results. Tag autocomplete appears when typing `tag:`. Results show term highlights and wiki labels and support arrow-key navigation.
+*   **⬇ Self-Update**: Integrated update function — checks for a newer GitHub version and updates with one click. Before replacing code, it backs up user state (data, wikis, raw sources, exports, configuration, and selected working files) under `/tmp`, installs the target version dependencies, and restores the backed-up state.
+*   **[CFG] Settings & Keys Management**: Central configuration page with tabs for language selection, **Appearance (Dark/Light)**, **AI-Integration** (Ollama Endpoint configuration and dynamic AI tool paths `opencode`, `hermes`, `agy`), **Wiki Management** (create, edit, delete wikis with responsive table view showing page count, file count, total size, and last modified date per wiki), **User Management** (create, edit, delete users; change name, password, role, active status with self/last-admin lockout protection), **API-Key & Per-User MCP-Key Management** (with interactive permission editing for tool groups, allowed tools, active status, user assignments, and secure password-based recovery), ** Tailscale & Funnel Integration** (same-container One-Click Tailscale setup, Tailnet private access via `serve`, public HTTPS ingress via `funnel`, and automated/manual SSL/TLS certificate fetching via `tailscale cert` for remote MCP/API access by Claude, Grok, Cursor, or AGY), **Server-Side Backups** (create `.tar.xz` server backups, restore, download, delete), **Interactive MCP Client Configurator** (build customized config snippets for Antigravity `agy`/IDE, OpenCode, and Hermes Agent), SMTP email configuration, health check, and update function.
+*   **[SEC] Audit Logging & Data Export**: SQLite-based, per-category toggleable logging system recording all security actions (search, ingest, logins, API-keys, MCP-keys, Tailscale operations, backups, pages, wikis). Captures timestamps, usernames, IPs. Admins can search, filter by category/action, and export logs to **JSON** or **CSV**. Replaces logbuch entirely.
+*   **[SYNC] Background File Watcher**: Optional watchdog-based file watcher (`enable_watcher` in configuration) that monitors wiki directories for `.md` changes and triggers incremental sync automatically. It is an application setting, not a `wiki.sh watcher` CLI command.
+*   ** Page Version History**: Date-based versioning without Git. Supported page update paths save snapshots, retaining up to 30 versions per page. The history endpoints are `/wiki/<name>/<page>/history` and `/wiki/<name>/<page>/history/<version-id>`; the CLI does not provide a `history` command.
+*   ** Appearance**: The theme (Dark/Light) is changed exclusively in the settings (`/settings?tab=theme`) and persisted in `config.json`. Dark mode is the default and is loaded server-side — without a toggle in the sidebar.
 
 ### Progressive Web App (PWA)
 
@@ -120,7 +120,7 @@ Each authenticated user has an independent language preference stored in the use
 ```
 If no `--lang` parameter is passed, the server uses the value from `config.json`. If that is also missing, German (`de`) is used as a fallback.
 
-### 🌐 Common Web UI Routes
+### [WEB] Common Web UI Routes
 
 The main browser routes below are under the configurable base path **`/LLMWikiNG`**
 (bypassable via `LLMWIKI_BASE_PATH`, e.g. for `example.com/LLMWikiNG/wiki/<Name>/`).
@@ -153,9 +153,9 @@ is automatically moved to `wikis/main/` on first start.
 *   `/api/v1/system/health` – System health endpoint with readiness, source freshness, SyncStatus, and local aggregate usage data.
 *   `/api/v1/wikis/{wiki}/usage` – Local aggregate page-read statistics without storing queries or page contents.
 *   `/status`, `/lint`, `/config`, `/settings`, `/briefings` – Statistics, linter, SMTP, settings, weekly reports.
-*   `/edit`, `/edit/preview`, `/edit/save` – ✍️ Universal editor (WYSIWYG & Markdown).
+*   `/edit`, `/edit/preview`, `/edit/save` – [WRITE] Universal editor (WYSIWYG & Markdown).
 
-### 🔐 Authentication & API
+### [AUTH] Authentication & API
 
 The web interface is **password-protected** (Argon2 hashes, signed sessions).
 On **first start** (when the user database is empty), every request is automatically redirected to `/register` to create the first user as administrator.
@@ -269,13 +269,13 @@ Example:
 curl -H "X-API-Key: llmw_xxx" http://localhost:8080/LLMWikiNG/api/v1/wikis
 ```
 
-### ✍️ Integrated Editor
+### [WRITE] Integrated Editor
 The web server has an integrated, split editor:
 *   **WYSIWYG mode**: Enables comfortable writing with direct visual formatting (bold, italic, lists, quotes, horizontal rules, links, images, inline code) completely without external JS libraries (pure HTML5 ContentEditable).
 *   **Markdown mode**: Offers the ability to edit the Markdown source including YAML frontmatter directly.
 *   **Folder switch**: The editor loads and saves active wiki pages under `wikis/<slug>/` and raw drafts under `raw/`, based on the selected mode.
 
-### 🌗 Appearance (Theme)
+###  Appearance (Theme)
 
 The appearance (Dark/Light) is controlled **exclusively in the settings** and
 persisted in `config.json` (`"theme": "dark"` or `"light"`). Dark mode
@@ -288,19 +288,19 @@ is the default and is loaded server-side from `config.json` — there is deliber
 
 ---
 
-## 🦈 Tailscale & Funnel Integration
+##  Tailscale & Funnel Integration
 
 LLMWikiNG includes a same-container **Tailscale** daemon integration for One-Click setup of private VPN connections (**Tailscale Serve**) and public HTTPS access (**Tailscale Funnel**). This allows remote AI agents (Claude, Grok, Cursor, AGY) and mobile users to access LLMWikiNG & MCP endpoints from anywhere without port forwarding, NGINX, or CGNAT issues.
 
-### 🌟 Key Capabilities
+###  Key Capabilities
 - **Same-Container Architecture:** Runs `tailscaled` daemon directly inside the LLMWikiNG Docker container (no sidecar container required).
-- **One-Click Setup:** Go to **Settings ➜ Tailscale**, enter your Auth-Key (`tskey-auth-...`), set your preferred hostname (default: `zerodot1sllmwiking`), check *Funnel*, and click **"Setup Everything"**.
+- **One-Click Setup:** Go to **Settings -> Tailscale**, enter your Auth-Key (`tskey-auth-...`), set your preferred hostname (default: `zerodot1sllmwiking`), check *Funnel*, and click **"Setup Everything"**.
 - **Tailnet Serve (Private):** Securely proxies HTTPS traffic within your private Tailnet to local port `8080`.
 - **Tailscale Funnel (Public):** Exposes your LLMWikiNG instance to the public internet under `https://<hostname>.<tailnet>.ts.net` with valid Tailscale HTTPS certificates. Access control remains enforced via session login, API Keys, and per-user MCP Keys.
 - **Encrypted Storage & Security:** Auth keys are encrypted with system secrets in `data/tailscale.json` (chmod 0o600). Key reveal requires admin password authentication.
 - **Audit Logging:** Every Tailscale operation (`tailscale_setup`, `tailscale_save`, `tailscale_up`, `tailscale_down`, `tailscale_apply`, `tailscale_reset`, `tailscale_reveal`) is logged under the `tailscale` category.
 
-### 🐳 Docker & Docker Compose Setup
+###  Docker & Docker Compose Setup
 Ensure your `docker-compose.yml` mounts `/dev/net/tun` and grants networking capabilities:
 
 ```yaml
@@ -330,7 +330,7 @@ services:
       - /dev/net/tun:/dev/net/tun
 ```
 
-### 🤖 Remote Agent Access Snippet (Claude / Cursor / AGY)
+###  Remote Agent Access Snippet (Claude / Cursor / AGY)
 Once Funnel is active, configure your AI agent with your public Tailscale URL:
 
 ```json
@@ -349,17 +349,17 @@ Once Funnel is active, configure your AI agent with your public Tailscale URL:
 
 ---
 
-## 🤖 Model Context Protocol (MCP) & Open Knowledge Format (OKF)
+##  Model Context Protocol (MCP) & Open Knowledge Format (OKF)
 
 LLMWikiNG reads and writes OKF v0.3 concepts through the Web UI, REST API, MCP, search, lint, synchronization, graph, and exports. The shared consumer handles YAML 1.2 core values, current verification events, lifecycle and freshness, nested and bundle-root references, path-field graph edges, source footnotes, unknown types and extension keys, and reserved index/log files. Inline Attested Computation contracts are reported as readiness only: this application does not execute computations or attest runtime receipts. Existing unversioned and v0.2 bundles keep the path-field fallback allowed by OKF.
 
-> 📘 **Full MCP integration guide:** See **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setup examples.
+>  **Full MCP integration guide:** See **[LLMWikiNG MCP Server — Integration & Tool Reference](wikis/main/mcp-server-integration.md)** for a per-tool reference and client setup examples.
 
-### 🔌 Enable & Configure MCP Server
+###  Enable & Configure MCP Server
 
 The MCP server is enabled by default. You can configure it in two ways:
 
-1. **Via Web UI (Recommended):** Go to `Settings ➜ MCP` in the Web interface to enable the server and configure its MCP/API authentication keys. Server settings are persisted in `config.json`.
+1. **Via Web UI (Recommended):** Go to `Settings -> MCP` in the Web interface to enable the server and configure its MCP/API authentication keys. Server settings are persisted in `config.json`.
 2. **Via Environment Variables:** Set the following variables in your environment before startup:
 
 ```bash
@@ -377,7 +377,7 @@ Restart the application. The server now exposes two endpoints:
 The server supports MCP Python SDK 1.x and 2.x. SDK 2.x uses `MCPServer` and configures HTTP transport options when building the ASGI app. After deploying code changes, install `requirements.txt` in the free-threaded runtime and restart the server. EPUB text extraction uses the Python standard library; PDF ingestion uses `pdftotext` from Poppler (included in the Docker image after rebuilding).
 - **Message Channel:** `http://localhost:8080/LLMWikiNG/mcp/messages`
 
-### 💻 Client Integration (Cursor, OpenCode & Antigravity `agy`)
+### [CLI] Client Integration (Cursor, OpenCode & Antigravity `agy`)
 
 The LLMWikiNG MCP server can be used by any standard MCP client. Here are the configuration details for supported environments:
 
@@ -415,7 +415,7 @@ Alternatively, add the server interactively via the terminal:
 opencode mcp add
 ```
 
-##### 🎯 OpenCode Slash Commands (`.opencode/command/`)
+#####  OpenCode Slash Commands (`.opencode/command/`)
 
 For **`/` autocomplete** in OpenCode's chat, copy the `.opencode/command/` directory from this project into your project:
 
@@ -462,15 +462,15 @@ Add the configuration to your global MCP configuration file `~/.gemini/config/mc
 The configured tools will then be automatically available to the agent inside `agy`.
 
 > [!IMPORTANT]
-> **Security Recommendation:** It is highly recommended to create a dedicated, low-privilege user account and a specific API key for each AI agent/client (in the WebUI under *Settings ➜ Users / Keys*) instead of sharing main administrator credentials or using the global config key. Additionally, you can create per-user MCP keys with fine-grained tool permissions under *Settings ➜ Keys ➜ MCP Keys*. Each MCP key is tied to a specific user and can be restricted to a subset of tools (e.g., read-only access). This ensures clean, isolated audit logs and sensible permission boundaries for each agent.
+> **Security Recommendation:** It is highly recommended to create a dedicated, low-privilege user account and a specific API key for each AI agent/client (in the WebUI under *Settings -> Users / Keys*) instead of sharing main administrator credentials or using the global config key. Additionally, you can create per-user MCP keys with fine-grained tool permissions under *Settings -> Keys -> MCP Keys*. Each MCP key is tied to a specific user and can be restricted to a subset of tools (e.g., read-only access). This ensures clean, isolated audit logs and sensible permission boundaries for each agent.
 
-#### 💬 Copy-Paste AI Configuration Prompt
+####  Copy-Paste AI Configuration Prompt
 You can copy and paste the following instruction directly into your AI assistant (e.g., Cursor Chat, Claude Code, OpenCode, or agy) to tell it to configure itself:
 ```text
 Please configure yourself to connect to the LLMWikiNG MCP server. Use Streamable HTTP at http://localhost:8080/LLMWikiNG/mcp/http or SSE at http://localhost:8080/LLMWikiNG/mcp/sse. Include the headers 'X-MCP-Key' set to '<YOUR_MCP_SERVER_KEY>' and 'X-API-Key' set to '<YOUR_AGENT_API_KEY>'. In OpenCode, add the remote server under 'mcp' with 'headers'. In Antigravity (agy), add it under 'mcpServers' with type 'http'.
 ```
 
-### 📋 Available MCP Tools (61 Tools)
+### [LIST] Available MCP Tools (61 Tools)
 
 | Tool | Description |
 |------|-------------|
@@ -637,7 +637,7 @@ Example agent workflow:
 Call okf_list_source_reviews(wiki="all", status="needs_human_review", limit=100, offset=0) and paginate through all findings. For each one, read the full concept and the cited original with okf_read_raw. Compare the exact claim with the source. If the source supports a correction or qualification, update only that claim, preserve all valid source records, and add the source ID as a claim footnote where appropriate. Read the saved page back, then call okf_resolve_source_review with resolution_type="corrected" or "qualified", a concise explanation of the change, and the supporting source IDs. If evidence is insufficient or conflicting, do not resolve it; leave it open and report the uncertainty for human review. Report agent resolutions separately from unresolved findings and human decisions.
 ```
 
-### ⚡ MCP Prompts — Slash Commands
+### [FAST] MCP Prompts — Slash Commands
 
 The server exposes MCP Prompts as reusable agent instructions. Whether a client lists them or presents them as slash commands depends on that client; all MCP tools can also be called directly.
 
@@ -647,7 +647,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 > - **Cursor:** Does not support slash commands via MCP prompts. Use MCP tools directly.
 > - **Other clients:** Call the underlying MCP tools directly (e.g. `okf_run_update()` instead of `/update`).
 
-**📚 Wiki Management**
+**[WIKI] Wiki Management**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -656,7 +656,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/wiki-update` | `<wiki> [name] [desc] [new_slug]` | `okf_update_wiki()` |
 | `/wiki-delete` | `<wiki>` | `okf_delete_wiki()` |
 
-**📄 Page Management**
+**[DOC] Page Management**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -675,7 +675,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/sources-review` | `[wiki or all]` | `okf_list_source_reviews()` and evidence-based reconciliation tools |
 | `/weekly-claim-spot-check` | — | Samples five pages, compares claims with archived originals, and records provisional outcomes |
 
-**🔍 Search & Analysis**
+**[SEARCH] Search & Analysis**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -688,14 +688,14 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/context-pack` | `<query> [wiki] [max_tokens]` | `okf_context_pack()` |
 | `/matrix-ingest` | `<wiki> <doc_id> <title> <content> [sources]` | `okf_matrix_ingest()` |
 
-**📦 Raw Sources**
+**[PKG] Raw Sources**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
 | `/raw-list` | — | `okf_list_raw()` |
 | `/raw-read` | `<filename>` | `okf_read_raw()` |
 
-**⚙️ System**
+**[CFG] System**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -705,7 +705,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/cache` | — | `okf_cache_stats()` |
 | `/cache-clear` | — | `okf_cache_clear()` |
 
-**👥 Users**
+**[USERS] Users**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -714,7 +714,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/user-edit` | `<username> [new_username] [password] [role] [active]` | `okf_update_user()` |
 | `/user-delete` | `<username>` | `okf_delete_user()` |
 
-**🔑 API & MCP Keys**
+** API & MCP Keys**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -725,7 +725,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/mcp-key-create` | `<name> [allowed_tools]` | `okf_create_mcp_key()` |
 | `/mcp-key-delete` | `<key_id>` | `okf_delete_mcp_key()` |
 
-**📦 Backups**
+**[PKG] Backups**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -733,7 +733,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/backup` | — | `okf_create_backup()` |
 | `/restore` | `<filename>` | `okf_restore_backup()` |
 
-**⬇️ Update**
+**⬇ Update**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -742,7 +742,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 | `/update-lwk` | — | `okf_run_update()` |
 | `/updatelwk` | — | `okf_run_update()` |
 
-**🛡️ Tailscale**
+**[SEC] Tailscale**
 
 | Slash Command | Arguments | Maps to |
 |---------------|-----------|---------|
@@ -756,7 +756,7 @@ The server exposes MCP Prompts as reusable agent instructions. Whether a client 
 The server currently registers 55 MCP prompts. Use `prompts/list` to query the live names and `prompts/get` to fetch their current templates; client support for displaying them as slash commands varies.
 
 
-### 📄 OKF v0.3 Document Format
+### [DOC] OKF v0.3 Document Format
 
 New wiki concepts use the Open Knowledge Format. Reserved index/log files and Markdown files without a `type` follow their own rules:
 
@@ -793,7 +793,7 @@ An attributable claim cites the matching source ID with a footnote, for example 
 
 ---
 
-## 🚀 Getting Started
+## [START] Getting Started
 
 ### 1. Install Prerequisites
 Make sure the following tools are installed on your system:
@@ -833,7 +833,7 @@ The CLI reset removes content from its selected wiki, all raw sources, and all e
 
 ---
 
-## 🚀 FastAPI Backend (full port of `llmWiki.py`)
+## [START] FastAPI Backend (full port of `llmWiki.py`)
 
 The active web server uses **FastAPI**; the former Flask entry point is not part
 of this repository. HTML routes use the existing Jinja2 templates, alongside
@@ -889,7 +889,7 @@ cd frontend && npm install && npm run build   # produces static/css/tailwind-bui
 `base.html` includes exclusively `static/css/tailwind-build.css`; all
 JS is located as ES modules under `static/js/` (app.js, navigation.js, auth.js, editor.js, graph.js …).
 
-## 🐋 Docker & UGreen NAS Deployment
+##  Docker & UGreen NAS Deployment
 
 The project provides direct support for Docker and is explicitly optimized for **UGreen NAS (UGOS)** to ensure out-of-the-box compatibility.
 
@@ -917,7 +917,7 @@ For another host or a local development copy, make a separate local Compose over
    docker compose -f docker-compose.local.yml up --build
    ```
 
-## ⚙️ Configuration
+## [CFG] Configuration
 
 The settings of the LLM backend can be controlled via environment variables or stored directly in the configuration `.agy.yaml`:
 
@@ -929,7 +929,7 @@ LLM_BACKEND=ollama OLLAMA_MODEL=llama3.2:3b ./wiki.sh ingest file.md
 *   `LLM_BACKEND`: `ollama`, `agy`, or `opencode` (default: `ollama`)
 *   `OLLAMA_MODEL`: The model to use (default: `llama3.2:3b`)
 
-### 🔑 The Cryptographic Secret (`secret_key` in `config.json`)
+###  The Cryptographic Secret (`secret_key` in `config.json`)
 The system uses a central password (the *secret*) to secure your login sessions (session cookies) and to store your API keys encrypted in the database.
 
 The secret is automatically generated upon the first administrator creation and saved persistently in the `config.json` file (under the key `secret_key`). It is loaded exclusively from `config.json`, ensuring consistency across container rebuilds and server restarts.
@@ -941,13 +941,13 @@ To view or rotate this secret, log in as an administrator, navigate to **Setting
 > [!WARNING]
 > If you rotate the secret, already generated API keys can no longer be decrypted and active user sessions are terminated. 
 
-#### 📋 Steps to follow after changing the secret:
+#### [LIST] Steps to follow after changing the secret:
 1. **Re-Login**: All active sessions are immediately invalidated. You will be redirected to the login page. Log back in with your username and password.
-2. **Recreate API Keys**: Go to **Settings** -> **API Keys**. Your old keys will show decryption errors since they were encrypted with the old secret. Click **"🗑️ Delete all API keys"** or **"🗑️ Delete all MCP keys"** (confirming with your password) and create new ones.
+2. **Recreate API Keys**: Go to **Settings** -> **API Keys**. Your old keys will show decryption errors since they were encrypted with the old secret. Click **"[DEL] Delete all API keys"** or **"[DEL] Delete all MCP keys"** (confirming with your password) and create new ones.
 3. **Update Client Scripts**: Update any scripts, cron jobs, or curl integrations that query the API with the newly generated API keys.
 4. **Restore Existing Installations**: If you updated a running installation that used a different secret in `docker-compose.yml`, copy the old secret string and paste it into `config.json` under `"secret_key"` (or reveal the new secret in the WebUI and recreate your API keys).
 
-### 📦 Self-Update
+### [PKG] Self-Update
 
 The project contains an integrated update function:
 
@@ -968,7 +968,7 @@ The update script (Git-based):
 
 ---
 
-## ⚡ Project Matrix – Persistent Full-Text Search
+## [FAST] Project Matrix – Persistent Full-Text Search
 
 Since v3.0.0 LLMWikiNG ships a persistent full-text index built on **SQLite shards** (FTS5) as its primary search engine (no external search binary required). Documents are distributed over configurable shards (`<wiki>_shard_NNN.db`) under `data/matrix/`, tracked centrally in `data/matrix/registry.db`. Writes are queued through an asynchronous worker.
 
@@ -1014,7 +1014,7 @@ MCP tools: `okf_matrix_search` (wiki_read) and `okf_matrix_ingest` (wiki_write).
 
 ---
 
-## ⚖️ License
+## [LIC] License
 
 This project was created by **ZeroDot1** and is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. You may copy, modify, and distribute the code, but must ensure that when provided over a network (Software as a Service), the modified source code is made available to users free of charge.
 
@@ -1029,7 +1029,7 @@ Without this variable, `X-Forwarded-For` and `X-Real-IP` are not trusted.
 
 ---
 
-### 💛 Support this project
+###  Support this project
 
 I invest a lot of **time, money, and passion** into the development of LLMWikiNG. Since this project is completely open-source, local, and ad-free, any support — no matter how small — helps me tremendously to continue development and implement new features!
 

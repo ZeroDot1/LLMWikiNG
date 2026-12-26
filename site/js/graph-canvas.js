@@ -24,9 +24,10 @@ export async function initGraphCanvas() {
   let dust = [];
   let signals = [];
   const cam = { x: 0, y: 0, tx: 0, ty: 0 };
+  let lastTs = 0;
 
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     w = window.innerWidth;
     h = window.innerHeight;
     canvas.width = Math.floor(w * dpr);
@@ -108,14 +109,16 @@ export async function initGraphCanvas() {
   }
 
   function frame(ts = 0) {
+    const dt = lastTs ? Math.min(2.5, Math.max(0.25, (ts - lastTs) / 16.6667)) : 1;
+    lastTs = ts;
     const t = ts * 0.001;
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "rgba(1,2,6,0.9)";
     ctx.fillRect(0, 0, w, h);
 
-    cam.x += (cam.tx + Math.sin(t * 0.11) * 70 - cam.x) * 0.02;
-    cam.y += (cam.ty + Math.cos(t * 0.09) * 45 - cam.y) * 0.02;
-    const speed = reduced ? 0 : 1.8;
+    cam.x += (cam.tx + Math.sin(t * 0.11) * 70 - cam.x) * 0.02 * dt;
+    cam.y += (cam.ty + Math.cos(t * 0.09) * 45 - cam.y) * 0.02 * dt;
+    const speed = reduced ? 0 : 1.8 * dt;
 
     // Extracellular particles (out-of-focus specks)
     ctx.fillStyle = "rgba(180,200,255,0.25)";

@@ -33,11 +33,28 @@
           class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-turquoise text-white hover:bg-turquoise/15 transition-colors">
           DE / EN
         </button>
+        <button id="mobile-menu-btn" type="button" aria-label="Menu" aria-expanded="false"
+          class="md:hidden inline-flex items-center justify-center p-2 rounded-md border border-white/30 text-white hover:border-amber">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
         <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"
           class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-amber bg-amber/15 text-white hover:bg-amber/25 transition-colors shrink-0">
           Donate
         </a>
       </div>
+    </div>
+    <div id="mobile-menu" class="hidden md:hidden bg-black border-b border-white/15 px-4 py-4 space-y-3">
+      <a href="index.html" class="block text-sm font-medium text-white py-1">Home</a>
+      <a href="features.html" data-i18n="nav.features" class="block text-sm font-medium text-white py-1">Features</a>
+      <a href="interfaces.html" data-i18n="nav.interfaces" class="block text-sm font-medium text-white py-1">CLI &amp; MCP</a>
+      <a href="index.html#quickstart" data-i18n="nav.quickstart" class="block text-sm font-medium text-white py-1">Quickstart</a>
+      <a href="changelog.html" class="block text-sm font-medium text-white py-1">Changelog</a>
+      <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer"
+        class="inline-block font-mono text-xs px-3 py-1.5 rounded border border-pink text-white">GitHub Repository</a>
+      <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"
+        class="inline-block font-mono text-xs px-3 py-1.5 rounded border border-amber text-white ml-2">Donate</a>
     </div>
   </header>
 

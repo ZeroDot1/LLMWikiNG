@@ -215,7 +215,10 @@ export function buildNeuronSprites(count = 48) {
 }
 
 /** Non-blocking async sprite builder yielding between chunks via scheduler.yield (ES2026). */
-export async function buildNeuronSpritesAsync(count = 64, chunkSize = 4) {
+export async function buildNeuronSpritesAsync(
+  count = 64,
+  chunkSize = Math.min(12, Math.max(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)))
+) {
   const types = [
     "pyramidal", "stellate", "purkinje", "astrocyte",
     "basket", "oligodendrocyte", "microglia", "chandelier"

@@ -31,7 +31,7 @@ async def run_bounded_parallel(
     """Run ``func(item)`` concurrently in worker threads with bounded capacity."""
     if not items:
         return []
-    limit = max_concurrency if max_concurrency is not None else min(12, max(4, os.cpu_count() or 4))
+    limit = max_concurrency if max_concurrency is not None else min(24, max(4, os.cpu_count() or 4))
     limiter = anyio.CapacityLimiter(max(1, limit))
     results: list[Any] = [None] * len(items)
 

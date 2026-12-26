@@ -257,3 +257,8 @@ header {
     scroll-behavior: auto;
   }
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent-turquoise);
+  outline-offset: 2px;
+}

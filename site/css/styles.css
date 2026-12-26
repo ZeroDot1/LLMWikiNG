@@ -161,6 +161,9 @@ header button,
 }
 
 header {
+  width: 100%;
+  max-width: 100vw;
+  overflow-x: hidden;
   animation: header-glow 6s ease-in-out infinite;
 }
 

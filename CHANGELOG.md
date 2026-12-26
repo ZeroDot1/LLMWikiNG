@@ -13,7 +13,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added `pythonpath = .` to `pytest.ini` (and `pyproject.toml`) so `pytest` resolves `scripts.*` imports without requiring manual `PYTHONPATH=.`.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Rebuilt the website background as a scientific-style 3D neural fly-through on all pages, modelled on confocal/Brainbow fluorescence microscopy: pre-rendered pyramidal and stellate neurons with branching dendrites, dendritic spines, nucleus and nucleolus (`site/js/neuron-sprites.js`), myelinated axons with nodes of Ranvier, depth of field, tissue light scattering, additive fluorescence, calcium-imaging-style action potentials, extracellular particles and a lens vignette; pauses when the tab is hidden and respects `prefers-reduced-motion` (`site/js/graph-canvas.js`, `?v=3.3.1.8-17`).
 - Unified 5-link desktop and mobile navigation (`Home`, `Features`, `CLI & MCP`, `Quickstart`, `Changelog`) and neon header/card animations across all website pages.
@@ -28,7 +29,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Enforced `PYTHON_GIL=0` in `run.py` for direct free-threaded Python 3.15 execution.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Scaled `_readiness_workers` `ThreadPoolExecutor` in `backend/services/status.py` with `os.cpu_count()` for better free-threaded concurrency.
 - Removed all Unicode emojis across 70+ project files (`site/`, `templates/`, `backend/`, `lang/`, `scripts/`, `tools/`, `README.md`, `CHANGELOG.md`) and replaced UI icons with accessible SVGs.
@@ -45,7 +47,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Replaced remaining hardcoded UI strings in `all_wikis.html`, `status.html`, `search.html`, and the `settings.html` security modal with `de.json`/`en.json` translation keys.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Parallelize cold duplicate-page similarity scans over large wikis with a bounded four-thread pool while preserving match ordering; record cold and warm CPython 3.15t measurements and limits.
 - Verify during Docker image construction that CPython 3.15t and the application route imports keep the GIL disabled; put the verified virtualenv first on `PATH` and reject invalid runtimes before starting Tailscale.
@@ -88,7 +91,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.3.1.7] - 2026-12-10
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Updated application, frontend, Docker Compose, startup, CLI, documentation, and prompt version metadata to 3.3.1.7.
 - Corrected Docker self-update guidance: after updating application files inside a container, users must deploy the updated image and recreate the container because restarting the old container continues using its original image. Added the notice to both update screens, CLI output, and deployment documentation.
@@ -96,7 +100,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.3.1.5] - 2026-12-10
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Added a configurable five-hour default Matrix RAM-cache TTL, bounded result/path/Bloom caches, periodic eviction, and an authenticated WebUI control to inspect and flush retained cache entries.
 - Added recall-safe Bloom filters for Matrix shard pruning, plus a bounded startup backfill for existing shards. Missing, stale, corrupt, or unsafe metadata always falls back to searching the shard; query terms are never filtered out.
@@ -110,7 +115,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Corrected integration-test setup for localized MAGMA relation headings and source-review wiki-catalog cache invalidation.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Completed the OKF v0.3 consumer path across YAML parsing, concept discovery, nested links/assets, path-field graph edges, Web UI/REST/MCP reads, lint, search, tags, sync, and export. Existing v0.2 and unversioned bundles retain the specification's permitted path-field fallback.
 - Aligned frontmatter resolution with YAML 1.2 Core by treating timestamps as strings unless explicitly tagged; corrected trust assessment so verification events are current only when generated metadata is absent or has a valid timestamp no later than the event.
@@ -151,7 +157,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Shared WebUI rendering caches configuration and language discovery briefly, while configuration writes invalidate the cache immediately.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Reduced anonymous login page requests by withholding authenticated-only navigation styles and JavaScript modules.
 - Removed recursive per-wiki statistics walks from WebUI navigation and rendered sync-status badges from cache while a bounded worker refreshes stale values; a synthetic 8-wiki/4,000-file metadata lookup measured 0.033 ms median vs 22.727 ms with recursive counts.
@@ -174,7 +181,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.3.0.5 Beta] - 2026-12-06
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Set the application release to **3.3.0.5 Beta**, using PEP 440 and npm-compatible prerelease metadata and a `v3.3.0.5-beta` Git tag.
 
@@ -235,7 +243,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Sensitive settings requests use CSRF protection and respect a configured base path.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - The status dashboard reuses a short-lived per-wiki snapshot for expensive health data.
 - Lint backlinks are calculated in linear time and markdown is loaded only once per lint run.
@@ -279,7 +288,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - About-page metadata now consistently reports OKF v0.2 and the current MCP tool count.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - Added regression coverage for WebUI, API, and MCP wiki-creation flows.
 
@@ -296,7 +306,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.1.1] - 2026-09-19
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Per-user language preferences**: Authenticated users now store their language in their profile instead of relying on a shared global setting or browser cookies.
 - **Dokumentation**: README and language documentation now describe profile-based language preferences.
@@ -318,7 +329,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **HTTP 500 beim Speichern von Einstellungen** (`backend/api/routes/pages.py`): Beim Speichern der Einstellungen über die `settings_post`-Route fehlte die Übergabe von `ai_config` an die `render()`-Funktion, was zu einem `UndefinedError` in Jinja2 führte. `load_ai_config()` wird nun korrekt in den Render-Kontext übergeben.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **`clean_release.sh`**: Die AI-Konfiguration `ai.config.json` bleibt als Repository-Bestandteil erhalten und wird beim Release-Cleanup nicht mehr entfernt.
 
@@ -338,7 +350,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Storage**: Behoben: Reentrant File-Lock-Deadlock bei Speicher-Schreibvorgängen (`backend/core/storage.py`).
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **QMD-Reste vollständig bereinigt**: Alle verbliebenen Referenzen auf die in v3.0.0 entfernte `qmd-cli` wurden aus dem Projekt entfernt:
   - `.gitignore`: `# qmd (lokale Such-Indizes & Cache)` / `.qmd/` → Matrix-Kommentar.
@@ -366,7 +379,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **i18n** (`lang/de.json`, `lang/en.json`): Neue Schlüssel `settings.mcp_group_tailscale`, `settings.prompt_user_edit_desc` sowie `settings.prompt_tailscale_{status,save,setup,apply,cert,reset}_desc`.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **qmd-CLI vollständig entfernt**: Die externe `qmd-cli` (Such- und Embedding-Binary) wurde aus dem gesamten Projekt entfernt — Dockerfile, `wiki.sh`, `tools/`, Health-Checks, Suche (`search.py`) und Sync (`sync.py`). Matrix (SQLite-FTS5-Shards) ist die einzige Such- und Sync-Engine; `local_search` dient als reiner Fallback. Die Deadlock-Fehlerquelle in `do_sync_async` (doppeltes Erwerben des Wiki-Locks) wurde beseitigt.
 - **Docker/Compose**: `FROM python:3.17-slim`, neue Env-Variablen (`MATRIX_DATA_ROOT`, `MATRIX_SHARDS`, `MATRIX_MAX_CONCURRENT_READS`, `SQLITE_JOURNAL_MODE`, `SQLITE_SYNCHRONOUS`), erhöhte `ulimits.nofile`, Verzeichnis `data/matrix`; qmd-Cargo-Build entfernt.
@@ -539,7 +553,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Prevent Raw File Duplication & Isolation** (`wiki.sh`, `backend/services/wiki.py`): Ingest speichert Raw-Dateien isoliert pro Wiki unter `raw/<wiki>/` und bereinigt kaskadierende Datums-Präfixe (`CLEAN_BASENAME`). `get_wiki_stats` zählt Raw- und Export-Dateien getrennt pro Wiki.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **wiki.sh**: VERSION auf 2.13.17 aktualisiert. `WIKI_DIR` default von `./wiki` auf `./wikis/main`.
 - **tags.html**: Nutzt jetzt `tag-chip` / `tag-cloud--large` / `tag-chip--counted` CSS-Klassen aus `tags.css`.
@@ -562,7 +577,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`content_hash` im MCP-Schreibpfad** (`backend/api/routes/mcp.py`): `okf_write_concept` berechnet und schreibt jetzt `content_hash` ins Frontmatter – Conflict-Detection funktioniert damit auch für agent-erstellte Seiten.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Tag-Filter vor qmd-Call** (`backend/api/routes/pages.py`): Tag-Kandidaten-Set wird jetzt aus dem Tag-Index gebaut *bevor* qmd aufgerufen wird. Bei leerem Kandidaten-Set (kein Treffer für Tag-Kombination) wird qmd komplett übersprungen. Messbar schneller bei engem Tag-Filter.
 - **AND-Verknüpfung mehrerer inline-Tags** (`backend/api/routes/pages.py`): `tag:privacy tag:mcp` und `#privacy #mcp` werden als AND-Verknüpfung ausgewertet – nur Seiten mit allen genannten Tags erscheinen. Vorher wurde nur der erste Tag berücksichtigt.
@@ -578,7 +594,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`list_all_tags()` nach Häufigkeit sortiert** (`backend/services/tags.py`): Absteigend nach Anzahl, bei Gleichstand alphabetisch.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **`ensure_okf_frontmatter()`**: Neuer optionaler Parameter `tags: list[str] | None`.
 
@@ -590,7 +607,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Syntax-Test-Suite** (`tests/test_syntax.py`): 80 parametrisierte Tests für Python (AST), CSS (tinycss2), JavaScript (acorn ES2022) und HTML (lxml+html5lib).
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Tailwind CSS v4.3.2 neu gebaut** (`frontend/npm run build`, 55ms).
 - **Sprachdateien**: Vollständige Schlüssel-Parität zwischen `de.json`/`en.json` überprüft und sichergestellt.
@@ -606,7 +624,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **HTML-Export und Wiki-Bundle-Export** (`backend/api/routes/pages.py`, `templates/page.html`, `templates/export_list.html`): `?format=html` exportiert Seiten als standalone HTML mit eingebettetem CSS. `/wiki/{wiki}/export/bundle` exportiert das gesamte Wiki als ein HTML-Dokument.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Sync-Pipeline**: Erweiterte Statusmeldungen mit detaillierten Angaben zu neuen/geänderten/gelöschten Seiten.
 - **Such-Pipeline**: `parse_search_tags()` wird vor jeder Suche angewendet; inline extrahierte Tags werden als `tag_filter` gesetzt.
@@ -718,7 +737,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Container-Rebuild-Warnung in WebUI** (`templates/settings/update.html`, `de.json`, `en.json`): Hinweis-Banner informiert den Benutzer, dass bei geänderten Abhängigkeiten ein Container-Rebuild erforderlich sein kann.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Modul-Docstring & Referenz** (`backend/api/routes/mcp.py`, `README.md`, `templates/about.html`): Vollständige Aktualisierung aller Tool- und Prompt-Dokumentationen sowie Client-Konfigurationsbeispiele.
 - **Bugfix Indentation** (`backend/services/sync.py`): IndentationError in Zeile 83 korrigiert.
@@ -726,7 +746,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.12.43] - 2026-07-27
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Kommentare aufgeräumt**: Redundante Kommentare, Abschnittstrennzeichen und unkommentierter Code in allen Projektdateien entfernt (Python, Shell-Skripte, Dockerfile, Templates). Funktions-Dokumentation und nicht-offensichtliche Erklärungen wurden beibehalten.
 
@@ -755,7 +776,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **MCP-Action-Labels in Audit-Tabelle waren nicht übersetzt** (`templates/audit.html`): MCP-bezogene Aktionen (z.B. `mcp_call_tool`) wurden roh statt übersetzt angezeigt. `action_group_mcp` Key in `lang/de.json` und `lang/en.json` ergänzt.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Audit-Log-Service komplett überarbeitet** (`backend/services/audit.py`): `_db_initialized`-Cache verhindert wiederholte DB-Initialisierung. Neue Funktionen `get_all_logs()` (unbegrenzter Export) und `get_total_count()` für performante Gesamtanzahl.
 - **Audit-REST-API erweitert** (`backend/api/routes/api.py`): `GET /system/audit` liefert jetzt zusätzlich `category_stats` (Aufschlüsselung nach Kategorien) und `total_all`.
@@ -784,7 +806,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`generate_mcp_keys`-Action nutzte noch das alte globale Key-System** (`backend/api/routes/pages.py`): Die Settings-Action speicherte einen generischen MCP-Key in `config.json` statt das neue per-User MCP-Key-System zu nutzen. Bei jedem Update (git reset) ging der Key verloren. Nutzt jetzt `create_mcp_key()` aus `core.storage`.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **MCP-Middleware-Imports auf Modulebene verschoben** (`backend/main.py`): Alle Imports in `McpApiKeyMiddleware.__call__()` (hashlib, parse_qs, storage-Funktionen, ContextVar) wurden in `__init__()` verschoben und als Instanzattribute gespeichert. Vermeidet wiederholte Import-Overheads bei jedem Request.
 
@@ -917,14 +940,16 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.12.17] - 2026-07-21
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **CSS-Dateien verbessert**: Überarbeitung und Optimierung der CSS-Stylesheets für den Wissensgraphen ([static/css/graph.css](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/css/graph.css)), das Audit-Logbuch ([static/css/audit.css](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/css/audit.css)) und die Wiki-Verwaltung ([static/css/wikis.css](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/css/wikis.css)) mit geschmeidigen CSS-Transitions, Premium-Glassmorphism und Micro-Animations auf Buttons.
 
 ## [2.12.16] - 2026-07-21
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Tailwind CSS rekompiliert**: Die minimierte Tailwind-Builddatei ([static/css/tailwind-build.css](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/css/tailwind-build.css)) wurde mit dem CSS-Compiler auf den neuesten Stand gebracht.
 
@@ -1005,7 +1030,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`restart_server` robuster gemacht** (`backend/api/routes/pages.py`): Neue Hilfsfunktion `_trigger_server_restart()` beendet den uvicorn-Worker nach kurzer Verzögerung sauber per `SIGTERM` (PID-Datei bevorzugt, Fallback auf eigene PID). Im Container/Systemd fährt der Prozess mit dem neuen Code neu hoch.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Settings → Update UX verbessert** (`templates/settings/update.html`, `lang/de.json`, `lang/en.json`): Hinweis klärt, dass der Server nach dem Update **automatisch** neu startet; der manuelle "Server neu starten"-Button bleibt als Fallback. `run_confirm`-Text und `restart_warning`-Text angepasst (de/en).
 
@@ -1015,7 +1041,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **500-Fehler beim manuellen Sync über die Web-UI** (`backend/api/routes/pages.py`, `backend/services/wiki.py`): `admin_sync` stürzte mit `TypeError: 'NoneType' object is not subscriptable` ab, weil `run_sync_async()` das Ergebnis-Dict von `do_sync()` verwarf (gab `None` zurück) und `admin_sync` anschließend `results["qmd"]` / `results["index"]` abfragte. `run_sync_async()` gibt nun das Dict `{"qmd", "index", "messages"}` korrekt zurück.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Sync-Prozess vollständig async (inkl. qmd-Embedding)** (`backend/services/sync.py`, `backend/services/wiki.py`): Neu sind `run_qmd_embed_async()` und `do_sync_async()`, die den blockierenden `subprocess.run`-Aufruf von `qmd embed` über `asyncio.to_thread` auslagern. `run_sync_async()` nutzt nun `do_sync_async()`, sodass der qmd-Schritt die asyncio-Event-Loop nicht mehr einfriert (verhindert Hänger bei großen Wikis/Installationen ohne qmd).
 
@@ -1061,7 +1088,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **9 MCP-Tests angepasst** (`tests/test_mcp.py`): Tests fuer `wiki_path()` Auto-Create-Verhalten, Frontmatter `timestamp`-Felder, `concept` Lowercase, `list_wikis` Auto-Discovery angepasst.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **MCP-Tests erweitert** (`tests/test_mcp.py`): 77 Tests in 19 Testklassen fuer alle 31 MCP-Tools.
 - **conftest.py erweitert** (`tests/conftest.py`): MCP-Modul-Patching fuer `RAW_DIR`, `EXPORT_DIR`, `PROJECT_ROOT`, `DATA_DIR`, `WIKIS_ROOT`. `LLMWIKING_MCP_KEY` wird in `core.config` gepatcht statt im MCP-Modul.
@@ -1082,7 +1110,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **MCP-Tests** (`tests/test_mcp.py`): Umfangreiche Tests für alle 7 MCP-Tools, API-Key-Validierung, OKF-konforme Ausgabe.
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Architektur-Update**: LLMWikiNG ist nun ein vollwertiger MCP-Server mit OKF v0.1 nativer Unterstützung.
 - **requirements.txt**: Neue Abhängigkeiten `mcp>=1.2.0`, `sse-starlette>=2.1.0`, `python-frontmatter>=1.1.0`.
@@ -1092,7 +1121,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.11.2] - 2026-07-19
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **API-Auth akzeptiert Session-Cookie als Fallback** (`backend/api/deps.py`): `get_api_user()` prüft zuerst auf API-Key (`X-API-Key` Header). Wurde keiner gesendet, wird automatisch das Session-Cookie des Browsers geprüft. Dadurch funktionieren alle JSON-API-Endpunkte (`/api/v1/*`) sowohl aus dem Browser (Session) als auch programmatisch (API-Key) – ohne separate Routes für das Frontend.
 - **Wiki-Settings Inline-Edit** (`templates/settings/wikis.html`): Das Bearbeiten-Modal (Popup) wurde durch Inline-Bearbeitung direkt in der Tabellenzeile ersetzt. Beim Klick auf „Bearbeiten" werden Name und Slug durch Eingabefelder ersetzt, Speichern/Abbrechen-Buttons erscheinen in der Aktions-Spalte.
@@ -1117,7 +1147,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.11.0] - 2026-07-19
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Wiki-Verwaltung: Kartenansicht durch Tabellenansicht ersetzt** (`templates/settings/wikis.html`): Der Tab „Wikis" in den Einstellungen zeigt nun alle Wikis als übersichtliche Tabelle statt als Karten-Grid. Die Tabelle enthält Spalten für Name (inkl. Beschreibung), Slug, Seitenanzahl, Dateianzahl, Größe und Zuletzt geändert – mit Aktionen zum Öffnen, Bearbeiten und Löschen. Das Haupt-Wiki erhält eine blaue Hervorhebung. Responsive Design: Slug- und Datumsspalte werden auf Mobile ausgeblendet.
 - **CSS überarbeitet** (`static/css/wikis.css`): Karten-Styles (`wiki-card`, `wiki-card-header`, etc.) entfernt und durch Tabellen-Styles (`wiki-table`, `wiki-row-main`) ersetzt. Sticky Table Header, abgerundete Ecken und Responsive-Breakpoints für Mobile.
@@ -1146,7 +1177,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Gesamtstatistik**: Kopfzeile zeigt aggregierte Werte aller Wikis (Seiten, Dateien, Größe).
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **CSS-Modularisierung**: Wiki-Verwaltung-Styles in eigenständige Datei `static/css/wikis.css` ausgelagert.
 - **API-Refactoring**: DELETE-Endpoint nutzt nun zentrale `delete_wiki()` Funktion statt Inline-Logik.
@@ -1193,7 +1225,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [2.6.2] – 2026-07-18
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Konfigurierbare Docker-Volume-Pfade (`docker-compose.yml`)**: Einführung der Umgebungsvariable `${DOCKER_VOLUME_BASE}` (Standardwert: `/volume1/docker/llmwiking`) für Volume-Mounts. Dies ermöglicht lokale Ausführung mit relativen Pfaden (z.B. über eine lokale `.env` mit `DOCKER_VOLUME_BASE=.`) bei gleichzeitiger direkter Out-of-the-Box-Kompatibilität mit **UGreen NAS (UGOS)**.
 - **Fehlerbehebung bei Docker-Volume-Instruktion (`Dockerfile`)**: Die Datei `config.json` wurde aus der `VOLUME`-Instruktion im Dockerfile entfernt, da das Deklarieren einzelner Dateien als Dockerfile-Volume auf Host-Systemen zu Mount-Konflikten führt.
@@ -1205,7 +1238,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security: Auslagerung des Export-Verzeichnisses auf Host-Volumes
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Daten-Persistierung (`Dockerfile` & `docker-compose.yml`)**: Das Verzeichnis `/app/output_docs` (in dem alle exportierten Dokumente und Berichte abgelegt werden) wurde als persistentes Volume hinzugefügt. Es sind nun alle schreibbaren Ordner der Applikation vollständig vom Container entkoppelt und auf das Host-Dateisystem verlagert.
 
@@ -1217,7 +1251,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Security: Vollständige Daten-Persistierung aller schreibbaren Verzeichnisse
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Verzeichnis-Volumes (`Dockerfile` & `docker-compose.yml`)**: Die Ordner `/app/raw` (für hochgeladene, rohe Quelltexte) und `/app/config.json` (für globale SMTP- und Theme-Konfigurationen) wurden zusätzlich als persistente Volumes deklariert. Somit sind nun alle beschreibbaren Verzeichnisse und Konfigurationsdateien vollständig vor Datenverlust geschützt.
 
@@ -1239,7 +1274,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixes: Volumes für Ugreen NAS (UGOS) Dateistruktur angepasst
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **NAS-Kompatibilität (`docker-compose.yml`)**: Die Pfade für die Docker-Volumes wurden auf absolute Pfade unter `/volume1/docker/llmwiking/data` und `/volume1/docker/llmwiking/wikis` umgestellt. Dies entspricht der Standard-Verzeichnisstruktur von Ugreen NAS-Systemen (UGOS) zur persistenten Ablage von Container-Daten.
 
@@ -1251,7 +1287,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixes: Host-Volumes für persistente Datenhaltung integriert
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Daten-Persistierung (`docker-compose.yml`)**: Volumes-Mounts für die Ordner `./data` (Benutzerdatenbanken, API-Keys, Sync-Status) und `./wikis` (Wiki-Beiträge) hinzugefügt. Verhindert jeglichen Datenverlust bei Container-Neustarts, da die App-Zustände und Inhalte nun sicher auf dem Host-Dateisystem gespeichert werden.
 
@@ -1287,7 +1324,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Zuweisungs-Spalte in API-Key Liste (`templates/settings.html`)**: Die API-Key Tabelle zeigt nun an, welchem Benutzer (inkl. Rolle) der jeweilige Schlüssel zugeordnet ist.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **API-Key Controller (`backend/api/routes/auth.py`)**: Endpunkt `/api-keys` liest nun die `user_id` aus den Formulardaten aus und weist diese dem erzeugten API-Key zu, anstatt hartcodiert die ID des aktuell angemeldeten Administrators einzutragen.
 
@@ -1311,7 +1349,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Dokumentation: Neue Sicherheitsseite in Web-Docs integriert
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Web-Dokumentation (`templates/docs.html` / `templates/docs_de.html`)**: Neue Sektion " Cryptographic Secret (LLMWIKI_SECRET)" bzw. " Kryptografisches Geheimnis (LLMWIKI_SECRET)" hinzugefügt. Beschreibt die Verwaltung über die Web-Oberfläche, die neue config-basierte Persistenz, das Risiko von API-Key-Ungültigkeit nach Rotationen und die Schritte zur Migration von Altsystemen.
 
@@ -1323,7 +1362,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Dokumentation: Vorgehensweise nach Änderung des System-Secrets
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **`README.md`**: Detaillierte Schritt-für-Schritt-Anleitung ergänzt, was nach einer Geheimnis-Rotation (Secret-Wechsel) oder bei der Migration von Bestands-Installationen mit altem Secret aus `docker-compose.yml` zu beachten und auszuführen ist (Re-Login, Löschung alter Keys, Aktualisierung von Skripten).
 
@@ -1339,7 +1379,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Docker-Compose Secret Variable**: Umgebungsvariable `LLMWIKI_SECRET` in der `docker-compose.yml` gelöscht. Das Geheimnis wird nicht mehr über Umgebungsvariablen an Container übergeben, sondern ausschließlich über die persistenten App-Daten verwaltet.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Dokumentation (Changelog, README, Über)**: Alle Verweise auf `change_secret.sh` und docker-basierte Secret-Konfigurationen gelöscht und durch die neue Web-Steuerung und config-basierte Persistenz unter Einstellungen -> Backup & Restore ersetzt.
 
@@ -1355,7 +1396,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **System-Secret Endpoints (`backend/api/routes/auth.py`)**: Endpunkte `/system-secret/reveal` und `/system-secret/regenerate` unter Administrator-Berechtigungsschutz hinzugefügt.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Persistierung in `config.json` (`backend/core/security.py`)**: Das kryptografische System-Secret (`LLMWIKI_SECRET`) wird nun prioritär aus der persistenten `config.json` (Schlüssel `secret_key`) geladen und dort bei Erstgenerierung sicher abgelegt. Dies verhindert jeglichen Daten- und Entschlüsselungsverlust bei Updates über die Weboberfläche (Git Pulls).
 
@@ -1370,7 +1412,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **API-Key Reveal Decryption Error Handling (`backend/api/routes/auth.py`)**: Fehlermeldungen bei der Passwort-Verifizierung für API-Keys verfeinert. Tritt ein Fehler bei der Schlüssel-Entschlüsselung auf (z.B. durch Rotation des System-Secrets `LLMWIKI_SECRET`), wird nun eine präzise Fehlermeldung ausgegeben, anstatt fälschlicherweise "Ungültiges Passwort" anzuzeigen.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Einstellungsseiten (`templates/settings.html`)**: Layouts für *Benutzerverwaltung* und *API-Schlüssel* überarbeitet. Tabellen haben nun abgerundete Ecken, Statuselemente nutzen farbige Badges (Erfolgreich/Inaktiv/Admin/Editor) und Actions verwenden ansprechendere Symbole. Duplikate im HTML-Markup wurden bereinigt.
 
@@ -1382,7 +1425,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### WebUI: Optimierung der Registrierungsseite & Verifizierung des Update-Backups
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Registrierungserfolgseite (`templates/register_success.html`)**: Layout-Design überarbeitet mit besseren Grid-Spalten, klarem Warnbereich und modernem Card-Shadow.
 - **Lokalisierungstexte (`lang/de.json` / `lang/en.json`)**: Erklärungstext aktualisiert um den Hinweis, dass der API-Key jederzeit nachträglich in den Einstellungen nach Eingabe des Benutzerpassworts sichtbar gemacht werden kann.
@@ -1400,7 +1444,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Emoji- & Icon-Sizing**: Feste Größen und Layout-Regeln für alle SVGs und Emojis, um übergroße Symbole und UI-Verschiebungen zu verhindern.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **`templates/base.html`**: `{% block head %}` hinzugefügt, damit einzelne Seiten spezifische Stylesheets vor dem Body laden können.
 - **`templates/graph.html`**: Komplett bereinigt von Tailwind-Utility-Klassen und inline-Style-Anweisungen. Nutzt nun die semantischen Klassen aus `graph.css`.
@@ -1425,7 +1470,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Neue i18n-Schlüssel** (`de.json` / `en.json`): `wiki_select_label`, `search_placeholder`, `fullscreen_button`, `tag_filter_label`, `filter_label`, `filter_all`, `canvas_aria`, `stat_nodes`, `stat_edges`, `stat_selected`, `detail_connections`, `detail_open`, `zoom_in`, `zoom_out`, `double_click_hint_inline`, `instruction_search`, `instruction_tag`.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **`templates/graph.html`**: Vollständig neu aufgebaut – Toolbar mit Wiki-Switcher, Suche, Reset, Fullscreen; Tag-Filter-Leiste; Stats-Overlay; Zoom-Controls; Knoten-Detail-Panel; Credit + Inline-Hinweis unter dem Canvas.
 - **`static/js/graph.js`**: Modularisiert in `initWikiSwitcher()`, `initSearch()`, `initZoomButtons()`, `initFullscreen()`, `buildTagBar()`, `applyTagFilter()`, `openDetailPanel()`, `closeDetailPanel()`, `updateStatsOverlay()`; vollständige Node-/Edge-Listen (`_allNodes`, `_allEdges`) für clientseitige Filter ohne Netzwerk-Requests.
@@ -1452,7 +1498,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Fade-in für nachgeladene Knoten (`graph-engine.js`)**: Neu hinzugeladene Knoten (via `appendData()`) blenden sanft ein statt abrupt zu erscheinen.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Cache-Invalidierung nach Sync (`services/sync.py`)**: `do_sync()` invalidiert zu Beginn sofort die Cache-Einträge `pages:<wiki>` und `graph:<wiki>`, damit nach einem Sync keine veralteten Daten ausgeliefert werden.
 - **`graph-engine.js`**: Neue öffentliche Methode `appendData(data)` zum inkrementellen Hinzufügen von Knoten und Kanten ohne Neustart der Simulation.
@@ -1494,7 +1541,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Lizenzmodell auf AGPL-3.0 umgestellt**: Das gesamte Projekt (inkl. der neu geschriebenen Canvas-Graph-Engine) wurde vollständig unter die **GNU Affero General Public License v3.0 (AGPL-3.0)** gestellt. Alle Lizenzerklärungen (`LICENSE`, `README.md`, Übersetzungstabellen sowie die Über-Seiten `about.html` / `about_de.html`) wurden entsprechend aktualisiert.
 
@@ -1506,7 +1554,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Wissensgraph vollständig neu implementiert**: Die externe `vis-network`-Bibliothek (632 KB, Apache-2.0/MIT) wurde komplett entfernt und durch eine eigene, abhängigkeitsfreie Canvas-Graph-Engine in reinem JavaScript ersetzt. Das Seitengewicht der Graph-Seite sinkt um **über 95 %**.
 - **`static/js/graph-engine.js`** (neu): Vollständige `GraphEngine`-Klasse mit Force-Directed-Simulation (Repulsion O(n²), Federkraft, Zentralkraft), Canvas-2D-Rendering, O(1)-Node-Lookup via `Map`, korrekter Pfeilspitzen-Geometrie an Node-Rändern und `ctx.roundRect()`-Support.
@@ -1596,7 +1645,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **API-Key Performance optimiert**: Aktualisierung des `last_used` Felds wird jetzt asynchron über FastAPI-BackgroundTasks abgewickelt, um I/O-Blockaden der API zu verhindern.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Frontend auf Tailwind CSS v4**: CSS-First-Pipeline (`@theme` mit oklch-Design-Tokens, Dark Mode, responsiv). Build via `frontend/` → `static/css/tailwind-build.css`.
 - **JavaScript externalisiert**: Alle Inline-Skripte wurden in ES-Module ausgelagert (`static/js/`: app, navigation, auth, graph, editor, settings, presets, update, page, ingest). Nur der `window.BASE_PATH`-Schalter verbleibt inline.
@@ -1620,7 +1670,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Dokumentation vervollständigt (README & Über-Seite)**: Fehlende Features (Editor, Einstellungen) in den Feature-Listen ergänzt. `--reset` in Server-Parametern dokumentiert. CLI-Befehlsreferenz auf der Über-Seite komplettiert (init, list, status, config, update, version, reset mit start.sh).
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Version auf 1.8.0 angehoben** (VERSION, wiki.sh)
 - **start.sh-Banner**: Version wird nun dynamisch aus der `VERSION`-Datei gelesen
@@ -1676,7 +1727,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Migrationswerkzeug** (`tools/migrate_to_okf.py`): Python-Skript zur automatischen Konvertierung bestehender Wikis.
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Linter & Links**: CLI und Web-Linter prüfen nun rekursiv und erkennen standardmäßige Markdown-Links anstelle der alten Wikilinks.
 - **Wissensgraph**: Der 2D-Wissensgraph extrahiert Verbindungen nun aus nativem Markdown.
@@ -1687,7 +1739,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Git-basierte Update-Funktion
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Update-Mechanismus**: Von curl+unzip auf Git umgestellt (`git fetch origin && git reset --hard origin/main`)
 - **Versionsprüfung**: Nutzt jetzt `git fetch` + `git show origin/main:VERSION` statt curl
@@ -1710,7 +1763,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Übersetzung**: Alle 17 HTML-Templates nutzen `{{ _('key') }}`-Funktion, 435 Strings in `lang/de.json` und `lang/en.json`
 
 #### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - **Update-Funktion**: Von eigener Seite (`/admin/update`) in Einstellungs-Tab verschoben
 - **Sidebar**: Aufgeräumt – Lint, Config und Update nur noch über Einstellungen erreichbar
@@ -1796,7 +1850,8 @@ Erste Version des Projekts mit grundlegender Struktur:
 - ...
 
 ### Changed
-- Scaled `_SIMILARITY_WORKER_COUNT` in `backend/services/quality.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Scaled `_sync_badge_workers` in `backend/web.py` with `os.cpu_count()` for free-threaded Python 3.15 concurrency.
+- Explicitly allowed `Googlebot` and `Bingbot` in `site/robots.txt` and bumped cache-busting to `?v=3.3.1.8-23`.
 - Tightened mobile header brand sizing (`320px` fit), added `aria-hidden` sync on mobile drawer, and bumped cache-busting (`?v=3.3.1.8-22`).
 - ...
 

@@ -346,6 +346,16 @@ def _clean_matrix_snippet(snippet: str) -> str:
     return " ".join(cleaned.split())
 
 
+def _derive_ingest_title(title: str, content: str, doc_id: str) -> str:
+    """Return explicit title, first Markdown heading, or human-readable doc_id."""
+    if title and title.strip():
+        return title.strip()
+    m = re.search(r"(?m)^#\s+(.+?)\s*$", content)
+    if m:
+        return m.group(1).strip()
+    return doc_id.replace("-", " ").replace("_", " ").strip().title() or doc_id
+
+
 def _extract_ingested_page_slug(output: str) -> str | None:
     """Return the created page slug from the CLI's successful ingest report."""
     cleaned = re.sub(r"\x1b\[[0-9;]*m", "", output)
@@ -1677,11 +1687,12 @@ Willkommen im Wiki **{name}**.
 
             indexer = MatrixIndexer()
             await indexer.start()
+            eff_title = _derive_ingest_title(title, content, doc_id)
             try:
                 await indexer.index_document_async(
                     wiki_id=target_wiki,
                     doc_id=doc_id,
-                    title=title,
+                    title=eff_title,
                     content=content,
                     tags=tags,
                     md_path=md_path,

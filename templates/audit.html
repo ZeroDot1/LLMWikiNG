@@ -13,7 +13,7 @@
     <header class="border-b border-border pb-5 mb-6">
         <div class="flex items-center justify-between flex-wrap gap-4">
             <div>
-                <h1 class="text-2xl font-bold flex items-center gap-2">[SEC] {{ _('audit.title') }}
+                <h1 class="text-2xl font-bold flex items-center gap-2"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg> {{ _('audit.title') }}
                     <span class="text-xs bg-primary-subtle text-primary font-semibold px-2.5 py-0.5 rounded-full ml-1">Admin</span>
                 </h1>
                 <p class="text-text-secondary mt-1 text-sm">{{ _('audit.subtitle') }}</p>
@@ -24,7 +24,7 @@
                         [IN] JSON
                     </a>
                     <a href="{{ base_path }}/audit/export?fmt=csv{% if category_filter %}&category={{ category_filter }}{% endif %}{% if action_filter %}&action={{ action_filter }}{% endif %}{% if user_filter %}&username={{ user_filter }}{% endif %}{% if search_filter %}&search={{ search_filter }}{% endif %}" class="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-surface hover:bg-bg-sunken text-text transition-colors no-underline">
-                        [STATS] CSV
+                        <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg> CSV
                     </a>
                 </div>
                 <div class="text-right text-xs text-text-muted font-mono">
@@ -38,13 +38,13 @@
     <!-- Status Messages -->
     {% if success_msg %}
     <div class="rounded-lg border border-success/40 bg-success-subtle px-4 py-3 mb-4 text-sm flex items-start gap-2">
-        <span class="text-success mt-0.5">[OK]</span>
+        <span class="text-success mt-0.5"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
         <span>{{ success_msg }}</span>
     </div>
     {% endif %}
     {% if error_msg %}
     <div class="rounded-lg border border-danger/40 bg-danger-subtle px-4 py-3 mb-4 text-sm flex items-start gap-2">
-        <span class="text-danger mt-0.5">[ERR]</span>
+        <span class="text-danger mt-0.5"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
         <span>{{ error_msg }}</span>
     </div>
     {% endif %}
@@ -222,7 +222,7 @@
                     {% else %}
                     <tr>
                         <td colspan="8" class="px-4 py-10 text-center text-text-muted font-sans text-sm">
-                            <div class="text-3xl mb-2">[SEC]</div>
+                            <div class="text-3xl mb-2"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg></div>
                             <div class="font-semibold text-text">{{ _('audit.no_logs_found') }}</div>
                             <div class="text-xs mt-1">{{ _('audit.no_logs_desc') }}</div>
                         </td>
@@ -255,7 +255,7 @@
     <!-- Pruning Section -->
     <div class="rounded-xl border border-warning/30 bg-surface shadow-sm overflow-hidden">
         <div class="bg-warning/5 border-b border-warning/30 px-4 py-3 flex items-center gap-2">
-            <span class="text-warning">[WARN]</span>
+            <span class="text-warning"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
             <span class="text-sm font-semibold text-warning">{{ _('audit.prune_title') }}</span>
         </div>
         <div class="p-4">

@@ -12,13 +12,13 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="flex flex-wrap gap-2.5">
             <button type="submit" name="value" value="dark" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'dark' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_dark') }}{% if theme == 'dark' %} [OK]{% endif %}
+                {{ _('settings.theme_dark') }}{% if theme == 'dark' %} <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}
             </button>
             <button type="submit" name="value" value="light" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'light' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_light') }}{% if theme == 'light' %} [OK]{% endif %}
+                {{ _('settings.theme_light') }}{% if theme == 'light' %} <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}
             </button>
             <button type="submit" name="value" value="oled" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if theme == 'oled' %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                {{ _('settings.theme_oled') }}{% if theme == 'oled' %} [OK]{% endif %}
+                {{ _('settings.theme_oled') }}{% if theme == 'oled' %} <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}
             </button>
         </div>
         <p class="text-xs text-text-muted">{{ _('settings.theme_oled_hint') }}</p>
@@ -33,10 +33,10 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="flex flex-wrap gap-2.5">
             <button type="submit" name="value" value="1" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if syntax_highlighting %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                [OK] {{ _('settings.syntax_on') }}{% if syntax_highlighting %} [OK]{% endif %}
+                <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('settings.syntax_on') }}{% if syntax_highlighting %} <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}
             </button>
             <button type="submit" name="value" value="0" class="rounded-lg px-4 py-2 text-sm font-semibold transition-all duration-200 {% if not syntax_highlighting %}bg-primary text-white shadow-sm{% else %}border border-border bg-surface hover:bg-bg-sunken text-text-secondary{% endif %}">
-                [NO] {{ _('settings.syntax_off') }}{% if not syntax_highlighting %} [OK]{% endif %}
+                [NO] {{ _('settings.syntax_off') }}{% if not syntax_highlighting %} <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>{% endif %}
             </button>
         </div>
     </form>

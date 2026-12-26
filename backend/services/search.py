@@ -9,6 +9,7 @@ Portiert aus llmWiki.py.
 import asyncio
 from collections import OrderedDict
 import concurrent.futures
+import os
 import threading
 
 from services.async_utils import run_blocking
@@ -29,7 +30,7 @@ _PAGE_CACHE: OrderedDict[str, tuple[int, int, int, str, str, str, list[str]]] = 
 _PAGE_CACHE_BYTES = 0
 _PAGE_CACHE_LOCK = threading.Lock()
 _SEARCH_SYNC_POOL = concurrent.futures.ThreadPoolExecutor(
-    max_workers=4,
+    max_workers=min(8, max(4, (os.cpu_count() or 4) // 2)),
     thread_name_prefix="search-sync",
 )
 

@@ -50,7 +50,7 @@ export async function initGraphCanvas() {
   }
 
   function build() {
-    const count = w < 640 ? 70 : 130;
+    const count = w < 640 ? 120 : 240;
     neurons = Array.from({ length: count }, () => spawn(Math.random() * DEPTH));
     dust = Array.from({ length: w < 640 ? 90 : 180 }, () => ({
       x: (Math.random() - 0.5) * w * 2,

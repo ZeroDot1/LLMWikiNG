@@ -2,18 +2,26 @@
 > Self-hosted Multi-Wiki Knowledge Base for teams and AI agents. Stores Markdown concepts in Open Knowledge Format (OKF v0.3), archives immutable raw sources, and provides Matrix FTS5 full-text search, a 2D MAGMA Knowledge Graph, Web UI, REST API, and a native MCP server (64 tools).
 
 ## Core Links
-- [Project Website](https://zerodot1.github.io/LLMWikiNG/): Bilingual (DE/EN) overview, architecture, CLI, MCP tools, and quickstart.
+- [Project Website](https://zerodot1.github.io/LLMWikiNG/): Bilingual (EN/DE) overview, architecture, CLI, all 64 MCP tools, and quickstart.
 - [GitHub Repository](https://github.com/ZeroDot1/LLMWikiNG): Source code, issues, and releases (AGPL-3.0-or-later).
 - [README](https://github.com/ZeroDot1/LLMWikiNG/blob/main/README.md): Full installation, configuration, Docker, and Tailscale documentation.
 - [Sponsor / Donate](https://shorturl.at/ctzKO): Support the development of LLMWikiNG.
 
 ## Architecture (3 Layers)
-1. **Raw Sources (`raw/<wiki>/`)**: Immutable original files (PDFs via pypdf, web pages via httpx, notes, `ingestlater.md`).
-2. **OKF Markdown Wikis (`wikis/<slug>/`)**: Interlinked concepts with YAML frontmatter, `index.md`, `log.md`, `data/tags.json`, and up to 30 date-based versions per page.
-3. **CLI, Web UI, REST & MCP**: `wiki.sh` CLI, FastAPI/Uvicorn on Python 3.15 Free-Threaded (`PYTHON_GIL=0`), REST API (`/api/search`, `/api/ingest`, `/api/pages`), and MCP (`mcp >= 1.12.0`).
+1. **Raw Sources (`raw/<wiki>/`)**: Immutable original files (PDFs via `pypdf >= 5.0`, web pages via `httpx >= 0.28`, notes, `ingestlater.md`).
+2. **OKF Markdown Wikis (`wikis/<slug>/`)**: Interlinked concepts in OKF v0.3 (`python-frontmatter >= 1.1.0`) with YAML frontmatter, `index.md`, `log.md`, `data/tags.json`, and `/wiki/<name>/<page>/history` (up to 30 versions per page without Git).
+3. **CLI, Web UI, REST & MCP**: `wiki.sh` CLI, FastAPI (`>= 0.110`) / Uvicorn (`>= 0.27`) on Python 3.15 Free-Threaded (`PYTHON_GIL=0`), REST API (`/api/search`, `/api/ingest`, `/api/pages`), and MCP (`mcp >= 1.12.0` via SSE).
 
-## MCP Tools (30+)
-- Wikis: `okf_list_wikis`, `okf_create_wiki`, `okf_update_wiki`, `okf_update_bundle_metadata`, `okf_delete_wiki`
-- Pages: `okf_list_pages`, `okf_read_concept`, `okf_write_concept`, `okf_delete_page`, `okf_export_page`
-- Ingest & Search: `okf_list_pending`, `okf_process_pending`, `okf_ingest_text`, `okf_ingest_file`, `okf_ingest_url`, `okf_search`, `okf_context_pack`, `okf_matrix_search`, `okf_matrix_ingest`
-- Audit & Graph: `okf_list_pages_without_sources`, `okf_audit_sources`, `okf_update_page_sources`, `okf_list_source_reviews`, `okf_flag_source_review`, `okf_resolve_source_review`, `okf_list_weekly_claim_spot_check`, `okf_record_weekly_claim_spot_check`, `okf_maintenance_audit_status`, `okf_wiki_stats`, `okf_graph`
+## Quickstart & CLI
+- `git clone https://github.com/ZeroDot1/LLMWikiNG.git && cd LLMWikiNG && ./bootstrap_free_threaded.sh && ./start.sh`
+- `wiki.sh` commands: `init`, `ingest <file>`, `search "<term>"`, `lint`, `sync`, `export <page>`, `list`, `status`, `config`, `reindex`, `reset [--yes]`, `--wiki <slug> <cmd>`, `--version`, `help`
+- `start.sh` flags: `-d` (live reload), `--port <port>`, `--host <host>`, `--lang <de|en>`, `--reset [-y]`
+- Docker / Update: `docker compose up -d`, `./update.sh`, `./wiki.sh backup`
+
+## All 64 Native MCP Tools (`okf_*`)
+- **Wikis & Concepts (11):** `okf_list_wikis`, `okf_create_wiki`, `okf_update_wiki`, `okf_update_bundle_metadata`, `okf_delete_wiki`, `okf_list_pages`, `okf_read_concept`, `okf_write_concept`, `okf_delete_page`, `okf_export_page`, `okf_list_tags`
+- **Raw Sources & Ingest (8):** `okf_list_raw`, `okf_read_raw`, `okf_delete_raw`, `okf_list_pending`, `okf_process_pending`, `okf_ingest_text`, `okf_ingest_file`, `okf_ingest_url`
+- **Matrix Search & MAGMA Graph (5):** `okf_search`, `okf_context_pack`, `okf_matrix_search`, `okf_matrix_ingest`, `okf_graph`
+- **Source Audit, Lint & Maintenance (12):** `okf_lint`, `okf_wiki_stats`, `okf_audit_logs`, `okf_audit_sources`, `okf_list_pages_without_sources`, `okf_update_page_sources`, `okf_list_source_reviews`, `okf_flag_source_review`, `okf_resolve_source_review`, `okf_list_weekly_claim_spot_check`, `okf_record_weekly_claim_spot_check`, `okf_maintenance_audit_status`
+- **Users, API Keys & MCP Keys (10):** `okf_list_users`, `okf_create_user`, `okf_update_user`, `okf_delete_user`, `okf_list_api_keys`, `okf_create_api_key`, `okf_delete_api_key`, `okf_list_mcp_keys`, `okf_create_mcp_key`, `okf_delete_mcp_key`
+- **System, Cache, Backups, Updates & Tailscale (18):** `okf_system_status`, `okf_system_sync`, `okf_cache_stats`, `okf_cache_clear`, `okf_list_backups`, `okf_create_backup`, `okf_restore_backup`, `okf_check_update`, `okf_run_update`, `okf_run_update_stream`, `okf_tailscale_status`, `okf_tailscale_setup`, `okf_tailscale_save`, `okf_tailscale_apply`, `okf_tailscale_cert`, `okf_tailscale_reset`, `okf_discover_tools`, `okf_call_tool`

@@ -41,7 +41,7 @@
             <label for="smtp_user" class="block font-medium mb-1">{{ _('config.smtp_user_label') }}</label>
             <input type="text" name="smtp_user" id="smtp_user" data-ph-prefix="{{ _('config.preset_placeholder') }}" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" value="{{ config.smtp_user }}" placeholder="{{ _('config.smtp_user_placeholder') }}">
             {% if env_user %}
-            <span class="block mt-1 text-xs text-success">[OK] {{ _('config.smtp_user_env_ok') }}</span>
+            <span class="block mt-1 text-xs text-success"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('config.smtp_user_env_ok') }}</span>
             {% else %}
             <span class="block mt-1 text-xs text-text-muted">{{ _('config.smtp_user_env_hint') }}</span>
             {% endif %}
@@ -51,7 +51,7 @@
             <label for="smtp_pass" class="block font-medium mb-1">{{ _('config.smtp_pass_label') }}</label>
             <input type="password" name="smtp_pass" id="smtp_pass" class="w-full rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" value="{{ config.smtp_pass }}" placeholder="{{ _('config.smtp_pass_placeholder') }}">
             {% if env_pass_exists %}
-            <span class="block mt-1 text-xs text-success">[OK] {{ _('config.smtp_pass_env_ok') }}</span>
+            <span class="block mt-1 text-xs text-success"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> {{ _('config.smtp_pass_env_ok') }}</span>
             {% else %}
             <span class="block mt-1 text-xs text-text-muted">{{ _('config.smtp_pass_env_hint') }}</span>
             {% endif %}

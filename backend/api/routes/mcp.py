@@ -1521,13 +1521,14 @@ Willkommen im Wiki **{name}**.
         """
         if not query or not query.strip():
             return "Bitte einen Suchbegriff angeben."
+        bounded_query = query.strip()[:1000]
         # Use the persistent FTS index for the normal MCP search path. The
         # previous fallback scanned every Markdown file and built MAGMA graph
         # context for each query, turning ordinary searches into long-running
         # filesystem/CPU jobs that competed with all other clients.
         from core.config import load_app_config
         cfg = await run_blocking(load_app_config)
-        search_limit = max(1, int(cfg.get("search_result_limit", 60)))
+        search_limit = min(200, max(1, int(cfg.get("search_result_limit", 60))))
         display_limit = max(1, int(cfg.get("search_display_limit", 40)))
         result = await matrix_search(query.strip(), wiki=wiki, num_results=search_limit)
         if result.get("error"):

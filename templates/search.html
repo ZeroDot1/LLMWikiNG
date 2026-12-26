@@ -9,7 +9,7 @@
 </div>
 
 <div class="rounded-xl border border-border bg-bg-sunken p-4 mb-6 shadow-sm">
-    <form action="{{ base_path }}/search" method="get" class="flex flex-col sm:flex-row gap-3">
+    <form action="{{ base_path }}/search" method="get" role="search" class="flex flex-col sm:flex-row gap-3">
         <div class="flex-1 relative">
             <label for="search-query" class="sr-only">{{ _('search.query_label') }}</label>
             <input id="search-query" type="search" name="q" class="search-input w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-lg text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="{{ _('search.input_placeholder') }}" value="{{ query|default('') }}" required autofocus autocomplete="off" aria-controls="search-autocomplete" aria-describedby="search-syntax-hint" data-autocomplete="{{ base_path }}/search/tags-autocomplete">

@@ -2,7 +2,7 @@
 
 # LLMWikiNG (OKF Edition)
 
-**Current release: 3.3.1.7**
+**Current release: 3.3.1.7** | 🌐 **[Project Website (GitHub Pages)](https://zerodot1.github.io/LLMWikiNG/)** | 💖 **[Sponsor / Donate](https://github.com/sponsors/ZeroDot1)**
 
 LLMWikiNG is a self-hosted knowledge management application for teams and administrators in organizations, universities, and research environments. It stores wiki pages as readable Markdown, archives ingested source documents, and provides a Web UI, REST API, and MCP interface for people and AI agents.
 

@@ -63,7 +63,10 @@ _sync_badge_cache: dict[str, tuple[float, bool]] = {}
 _sync_badge_refreshing: set[str] = set()
 _sync_badge_pending_refresh: set[str] = set()
 _sync_badge_lock = threading.Lock()
-_sync_badge_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="badge-refresh")
+_sync_badge_workers = ThreadPoolExecutor(
+    max_workers=min(6, max(2, (os.cpu_count() or 4) // 2)),
+    thread_name_prefix="badge-refresh",
+)
 
 
 def _refresh_sync_badge(wiki: str) -> None:

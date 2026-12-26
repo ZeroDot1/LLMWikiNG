@@ -2,7 +2,7 @@
 {% if new_key %}
 <div class="rounded-xl border border-success/40 bg-success-subtle p-5 shadow-sm mb-6 max-w-2xl">
     <p class="mb-2 font-semibold text-success flex items-center gap-1.5">
-        <span>[OK]</span> {{ _('apikeys.raw_key') }}
+        <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> {{ _('apikeys.raw_key') }}
     </p>
     <div class="flex flex-wrap gap-2 items-center">
         <code id="newKey" class="rounded-lg bg-bg-sunken px-3 py-2 text-xs font-mono break-all border border-border select-all">{{ new_key }}</code>
@@ -53,7 +53,7 @@
         <h2 class="text-lg font-semibold text-primary">{{ _('apikeys.title') }}</h2>
         {% if keys %}
         <button type="button" onclick="openDeleteAllKeysModal('api')" class="rounded-lg bg-error/15 hover:bg-error/25 border border-error/30 text-error px-3 py-1 text-xs font-bold transition-colors">
-            [DEL] Alle API-Keys löschen
+            <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> Alle API-Keys löschen
         </button>
         {% endif %}
     </div>
@@ -87,7 +87,7 @@
                     <td class="py-3.5 px-2">
                         <div class="flex items-center gap-2">
                             <span id="key-display-{{ key.id }}" class="font-mono text-xs text-text-secondary select-all">••••••••••••••••</span>
-                            <button type="button" onclick="openRevealModal({{ key.id|tojson }}, {{ key.name|tojson }})" class="rounded-lg bg-bg-sunken hover:bg-border border border-border px-2.5 py-1 text-text hover:text-primary text-xs font-semibold transition-colors" title="{{ _('apikeys.reveal_title') }}">[VIEW] {{ _('apikeys.reveal_button') }}</button>
+                            <button type="button" onclick="openRevealModal({{ key.id|tojson }}, {{ key.name|tojson }})" class="rounded-lg bg-bg-sunken hover:bg-border border border-border px-2.5 py-1 text-text hover:text-primary text-xs font-semibold transition-colors" title="{{ _('apikeys.reveal_title') }}"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> {{ _('apikeys.reveal_button') }}</button>
                         </div>
                     </td>
                     <td class="py-3.5 px-2 font-mono text-xs text-text-secondary">
@@ -111,7 +111,7 @@
                     </td>
                     <td class="py-3.5 px-2 text-right">
                         <form action="{{ base_path }}/api-keys/{{ key.id }}/delete" method="post" class="inline" onsubmit="return confirm({{ (_('apikeys.delete') ~ '?')|tojson }});">
-                            <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors">[DEL] {{ _('apikeys.delete') }}</button>
+                            <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> {{ _('apikeys.delete') }}</button>
                         </form>
                     </td>
                 </tr>
@@ -131,7 +131,7 @@
 {% if mcp_new_key %}
 <div class="rounded-xl border border-success/40 bg-success-subtle p-5 shadow-sm mb-6 max-w-2xl">
     <p class="mb-2 font-semibold text-success flex items-center gap-1.5">
-        <span>[OK]</span> {{ _('mcpkeys.raw_key') }}
+        <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span> {{ _('mcpkeys.raw_key') }}
     </p>
     <div class="flex flex-wrap gap-2 items-center">
         <code id="newMcpKey" class="rounded-lg bg-bg-sunken px-3 py-2 text-xs font-mono break-all border border-border select-all">{{ mcp_new_key }}</code>
@@ -189,7 +189,7 @@
         <h2 class="text-lg font-semibold text-primary">{{ _('mcpkeys.title') }}</h2>
         {% if mcp_keys %}
         <button type="button" onclick="openDeleteAllKeysModal('mcp')" class="rounded-lg bg-error/15 hover:bg-error/25 border border-error/30 text-error px-3 py-1 text-xs font-bold transition-colors">
-            [DEL] Alle MCP-Schlüssel löschen
+            <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> Alle MCP-Schlüssel löschen
         </button>
         {% endif %}
     </div>
@@ -246,9 +246,9 @@
                                     data-allowed-tools="{{ key.allowed_tools | tojson | forceescape }}" 
                                     data-active="{{ 'true' if key.active else 'false' }}"
                                     onclick="openMcpKeyEditModalFromBtn(this)" 
-                                    class="text-primary hover:underline text-xs font-bold transition-colors">[EDIT] {{ _('mcpkeys.edit') }}</button>
+                                    class="text-primary hover:underline text-xs font-bold transition-colors"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> {{ _('mcpkeys.edit') }}</button>
                             <form action="{{ base_path }}/mcp-keys/{{ key.id }}/delete" method="post" class="inline" onsubmit="return confirm({{ _('mcpkeys.delete_confirm')|tojson }});">
-                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors">[DEL] {{ _('mcpkeys.delete') }}</button>
+                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> {{ _('mcpkeys.delete') }}</button>
                             </form>
                         </div>
                     </td>
@@ -266,7 +266,7 @@
 <div id="mcpKeyEditModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-surface border border-border rounded-xl shadow-2xl max-w-lg w-full p-6 relative">
         <button type="button" onclick="closeMcpKeyEditModal()" class="absolute top-4 right-4 text-text-muted hover:text-text font-bold text-lg">&times;</button>
-        <h3 class="text-lg font-bold text-primary mb-1">[EDIT] {{ _('mcpkeys.edit_title') }}</h3>
+        <h3 class="text-lg font-bold text-primary mb-1"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> {{ _('mcpkeys.edit_title') }}</h3>
         <p class="text-xs text-text-secondary mb-4">{{ _('mcpkeys.edit_desc') }}</p>
         
         <form id="mcpKeyEditForm" action="" method="post" class="space-y-4">

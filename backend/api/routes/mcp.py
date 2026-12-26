@@ -1755,6 +1755,17 @@ Willkommen im Wiki **{name}**.
         lines.append(f"- **Rohquellen:** {stats['raw_count']}")
         lines.append(f"- **Exporte:** {stats['export_count']}")
         try:
+            from services.lint import get_wiki_connectivity
+            conn = get_wiki_connectivity(slug)
+            lines.append(
+                f"- **Graph-Konnektivitaet:** `components_count`: {conn['components_count']}, "
+                f"`giant_component_size`: {conn['giant_component_size']}, "
+                f"`giant_component_pct`: {conn['giant_component_pct']}%, "
+                f"`orphan_pct`: {conn['orphan_pct']}%"
+            )
+        except Exception:
+            pass
+        try:
             from services.analytics import get_magma_graph_stats, get_mcp_usage_stats
             magma = get_magma_graph_stats(slug)
             mcp_s = get_mcp_usage_stats(slug)
@@ -1856,6 +1867,12 @@ Willkommen im Wiki **{name}**.
             return err
         result = run_lint(slug)
         lines = [f"# Lint-Bericht fuer Wiki '{wiki}'\n"]
+        lines.append(
+            f"- **Graph-Konnektivitaet:** `components_count`: {result.get('components_count', 0)}, "
+            f"`giant_component_size`: {result.get('giant_component_size', 0)}, "
+            f"`giant_component_pct`: {result.get('giant_component_pct', 0.0)}%, "
+            f"`orphan_pct`: {result.get('orphan_pct', 0.0)}%\n"
+        )
 
         orphans = result.get("orphans", [])
         if orphans:

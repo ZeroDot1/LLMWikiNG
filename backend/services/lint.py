@@ -328,6 +328,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         orphans, pages, root=root
     )
 
+    connectivity = get_wiki_connectivity(wiki)
     result = {
         "orphans": orphans,
         "missing": missing_pages,
@@ -343,6 +344,11 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         "link_suggestions": link_suggestions,
         "link_suggestions_truncated": link_suggestions_truncated,
         "issue_count": issue_count,
+        "components_count": connectivity["components_count"],
+        "giant_component_size": connectivity["giant_component_size"],
+        "giant_component_pct": connectivity["giant_component_pct"],
+        "orphan_pct": connectivity["orphan_pct"],
+        "connectivity": connectivity,
     }
     if include_summary:
         result["concept_count"] = concept_count
@@ -384,3 +390,88 @@ def compute_lint_health_score(report: dict) -> int:
     incomplete = len(report.get("incomplete_pages", []))
     penalty = broken * 5 + orphans * 3 + no_sources * 4 + incomplete * 2
     return max(0, 100 - penalty)
+
+
+def compute_graph_connectivity(
+    slugs: set[str],
+    undirected_edges: list[tuple[str, str]],
+) -> dict:
+    """Compute connected components, giant component share, and orphan rate via BFS."""
+    from collections import deque
+
+    total = len(slugs)
+    if total == 0:
+        return {
+            "components_count": 0,
+            "giant_component_size": 0,
+            "giant_component_pct": 0.0,
+            "orphan_pct": 0.0,
+        }
+
+    adj: dict[str, set[str]] = {s: set() for s in slugs}
+    for u, v in undirected_edges:
+        if u in adj and v in adj and u != v:
+            adj[u].add(v)
+            adj[v].add(u)
+
+    visited: set[str] = set()
+    components_count = 0
+    giant_size = 0
+    orphan_count = sum(1 for s in slugs if not adj[s])
+
+    for start in slugs:
+        if start in visited:
+            continue
+        components_count += 1
+        size = 0
+        q: deque[str] = deque([start])
+        visited.add(start)
+        while q:
+            cur = q.popleft()
+            size += 1
+            for nxt in adj[cur]:
+                if nxt not in visited:
+                    visited.add(nxt)
+                    q.append(nxt)
+        if size > giant_size:
+            giant_size = size
+
+    return {
+        "components_count": components_count,
+        "giant_component_size": giant_size,
+        "giant_component_pct": round((giant_size / total) * 100.0, 1),
+        "orphan_pct": round((orphan_count / total) * 100.0, 1),
+    }
+
+
+def get_wiki_connectivity(wiki: str = "main") -> dict:
+    """Scan concept pages and wikilinks in a wiki and return connectivity metrics."""
+    from core.config import WIKIS_ROOT, slugify_wiki
+    from core.paths import is_safe_bundle_file
+    import re
+    system_stems = {"index", "log"}
+
+    slug = slugify_wiki(wiki)
+    root = WIKIS_ROOT / slug
+    if not root.is_dir():
+        return compute_graph_connectivity(set(), [])
+
+    slugs: set[str] = set()
+    raw_links: list[tuple[str, str]] = []
+    for path in root.rglob("*.md"):
+        if not is_safe_bundle_file(path, root):
+            continue
+        rel = path.relative_to(root)
+        if any(part.startswith(".") for part in rel.parts) or path.stem in system_stems:
+            continue
+        page_slug = rel.with_suffix("").as_posix()
+        slugs.add(page_slug)
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for target in re.findall(r"\[\[([^\]|#]+)", content):
+            raw_links.append((page_slug, target.strip()))
+
+    edges = [(u, v) for u, v in raw_links if v in slugs]
+    return compute_graph_connectivity(slugs, edges)

@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Added graph connectivity metrics (`components_count`, `giant_component_size`, `giant_component_pct`, `orphan_pct`) via deterministic BFS (`compute_graph_connectivity()`, `get_wiki_connectivity()`) in `backend/services/lint.py`, exposed in `run_lint()`, `okf_lint`, `okf_wiki_stats` (`backend/api/routes/mcp.py`), weekly SMTP briefings (`backend/api/routes/pages.py`), and `tests/test_lint_connectivity.py` (Closes #7).
 - Added preconfigured `minimal_core` (`minimal-core`) 8-tool MCP key preset (`okf_matrix_search`, `okf_search`, `okf_read_concept`, `okf_write_concept`, `okf_context_pack`, `okf_audit_sources`, `okf_discover_tools`, `okf_call_tool`) in `backend/core/config.py` (`MCP_TOOL_GROUPS`, `normalize_mcp_tool_group()`), `backend/api/routes/api.py`, `backend/api/routes/mcp.py`, `site/interfaces.html`, `README.md`, and `tests/test_mcp_minimal_core.py` (Closes #4).
 
 ### Fixed

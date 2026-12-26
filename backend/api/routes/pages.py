@@ -2994,9 +2994,20 @@ def _briefings(request: Request, form):
                 email_html += f"<li style='margin-bottom: 0.8rem;'><strong>{wp['title']}</strong> — {wp['desc']}</li>"
             if not week_pages:
                 email_html += "<li style='color: #888;'>Keine neuen Einträge in dieser Woche.</li>"
+            try:
+                from services.lint import get_wiki_connectivity
+                conn = get_wiki_connectivity(wiki)
+                conn_line = (
+                    f"Graph-Konnektivität: Giant Component {conn['giant_component_pct']}% "
+                    f"({conn['giant_component_size']} Seiten), {conn['components_count']} Komponenten, "
+                    f"Waisenquote {conn['orphan_pct']}%"
+                )
+            except Exception:
+                conn_line = ""
             email_html += (
                 f"</ul>"
-                f"<hr style='border: none; border-top: 1px solid #eee; margin: 1.5rem 0;'>"
+                + (f"<p style='font-size: 0.85rem; color: #444; background: #f3f4f6; padding: 0.6rem 0.8rem; border-radius: 6px;'>{conn_line}</p>" if conn_line else "")
+                + f"<hr style='border: none; border-top: 1px solid #eee; margin: 1.5rem 0;'>"
                 f"<p style='font-size: 0.8rem; color: #888; text-align: center;'>Generiert von LLMWikiNG · Unlicense</p>"
                 f"</div>"
             )

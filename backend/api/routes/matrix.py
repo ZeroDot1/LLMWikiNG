@@ -181,7 +181,7 @@ async def _rebuild_index_async(wiki_id: str, app_state) -> None:
         import anyio
         import os
 
-        limiter = anyio.CapacityLimiter(min(12, max(4, os.cpu_count() or 4)))
+        limiter = anyio.CapacityLimiter(min(24, max(4, os.cpu_count() or 4)))
 
         async def _index_one(slug: str, f: Path) -> None:
             async with limiter:

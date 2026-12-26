@@ -57,7 +57,16 @@ function scrollToHashTarget() {
   const id = window.location.hash.replace(/^#/, "");
   if (!id) return;
   const target = document.getElementById(id);
-  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (target) {
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    const heading = target.querySelector("h2");
+    if (heading && heading.textContent) {
+      const label = heading.textContent.trim();
+      document.title = `${label} — Changelog — LLMWikiNG`;
+      const srStatus = document.getElementById("sr-status");
+      if (srStatus) srStatus.textContent = label;
+    }
+  }
 }
 
 function renderReleases(sections, container) {

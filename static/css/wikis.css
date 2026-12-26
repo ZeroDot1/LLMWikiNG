@@ -395,3 +395,12 @@
     font-size: 0.7rem;
   }
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: 2px;
+}
+
+.wikis-table td, .wiki-stat {
+  font-variant-numeric: tabular-nums;
+}

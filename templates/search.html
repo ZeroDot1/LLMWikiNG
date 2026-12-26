@@ -20,7 +20,7 @@
             <select id="search-wiki" name="wiki" class="rounded-lg border border-border bg-surface px-3 py-2 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle min-w-[140px]">
                 <option value="all" {% if wiki == 'all' %}selected{% endif %}>[ALL] {{ _('search.all_wikis') }}</option>
                 {% for w in wikis %}
-                <option value="{{ w.slug }}" {% if wiki == w.slug or wiki == w.name %}selected{% endif %}>[DOC] {{ w.name }}</option>
+                <option value="{{ w.slug }}" {% if wiki == w.slug or wiki == w.name %}selected{% endif %}><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ w.name }}</option>
                 {% endfor %}
             </select>
             {% if available_tags %}
@@ -162,7 +162,7 @@
     <script type="module" src="{{ base_path }}/static/js/search.js?v={{ asset_revision }}"></script>
 {% elif query %}
     <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-        <p class="text-4xl mb-2">[SEARCH]</p>
+        <p class="text-4xl mb-2"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></p>
         <p>{{ _('search.no_results') }} <strong>„{{ query }}“</strong> {{ _('search.no_results_found') }}</p>
         <p class="text-xs text-text-muted mt-2">{{ _('search.no_results_hint') }}</p>
     </div>

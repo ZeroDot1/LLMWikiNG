@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Added clickable, shareable version anchor links (`#v3.3.1.9`, `#unreleased`) with automatic hash-scroll to `site/js/changelog.js` (`?v=3.3.1.9-1`).
+
 ## [3.3.1.9] - 2026-12-26
 
 ### Added

@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Changelog viewer (`site/js/changelog.js`) now fetches `CHANGELOG.md` directly from `raw.githubusercontent.com` (`main`) with cache-busting instead of using a redundant `site/CHANGELOG.md` copy.
+
 ## [3.3.1.8] - 2026-12-26
 
 ### Added

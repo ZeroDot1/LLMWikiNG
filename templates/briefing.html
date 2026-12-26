@@ -23,7 +23,7 @@
         <ul class="space-y-2 mb-4">
             {% for page in week_pages %}
             <li class="rounded-lg border border-border bg-bg-sunken p-3">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="font-semibold text-primary no-underline">📄 {{ page.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="font-semibold text-primary no-underline">[DOC] {{ page.title }}</a>
                 <div class="text-sm text-text-secondary mt-1">{{ page.desc }}</div>
             </li>
             {% endfor %}
@@ -34,7 +34,7 @@
         </form>
         {% else %}
         <div class="text-center rounded-lg border border-dashed border-border bg-bg-sunken p-10 text-text-muted">
-            <p class="text-4xl mb-2">📭</p>
+            <p class="text-4xl mb-2">[EMPTY]</p>
             <p>{{ _('briefing.no_entries') }}</p>
         </div>
         {% endif %}

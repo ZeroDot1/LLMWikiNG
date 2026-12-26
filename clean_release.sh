@@ -10,7 +10,7 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$PROJECT_ROOT"
 
-echo "=== 🧹 LLMWikiNG Release-Bereinigung startet ==="
+echo "=== [CLEAN] LLMWikiNG Release-Bereinigung startet ==="
 
 echo "  • Entferne Python Cache (__pycache__, pyc)..."
 find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
@@ -92,4 +92,4 @@ rm -f data/*.lock data/*.tmp 2>/dev/null || true
 echo "  • Bereinige Matrix-Suchindex (data/matrix/)..."
 rm -f data/matrix/*.db data/matrix/*.db-wal data/matrix/*.db-shm 2>/dev/null || true
 
-echo "=== 🎉 Bereinigung abgeschlossen! Bereit für den Push auf GitHub ==="
+echo "=== [DONE] Bereinigung abgeschlossen! Bereit für den Push auf GitHub ==="

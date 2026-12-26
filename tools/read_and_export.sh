@@ -38,7 +38,7 @@ echo "QUELLE: $RESOLVED"
 echo "EXPORT: $DEST"
 
 cp "$RESOLVED" "$DEST"
-echo "STATUS: ✅ Erfolgreich nach $DEST kopiert"
+echo "STATUS: [OK] Erfolgreich nach $DEST kopiert"
 echo "--- INHALT START ---"
 
 cat "$RESOLVED"

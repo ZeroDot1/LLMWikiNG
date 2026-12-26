@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="g-trash" x1="0" y1="0" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="48" fill="#070707" stroke="#ec4899" stroke-width="4" stroke-opacity="0.65"/>
+  <g stroke="url(#g-trash)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 84h112"/><path d="M92 84V64h72v20"/><path d="M84 84l10 112h68l10-112"/>
+  </g>
+</svg>

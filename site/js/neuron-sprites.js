@@ -10,8 +10,8 @@ const FLUOR = [
   [255, 120, 75]    // coral (mOrange-like)
 ];
 
-const SIZE = 256;
-const BLUR_LEVELS = [0, 2.5, 6];
+const SIZE = 320;
+const BLUR_LEVELS = [0, 1.0, 2.5, 4.5, 7.0];
 
 function rnd(a, b) {
   return a + Math.random() * (b - a);
@@ -33,7 +33,7 @@ function branch(ctx, x, y, angle, len, width, depth, color) {
   ctx.quadraticCurveTo(cx, cy, ex, ey);
   ctx.stroke();
 
-  // Dendritic spines: tiny protrusions along distal branches
+  // Dendritic spines & glowing synaptic boutons along distal branches
   if (depth <= 2) {
     ctx.fillStyle = `rgba(${r},${g},${b},0.55)`;
     const spines = Math.floor(len / 6);
@@ -43,6 +43,12 @@ function branch(ctx, x, y, angle, len, width, depth, color) {
       const sy = y + (ey - y) * t + rnd(-2.2, 2.2);
       ctx.beginPath();
       ctx.arc(sx, sy, rnd(0.5, 1.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (depth === 1) {
+      ctx.fillStyle = "rgba(255,255,255,0.7)";
+      ctx.beginPath();
+      ctx.arc(ex, ey, rnd(1.0, 1.6), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -143,6 +149,17 @@ function drawNeuron(ctx, color, type) {
     ctx.ellipse(cx, cy, 9, 8, rnd(0, Math.PI), 0, Math.PI * 2);
   }
   ctx.fill();
+
+  // Subtle soma membrane rim highlight & Nissl-body micro-granules
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = `rgba(${r},${g},${b},0.45)`;
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.arc(cx + rnd(-5, 5), cy + rnd(-4, 5), rnd(0.6, 1.1), 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Nucleus (darker, as seen under fluorescence) with bright nucleolus
   ctx.fillStyle = `rgba(${Math.floor(r * 0.35)},${Math.floor(g * 0.35)},${Math.floor(b * 0.35)},0.85)`;

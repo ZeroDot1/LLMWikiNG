@@ -31,7 +31,7 @@ _INTENT_WEIGHTS: dict[str, dict[str, float]] = {
 }
 
 _WHY_PATTERN = re.compile(
-    r"\b(warum|wieso|weshalb|ursache|grund|folge|konsequenz|widerspruch|why|because|cause|reason|effect|contradict)\b",
+    r"\b(warum|wieso|weshalb|ursache|grund|begr(?:ü|ue)ndung|folge|konsequenz|widerspruch|why|because|cause|reason|effect|contradict)\b",
     re.IGNORECASE,
 )
 _WHEN_PATTERN = re.compile(
@@ -39,7 +39,7 @@ _WHEN_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _ENTITY_PATTERN = re.compile(
-    r"\b(wer|welche[rs]?|verknuepfung|verbindung|entitaet|who|which|entity|relation|link|connected)\b",
+    r"\b(wer|welche[rs]?|verkn(?:ü|ue)pfung|verbindung|entit(?:ä|ae)t|who|which|entity|relation|link|connected)\b",
     re.IGNORECASE,
 )
 _STOP_TOKENS = {"der", "die", "das", "und", "oder", "ist", "ein", "eine", "the", "and", "for", "with"}

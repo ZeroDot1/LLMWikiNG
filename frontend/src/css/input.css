@@ -327,7 +327,7 @@ html { scroll-behavior: smooth; }
   color: var(--color-text-muted);
 }
 .matrix-search-info::before {
-  content: "⚡";
+  content: "[FAST]";
 }
 
 .search-result-source {

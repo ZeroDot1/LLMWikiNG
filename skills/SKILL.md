@@ -9,7 +9,7 @@ Dieses Dokument dient als direkte Fernbedienung zur Steuerung der LLMWikiNG-Plat
 
 ---
 
-## ⚙️ 1. Konfiguration (Vom Nutzer anpassbar)
+## [CFG] 1. Konfiguration (Vom Nutzer anpassbar)
 
 Verwende diese Variablen in deinen Skripten oder passe sie hier direkt an:
 
@@ -29,7 +29,7 @@ WIKI_NAME="main"
 
 ---
 
-## 📦 2. Open Knowledge Format (OKF v0.2) Richtlinien
+## [PKG] 2. Open Knowledge Format (OKF v0.2) Richtlinien
 
 Wenn du Seiten via API erstellst oder aktualisierst, muss der Inhalt folgende Struktur aufweisen:
 
@@ -54,7 +54,7 @@ Inhalt im Standard-Markdown...
 
 ---
 
-## 🎛️ 3. API-Endpunkte (Die Fernbedienung)
+## [UI] 3. API-Endpunkte (Die Fernbedienung)
 
 Ersetze in den Beispielen die Variablen `$SERVER_URL`, `$API_KEY`, `$API_PASSWORD` und `$WIKI_NAME` durch deine oben konfigurierten Werte.
 
@@ -375,7 +375,7 @@ curl -X DELETE \
 
 ---
 
-## 🤖 3.5. MCP-Server (Model Context Protocol) – OKF v0.2
+##  3.5. MCP-Server (Model Context Protocol) – OKF v0.2
 
 LLMWikiNG stellt einen nativen MCP-Server bereit, der KI-Agenten (Cursor, Windsurf, Claude Code) direkten Zugriff auf das Wiki im Open Knowledge Format (OKF v0.2) ermöglicht.
 
@@ -475,7 +475,7 @@ Seit v3.0.0 ist der **Projekt-Matrix-Index** die einzige Such- und Sync-Engine v
 python3 scripts/bootstrap_matrix.py [--wiki <slug>]
 ```
 
-**MCP-Tools:** `okf_matrix_search` (Gruppe `wiki_read`) und `okf_matrix_ingest` (Gruppe `wiki_write`). Die Web-UI-Suche, der API-Endpunkt `/api/v1/search` und der Settings-Tab „⚡ Matrix" bedienen sich desselben Index; ohne aktiviertes Flag fallen alle Pfade auf die Legacy-Suche zurück.
+**MCP-Tools:** `okf_matrix_search` (Gruppe `wiki_read`) und `okf_matrix_ingest` (Gruppe `wiki_write`). Die Web-UI-Suche, der API-Endpunkt `/api/v1/search` und der Settings-Tab „[FAST] Matrix" bedienen sich desselben Index; ohne aktiviertes Flag fallen alle Pfade auf die Legacy-Suche zurück.
 
 ### Client-Einbindung
 
@@ -553,7 +553,7 @@ Beispiel mit öffentlicher Tailscale-Funnel-URL:
 
 ---
 
-## 💻 4. Interaktiver CLI Ingest-Client (`tools/api_ingest_client.py`)
+## [CLI] 4. Interaktiver CLI Ingest-Client (`tools/api_ingest_client.py`)
 
 Für die komfortable Interaktion aus der Konsole steht das Skript `tools/api_ingest_client.py` bereit. Es fungiert als Fernbedienung mit automatischer Wiki-Auswahl:
 

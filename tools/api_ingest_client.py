@@ -115,17 +115,17 @@ async def main():
     ):
         raise RuntimeError("The API ingest client requires CPython 3.15 Free-Threaded with the GIL disabled")
     print("=" * 60)
-    print("  🚀 LLMWikiNG API Ingest Client")
+    print("  [START] LLMWikiNG API Ingest Client")
     print("=" * 60)
     
     config = await asyncio.to_thread(load_config)
     
     # 1. API-Key Setup checken
     if not config["api_key"]:
-        print("  ⚠ Kein API-Key in Umgebungsvariablen gefunden (LLMWIKI_API_KEY).")
+        print("  [WARN] Kein API-Key in Umgebungsvariablen gefunden (LLMWIKI_API_KEY).")
         config["api_key"] = (await ainput("  Bitte gib deinen API-Key ein: ")).strip()
         if not config["api_key"]:
-            print("  ❌ API-Key ist erforderlich. Abbruch.")
+            print("  [ERR] API-Key ist erforderlich. Abbruch.")
             sys.exit(1)
             
     # 2. Server-URL checken
@@ -140,25 +140,25 @@ async def main():
         headers["X-API-Password"] = config["api_password"]
         
     # 3. Wikis abrufen
-    print("\n  🔍 Lade Liste der verfügbaren Wikis...")
+    print("\n  [SEARCH] Lade Liste der verfügbaren Wikis...")
     wikis_data, status = await make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
     
     if status != 200:
-        print(f"  ❌ Fehler beim Laden der Wikis (Status {status}): {wikis_data.get('detail', 'Unbekannt')}")
+        print(f"  [ERR] Fehler beim Laden der Wikis (Status {status}): {wikis_data.get('detail', 'Unbekannt')}")
         # Falls Passwort gefordert wird
         if status == 401 and "password" in str(wikis_data).lower():
             config["api_password"] = (await ainput("  API verlangt Passwort. Bitte eingeben: ")).strip()
             headers["X-API-Password"] = config["api_password"]
             wikis_data, status = await make_api_request(f"{config['server_url']}/api/v1/wikis", headers=headers)
             if status != 200:
-                print("  ❌ Erneuter Login-Fehler. Abbruch.")
+                print("  [ERR] Erneuter Login-Fehler. Abbruch.")
                 sys.exit(1)
         else:
             sys.exit(1)
             
     wikis = wikis_data.get("wikis", [])
     if not wikis:
-        print("  ❌ Keine Wikis auf dem Server vorhanden.")
+        print("  [ERR] Keine Wikis auf dem Server vorhanden.")
         sys.exit(1)
         
     # 4. Wiki auswählen lassen
@@ -173,10 +173,10 @@ async def main():
             raise ValueError()
         selected_wiki = wikis[wiki_idx]["name"]
     except ValueError:
-        print("  ⚠ Ungültige Auswahl. Nutze Standard-Wiki 'main'.")
+        print("  [WARN] Ungültige Auswahl. Nutze Standard-Wiki 'main'.")
         selected_wiki = "main"
         
-    print(f"  👉 Ausgewähltes Wiki: {selected_wiki}")
+    print(f"  -> Ausgewähltes Wiki: {selected_wiki}")
     
     # 5. Aktion wählen (Ingest oder Suche)
     print("\n  Was möchtest du tun?")
@@ -189,10 +189,10 @@ async def main():
         # Volltextsuche
         query = (await ainput("\n  Suchbegriff eingeben: ")).strip()
         if not query:
-            print("  ❌ Suchbegriff darf nicht leer sein. Abbruch.")
+            print("  [ERR] Suchbegriff darf nicht leer sein. Abbruch.")
             sys.exit(1)
             
-        print(f"  🔍 Suche nach '{query}' in Wiki '{selected_wiki}'...")
+        print(f"  [SEARCH] Suche nach '{query}' in Wiki '{selected_wiki}'...")
         search_url = f"{config['server_url']}/api/v1/search?q={urllib.parse.quote(query)}&wiki={selected_wiki}"
         res, status = await make_api_request(search_url, method="GET", headers=headers)
         
@@ -211,7 +211,7 @@ async def main():
                 print(f"      Snippet: {snippet[:300]}...")
                 print("-" * 60)
         else:
-            print(f"  ❌ Fehler bei der Suche (Status {status}): {res.get('detail')}")
+            print(f"  [ERR] Fehler bei der Suche (Status {status}): {res.get('detail')}")
         sys.exit(0)
 
     # 6. Ingest-Typ wählen
@@ -236,20 +236,20 @@ async def main():
             asyncio.to_thread(filepath.exists), asyncio.to_thread(filepath.is_file)
         )
         if not exists or not is_file:
-            print(f"  ❌ Datei '{filepath_str}' existiert nicht. Abbruch.")
+            print(f"  [ERR] Datei '{filepath_str}' existiert nicht. Abbruch.")
             sys.exit(1)
         try:
             file_bytes = await asyncio.to_thread(filepath.read_bytes)
             files_to_upload.append(("file", filepath.name, file_bytes))
-            print(f"  📁 Datei geladen: {filepath.name} ({len(file_bytes)} Bytes)")
+            print(f"  [DIR] Datei geladen: {filepath.name} ({len(file_bytes)} Bytes)")
         except Exception as e:
-            print(f"  ❌ Fehler beim Lesen der Datei: {e}")
+            print(f"  [ERR] Fehler beim Lesen der Datei: {e}")
             sys.exit(1)
             
     elif type_choice == "2":
         url = (await ainput("  URL zum Ingestieren: ")).strip()
         if not url.startswith(("http://", "https://")):
-            print("  ❌ Ungültige URL. Abbruch.")
+            print("  [ERR] Ungültige URL. Abbruch.")
             sys.exit(1)
         fields["url"] = url
         
@@ -262,16 +262,16 @@ async def main():
             pass
         text_content = "".join(text_lines)
         if not text_content.strip():
-            print("  ❌ Kein Text eingegeben. Abbruch.")
+            print("  [ERR] Kein Text eingegeben. Abbruch.")
             sys.exit(1)
         fields["text"] = text_content
         
     else:
-        print("  ❌ Ungültige Ingest-Auswahl. Abbruch.")
+        print("  [ERR] Ungültige Ingest-Auswahl. Abbruch.")
         sys.exit(1)
         
     # 7. Ingest abschicken
-    print(f"\n  🚀 Sende Ingest-Request an Wiki '{selected_wiki}'...")
+    print(f"\n  [START] Sende Ingest-Request an Wiki '{selected_wiki}'...")
     
     ingest_url = f"{config['server_url']}/wiki/{selected_wiki}/api/ingest"
     
@@ -288,21 +288,21 @@ async def main():
     
     # 8. Ergebnis anzeigen
     if status == 200 and res.get("ok"):
-        print("\n  ✅ Ingest erfolgreich abgeschlossen!")
+        print("\n  [OK] Ingest erfolgreich abgeschlossen!")
         print(f"    Wiki: {res.get('wiki')}")
         print(f"    Verarbeitet: {', '.join(res.get('processed', []))}")
         
         view_urls = res.get("view_urls", [])
         if view_urls:
-            print("\n  🔗 Neue Wiki-Seite(n) direkt ansehen:")
+            print("\n  [LINK] Neue Wiki-Seite(n) direkt ansehen:")
             for vu in view_urls:
                 # Baue absolute URL zum Browser
                 full_view_url = config["server_url"].replace("/LLMWikiNG", "") + vu
-                print(f"    👉 {full_view_url}")
+                print(f"    -> {full_view_url}")
         else:
             print("  (Keine neuen Seiten generiert, eventuell im Hintergrund verarbeitet)")
     else:
-        print(f"\n  ❌ Fehler beim Ingest (Status {status}):")
+        print(f"\n  [ERR] Fehler beim Ingest (Status {status}):")
         print(f"    {res.get('detail') or res.get('errors') or res}")
 
 

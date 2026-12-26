@@ -164,7 +164,7 @@
 }
 
 .wiki-form-group .wiki-input-mono {
-  font-family: monospace;
+  font-family: ui-monospace, "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
 }
 
 /* ── Erfolg / Fehler-Meldungen ── */
@@ -307,7 +307,7 @@
 .wikis-summary-item .value {
   font-weight: 700;
   color: var(--color-text, #c0caf5);
-  font-family: monospace;
+  font-family: ui-monospace, "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
 }
 
 /* ── Inline-Edit-Zustand ── */
@@ -333,7 +333,7 @@
 }
 
 .wiki-inline-input-mono {
-  font-family: monospace;
+  font-family: ui-monospace, "JetBrains Mono", "Fira Code", "Cascadia Code", "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace;
   font-size: 0.8rem;
 }
 

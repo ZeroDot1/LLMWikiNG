@@ -38,18 +38,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Scaled `_readiness_workers` `ThreadPoolExecutor` in `backend/services/status.py` with `os.cpu_count()` for better free-threaded concurrency.
 - Removed all Unicode emojis across 70+ project files (`site/`, `templates/`, `backend/`, `lang/`, `scripts/`, `tools/`, `README.md`, `CHANGELOG.md`) and replaced UI icons with accessible SVGs.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Updated `_extract_ingested_page_slug` in `backend/api/routes/mcp.py` to match `[OK] Wiki-Seite:` CLI output.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.
 - Moved the scheduled GitHub traffic archive from an unpinned synchronous Python 3.x inline script to a tested asynchronous script running under free-threaded CPython 3.15.
 - Converted the interactive API ingest client and raw duplicate cleanup utility to async HTTP; the cleanup utility now requires explicit `--apply` and environment based credentials.
@@ -91,11 +83,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Corrected direct REST ingest validation so an unknown wiki returns 404 without creating a directory.
 - Read independent Matrix statistics concurrently and protected indexer counters when free-threaded workers read them.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Enforced the last-administrator deletion rule inside the locked user store, including concurrent WebUI, REST API, and MCP requests.
 - Enforced active-administrator retention and unique usernames inside the locked user-update transaction.
 - Prevented wiki existence checks in WebUI update and delete paths from creating missing wiki directories; preserved unrelated catalog entries and the original creation timestamp during wiki rename.
@@ -117,11 +105,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Kept async search paths responsive by moving configuration reads off the event loop and aligned MCP prompt defaults with server settings.
 - Updated version metadata and release references consistently to 3.3.1.5.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Corrected integration-test setup for localized MAGMA relation headings and source-review wiki-catalog cache invalidation.
 
 ### Changed
@@ -153,11 +137,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added accessible shared navigation, syntax highlighting for Pygments and fallback code blocks, and MAGMA graph traversal controls.
 - Added MCP usage and statistics endpoints and dashboard views.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Ingested pages now include source metadata, a readable final source section, and a consistent UTC ingestion timestamp. Agent instructions prohibit fabricated citations and require clear, source-language summaries.
 - MCP ingest results now report the generated page slug and archive resource, and pending-source processing reports each resulting page for follow-up verification.
 - CLI ingestion now creates tags when callers provide none and uses a readable extractive summary when no model summary is available; page descriptions are derived from the summary.
@@ -191,11 +171,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - Set the application release to **3.3.0.5 Beta**, using PEP 440 and npm-compatible prerelease metadata and a `v3.3.0.5-beta` Git tag.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Fixed update checks that treated normal `git fetch` progress output as part of the remote version.
 - Kept `GITHUB_TOKEN` out of persistent Git remote configuration by using a transient HTTP authorization header.
 
@@ -210,22 +186,14 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added `pypdf` fallback for PDF text extraction in `wiki.sh`.
 - Added MCP prompts `/matrix-search` and `/matrix-ingest` (48 prompts total).
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Fixed `okf_graph` node type and edge endpoint (`from`/`to`) mapping and included relation types.
 - Fixed `okf_list_mcp_keys`, `okf_create_mcp_key`, and `okf_delete_mcp_key` to expose full IDs and support prefix matching.
 - Added path traversal validation in `okf_delete_page` and `okf_export_page`.
 - Fixed cross-wiki URL generation in `build_graph_data_all()` using `wiki_slug` and added `wiki` parameter alias in `okf_matrix_ingest`.
 - Fixed natural-language search fallback in Web UI `/search` when exact phrase matching returns zero hits.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Restored MCP HTTP and SSE transports with Python SDK 2.x while retaining SDK 1.x compatibility.
 - Fixed wiki renaming, blocked unsafe/protected MCP page writes, and applied automatic tags to MCP concept writes.
 - Enforced user roles in addition to tool allowlists and assigned all 50 tools to permission groups.
@@ -243,11 +211,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.2.3] - 2026-10-08
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Matrix search applies wiki and tag filters before limiting results and honors requested limits above ten matches per shard.
 - Matrix registry identities include the wiki ID, so equal page IDs in separate wikis cannot overwrite or delete one another; legacy registries migrate without dropping existing rows.
 - Wiki existence checks reject unknown targets without creating directories, and the REST search fallback runs outside the event loop.
@@ -279,22 +243,14 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.2.2] - 2026-09-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Wiki management in the WebUI now sends the session CSRF token for create, edit, and delete operations.
 - Legacy session endpoints for wiki management now require administrator privileges and CSRF validation.
 - REST API wiki deletions are recorded in the audit log.
 
 ## [3.2.1] - 2026-09-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - The browser editor now retains the selected wiki when saving a page, preventing multi-wiki edits from being written to the default wiki.
 
 ## [3.2.0] - 2026-09-19
@@ -307,11 +263,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [3.1.3] - 2026-09-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Wiki creation through the WebUI settings endpoint now validates without creating a directory and correctly persists wiki metadata.
 - REST API and MCP-created wikis now include an immediately usable OKF v0.2 `index.md` and `log.md` scaffold.
 - Requests targeting unknown wikis through the REST API or MCP no longer create empty wiki directories.
@@ -325,11 +277,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - EPUB- und PDF-Ingest über WebUI, REST API und MCP (`okf_ingest_file`).
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Ingest-Pipeline extrahiert Buchinhalte vor Bereinigung, Chunking, Tags und OKF-Seitenerzeugung.
 - XSS-Risiken in dynamischen Frontend-Ausgaben für Tag-Autocomplete und Graph-Fehler behoben.
 - Versionsangaben in Frontend-Metadaten und Startskript vereinheitlicht.
@@ -346,11 +294,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Settings-Tab „AI-Integration"**: Konfiguration des Ollama-Endpunkts (Host, Port, Modell, Benutzername, Passwort) sowie der Pfade zu `opencode`, `hermes` und `agy` direkt in den Einstellungen (`templates/settings/ai.html`, `static/css/ai.css`, `static/js/ai.js` als getrennte Dateien). Persistenz in `ai.config.json` am Projekt-Root; im Docker-Betrieb liegt die Datei in `data/` und ist jederzeit vom Admin über den Tab änderbar. Neues Backend-Modul `backend/services/ai_config.py` (Erkennung des Docker-Betriebs, `shutil.which`-Fallbacks mit `/usr/bin/*`-Defaults, Verschmelzen fehlender Schlüssel mit Defaults) sowie die Routen `GET /settings/ai-config/json` (inkl. Verfügbarkeits-Check der Tools) und `POST /settings/ai-config`.
 - **API-Alias-Routen**: `GET /api/v1/wikis/{wiki}/search` (Matrix- und Fallback-Suche mit Wiki-Prüfung) und `POST /api/v1/wikis/{wiki}/sync` (Sync mit Neustart des Matrix-Indexers) ergänzt.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **MCP Streamable-HTTP-Transport nicht erreichbar** (`backend/main.py`): Der Endpunkt `/mcp/http` wurde durch den vorgelagerten SSE-Mount abgefangen und lieferte 404. Der Mount ist jetzt eine reguläre Route mit Pfadnormalisierung (`_McpHttpPathNormalize`), sodass `POST /mcp/http` ohne abschließenden Slash korrekt die MCP-App erreicht. Zusätzlich wird die unterdrückte Double-Response-Meldung des `ResponseGuard` nicht mehr in der Konsole ausgegeben.
 - **Paralleles Lesen/Schreiben von JSON-Dateien** (`backend/core/storage.py`, `backend/core/config.py` sowie alle Aufrufer in `api/routes/{api,auth,pages}.py`, `services/{sync,tags,ai_config,email_sender,tailscale}.py`): Schreibvorgänge laufen jetzt atomar über eine temporäre Datei mit anschließendem `os.replace()`. Dadurch kann ein gleichzeitiger Lesevorgang keinen unvollständigen JSON-Inhalt mehr sehen (die `update_key_last_used`-Task schrieb `api_keys.json` nach jeder Anfrage neu; ein parallel lesender Request konnte einen leeren Inhalt verarbeiten und den Key als ungültig ablehnen).
 - **Matrix-Indexer: verwaiste Worker-Tasks bei Sync/Ingest** (`backend/services/wiki.py`, `backend/services/matrix_indexer.py`): Der Indexer wird nach `do_matrix_sync_async` jetzt in `finally` gestoppt; `stop()` bricht den Worker bei Timeout explizit ab und `_write_worker` beendet sich sauber bei Abbruch, sodass keine hängenden Tasks mehr zurückbleiben.
@@ -369,11 +313,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Lizenz- & Autor-Hinweise in allen Quellcode-Dateien**: Alle Python-, JS-, CSS-, HTML-Template-, Shell-, YAML-, JSON-Dateien sowie `Dockerfile`, `.dockerignore` und `requirements.txt` enthalten jetzt einen einheitlichen AGPL-v3-Header (`Copyright (C) 2026 ZeroDot1`, `SPDX-License-Identifier: AGPL-3.0-or-later`). JSON-Dateien tragen einen `_license`-Block (bzw. `license`/`author`-Felder bei `package.json`). Wiki-Content (`wikis/`), Laufzeit-Daten, `node_modules` und generierte Dateien sind ausgenommen.
 - **Zentrales Fehler-Logging** (`backend/services/errorlog.py`): Erfasst jetzt **jeden** Fehler app-weit in `data/error.log` — bisher wurden nur unbehandelte HTTP-Exceptions geloggt. Neu abgedeckt: unbehandelte asyncio-Task-Ausnahmen (Event-Loop-Handler), uncaught Exceptions in Haupt- und Neben-Threads (`sys.excepthook`/`threading.excepthook`), alle `logging.error`/`logging.exception`-Aufrufe (Matrix-Indexer, Watcher, Rebuild, uvicorn/starlette) sowie explizit bisher **verschluckte** Fehler im Background-Sync (`_run_bg_sync_loop` in `backend/services/sync.py`), im Matrix-Indexer-Worker (`_write_worker`), im Audit-Logging (`log_action`) und bei der Index-Regeneration im Lifespan. Der HTTP-500-Handler in `backend/main.py` nutzt nun das zentrale Modul. Schreibzugriffe sind thread-sicher und werfen nie.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Matrix-Indexer: fehlender `sys`-Import** (`backend/services/matrix_indexer.py`): `sys.exc_info()[1]` im `_write_worker`-Fehlerhandler erzeugte bei jedem fehlgeschlagenen Index-/Delete-Job einen `NameError`, weil `sys` nicht importiert war. Der eigentliche Fehler wurde dadurch still verschluckt und durch eine Sekundär-Exception ersetzt.
 - **MatrixSearcher: Tag-Suche case-sensitiv** (`backend/services/matrix_searcher.py`): Tags aus der Suchanfrage (z. B. `#MyTag`, `tag:Österreich`) wurden nicht normalisiert, bevor sie mit den normalisierten Index-Tags (`mytag`, `oesterreich`) verglichen wurden. Tag-Filter-Suchen über die Matrix-Engine lieferten dadurch keine Treffer. Jetzt wird `normalize_tag()` auf Suchfilter angewendet.
 - **SyncStatus.summary: Matrix-Fehler nie sichtbar** (`backend/services/sync.py`): Die `summary`-Property filterte die Matrix-Statuszeile mit `if self.matrix:`, sodass `matrix: err` nie angezeigt wurde – bei `self.matrix == False` fehlte die Zeile komplett, bei `True` war der Ternär-Ausdruck redundant.
@@ -413,11 +353,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Docker/Compose**: `FROM python:3.17-slim`, neue Env-Variablen (`MATRIX_DATA_ROOT`, `MATRIX_SHARDS`, `MATRIX_MAX_CONCURRENT_READS`, `SQLITE_JOURNAL_MODE`, `SQLITE_SYNCHRONOUS`), erhöhte `ulimits.nofile`, Verzeichnis `data/matrix`; qmd-Cargo-Build entfernt.
 - **`SyncStatus`**: Neues Feld `matrix`; `success` gilt bei `matrix UND index`.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Sync-System: `asyncio.TimeoutError`-Bug behoben** (`backend/services/sync.py`, `backend/services/tailscale.py`): Ersetzt das ungültige `asyncio.TimeoutExpired` Attribut durch `(asyncio.TimeoutError, TimeoutError)`, sodass Timeouts beim Prozess-Wait fehlerfrei abgefangen werden.
 - **Sync-Meldungen & Deduplizierung** (`backend/services/sync.py`, `backend/api/routes/pages.py`): `status.messages` wird vor jedem Sync-Lauf zurückgesetzt. Verdoppelte/akkumulierte historische Log-Meldungen werden in `admin_sync` gefiltert und dedupliziert.
 - **Dashboard-Matrix-Stats & Live-Anzeige** (`backend/api/routes/matrix.py`, `templates/index.html`): `GET /api/v1/matrix/stats` liefert nun explizit verschachtelte `indexer`- und `searcher`-Dictionaries zur direkten Live-Darstellung von Shard-Anzahl, Index-Größe und Queue-Länge im Haupt-Dashboard.
@@ -436,11 +372,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - Wiki-Parameter in Fetch-URLs (`index.html`, `status.html`) mit `|urlencode` abgesichert.
   - Alle 15 `target="_blank"`-Links mit `rel="noopener noreferrer"` versehen (base.html, status.html, about.html, about_de.html, update.html, settings/update.html, settings/tailscale.html).
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Doppelte Element-ID**: `id="syncBtn"` in `templates/status.html` kollidierte mit dem Sidebar-Link in `base.html` — in `syncNowBtn` umbenannt (inkl. JS-Referenz).
 - **i18n-JS-Strings**: 13 `confirm('{{ _('...') }}')`-Aufrufe auf `|tojson` umgestellt (Apostroph-Bruch-Risiko bei Übersetzungen); hardcodierter Neustart-Text in `update.html` auf Übersetzungsschlüssel `update.restart_confirm` umgestellt.
 - **Barrierefreiheit**: 6 `<label>` ohne Control-Referenz durch `for`-Attribute bzw. `<fieldset>/<legend>` ersetzt (mcp.html, apikeys.html, wikis.html); Heading-Sprung h1→h3 im Reveal-Modal (`settings.html`) zu h2 korrigiert; `:focus-visible` in `tags.css` erhält sichtbaren Outline statt `outline: none`.
@@ -448,11 +380,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.15.2] - 2026-07-31
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Benutzerverwaltung: Löschen und Bearbeiten von Benutzern/Admins repariert und erweitert** (Settings → Users):
   - **Neue Bearbeiten-Funktion (Frontend + Backend)**: Jeder Benutzer (auch Admins) kann jetzt direkt in der Tabelle über den neuen [EDIT]-Bearbeiten-Button geöffnet und über ein Modal angepasst werden — Benutzername, Passwort, Rolle und Aktiv-Status. Backend-Route `POST /users/{user_id}/edit` in `backend/api/routes/auth.py` nutzt die bisher ungenutzte `update_user()`-Funktion aus `core/storage.py`.
   - **Schutz vor Lockout**: Selbst-Deaktivierung und Selbst-Entzug der Admin-Rolle sind blockiert; der letzte verbliebene Administrator kann weder gelöscht, deaktiviert noch degradiert werden.
@@ -482,11 +410,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **Web UI Buttons & i18n** (`templates/settings/tailscale.html`, `static/js/tailscale.js`, `lang/de.json`, `lang/en.json`): Schnell-Button ` Abrufen` in der Live-Status-Karte sowie Aktions-Button ` SSL/TLS Zertifikat abrufen (tailscale cert)`.
   - **Dokumentations-Updates** (`templates/docs.html`, `templates/docs_de.html`, `README.md`): Erweiterte Anleitungen für Tailscale HTTPS-Zertifikate und `tailscale cert`.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Docker Container SyntaxError Crash** (`backend/api/routes/pages.py`): Behebung eines Syntax-Fehlers in Zeile 2144 (beschädigtes String-Literal), der den FastAPI Container beim Start abstürzen ließ und eine Endlos-Reboot-Schleife verursachte.
 - **Docker Healthcheck & Unauthenticated Status Endpoints** (`backend/main.py`): Hinzufügen von unauthentifizierten Endpunkten (`/LLMWikiNG/status`, `/status`, `/health`), damit Docker HEALTHCHECK (`curl -f`) nicht mehr durch 401 Unauthorized fehlschlägt.
 - **Docker Build Context & OOM Prevention** (`.dockerignore`, `Dockerfile`, `docker/entrypoint.sh`):
@@ -515,11 +439,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Fernet API- & MCP-Key Verschlüsselung** (`backend/core/security.py`): Umstellung der API-, MCP- und Tailscale-Key Verschlüsselung auf Fernet (AES-128-CBC + HMAC) mit Abwärtskompatibilität für ältere `URLSafeTimedSerializer`-Tokens.
 - **Path-Traversal Schutz & Pfad-Validierung** (`backend/services/wiki.py`, `backend/api/routes/pages.py`): Striktes Prüfen von Stammverzeichnis-Grenzen (`filepath.resolve().startswith(...)`) in `read_wiki_file()` und `edit_save()` zur Vermeidung von Traversal-Sicherheitslücken.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Vollständige Überarbeitung der Synchronisation & Bugfix-Paket S1–S19 (`backend/services/sync.py`, `backend/services/watcher.py`, `templates/`)**:
   - **Typkonsistenz `do_sync()` / `do_sync_async()` (S1)**: `do_sync_async()` und `do_sync()` liefern auch im `skipped`-Fall stets ein Wörterbuch `dict` zurück (behebt `TypeError: 'SyncStatus' is not subscriptable`).
   - **Async Tag-Sync (S2)**: `do_sync_async()` führt `sync_tags_for_wiki()` aus, damit automatische Tags und `data/tags.json` bei API- und Watcher-Syncs aktualisiert werden.
@@ -551,11 +471,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Gezielte Tag-Suche** (`backend/services/search.py`, `templates/search.html`): Volltextsuche unterstützt `tag:name` und `#name` Syntax sowie Relevanz-Bonus für Tag-Treffer und zeigt Tag-Pills in den Suchergebnissen an.
 - **Interaktive Tags-Seite** (`templates/tags.html`, `backend/api/routes/pages.py`): Tags-Übersicht zeigt Tag-Cloud und gefilterte Seiten gleichzeitig zur bequemen Navigation.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Dashboard Wiki-Karten 404 Fix** (`templates/index.html`): Wiki-Karten auf der Startseite verlinken nun auf `ws.slug` anstelle des Anzeigenamens `ws.name`, um 404-Fehler beim Anklicken von Wikis mit Leerzeichen im Namen (z. B. *„Main Wiki“*) zu verhindern.
 - **Pending Ingest Datei-Löschung & Duplikat-Schutz** (`backend/api/routes/api.py`, `backend/api/routes/pages.py`): Ingestierte Quelldateien aus `pending` werden nach erfolgreicher Verarbeitung (`returncode == 0`) nun bedingungslos gelöscht, statt an Datums-Präfix-Prüfungen zu scheitern. Verhindert das Aufstauen ausstehender Dateien und kaskadierende Datums-Präfixe.
 - **Default-Wiki & Multi-Wiki Slugs** (`backend/api/routes/pages.py`, `templates/`): `_default_wiki()` bevorzugt nun den `main`-Slug, falls vorhanden (statt starr das erste Element in `wikis.json`). Wiki-Switcher und Formulare in allen Templates (`base.html`, `graph.html`, `ingest.html`, `search.html`, `export_list.html`) nutzen nun konsistent `w.slug` anstelle des Anzeigenamens `w.name` als Formularwert und URL-Parameter.
@@ -564,11 +480,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.18] - 2026-07-29
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Health Endpoint Fix** (`backend/api/routes/api.py`): Typo bei `datetime`-Modulimport korrigiert, um HTTP 500 Fehler zu beheben.
 - **Flexibles MCP Auth-Handling & Dual-Auth Fix** (`backend/main.py`): `McpApiKeyMiddleware` umstrukturiert, sodass per-User MCP-Keys, globale MCP-Keys sowie reine API-Keys flexibel ohne Doppel-Header-Zwang akzeptiert werden.
 - **Web UI Session & 307 Loop Fix** (`backend/api/deps.py`, `backend/api/routes/auth.py`): Auth-Redirects nutzen nun `303 See Other` (statt `307`) und generieren dynamische Cookie-Flags (`secure=is_https`).
@@ -618,11 +530,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.16] - 2026-07-29
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Conflict-Detection jetzt wirksam** (`backend/services/editor.py`): `ensure_okf_frontmatter()` aktualisierte den `content_hash` bisher nicht bei bestehenden OKF-Seiten – die Detection war dadurch wirkungslos. Neue Funktion `update_content_hash(content, updated_by)` schreibt bei jedem Speichern `content_hash`, `updated` (ISO-8601 UTC) und `updated_by` (`"web"` / `"mcp"` / `"cli"`) ins Frontmatter, ohne andere Felder zu verändern.
 - **Tag-Suche case-insensitiv** (`backend/api/routes/pages.py`): Tag-Vergleiche nutzen jetzt durchgehend `normalize_tag()` – `tag:Privacy` und `tag:privacy` liefern identische Ergebnisse.
 - **`get_tag_cloud()` nach Häufigkeit sortiert** (`backend/services/tags.py`): War bisher alphabetisch sortiert; jetzt absteigend nach Anzahl, bei Gleichstand alphabetisch (konsistent mit `list_all_tags()`).
@@ -692,11 +600,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.11] - 2026-07-28
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`. & Improved
+### Fixed & Improved
 - **MCP Server Stabilität & Bugfixes (`backend/api/routes/mcp.py` & `backend/core/config.py`)**:
   - `okf_delete_wiki`: Verzeichnis- und Metadatenexistenz wird vor der Löschung sichergestellt (`delete_wiki` gibt nun `False` bei nicht existierenden Wikis zurück).
   - `okf_create_wiki`: Existenzprüfung greift sauber an `WIKIS_ROOT / slug`, bevor `wiki_path()` das Verzeichnis anlegt.
@@ -705,20 +609,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.10] - 2026-07-28
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Settings-Endlos-Loop zum Update-Tab behoben** (`backend/api/routes/pages.py`): Besuchte man die Einstellungsseite, wechselte sie automatisch und immer wieder zum Update-Tab. Ursache: `data/update.log` wurde nach einem System-Update nie gelöscht. Bei jedem Aufruf von `/settings` lud der Server die alte Datei, der Countdown feuert und landete auf dem Update-Tab — ein endloser Loop. Fix: `settings_get()` löscht `update.log` sobald `reloaded=1` erkannt wird, sodass nach einmaligem Durchlauf Schluss ist.
 
 ## [2.13.9] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`. & Improved
+### Fixed & Improved
 - **Kombinierter MCP App-Endpoint (`backend/api/routes/mcp.py` & `backend/main.py`)**: `get_mcp_combined_app()` führt Streamable HTTP (`/mcp`) und SSE (`/mcp/sse`) sauber unter dem selben Router zusammen. Behebt doppelte Pfad-Präfixe und Routing-Konflikte bei Gemini CLI und anderen MCP-Clients.
 - **Aktualisierung MCP Client-Konfiguration (`.agents/mcp_config.json`)**: Umstellung der MCP Server Konfiguration auf den SSE-Endpoint unter `/LLMWikiNG/mcp/sse`.
 
@@ -732,11 +628,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.7] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **MCP Middleware Pfad-Matching (`backend/main.py`)**: `McpApiKeyMiddleware` prüft den Pfad nun flexibel (`/mcp/` oder `.endswith("/mcp")`), sodass Direct HTTP Anfragen (ohne trailing slash) korrekt authentifiziert und verarbeitet werden.
 - **Git Commit Hash in MCP Update Tool (`backend/api/routes/mcp.py`)**: `okf_check_update` ruft nun sowohl den lokalen als auch den Remote-Git-Commit-Hash (`git rev-parse`) ab und gibt diese im Statusbericht aus.
 - **Python 3.14 Deprecation Fix (`backend/api/routes/mcp.py`)**: Umstellung von `asyncio.iscoroutinefunction` auf `inspect.iscoroutinefunction`.
@@ -744,21 +636,13 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.13.6] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Dual MCP Mount (Streamable HTTP & SSE) in `backend/main.py`**: MCP-Server stellt nun gleichzeitig Streamable HTTP unter `/LLMWikiNG/mcp` und SSE unter `/LLMWikiNG/mcp/sse` zur Verfügung. Behebt den Fehler `session not found` bei MCP-Clients (z.B. Gemini Plugin in `~/.gemini/config/plugins`), die den Streamable HTTP Transport nutzen.
 - **MCP-Dokumentation & Vorlagen**: Dokumentation (`README.md`, `templates/docs.html`, `templates/docs_de.html`, `wikis/main/mcp-server-integration.md`) aktualisiert, um beide MCP-Transportwege (Streamable HTTP & SSE) zu dokumentieren.
 
 ## [2.13.4] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **MCP Initialization `Method Not Allowed` Fix (`backend/api/routes/mcp.py`, `backend/main.py`)**: `get_mcp_http_app()` hinzugefügt und Mounting unter `/LLMWikiNG/mcp` auf FastMCP `streamable_http_app` / `sse_app` erweitert. Behebt den Fehler `calling "initialize": sending "initialize": Method Not Allowed` beim Initialisieren der MCP-Verbindung in Antigravity (`agy`) CLI.
 
 ### Added
@@ -782,21 +666,13 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Ausschließliche System-Secret Persistenz in `config.json`** (`backend/core/security.py`): Der kryptografische `secret_key` wird beim Erstellen des ersten Administrators in `config.json` gesichert und von dort exklusiv geladen. Bei Container-Neubauten bleiben alle API- & MCP-Keys uneingeschränkt entschlüsselbar.
 - **Deaktivierte Ablaufzeit beim Entschlüsseln** (`backend/core/security.py`): `decrypt_api_key` und `decrypt_mcp_key` nutzen `max_age=None`, sodass Schlüssel beim Anzeigen im WebUI-Adminbereich nicht zeitlich ablaufen.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`. & Improved
+### Fixed & Improved
 - **Passwort-Entschlüsselung in Einstellungen → MCP** (`templates/settings/mcp.html`): Eingabetaste (Enter) für die Passwort-Entschlüsselung aktiviert, Backend-Fehlermeldungen werden gerendert und gefixtes Snippet-Rendering.
 - **HTML-Attribut-Escaping** (`templates/settings/wikis.html`): `escAttr`-Funktion korrigiert, um Syntaxfehler bei Single-Quotes in Inline-HTML-Events zu unterbinden.
 
 ## [2.13.1] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Jinja2 TemplateSyntaxError in Update-Tab** (`templates/settings/update.html`): Fehlenden `{% if update_available %}` Tag korrigiert.
 - **JavaScript-Syntaxfehler in MCP-Tab** (`templates/settings/mcp.html`): Tippfehler im opening script tag (`<script>t>`) behoben.
 - **MCP Client-Konfigurationsbeispiele** (`templates/settings/mcp.html`): Rendering-Initialisierung gefixt, damit Client-Snippets (AGY, OpenCode, Hermes) auch ohne angelegte Nutzer unbedingt geladen werden.
@@ -823,38 +699,22 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.42] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Update-Endlosschleife in WebUI** (`backend/api/routes/pages.py`): Wenn der Benutzer auf „Update ausfuehren" klickte, zeigte die WebUI nach dem Update den Log mit einem 5-Sekunden-Countdown, der automatisch auf `?tab=update&reloaded=1` weiterleitete. Beim Neuladen las `settings_get()` jedoch immer noch `data/update.log`, wodurch erneut der Log mit Countdown angezeigt wurde — eine endlose Refresh-Schleife. Fix: `settings_get()` laedt `update.log` nicht mehr, wenn `reloaded=1` im Query-String vorhanden ist.
 
 ## [2.12.41] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **`UnboundLocalError: MCP_TOOL_GROUPS` in `settings_post`** (`backend/api/routes/pages.py`): Der `generate_mcp_keys`-Branch enthielt einen lokalen Import `from core.config import save_app_config, MCP_TOOL_GROUPS`, der Python veranlasste, `MCP_TOOL_GROUPS` als lokale Variable für die gesamte Funktion `settings_post` zu behandeln. Bei allen anderen Settings-Branches (z.B. SMTP-Save) war die Variable bei Erreichen der Zeile 1578 (`mcp_tool_groups=MCP_TOOL_GROUPS`) nie zugewiesen — resultierend in `UnboundLocalError`. Der lokale Import wurde entfernt; `MCP_TOOL_GROUPS` ist bereits auf Modulebene (Zeile 38) importiert.
 
 ## [2.12.40] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **ASGI Double-Response RuntimeError bei MCP SSE-Streaming** (`backend/main.py`): Wenn waehrend eines laufenden MCP-SSE-Streams ein Fehler auftrat, versuchte Starlettes `ServerErrorMiddleware` eine zweite HTTP-Antwort zu senden, obwohl der SSE-Stream bereits `http.response.start` gesendet hatte. Dies fuehrte zu `RuntimeError: Expected ASGI message 'http.response.body', but got 'http.response.start'` (4x im Errorlog bei MCP-Tool-Aufrufen). Neue `_ResponseGuardMiddleware` auf ASGI-Ebene, die das `send`-Callable wrapt und ein zweites `http.response.start` unterdrueckt. Zusätzlich liefert `server_error_handler` fuer MCP-Pfade eine JSON-Antwort statt HTML, um den ASGI-Workflow sauberer zu handhaben.
 
 ## [2.12.39] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **MCP-Tool-Berechtigungsprüfung (`_check_tool_permission`) ignorierte `__all__`** (`backend/api/routes/mcp.py`): Der Per-User-MCP-Key lieferte `allowed_tools: ["__all__"]`, aber die Prüfung verglich nur exakte Tool-Namen (`if tool_name in allowed`). `__all__` wird jetzt explizit als „alle Tools erlaubt" interpretiert. Zusätzlich werden Tool-Gruppen (z.B. `wiki`, `pages`, `mcp`) über `MCP_TOOL_GROUPS` aus `config.py` aufgelöst.
 - **Click-to-expand in Audit-Tabelle zeigte keine Details** (`static/js/audit.js`): Die Spaltennummern für das Ausklappen waren falsch (5 statt 6 nach Einfügen der Kategorie-Spalte). Korrigiert zu Spalte 6.
 - **Pruning-Jahr im Audit-Config war fest auf 2025** (`templates/audit.html`): Das Pruning-Input-Feld zeigte hardcoded `2025`. Wird jetzt dynamisch aus dem aktuellen Jahr generiert.
@@ -875,20 +735,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.38] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **`update.log` nicht persistent in Docker** (`backend/api/routes/pages.py`): Die Datei `update.log` wurde im Projekt-Stammverzeichnis (`PROJECT_ROOT`) gespeichert, das in Docker nicht als Volume gemountet ist. Beim Container-Neustart nach einem Update ging das Log verloren. Pfad auf `data/update.log` (`DATA_DIR`) geändert, das als Docker-Volume persistiert. `update.sh` sichert `data/` bereits automatisch beim Backup.
 
 ## [2.12.37] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **`update_mcp_key` nicht importiert in `auth.py` (NameError)** (`backend/api/routes/auth.py`): Der Import von `update_mcp_key` fehlte in `auth.py`, obwohl die Funktion in der Route `POST /mcp-keys/{key_id}/edit` aufgerufen wurde. Das Bearbeiten von MCP-Keys über die Web-UI führte zu einem `NameError`. Import ergänzt.
 - **`delete_mcp_key()` gab `None` zurück statt `bool`** (`backend/core/storage.py`): Die Funktion gab implizit `None` zurück, sodass die Erfolgsprüfung in `mcp.py:1422` (`if success:`) immer `False` ergab. MCP-Tools zeigten bei jedem Löschversuch „konnte nicht gefunden werden", obwohl der Key erfolgreich gelöscht wurde. `delete_mcp_key()` gibt jetzt `True` bei Erfolg zurück.
 - **`system_secret_regenerate` aktualisierte `_key_cipher_mcp` nicht** (`backend/api/routes/auth.py`): Bei der Neugenerierung des System-Secrets wurden `_signer` und `_key_cipher` aktualisiert, aber nicht `_key_cipher_mcp`. Danach waren alle MCP-Keys unentschlüsselbar. `_key_cipher_mcp` wird jetzt ebenfalls mit dem neuen Secret neu instanziiert. Hinweismeldung erweitert (erwähnt MCP-Keys).
@@ -901,11 +753,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.35] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Behebung des NameErrors `update_available_flag` in `backend/api/routes/pages.py`**:
   - Wiederherstellung der Variablen-Definition `update_available_flag = (PROJECT_ROOT / "update.sh").exists()` in der Route `settings_get`.
 
@@ -932,31 +780,19 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.31] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Behebung der JS-Fehler bei Edit/Delete in *Settings -> Keys (MCP Keys)*** (`templates/settings/apikeys.html`):
   - Umstellung des `openMcpKeyEditModal`-Aufrufs auf sauberes Data-Attribut-Handling (`data-key-id`, `data-allowed-tools`) und Nutzung des Jinja2 `| safe`-Filters für `mcp_tool_groups`, um Syntax-Fehler im Inline-JavaScript zu verhindern.
 
 ## [2.12.30] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Behebung der JSONResponse-Importfehlers in `backend/main.py`**:
   - `JSONResponse` aus `starlette.responses` importiert, um den NameError beim Zurückweisen ungültiger MCP-/API-Keys in der Middleware zu beheben.
 
 ## [2.12.29] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Behebung der ASGI Double-Response-Fehler (`backend/main.py`)**:
   - Aufruf von `await response(scope, receive, send)` in `McpApiKeyMiddleware` auf sauberes Handhandling umgestellt, damit Starlette/FastAPI im Fehlerfall (z. B. ungültiger MCP/API-Key) keine doppelten ASGI-Antworten (`RuntimeError: Expected ASGI message 'http.response.body', but got 'http.response.start'`) erzeugt.
 
@@ -1012,29 +848,17 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Neue MCP-Tools für Backups (`backend/api/routes/mcp.py`)**: `okf_list_backups`, `okf_create_backup` und `okf_restore_backup` hinzugefügt.
 - **Lokale Sprachdateien ergänzt (`lang/de.json`, `lang/en.json`)**: Übersetzungsschlüssel für Backup-Erstellung, Backup-Tabelle, Bestätigungs-Dialoge und Aktionen hinzugefügt.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Sicheres Wiederherstellen von Backups (`backend/services/backup.py`)**: Der Entpackungsvorgang verwendet nun isolierte `tempfile.TemporaryDirectory()` Verzeichnisse außerhalb des `data/`-Ordners, um `FileNotFoundError` und versehentliche Überschreibungen während des Iterierens zu verhindern.
 
 ## [2.12.21] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Doppelte ASGI-Response in `McpApiKeyMiddleware` behoben (`backend/main.py`)**: Wenn ein unvollständiger oder ungültiger MCP- bzw. API-Key an `/mcp/`-Endpunkte gesendet wurde, wurde zwar ein 401/503 `StarletteJSON`-Response über den ASGI `send`-Channel gesendet, danach führte die Middleware jedoch fälschlicherweise `await self.app(scope, receive, send)` weiter aus. Dies führte bei Uvicorn zum Absturz mit `RuntimeError: Expected ASGI message 'http.response.body', but got 'http.response.start'`. Ein explizites `return` nach dem Aufruf von `self.app(...)` behebt das Problem vollständig.
 
 ## [2.12.20] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Registrierungs-Hinweis in Settings → Users wird nun korrekt angezeigt** (`templates/settings/users.html`, `lang/de.json`, `lang/en.json`): Der Übersetzungsschlüssel `users.registration_section_hint` fehlte in beiden Sprachdateien, sodass der rohe Key-Name als Text dargestellt wurde. Schlüssel ergänzt.
 - **Registrierungs-Link auf der Login-Seite** (`templates/login.html`, `backend/api/routes/auth.py`): Die Login-Seite zeigt jetzt – wenn die Registrierung in den Einstellungen erlaubt ist – einen „Noch kein Konto? Hier registrieren"-Link an. Bei deaktivierter Registrierung wird der Link ausgeblendet. Dafür wird `registration_enabled` nun korrekt vom Login-Handler an das Template übergeben.
 - **Fehlende Sprachschlüssel ergänzt** (`lang/de.json`, `lang/en.json`): `login.no_account`, `login.register_here` und `users.registration_section_hint` hinzugefügt.
@@ -1045,20 +869,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - **Registrierungs-Toggle in Settings → Users**: Der neue Abschnitt „Sicherheit" erlaubt Administratoren, die öffentliche Benutzerregistrierung per Checkbox zu aktivieren oder zu deaktivieren. Nach dem Anlegen des ersten Admin-Kontos wird die Registrierung automatisch deaktiviert und in der `config.json` persistiert (`settings/smtp.html`, `settings/users.html`, `backend/api/routes/pages.py`, `backend/api/routes/auth.py`).
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Doppelte Emojis in Settings behoben** (`templates/settings.html`, `templates/settings/theme.html`, `templates/settings/update.html`): Entfernung redundanter Emoji-Präfixe in Settings-Headings, Theme-Buttons und Update-Bereichen, wo sowohl das Template als auch der Übersetzungsschlüssel Emojis enthielten (z. B. [CFG] [CFG] Einstellungen, [LIGHT] [LIGHT] Hell,   Dunkel, [OK] [SEC] Bleibt erhalten, [WARN] [OK] Wird ersetzt).
 
 ## [2.12.18] - 2026-07-27
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **UploadFile-Validierung beim Ingest gefixt (#1)** (`backend/api/routes/pages.py`): Beim Datei-Upload über die HTML-Route `/ingest` liefert Starlette's `request.form()` Instanzen von `starlette.datastructures.UploadFile` anstelle von `fastapi.UploadFile`. Die Typvalidierung wurde aktualisiert, sodass beide `UploadFile`-Klassen akzeptiert werden.
 
 ## [2.12.17] - 2026-07-21
@@ -1085,61 +901,37 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Paginierung für Audit-Logs (MCP)**: Das MCP-Tool `okf_audit_logs` unterstützt nun den Parameter `offset` für Pagination bei großen Wikis.
 - **Ähnlichkeitssuche bei nicht gefundenen Seiten**: Das MCP-Tool `okf_read_concept` schlägt bei nicht gefundenen Seiten-Slugs automatisch ähnliche existierende Seiten vor.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **PROJECT_ROOT in Ingest-Tools behoben**: Behebung des Fehlers `PROJECT_ROOT: unbound variable` beim Aufruf von `okf_ingest_text` und `okf_process_pending` durch Übergabe von `PROJECT_ROOT` an die Environment-Map des Subprozess-Aufrufs in `mcp.py`.
 
 ## [2.12.13] - 2026-07-21
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 
 - **Chrome SIGILL Renderer-Absturz behoben (highlighter.js)** in [static/js/highlighter.js](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/js/highlighter.js): Behebung eines Absturzes des Chrome-Renderer-Prozesses (Fehlercode: `SIGILL`). Dieser trat durch inkompatible JIT-Kompilierung von variablen Lookbehind-Assertions (im CSS-Value-Regex) und komplexen Verkettungen im `MutationObserver` auf. Gefixt durch Ersetzen des Lookbehinds durch ein Standard-Präfix-Pattern mit manuellem Offset-Skipping im Match-Loop, sowie Vereinfachung des Element-Checks im Observer.
 
 ## [2.12.12] - 2026-07-21
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 
 - **Endlosschleife / Einfrieren der Web-UI (highlighter.js)** in [static/js/highlighter.js](file:///home/user/Dokumente/GitHub/LLMWikiNG/static/js/highlighter.js): Behebung eines vollständigen Einfrierens des Webbrowsers beim Laden von Einstellungsseiten oder Seiten mit Code-Blöcken. Der `MutationObserver` triggerte sich selbst unendlich durch die DOM-Aktualisierungen von `highlightAllPending()` auf plain-text Code-Blöcken. Gefixt durch Hinzufügen einer `hl-processed` Klasse auf verarbeiteten Elementen und temporärem `disconnect()` des Observers während der Highlight-Aktualisierungen.
 
 ## [2.12.11] - 2026-07-21
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 
 - **Starlette BaseHTTPMiddleware Stream-Fehler (AssertionError)** in [backend/main.py](file:///home/user/Dokumente/GitHub/LLMWikiNG/backend/main.py): Behebung eines Absturzes (`AssertionError: Unexpected message`) bei der Übertragung von SSE (Server-Sent Events) über die MCP-Schnittstelle. Die [McpApiKeyMiddleware](file:///home/user/Dokumente/GitHub/LLMWikiNG/backend/main.py#L114) wurde zu einer reinen ASGI-Middleware refaktorisiert, wodurch Streaming-Antworten unterbrechungsfrei durchgeleitet werden.
 - **Session-Abhängigkeit entfernt (AssertionError)** in [backend/api/routes/pages.py](file:///home/user/Dokumente/GitHub/LLMWikiNG/backend/api/routes/pages.py): Behebung von `AssertionError: SessionMiddleware must be installed to access request.session` bei Aufruf der Suchfunktion und Einstellungsseiten. Die hartcodierten Verweise auf `request.session` wurden durch die Projekt-eigene, cookie-basierte Hilfsfunktion [get_current_user](file:///home/user/Dokumente/GitHub/LLMWikiNG/backend/api/deps.py#L27) ersetzt.
 
 ## [2.12.10] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 
 - **Dauerhaftes "Sync Recommended"-Banner nach erfolgreichem Sync** (`backend/services/sync.py`): In `set_last_sync()` führte eine Exception in `_wiki_content_hash()` zu einem `UnboundLocalError` (weil `content_hash` nie zugewiesen wurde), der von `except Exception: pass` geschluckt wurde. Der Hash wurde weder in `sync_status.json` noch in `.sync_hash` gespeichert, sodass `is_sync_needed()` bei jedem Aufruf `True` zurückgab – das Banner blieb permanent sichtbar. Fix: `content_hash` vor dem `try` mit `None` initialisieren, Hash-Speicherung nur bei erfolgreicher Berechnung. Zusätzlich wurden stille `except: pass` durch `logging` ersetzt und `_wiki_content_hash()` gegen `rglob`-Fehler (PermissionError etc.) abgesichert.
 
 ## [2.12.9] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Neue über MCP geschriebene Seiten fehlten im Wiki-Index** (`backend/api/routes/mcp.py`, `backend/services/sync.py`): `okf_write_concept` rief `request_sync_background` ohne `force=True` auf, wodurch `do_sync(force=False)` bei `is_sync_needed() == False` den Index-Bau übersprang. Neu hinzugefügte Seiten (z. B. `mcp-server-integration.md`) landeten auf der Platte, aber nie in `index.md`. `okf_write_concept` ruft nun `request_sync_background(force=True)`; `regenerate_index` nutzt zusätzlich die un-cached Seitenliste, sodass der Index garantiert alle physisch vorhandenen Seiten enthält.
 - **Falsches "Sync Recommended" nach erfolgreichem Sync** (`backend/services/sync.py`): `is_sync_needed()` verglich Datei-mtimes mit `last_sync`. Bei Zeitverschiebungen zwischen Host und Container (verschiedene Zeitzonen/Clocks) lagen Datei-mtimes in Host-Zeit nach dem in Container-Zeit gesetzten `last_sync` → UI zeigte nach dem Sync fälschlicherweise weiter "Sync empfohlen". `is_sync_needed()` nutzt nun einen **hash-basierten** Vergleich der Wiki-Inhalte (zeitverschiebungs-unabhängig); `set_last_sync` speichert den Hash und wird nach allen Schreiboperationen (`regenerate_index`, `append_okf_log`) aufgerufen.
 
@@ -1148,20 +940,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.8] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **500 `TypeError: 'coroutine' object is not iterable` beim Aufrufen einzelner Wiki-Seiten** (`backend/api/routes/pages.py`): Die Route `wiki_page` (`GET /wiki/{wiki_name}/{page_name}`) war eine synchronize `def`-Funktion, rief aber das in 2.12.3 zu `async def` umgewandelte `_render_page` **ohne `await`** auf. Dadurch wurde eine Coroutine zurückgegeben, die FastAPI nicht serialisieren konnte → 500. `wiki_page` ist nun `async def` mit `await _render_page(...)`. Betroffen war jede Wiki-Seiten-URL (z. B. `/wiki/main/<page>`).
 
 ## [2.12.7] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Version-Anzeige desynchron (hartcodiert)** (`backend/core/config.py`): `APP_VERSION` war fest auf `2.12.1` codiert, während die `VERSION`-Datei bereits höher war. Die API-Status-Antwort und das Settings-Template zeigten daher fälschlich 2.12.1. `APP_VERSION` wird nun dynamisch aus der `VERSION`-Datei gelesen (Fallback auf 2.12.7), sodass ein VERSION-Bump künftig automatisch übernommen wird.
 
 ## [2.12.6] - 2026-07-19
@@ -1169,20 +953,12 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - **API-Key-geschützter Restart-Endpoint** (`backend/api/routes/api.py`): `POST /LLMWikiNG/api/v1/system/restart` (via `require_api_admin`) beendet den uvicorn-Worker nach kurzer Verzögerung per `SIGTERM`. Im Docker-Container (`restart: unless-stopped`) oder via Systemd/start.sh fährt der Prozess mit dem neuen Code neu hoch. Ermöglicht einen Remote-Neustart nach einem Update ohne Login-Session.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **`update.sh` restartet Container-Modus zuverlässig** (`update.sh`): Erkennt nun Container-Modus (`/.dockerenv`) und beendet PID 1 (uvicorn via `CMD python run.py`); `docker-compose` baut den Container mit dem neuen Code neu auf. Fallback-`pgrep`-Pattern wurde auf `run.py` erweitert.
 
 ## [2.12.5] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Update hinterließ alten Code im Speicher (Coroutine-500 nach Update)** (`update.sh`, `backend/api/routes/pages.py`): `update.sh` machte `git reset --hard` + `pip install`, startete den uvicorn-Server aber **nicht** neu. Der laufende Prozess behielt den alten (fehlerhaften) Code im Speicher, sodass Bugs (z. B. der `'coroutine' object is not iterable`-500) trotz Update bestehen blieben. `update.sh` startet den Server nun am Ende sauber neu (Docker-Container via `docker restart`, sonst uvicorn-PID-Datei/`pgrep` + `start.sh`).
 - **`run_update` blockierte die Event-Loop** (`backend/api/routes/pages.py`): Die Route rief `subprocess.run([update.sh], ...)` synchron in einer `async def` auf → Hänger. Nun via `await asyncio.to_thread` ausgelagert; nach dem Update wird zusätzlich ein Server-Neustart angestoßen.
 - **`restart_server` robuster gemacht** (`backend/api/routes/pages.py`): Neue Hilfsfunktion `_trigger_server_restart()` beendet den uvicorn-Worker nach kurzer Verzögerung sauber per `SIGTERM` (PID-Datei bevorzugt, Fallback auf eigene PID). Im Container/Systemd fährt der Prozess mit dem neuen Code neu hoch.
@@ -1192,11 +968,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.4] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **500-Fehler beim manuellen Sync über die Web-UI** (`backend/api/routes/pages.py`, `backend/services/wiki.py`): `admin_sync` stürzte mit `TypeError: 'NoneType' object is not subscriptable` ab, weil `run_sync_async()` das Ergebnis-Dict von `do_sync()` verwarf (gab `None` zurück) und `admin_sync` anschließend `results["qmd"]` / `results["index"]` abfragte. `run_sync_async()` gibt nun das Dict `{"qmd", "index", "messages"}` korrekt zurück.
 
 ### Changed
@@ -1204,11 +976,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.3] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Blockierende synchrone Subprozesse in Routen behoben (Hänger/Abstürze)** (`backend/api/routes/api.py`, `backend/api/routes/pages.py`, `backend/services/search.py`): Routen, die `subprocess.run` / `qmd_search` / `do_sync` synchron aufriefen, blockierten die asyncio-Event-Loop und ließen Worker hängen. Betroffene Routen sind nun `async` und lagern die blockierenden Aufrufe über `asyncio.to_thread` bzw. dedizierte Async-Helper aus:
   - `api.py`: `api_search`, `api_system_sync`, `api_system_status`, `api_update_check`, `api_update_run`
   - `pages.py`: `wiki_home`, `_render_page`, `wiki_delete`, `search`, `graph_data`, `graph_data_paginated`, `about`, `admin_sync`, `admin_update_check`, `status_dashboard`
@@ -1223,11 +991,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.12.2] - 2026-07-19
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Veraltetes `utcnow()` behoben** (`backend/api/routes/mcp.py`): Die Warnung bezüglich der Verwendung des veralteten `datetime.datetime.utcnow()` wurde behoben, indem auf die zeitzonenbewusste Variante `datetime.datetime.now(datetime.timezone.utc)` migriert wurde.
 
 ### Added
@@ -1246,11 +1010,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - **API-Keys**: `okf_list_api_keys`, `okf_create_api_key`, `okf_delete_api_key`
   - **Update**: `okf_check_update`, `okf_run_update`
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **MCP Middleware las LLMWIKING_MCP_KEY als Closure-Variable** (`backend/main.py`): Die Middleware importierte `LLMWIKING_MCP_KEY` beim Start und speicherte den Wert als Closure. In Tests fuehrte ein Monkeypatch des Wertes nicht zu einer Aenderung. Fix: Middleware liest den Wert zur Laufzeit aus `core.config`.
 - **MCP mcp.py Syntaxfehler** (`backend/api/routes/mcp.py`): `results[w["slug"]}` hatte eine falsche Klammer (`}` statt `]`).
 - **9 MCP-Tests angepasst** (`tests/test_mcp.py`): Tests fuer `wiki_path()` Auto-Create-Verhalten, Frontmatter `timestamp`-Felder, `concept` Lowercase, `list_wikis` Auto-Discovery angepasst.
@@ -1311,11 +1071,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Ingest-API robustheit** (`backend/api/routes/api.py`): `html2text`-Import in inneren Try/Except verschoben, damit ein fehlender Import nicht den gesamten URL-Ingest blockiert. Roher HTML-Fallback mit Regex-Tag-Strip als Alternative.
 - **Temp-Verzeichnis konfigurierbar** (`backend/api/routes/api.py`): Hardcoded `PROJECT_ROOT / "backend" / "scratch"` durch konfigurierbares `SCRATCH_DIR` aus `core.config` ersetzt.
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **BUG: `html2text` Import blockierte URL-Ingest** (`backend/api/routes/api.py`): Der Import stand außerhalb des try/except-Blocks – eine ImportError warf eine Exception zum äußeren Catch, sodass der HTML-Fallback-Code nie erreicht wurde.
 - **BUG: Falscher Temp-Verzeichnis-Pfad im Ingest** (`backend/api/routes/api.py`): `temp_dir` war hardcoded auf `PROJECT_ROOT / "backend" / "scratch"`, was bei nicht-standardmäßigen Installationen zu `FileNotFoundError` führte.
 
@@ -1342,11 +1098,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [2.9.0] - 2026-07-18
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - **Übersetzung des Audit-Logbuchs (i18n)**: Harte deutsche Strings im Audit-Logbuch-Template (`templates/audit.html`) wurden durch Lokalisierungs-Platzhalter (`_()`) ersetzt, um die vollständige Unterstützung der englischen Sprache im Admin-Bereich zu gewährleisten.
 - **Fehlerbereinigung (Jinja2 TypeError)**: Behebung eines Absturzes im Template-Rendering durch fehlerhafte Parameterübergabe in Übersetzungsmethoden.
 
@@ -1445,11 +1197,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixes: Fehlender Import-Crash in Sync-Logik behoben
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Datenbank-Import in Sync-Logik (`backend/services/sync.py`)**: Fehlenden Import von `DATA_DIR` aus `core.config` am Dateianfang ergänzt. Behebt einen fatalen `NameError` beim Initialisieren der persistenten Statusdatei, der beim Starten eines Syncs oder Laden von Seiten zu einem Absturz der gesamten Web-App führte.
 
 ---
@@ -1459,11 +1207,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixes: Persistierung des Synchronisations-Status
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Synchronisations-Status (`backend/services/sync.py`)**: Der Zeitpunkt des letzten erfolgreichen Syncs (`LAST_SYNC_TIME`) wird nun persistent in der Datei `data/sync_status.json` gespeichert. Zuvor lag dieser Wert flüchtig im Arbeitsspeicher, was dazu führte, dass nach jedem automatischen Server-Reload (z. B. nach Updates) erneut der Banner *"Sync Recommended"* eingeblendet wurde, obwohl der Sync erfolgreich war.
 
 ---
@@ -1487,11 +1231,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixes: API-Key Deletion, Multiwiki Ingest & Sync
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **API-Key Deletion (`backend/api/routes/auth.py`)**: Endpunkt `/api-keys/{key_id}/delete` von `GET` auf `POST` geändert. Behebt den `405 Method Not Allowed`-Fehler beim Löschen alter API-Keys über das Einstellungs-Formular.
 - **Multiwiki Synchronisation (`backend/services/sync.py`)**: `run_qmd_embed()` erhält nun das Zielwiki als Argument und setzt die Umgebungsvariablen `WIKI_DIR` und `COLLECTION_NAME` passend für das jeweilige Wiki-Verzeichnis auf, um korrekte Embeddings zu generieren.
 - **Manage Sources / Ingest (`backend/api/routes/pages.py` & `templates/ingest.html`)**: Ingest-Schnittstellen (Datei, Text, Später merken) auf Multiwiki-Struktur angepasst. Die Benutzeroberfläche bietet nun in allen Reitern ein Dropdown zur Auswahl des Ziel-Wikis. Das Backend liest dieses aus und spielt die Quellen direkt in das ausgewählte Wiki.
@@ -1551,11 +1291,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixes: API-Key Reveal Passwort-Validierung & UI Einstellungs-Tabs
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **API-Key Reveal Decryption Error Handling (`backend/api/routes/auth.py`)**: Fehlermeldungen bei der Passwort-Verifizierung für API-Keys verfeinert. Tritt ein Fehler bei der Schlüssel-Entschlüsselung auf (z.B. durch Rotation des System-Secrets `LLMWIKI_SECRET`), wird nun eine präzise Fehlermeldung ausgegeben, anstatt fälschlicherweise "Ungültiges Passwort" anzuzeigen.
 
 #### Changed
@@ -1646,11 +1382,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 #### Added
 - **Webserver-Neustart in WebUI**: Nach einem Update wird im Log-Bereich der Settings ein Button angezeigt, mit dem der Webserver direkt aus der GUI heraus neu gestartet werden kann (beendet den Python-Prozess sauber; im Docker-Container führt `restart: always` zum automatischen Booten).
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Robusterer Daten-Erhalt bei Updates**: Die Benutzer-Datenbanken (`data/users.json`, `data/api_keys.json`) und die `config.json` werden nun vor Git-Operationen im Update-Skript explizit in das Backup gesichert und danach wiederhergestellt, um Datenverlust beim Überschreiben oder Stashen vollkommen auszuschließen.
 
 ---
@@ -1730,11 +1462,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Deaktivierbare Registrierung**: Administratoren können die Benutzerregistrierung in den Einstellungen (`/settings` -> Checkbox „Registrierung neuer Benutzer erlauben“) aktivieren/deaktivieren. Der Wert wird in `config.json` gesichert.
 - **Sicherheits-Automatik**: Nach der Registrierung des ersten Benutzers (der automatisch als `admin` angelegt wird) schaltet das System die Registrierung in der Config automatisch ab, um unbefugten Zugriff zu verhindern.
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Setup-Umleitung**: Wenn noch keine Benutzer in der Datenbank existieren, wird jeder Aufruf der Login-Seiten oder passwortgeschützten Pfade nun intelligent direkt auf die Registrierungsseite geleitet.
 
 ---
@@ -1749,11 +1477,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Release-Bereinigungs-Skript** (`clean_release.sh`): Skript zum automatischen Löschen aller Testdaten (Exporte, Test-Wikis, Nutzer und API-Keys zurücksetzen) vor Pushs auf GitHub.
 - **Unterstützungshinweis & Donate-Button**: Gelber Donate-Button oben rechts sowie Support-Aufruf im README und der Über-Seite.
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Link-Parsing Bugfix**: Relative Link-Präfixe wie `./` und `../` werden im Link-Extractor nun korrekt abgeschnitten, sodass Kanten im Wissensgraphen gezeichnet und Links vom Linter richtig verarbeitet werden.
 - **API-Key Performance**: Das Aktualisieren von `last_used` bei API-Zugriffen erfolgt nun blockierungsfrei im Hintergrund (FastAPI BackgroundTasks).
 - **Fehlerseiten-Konflikt**: API-Fehlermeldungen werden nun stets als strukturiertes JSON statt als gerenderte HTML-Seite zurückgegeben.
@@ -1773,11 +1497,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Dokumentationsseite** `/docs` (Sidebar-Link, Übersicht zu Erste Schritte, Multi-Wiki, Auth, API, Frontend, Web-Routen).
 - **Einstellungs-Tabs erweitert**: Die Settings-Seite enthält nun zusätzliche Tabs **Benutzerverwaltung** (`/users`) und **API-Schlüssel** (`/api-keys`) mit Anlegen/Löschen direkt in der WebUI. Das Dashboard zeigt Wiki-Anzahl und per-Wiki-Statistiken.
 
-#### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
-### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
+#### Fixed
 - **Fehlende Übersetzungen in Einstellungen**: `users.*`- und `apikeys.*`-Schlüssel sowie `users.create_hint` ergänzt (DE/EN) – Tab-Inhalte renderten zuvor teils als Roh-Keys.
 - **Theme-Persistenz**: Alle Einstellungen (Theme, Sprache, SMTP) werden ausschließlich in `config.json` gespeichert und server-seitig geladen; das Erscheinungsbild ist Dark-Standard, ohne Umschalter in der Sidebar.
 - **Dashboard überarbeitet**: Zeigt nun Wiki-Anzahl, gesamt- und pro-Wiki-Statistiken (Seiten, Rohquellen, Exporte) sowie eine Wiki-Übersicht mit Direktlinks.
@@ -1985,11 +1705,7 @@ Erste Version des Projekts mit grundlegender Struktur:
 ### Removed
 - ...
 
-### Added
-- Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
-
 ### Fixed
-- Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - ...
 
 ### Security

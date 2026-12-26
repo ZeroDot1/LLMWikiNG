@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Fixed stale `sessionStorage` cache, missing `hashchange` expansion, and missing "Show all releases" button after clearing `#changelog-search` in `site/js/changelog.js` by switching to Stale-While-Revalidate (`cache: "no-cache"`, `?v=3.3.2.2-2`).
 - Fixed race condition in `site/changelog.html` where `initI18n()` overwrote `#changelog-content` with `"Loading CHANGELOG.md..."` after `initChangelog()` had already rendered releases, by moving `data-i18n="changelog.loading"` onto an inner `<p>` element (`?v=3.3.2.2-1`).
 
 ## [3.3.2.2] - 2026-12-26

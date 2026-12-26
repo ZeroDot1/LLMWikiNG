@@ -2,7 +2,7 @@
 import { initI18n } from "./i18n.js?v=3.3.2.2";
 import { initGraphCanvas } from "./graph-canvas.js?v=3.3.2.2";
 import { initAnimations } from "./animations.js?v=3.3.2.2";
-import { initChangelog } from "./changelog.js?v=3.3.2.2";
+import { initChangelog } from "./changelog.js?v=3.3.2.2-2";
 import { initPrefetch } from "./prefetch.js?v=3.3.2.2";
 
 async function bootstrap() {

@@ -1,20 +1,20 @@
 /* Native JS 2026 Markdown Changelog Parser & Filterable Viewer (Zero External CDNs) */
 const CHANGELOG_URL = "https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/CHANGELOG.md";
 const CACHE_KEY = "llmwiking_changelog_cache_v1";
-const CACHE_TTL_MS = 300_000;
 const INITIAL_RENDER_LIMIT = 15;
 
-async function fetchChangelogMarkdown() {
+function readCachedMarkdown() {
   try {
     const raw = sessionStorage.getItem(CACHE_KEY);
-    if (raw) {
-      const cached = JSON.parse(raw);
-      if (cached?.md && Date.now() - cached.ts < CACHE_TTL_MS) return cached.md;
-    }
-  } catch { /* ignore storage errors */ }
+    return raw ? JSON.parse(raw)?.md || "" : "";
+  } catch {
+    return "";
+  }
+}
 
+async function fetchFreshMarkdown() {
   const res = await fetch(CHANGELOG_URL, {
-    cache: "default",
+    cache: "no-cache",
     signal: AbortSignal.timeout?.(10000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -25,40 +25,69 @@ async function fetchChangelogMarkdown() {
   return md;
 }
 
+function renderView(sections, container, showAll) {
+  const list = showAll ? sections : sections.slice(0, INITIAL_RENDER_LIMIT);
+  renderReleases(list, container);
+  if (!showAll && sections.length > INITIAL_RENDER_LIMIT) {
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button";
+    moreBtn.className = "w-full py-3 rounded-xl bg-card border border-amber/40 font-mono text-xs sm:text-sm text-white hover:bg-amber/15 transition-colors";
+    moreBtn.textContent = `Show all ${sections.length} releases`;
+    moreBtn.addEventListener("click", () => renderView(sections, container, true));
+    container.appendChild(moreBtn);
+  }
+}
+
 export async function initChangelog() {
   const container = document.getElementById("changelog-content");
   if (!container) return;
 
-  try {
-    const md = await fetchChangelogMarkdown();
-    const sections = parseReleases(md);
+  let sections = [];
+  const applyMarkdown = (md) => {
+    sections = parseReleases(md);
+    const searchInput = document.getElementById("changelog-search");
+    const q = searchInput?.value.trim().toLowerCase() || "";
     const hasHash = Boolean(window.location.hash.replace(/^#/, ""));
-    const initial = hasHash ? sections : sections.slice(0, INITIAL_RENDER_LIMIT);
-    renderReleases(initial, container);
-    if (!hasHash && sections.length > INITIAL_RENDER_LIMIT) {
-      const moreBtn = document.createElement("button");
-      moreBtn.type = "button";
-      moreBtn.className = "w-full py-3 rounded-xl bg-card border border-amber/40 font-mono text-xs sm:text-sm text-white hover:bg-amber/15 transition-colors";
-      moreBtn.textContent = `Show all ${sections.length} releases`;
-      moreBtn.addEventListener("click", () => renderReleases(sections, container));
-      container.appendChild(moreBtn);
+    if (q) {
+      const filtered = sections.filter((s) => s.title.toLowerCase().includes(q) || s.raw.toLowerCase().includes(q));
+      renderView(filtered, container, true);
+    } else {
+      renderView(sections, container, hasHash);
     }
     scrollToHashTarget();
+  };
 
-    const searchInput = document.getElementById("changelog-search");
-    if (searchInput) {
-      searchInput.addEventListener("input", () => {
-        const q = searchInput.value.trim().toLowerCase();
-        const filtered = q
-          ? sections.filter((s) => s.title.toLowerCase().includes(q) || s.raw.toLowerCase().includes(q))
-          : sections.slice(0, INITIAL_RENDER_LIMIT);
-        renderReleases(filtered, container);
-      });
-    }
+  const cachedMd = readCachedMarkdown();
+  if (cachedMd) applyMarkdown(cachedMd);
+
+  try {
+    const freshMd = await fetchFreshMarkdown();
+    if (freshMd !== cachedMd) applyMarkdown(freshMd);
   } catch (err) {
-    container.textContent = "Failed to load CHANGELOG.md.";
+    if (!cachedMd) container.textContent = "Failed to load CHANGELOG.md.";
     console.error("Changelog load error:", err);
   }
+
+  const searchInput = document.getElementById("changelog-search");
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (q) {
+        const filtered = sections.filter((s) => s.title.toLowerCase().includes(q) || s.raw.toLowerCase().includes(q));
+        renderView(filtered, container, true);
+      } else {
+        renderView(sections, container, false);
+      }
+    });
+  }
+
+  window.addEventListener("hashchange", () => {
+    const id = window.location.hash.replace(/^#/, "");
+    if (id && !document.getElementById(id) && sections.length) {
+      renderView(sections, container, true);
+    }
+    scrollToHashTarget();
+  });
 }
 
 function parseReleases(md) {

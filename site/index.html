@@ -115,31 +115,64 @@
     <!-- Hero Section -->
     <section id="hero" class="relative overflow-hidden border-b border-white/15">
       <canvas id="graph-canvas" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-auto opacity-75"></canvas>
-      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28 pointer-events-none">
-        <div class="max-w-3xl space-y-6 pointer-events-auto bg-black/75 backdrop-blur-sm p-5 sm:p-8 rounded-xl border border-white/15">
-          <div class="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
-            <span class="px-2.5 py-1 rounded border border-neongreen text-white">Python 3.15 Free-Threaded</span>
-            <span class="px-2.5 py-1 rounded border border-turquoise text-white">OKF v0.3</span>
-            <span class="px-2.5 py-1 rounded border border-pink text-white">AGPL-3.0</span>
+      <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 lg:py-24 pointer-events-none">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 space-y-6 pointer-events-auto bg-black/80 backdrop-blur-sm p-5 sm:p-8 rounded-xl border border-white/15">
+            <div class="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
+              <span class="px-2.5 py-1 rounded border border-neongreen text-white">Python 3.15 Free-Threaded</span>
+              <span class="px-2.5 py-1 rounded border border-turquoise text-white">OKF v0.3</span>
+              <span class="px-2.5 py-1 rounded border border-pink text-white">AGPL-3.0</span>
+            </div>
+
+            <h1 data-i18n="hero.title" class="text-3xl sm:text-5xl font-bold tracking-tight text-white leading-tight">
+              Your Knowledge. Your AI. Fully Self-Hosted.
+            </h1>
+
+            <p data-i18n="hero.subtitle" class="text-base sm:text-lg text-white leading-relaxed">
+              Launch your own multi-wiki knowledge base in 60 seconds: immutable raw sources, fast Matrix FTS5 search, interactive MAGMA graph, and native MCP server for Claude, Cursor &amp; AGY.
+            </p>
+
+            <div class="flex flex-wrap gap-3 pt-1">
+              <a href="#quickstart" data-i18n="hero.cta_start"
+                class="px-5 py-2.5 rounded-lg border border-neongreen bg-neongreen/15 text-white font-mono text-sm font-semibold hover:bg-neongreen/25 transition-colors">
+                Run ./start.sh
+              </a>
+              <a href="#architecture" data-i18n="hero.cta_arch"
+                class="px-5 py-2.5 rounded-lg border border-amber text-white font-mono text-sm hover:bg-amber/15 transition-colors">
+                View Architecture
+              </a>
+            </div>
           </div>
 
-          <h1 data-i18n="hero.title" class="text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white leading-tight">
-            Your Knowledge. Your AI. Fully Self-Hosted.
-          </h1>
-
-          <p data-i18n="hero.subtitle" class="text-base sm:text-lg text-white leading-relaxed">
-            Launch your own multi-wiki knowledge base in 60 seconds: immutable raw sources, fast Matrix FTS5 search, interactive MAGMA graph, and native MCP server for Claude, Cursor &amp; AGY.
-          </p>
-
-          <div class="flex flex-wrap gap-3 pt-2">
-            <a href="#quickstart" data-i18n="hero.cta_start"
-              class="px-5 py-2.5 rounded-lg border border-neongreen bg-neongreen/15 text-white font-mono text-sm font-semibold hover:bg-neongreen/25 transition-colors">
-              Run ./start.sh
-            </a>
-            <a href="#architecture" data-i18n="hero.cta_arch"
-              class="px-5 py-2.5 rounded-lg border border-amber text-white font-mono text-sm hover:bg-amber/15 transition-colors">
-              View Architecture
-            </a>
+          <!-- Hero Workflow Card -->
+          <div class="lg:col-span-5 pointer-events-auto bg-black/85 backdrop-blur-sm p-5 sm:p-6 rounded-xl border border-turquoise-glow space-y-4">
+            <div class="flex items-center justify-between border-b border-white/15 pb-3 font-mono text-xs text-white">
+              <span data-i18n="hero.flow_title">Knowledge Pipeline</span>
+              <span class="text-turquoise">OKF v0.3</span>
+            </div>
+            <ol class="space-y-3 text-sm">
+              <li class="flex items-start gap-3 p-3 rounded-lg bg-surface border border-white/10">
+                <span class="font-mono text-xs px-2 py-1 rounded border border-amber text-white shrink-0">01</span>
+                <div>
+                  <div data-i18n="hero.flow1_t" class="font-bold text-white">Archive Raw Sources</div>
+                  <div data-i18n="hero.flow1_d" class="text-xs text-white/90 mt-0.5">PDFs, web pages &amp; notes stay immutable under raw/&lt;wiki&gt;/.</div>
+                </div>
+              </li>
+              <li class="flex items-start gap-3 p-3 rounded-lg bg-surface border border-white/10">
+                <span class="font-mono text-xs px-2 py-1 rounded border border-turquoise text-white shrink-0">02</span>
+                <div>
+                  <div data-i18n="hero.flow2_t" class="font-bold text-white">Index &amp; Link Concepts</div>
+                  <div data-i18n="hero.flow2_d" class="text-xs text-white/90 mt-0.5">Matrix FTS5 shards, YAML frontmatter, tags &amp; 30x history.</div>
+                </div>
+              </li>
+              <li class="flex items-start gap-3 p-3 rounded-lg bg-surface border border-white/10">
+                <span class="font-mono text-xs px-2 py-1 rounded border border-neongreen text-white shrink-0">03</span>
+                <div>
+                  <div data-i18n="hero.flow3_t" class="font-bold text-white">Query via Web, CLI &amp; MCP</div>
+                  <div data-i18n="hero.flow3_d" class="text-xs text-white/90 mt-0.5">30+ native MCP tools, REST API &amp; 2D MAGMA Graph.</div>
+                </div>
+              </li>
+            </ol>
           </div>
         </div>
       </div>

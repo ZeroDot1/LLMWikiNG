@@ -7,6 +7,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- Upgraded developer system sans & monospace font stacks (`ui-sans-serif`, `ui-monospace`, `JetBrains Mono`, `Fira Code`, `Cascadia Code`, `SF Mono`, `Menlo`, `Consolas`) across `site/css/` (`tailwind.css`, `styles.css`), `static/css/` (`audit.css`, `wikis.css`, `tailscale.css`, `ai.css`), and `backend/api/routes/pages.py`, enforced `font-src 'self';` in all `site/*.html` CSP headers (`?v=3.3.2.0-2`), and added `tests/test_no_external_fonts.py` to guarantee zero external font CDNs.
+
 ### Fixed
 - Added OpenGraph (`og:image`, `og:image:type`, `og:title`, `og:description`, `og:url`), Twitter Card (`summary_large_image`), `canonical`, and PWA meta tags to `site/changelog.html`, `site/features.html`, `site/interfaces.html`, `site/index.html` (`og:image:type`), and `templates/base.html`, plus dynamic `document.title` updates on version hash navigation in `site/js/changelog.js` (`?v=3.3.2.0-1`).
 - Removed duplicate `is_sync_needed` definition in `backend/services/sync.py` (renamed to `is_source_mtime_sync_needed`) that shadowed `is_sync_needed(wiki="main")` and caused `test_sync.py` failures.

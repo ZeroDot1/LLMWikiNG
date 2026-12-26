@@ -4,7 +4,7 @@ export async function initChangelog() {
   if (!container) return;
 
   try {
-    const res = await fetch(`CHANGELOG.md?t=${Date.now()}`, { cache: "no-store" });
+    const res = await fetch(`https://raw.githubusercontent.com/ZeroDot1/LLMWikiNG/main/CHANGELOG.md?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const md = await res.text();
     const sections = parseReleases(md);

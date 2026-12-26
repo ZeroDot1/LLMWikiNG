@@ -2127,8 +2127,8 @@ Willkommen im Wiki **{name}**.
         """
         from services.audit import get_logs
         logs, total = get_logs(
-            limit=min(limit, 100),
-            offset=offset,
+            limit=max(1, min(int(limit), 100)),
+            offset=max(0, int(offset)),
             action=action or None,
             username=username or None,
             category=category or None,

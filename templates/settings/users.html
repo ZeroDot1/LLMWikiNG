@@ -1,13 +1,13 @@
 <!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
 {% if config_success_msg or request.query_params.get('success') %}
 <div class="rounded-lg border border-success/30 bg-success-subtle p-3 mb-4 text-sm flex items-center gap-2 max-w-2xl">
-    <span class="text-success font-bold">[OK]</span>
+    <span class="text-success font-bold"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
     <span>{{ config_success_msg or request.query_params.get('success') }}</span>
 </div>
 {% endif %}
 {% if config_error_msg or request.query_params.get('error') %}
 <div class="rounded-lg border border-danger/30 bg-danger-subtle p-3 mb-4 text-sm flex items-center gap-2 max-w-2xl">
-    <span class="text-danger font-bold">[ERR]</span>
+    <span class="text-danger font-bold"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></span>
     <span>{{ config_error_msg or request.query_params.get('error') }}</span>
 </div>
 {% endif %}
@@ -84,7 +84,7 @@
                         <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full {% if user.role == 'admin' %}bg-primary-subtle text-primary{% else %}bg-bg-sunken text-text-secondary border border-border{% endif %}">
                             {% if user.role == 'admin' %} {{ _('users.role_admin') }}
                             {% elif user.role == 'editor' %}[WRITE] {{ _('users.role_editor') }}
-                            {% elif user.role == 'viewer' %}[VIEW] {{ _('users.role_viewer') }}
+                            {% elif user.role == 'viewer' %}<svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg> {{ _('users.role_viewer') }}
                             {% else %}{{ user.role }}{% endif %}
                         </span>
                     </td>
@@ -102,10 +102,10 @@
                                     data-role="{{ user.role }}"
                                     data-active="{{ 'true' if user.active else 'false' }}"
                                     onclick="openUserEditModalFromBtn(this)"
-                                    class="text-primary hover:underline text-xs font-bold transition-colors">[EDIT] {{ _('users.edit') }}</button>
+                                    class="text-primary hover:underline text-xs font-bold transition-colors"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> {{ _('users.edit') }}</button>
                             {% if not current_user or user.id != current_user.id %}
                             <form action="{{ base_path }}/users/{{ user.id }}/delete" method="post" class="inline" onsubmit="return confirm({{ (_('users.delete') ~ '?')|tojson }});">
-                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors">[DEL] {{ _('users.delete') }}</button>
+                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> {{ _('users.delete') }}</button>
                             </form>
                             {% endif %}
                         </div>
@@ -127,7 +127,7 @@
 <div id="userEditModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-surface border border-border rounded-xl shadow-2xl max-w-lg w-full p-6 relative">
         <button type="button" onclick="closeUserEditModal()" class="absolute top-4 right-4 text-text-muted hover:text-text font-bold text-lg">&times;</button>
-        <h3 class="text-lg font-bold text-primary mb-1">[EDIT] {{ _('users.edit_title') }}</h3>
+        <h3 class="text-lg font-bold text-primary mb-1"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg> {{ _('users.edit_title') }}</h3>
         <p class="text-xs text-text-secondary mb-4">{{ _('users.edit_desc') }}</p>
 
         <form id="userEditForm" action="" method="post" class="space-y-4">

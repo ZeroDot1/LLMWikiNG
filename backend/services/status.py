@@ -4,6 +4,7 @@
 """Short-lived snapshots for the expensive status dashboard."""
 
 import heapq
+import os
 import threading
 import time
 from collections import OrderedDict
@@ -37,7 +38,10 @@ _dashboard_snapshot_generation = 0
 _dashboard_cache_generation = -1
 _dashboard_snapshot_refreshing = False
 _dashboard_snapshot_refresh_error = False
-_readiness_workers = ThreadPoolExecutor(max_workers=4, thread_name_prefix="wiki-readiness")
+_readiness_workers = ThreadPoolExecutor(
+    max_workers=min(12, max(4, os.cpu_count() or 4)),
+    thread_name_prefix="wiki-readiness",
+)
 _aggregate_readiness_workers = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wiki-readiness-refresh")
 
 

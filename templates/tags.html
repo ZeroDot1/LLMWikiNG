@@ -11,7 +11,7 @@
 {% if tag_cloud %}
 <div class="rounded-xl border border-border bg-surface p-4 mb-6 shadow-sm">
     <h2 class="text-sm font-semibold text-text-muted uppercase tracking-wider mb-3 flex items-center justify-between">
-        <span>[TAG] {{ _('tags.all_tags') }} ({{ tag_cloud|length }})</span>
+        <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg> {{ _('tags.all_tags') }} ({{ tag_cloud|length }})</span>
         {% if tag_filter %}
         <a href="{{ base_path }}/tags?wiki={{ current_wiki }}" class="text-xs text-primary font-normal hover:underline">← {{ _('tags.show_all') }}</a>
         {% endif %}
@@ -46,7 +46,7 @@
         {% for page in tagged_pages %}
         <div class="rounded-xl border border-border bg-surface p-4 shadow-sm hover:border-primary transition-colors flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <span class="text-xl">[DOC]</span>
+                <span class="text-xl"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
                 <div>
                     <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-lg font-semibold text-primary no-underline hover:underline">{{ page.title }}</a>
                     <div class="text-xs text-text-muted font-mono mt-0.5">slug: {{ page.slug }}</div>
@@ -66,7 +66,7 @@
 
 {% if tag_stats %}
 <div class="mt-8 rounded-xl border border-border bg-surface p-6 shadow-sm">
-    <h2 class="text-lg font-semibold mb-3">[STATS] {{ _('tags.statistics') }}</h2>
+    <h2 class="text-lg font-semibold mb-3"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg> {{ _('tags.statistics') }}</h2>
     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 text-sm">
         <div class="metric-card rounded-xl bg-bg-sunken p-4 border border-border/60" style="--metric-order:0">
             <div class="metric-value text-3xl font-bold text-primary">{{ tag_stats.total_tags }}</div>

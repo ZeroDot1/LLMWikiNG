@@ -192,7 +192,7 @@
             <button type="button" role="tab" aria-selected="false" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
           </div>
 
-          <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white max-h-96 overflow-y-auto overflow-x-auto">
+          <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white max-h-[32rem] overflow-y-auto overflow-x-auto">
             <pre id="tab-cli" class="tab-panel whitespace-pre leading-relaxed">./wiki.sh init                  # Struktur, index.md, log.md &amp; Matrix-Index erstellen
 ./wiki.sh ingest &lt;datei&gt;        # Quelle archivieren &amp; OKF-Seite erzeugen
 ./wiki.sh search "&lt;begriff&gt;"    # Token-sparende Matrix-FTS5-Suche (JSON)
@@ -214,19 +214,43 @@
 ./start.sh --lang en            # Startsprache überschreiben (-l de|en)
 ./start.sh --reset [-y]         # Server unwiderruflich auf Werkseinstellungen</pre>
 
-            <pre id="tab-mcp" class="tab-panel hidden whitespace-pre leading-relaxed"># Wikis &amp; Konzepte:
-okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_update_bundle_metadata, okf_delete_wiki
-okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page, okf_export_page
+            <pre id="tab-mcp" class="tab-panel hidden whitespace-pre leading-relaxed"># Wikis &amp; Metadaten
+okf_list_wikis                      # Alle verfügbaren Wikis auflisten
+okf_create_wiki                     # Neues Wiki mit Bundle-Metadaten anlegen
+okf_update_wiki                     # Wiki-Einstellungen aktualisieren
+okf_update_bundle_metadata          # OKF-Bundle-Metadaten pflegen
+okf_delete_wiki                     # Wiki-Bereich entfernen
 
-# Ingest &amp; Matrix-Suche:
-okf_list_pending, okf_process_pending, okf_ingest_text, okf_ingest_file, okf_ingest_url
-okf_search, okf_context_pack, okf_matrix_search, okf_matrix_ingest
+# Konzepte &amp; Seiten
+okf_list_pages                      # Alle Seiten eines Wikis auflisten
+okf_read_concept                    # OKF-Konzept inkl. Frontmatter lesen
+okf_write_concept                   # Konzept schreiben &amp; Index synchronisieren
+okf_delete_page                     # Seite löschen
+okf_export_page                     # Seite als Dokument exportieren
 
-# Quellen-Audit, Graph &amp; Wartung:
-okf_list_pages_without_sources, okf_audit_sources, okf_update_page_sources
-okf_list_source_reviews, okf_flag_source_review, okf_resolve_source_review
-okf_list_weekly_claim_spot_check, okf_record_weekly_claim_spot_check, okf_maintenance_audit_status
-okf_wiki_stats, okf_graph</pre>
+# Ingest &amp; Matrix-Suche
+okf_list_pending                    # Unverarbeitete Dateien in raw/ auflisten
+okf_process_pending                 # Ausstehende Rohquellen asynchron einlesen
+okf_ingest_text                     # Rohtext direkt als Quelle erfassen
+okf_ingest_file                     # Lokale Datei archivieren &amp; zusammenfassen
+okf_ingest_url                      # Öffentliche Webseite abrufen &amp; archivieren
+okf_search                          # Standardsuche im Wiki ausführen
+okf_context_pack                    # Kompaktes Kontext-Paket für Agenten bauen
+okf_matrix_search                   # FTS5-Volltextsuche über Matrix-Shards
+okf_matrix_ingest                   # Rohquellen asynchron in Matrix einspeisen
+
+# Quellen-Audit, Graph &amp; Wartung
+okf_list_pages_without_sources      # Seiten ohne Quellenangabe finden
+okf_audit_sources                   # Quellenabdeckung &amp; Provenienz prüfen
+okf_update_page_sources             # Quellenabschnitt einer Seite aktualisieren
+okf_list_source_reviews             # Offene Quellen-Reviews auflisten
+okf_flag_source_review              # Seite zur Quellenprüfung markieren
+okf_resolve_source_review           # Quellenprüfung als erledigt markieren
+okf_list_weekly_claim_spot_check    # Wöchentliche Stichproben abrufen
+okf_record_weekly_claim_spot_check  # Stichproben-Ergebnis dokumentieren
+okf_maintenance_audit_status        # Wartungs- &amp; Audit-Status abfragen
+okf_wiki_stats                      # Statistiken zu Seiten &amp; Speicher abrufen
+okf_graph                           # MAGMA-Knowledge-Graph-Daten abrufen</pre>
 
             <pre id="tab-docker" class="tab-panel hidden whitespace-pre leading-relaxed">./bootstrap_free_threaded.sh    # Python 3.15 Free-Threaded (PYTHON_GIL=0) einrichten
 docker compose up -d            # Container-Deployment (z. B. UGreen NAS)

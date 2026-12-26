@@ -31,14 +31,14 @@ export async function initGraphCanvas() {
   }
 
   function createNodes() {
-    const count = width < 640 ? 55 : 95;
+    const count = width < 640 ? 95 : 165;
     const spreadX = width * 1.45;
     const spreadY = height * 1.45;
     nodes = Array.from({ length: count }, (_, i) => ({
       x: (Math.random() - 0.5) * spreadX,
       y: (Math.random() - 0.5) * spreadY,
       z: (Math.random() - 0.5) * 520,
-      r: 2.5 + Math.random() * 3.2,
+      r: 4.5 + Math.random() * 5.0,
       phase: Math.random() * Math.PI * 2,
       color: ACCENT_COLORS[i % ACCENT_COLORS.length]
     }));

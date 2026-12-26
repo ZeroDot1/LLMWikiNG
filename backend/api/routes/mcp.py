@@ -1677,6 +1677,8 @@ Willkommen im Wiki **{name}**.
         target_wiki = wiki.strip() if wiki and wiki_id == "main" else wiki_id
         if not doc_id or not content:
             return "doc_id und content sind erforderlich."
+        if len(content.encode("utf-8", errors="ignore")) > 2 * 1024 * 1024:
+            return "ERROR: content exceeds 2 MiB limit for okf_matrix_ingest."
         try:
             from services.sources import ensure_source_attribution, read_source_metadata
             content = ensure_source_attribution(content, sources)

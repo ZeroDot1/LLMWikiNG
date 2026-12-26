@@ -388,7 +388,7 @@ if _MCP_AVAILABLE:
 
     @mcp_server.tool()
     @_require_tool("okf_create_wiki")
-    def okf_create_wiki(
+    async def okf_create_wiki(
         name: str,
         slug: str = "",
         description: str = "",
@@ -411,8 +411,8 @@ if _MCP_AVAILABLE:
         if not slug:
             slug = "main"
 
-        existed = False
-        try:
+        def _create_wiki_sync() -> bool:
+            existed = False
             with wiki_catalog_transaction():
                 root = wiki_path(slug, create=False)
                 existed = root.exists()
@@ -445,6 +445,10 @@ Willkommen im Wiki **{name}**.
                     )
             except Exception:
                 pass
+            return existed
+
+        try:
+            existed = await run_blocking(_create_wiki_sync)
             if existed:
                 return f"Wiki mit Slug '{slug}' existiert bereits. Metadaten (Name, Beschreibung) wurden erfolgreich aktualisiert."
             return (

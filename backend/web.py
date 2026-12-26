@@ -10,6 +10,7 @@ den globalen Template-Context bereit, der jedem Render-Call mitgegeben wird
 
 from datetime import datetime
 import hashlib
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor

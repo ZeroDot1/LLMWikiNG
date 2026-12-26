@@ -40,7 +40,8 @@ export async function initGraphCanvas() {
       x: (Math.random() - 0.5) * spread,
       y: (Math.random() - 0.5) * spread,
       z,
-      scale: 0.55 + Math.random() * 0.7,
+      scale: 0.35 + Math.random() * 1.25,
+      speedFactor: 0.45 + Math.random() * 1.45,
       rot: Math.random() * Math.PI * 2,
       spin: (Math.random() - 0.5) * 0.0008,
       sprite: sprites[Math.floor(Math.random() * sprites.length)],
@@ -135,7 +136,7 @@ export async function initGraphCanvas() {
 
     const vis = [];
     for (const n of neurons) {
-      n.z -= speed;
+      n.z -= speed * n.speedFactor;
       n.rot += n.spin;
       n.fire *= 0.95;
       if (n.z < 2) Object.assign(n, spawn(DEPTH));

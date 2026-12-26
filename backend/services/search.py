@@ -8,6 +8,7 @@ Portiert aus llmWiki.py.
 
 import asyncio
 from collections import OrderedDict
+import concurrent.futures
 import threading
 
 from services.async_utils import run_blocking
@@ -27,6 +28,10 @@ _PAGE_CACHE_MAX_BYTES = 16 * 1024 * 1024
 _PAGE_CACHE: OrderedDict[str, tuple[int, int, int, str, str, str, list[str]]] = OrderedDict()
 _PAGE_CACHE_BYTES = 0
 _PAGE_CACHE_LOCK = threading.Lock()
+_SEARCH_SYNC_POOL = concurrent.futures.ThreadPoolExecutor(
+    max_workers=4,
+    thread_name_prefix="search-sync",
+)
 
 
 def _search_document(path) -> tuple[str, str, str, list[str]]:
@@ -335,9 +340,8 @@ def search_wiki(query: str, wiki: str = "main", num_results: int = 10) -> dict:
         # einem separaten Thread ausfuehren, der einen eigenen Loop hat.
         try:
             asyncio.get_running_loop()
-            # Wir sind in einem laufenden Loop → Thread nutzen
-            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-                data = pool.submit(_run_search).result(timeout=15)
+            # Wir sind in einem laufenden Loop → wiederverwendbaren Pool nutzen
+            data = _SEARCH_SYNC_POOL.submit(_run_search).result(timeout=15)
         except RuntimeError:
             # Kein laufender Loop → asyncio.run() ist sicher
             data = _run_search()

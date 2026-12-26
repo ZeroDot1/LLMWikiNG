@@ -213,3 +213,38 @@ export function buildNeuronSprites(count = 48) {
   }
   return sprites;
 }
+
+/** Non-blocking async sprite builder yielding between chunks via scheduler.yield (ES2026). */
+export async function buildNeuronSpritesAsync(count = 64, chunkSize = 4) {
+  const types = [
+    "pyramidal", "stellate", "purkinje", "astrocyte",
+    "basket", "oligodendrocyte", "microglia", "chandelier"
+  ];
+  const sprites = [];
+  const yieldFrame = () =>
+    globalThis.scheduler?.yield?.() ?? new Promise((resolve) => setTimeout(resolve, 0));
+
+  for (let i = 0; i < count; i++) {
+    const color = FLUOR[i % FLUOR.length];
+    const type = types[i % types.length];
+    const base = makeCanvas();
+    drawNeuron(base.getContext("2d"), color, type);
+
+    const levels = BLUR_LEVELS.map((px) => {
+      if (px === 0) return base;
+      const c = makeCanvas();
+      const cctx = c.getContext("2d");
+      if ("filter" in cctx) {
+        cctx.filter = `blur(${px}px)`;
+        cctx.drawImage(base, 0, 0);
+        return c;
+      }
+      return base;
+    });
+    sprites.push({ levels, color, size: SIZE });
+    if ((i + 1) % chunkSize === 0 && i + 1 < count) {
+      await yieldFrame();
+    }
+  }
+  return sprites;
+}

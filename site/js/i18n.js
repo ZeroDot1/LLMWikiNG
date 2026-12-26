@@ -51,6 +51,14 @@ function applyTranslations(lang) {
     }
   }
 
+  const placeholders = document.querySelectorAll("[data-i18n-placeholder]");
+  for (const el of placeholders) {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (Object.hasOwn(dict, key)) {
+      el.placeholder = dict[key];
+    }
+  }
+
   const toggleBtn = document.getElementById("lang-toggle");
   if (toggleBtn) {
     toggleBtn.textContent = lang === "de" ? "EN / DE" : "DE / EN";

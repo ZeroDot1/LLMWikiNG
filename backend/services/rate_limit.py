@@ -11,6 +11,7 @@ _failures: dict[str, list[float]] = {}
 _failures_lock = threading.Lock()
 WINDOW = 300      # 5 Minuten
 MAX_ATTEMPTS = 8  # Max. 8 Fehlversuche pro Fenster
+MAX_TRACKED_IPS = 10_000
 
 
 def is_rate_limited(ip: str) -> bool:
@@ -27,6 +28,12 @@ def is_rate_limited(ip: str) -> bool:
 def record_failure(ip: str) -> None:
     now = time.time()
     with _failures_lock:
+        if ip not in _failures and len(_failures) >= MAX_TRACKED_IPS:
+            expired = [k for k, ts in _failures.items() if not any(now - t < WINDOW for t in ts)]
+            for k in expired:
+                del _failures[k]
+            while len(_failures) >= MAX_TRACKED_IPS:
+                _failures.pop(next(iter(_failures)))
         hits = [t for t in _failures.get(ip, ()) if now - t < WINDOW]
         hits.append(now)
         _failures[ip] = hits

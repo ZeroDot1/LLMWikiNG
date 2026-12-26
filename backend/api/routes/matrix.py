@@ -178,13 +178,24 @@ async def _rebuild_index_async(wiki_id: str, app_state) -> None:
         rebuild["total"] = len(files)
         rebuild["wiki_id"] = wiki_id
 
-        for done, (slug, f) in enumerate(files, start=1):
-            rebuild["done"] = done
-            rebuild["current"] = str(f)
-            try:
-                await _index_markdown_file(indexer, slug, f)
-            except Exception as exc:
-                log.warning("Rebuild: Index-Fehler für %s: %s", f, exc)
+        import anyio
+        import os
+
+        limiter = anyio.CapacityLimiter(min(12, max(4, os.cpu_count() or 4)))
+
+        async def _index_one(slug: str, f: Path) -> None:
+            async with limiter:
+                try:
+                    await _index_markdown_file(indexer, slug, f)
+                except Exception as exc:
+                    log.warning("Rebuild: Index-Fehler für %s: %s", f, exc)
+                finally:
+                    rebuild["done"] += 1
+                    rebuild["current"] = str(f)
+
+        async with anyio.create_task_group() as tg:
+            for slug, f in files:
+                tg.start_soon(_index_one, slug, f)
         await indexer._write_queue.join()
         rebuild["state"] = "done"
     except Exception as exc:

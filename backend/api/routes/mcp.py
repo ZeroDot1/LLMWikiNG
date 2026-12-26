@@ -341,7 +341,7 @@ async def _collect_process_output(proc: asyncio.subprocess.Process) -> str:
 def _extract_ingested_page_slug(output: str) -> str | None:
     """Return the created page slug from the CLI's successful ingest report."""
     cleaned = re.sub(r"\x1b\[[0-9;]*m", "", output)
-    match = re.search(r"(?m)^\s*(?:[•✓✔*-]\s*)?Wiki-Seite:\s*(.+?\.md)\s*$", cleaned)
+    match = re.search(r"(?m)^\s*(?:[•[OK][OK]*-]\s*)?Wiki-Seite:\s*(.+?\.md)\s*$", cleaned)
     return Path(match.group(1).strip()).stem if match else None
 
 

@@ -5,7 +5,9 @@ const FLUOR = [
   [255, 176, 64],   // amber (YFP-like)
   [255, 90, 170],   // magenta (tdTomato-like)
   [70, 225, 205],   // cyan/teal (CFP-like)
-  [120, 255, 90]    // green (GFP-like)
+  [120, 255, 90],   // green (GFP-like)
+  [175, 115, 255],  // violet (BFP-like)
+  [255, 120, 75]    // coral (mOrange-like)
 ];
 
 const SIZE = 256;
@@ -82,6 +84,36 @@ function drawNeuron(ctx, color, type) {
     for (let i = 0; i < n; i++) {
       branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.25, 0.25), rnd(24, 36), 2.0, 5, color);
     }
+  } else if (type === "oligodendrocyte") {
+    // Radial processes with bright myelin-sheath internode segments
+    const n = 6 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd(-0.2, 0.2);
+      const dist = rnd(30, 48);
+      branch(ctx, cx, cy, a, dist, 1.9, 3, color);
+      const mx = cx + Math.cos(a) * dist * 0.65;
+      const my = cy + Math.sin(a) * dist * 0.65;
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.rotate(a);
+      ctx.fillStyle = `rgba(${r},${g},${b},0.65)`;
+      ctx.fillRect(-7, -2.5, 14, 5);
+      ctx.restore();
+    }
+  } else if (type === "microglia") {
+    // Ramified surveillance processes with fine filopodia
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.35, 0.35), rnd(26, 40), 1.6, 5, color);
+    }
+  } else if (type === "chandelier") {
+    // Vertical axonal cartridges descending from apical branches
+    branch(ctx, cx, cy, -Math.PI / 2 + rnd(-0.2, 0.2), rnd(30, 42), 2.4, 4, color);
+    for (let i = -2; i <= 2; i++) {
+      const sx = cx + i * 11 + rnd(-2, 2);
+      const sy = cy + rnd(-4, 6);
+      branch(ctx, sx, sy, Math.PI / 2 + rnd(-0.12, 0.12), rnd(24, 34), 1.5, 3, color);
+    }
   } else {
     // Stellate / multipolar: radial dendrites
     const n = 5 + Math.floor(Math.random() * 3);
@@ -132,7 +164,16 @@ function makeCanvas() {
 
 /** Returns sprite variants; each variant holds [sharp, softBlur, strongBlur] canvases for depth of field. */
 export function buildNeuronSprites(count = 48) {
-  const types = ["pyramidal", "stellate", "purkinje", "astrocyte", "basket"];
+  const types = [
+    "pyramidal",
+    "stellate",
+    "purkinje",
+    "astrocyte",
+    "basket",
+    "oligodendrocyte",
+    "microglia",
+    "chandelier"
+  ];
   const sprites = [];
   for (let i = 0; i < count; i++) {
     const color = FLUOR[i % FLUOR.length];

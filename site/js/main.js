@@ -1,14 +1,15 @@
-/* Async Application Bootstrapper */
+/* ES2026 Async Application Bootstrapper */
 import { initI18n } from "./i18n.js?v=3.3.1.7-1";
 import { initGraphCanvas } from "./graph-canvas.js?v=3.3.1.7-1";
 import { initAnimations } from "./animations.js?v=3.3.1.7-1";
 
 async function bootstrap() {
-  await Promise.all([
+  const run = Promise.try ? Promise.try.bind(Promise) : (fn) => Promise.resolve().then(fn);
+  await run(() => Promise.all([
     initI18n(),
     initGraphCanvas(),
     initAnimations()
-  ]);
+  ]));
 }
 
 if (document.readyState === "loading") {

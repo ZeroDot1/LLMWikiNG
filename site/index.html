@@ -12,12 +12,16 @@
   <link rel="stylesheet" href="css/styles.css?v=3.3.1.7-1" />
 </head>
 <body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-black focus:text-white focus:border focus:border-neongreen focus:rounded">
+    Zum Hauptinhalt springen / Skip to main content
+  </a>
+  <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Sticky Top Navigation -->
   <header class="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-md border-b border-white/15">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
       <a href="#hero" class="flex items-center gap-2.5 shrink-0">
-        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon" aria-hidden="true"></span>
         <span class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">LLMWikiNG</span>
         <span class="hidden sm:inline-block font-mono text-xs px-2 py-0.5 rounded border border-amber text-white">v3.3.1.7</span>
       </a>
@@ -66,10 +70,10 @@
     </div>
   </header>
 
-  <main class="pt-16">
+  <main id="main-content" class="pt-16">
     <!-- Hero Section -->
     <section id="hero" class="relative overflow-hidden border-b border-white/15">
-      <canvas id="graph-canvas" class="absolute inset-0 w-full h-full pointer-events-auto opacity-75"></canvas>
+      <canvas id="graph-canvas" aria-hidden="true" class="absolute inset-0 w-full h-full pointer-events-auto opacity-75"></canvas>
       <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 lg:py-28 pointer-events-none">
         <div class="max-w-3xl space-y-6 pointer-events-auto bg-black/75 backdrop-blur-sm p-5 sm:p-8 rounded-xl border border-white/15">
           <div class="inline-flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -186,14 +190,14 @@
 
         <div class="reveal-item bg-card rounded-xl border border-white/20 overflow-hidden">
           <div role="tablist" aria-label="Schnittstellen" class="flex flex-wrap border-b border-white/15 bg-black">
-            <button type="button" role="tab" aria-selected="true" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
-            <button type="button" role="tab" aria-selected="false" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
+            <button id="tab-btn-cli" type="button" role="tab" aria-selected="true" aria-controls="tab-cli" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
+            <button id="tab-btn-server" type="button" role="tab" aria-selected="false" aria-controls="tab-server" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
+            <button id="tab-btn-mcp" type="button" role="tab" aria-selected="false" aria-controls="tab-mcp" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
+            <button id="tab-btn-docker" type="button" role="tab" aria-selected="false" aria-controls="tab-docker" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
           </div>
 
           <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white max-h-[32rem] overflow-y-auto overflow-x-auto">
-            <pre id="tab-cli" class="tab-panel whitespace-pre leading-relaxed">./wiki.sh init                  # Struktur, index.md, log.md &amp; Matrix-Index erstellen
+            <pre id="tab-cli" role="tabpanel" aria-labelledby="tab-btn-cli" tabindex="0" class="tab-panel whitespace-pre leading-relaxed">./wiki.sh init                  # Struktur, index.md, log.md &amp; Matrix-Index erstellen
 ./wiki.sh ingest &lt;datei&gt;        # Quelle archivieren &amp; OKF-Seite erzeugen
 ./wiki.sh search "&lt;begriff&gt;"    # Token-sparende Matrix-FTS5-Suche (JSON)
 ./wiki.sh lint                  # Verwaiste Seiten &amp; fehlende Links prüfen
@@ -207,14 +211,14 @@
 ./wiki.sh --wiki &lt;slug&gt; &lt;cmd&gt;   # Befehl auf spezifisches Wiki anwenden
 ./wiki.sh --version | help      # Version ausgeben oder Hilfe anzeigen</pre>
 
-            <pre id="tab-server" class="tab-panel hidden whitespace-pre leading-relaxed">./start.sh                      # FastAPI/Uvicorn auf Port 8080 (auto-port)
+            <pre id="tab-server" role="tabpanel" aria-labelledby="tab-btn-server" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed">./start.sh                      # FastAPI/Uvicorn auf Port 8080 (auto-port)
 ./start.sh -d                   # Entwicklungsmodus mit Live-Reload
 ./start.sh --port 9090          # Spezifischer Port (-p 9090)
 ./start.sh --host 0.0.0.0       # Bind-Adresse (-H)
 ./start.sh --lang en            # Startsprache überschreiben (-l de|en)
 ./start.sh --reset [-y]         # Server unwiderruflich auf Werkseinstellungen</pre>
 
-            <pre id="tab-mcp" class="tab-panel hidden whitespace-pre leading-relaxed"># Wikis &amp; Metadaten
+            <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Wikis &amp; Metadaten
 okf_list_wikis                      # Alle verfügbaren Wikis auflisten
 okf_create_wiki                     # Neues Wiki mit Bundle-Metadaten anlegen
 okf_update_wiki                     # Wiki-Einstellungen aktualisieren
@@ -252,7 +256,7 @@ okf_maintenance_audit_status        # Wartungs- &amp; Audit-Status abfragen
 okf_wiki_stats                      # Statistiken zu Seiten &amp; Speicher abrufen
 okf_graph                           # MAGMA-Knowledge-Graph-Daten abrufen</pre>
 
-            <pre id="tab-docker" class="tab-panel hidden whitespace-pre leading-relaxed">./bootstrap_free_threaded.sh    # Python 3.15 Free-Threaded (PYTHON_GIL=0) einrichten
+            <pre id="tab-docker" role="tabpanel" aria-labelledby="tab-btn-docker" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed">./bootstrap_free_threaded.sh    # Python 3.15 Free-Threaded (PYTHON_GIL=0) einrichten
 docker compose up -d            # Container-Deployment (z. B. UGreen NAS)
 ./update.sh                     # Self-Update inkl. State-Backup nach /tmp
 ./wiki.sh backup                # Server-Backup (.tar.xz) erstellen</pre>

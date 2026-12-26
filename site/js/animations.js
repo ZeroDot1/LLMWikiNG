@@ -34,25 +34,38 @@ function setupTabs() {
   const buttons = document.querySelectorAll(".tab-btn");
   const panels = document.querySelectorAll(".tab-panel");
 
-  buttons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = btn.getAttribute("data-tab");
-      buttons.forEach((b) => {
-        b.classList.remove("active");
-        b.setAttribute("aria-selected", "false");
-      });
-      btn.classList.add("active");
-      btn.setAttribute("aria-selected", "true");
-
-      panels.forEach((panel) => {
-        if (panel.id === `tab-${target}`) {
-          panel.classList.remove("hidden");
-        } else {
-          panel.classList.add("hidden");
-        }
-      });
+  const tabList = Array.from(buttons);
+  buttons.forEach((btn, idx) => {
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        const nextIdx = e.key === "ArrowRight"
+          ? (idx + 1) % tabList.length
+          : (idx - 1 + tabList.length) % tabList.length;
+        tabList[nextIdx].focus();
+        activateTab(tabList[nextIdx]);
+      }
     });
   });
+
+  function activateTab(btn) {
+    const target = btn.getAttribute("data-tab");
+    buttons.forEach((b) => {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+
+    panels.forEach((panel) => {
+      if (panel.id === `tab-${target}`) {
+        panel.classList.remove("hidden");
+      } else {
+        panel.classList.add("hidden");
+      }
+    });
+  }
 }
 
 function setupMobileMenu() {

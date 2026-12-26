@@ -2,7 +2,7 @@
 > Self-hosted Multi-Wiki Knowledge Base for teams and AI agents. Stores Markdown concepts in Open Knowledge Format (OKF v0.3), archives immutable raw sources, and provides Matrix FTS5 full-text search, a 2D MAGMA Knowledge Graph, Web UI, REST API, and a native MCP server (64 tools).
 
 ## Core Links
-- [Project Website](https://zerodot1.github.io/LLMWikiNG/): Bilingual (EN/DE) overview, architecture, and quickstart (`features.html`, `interfaces.html`, `changelog.html`).
+- [Project Website](https://zerodot1.github.io/LLMWikiNG/): Bilingual (EN/DE) overview, architecture, quickstart, and support guide (`#support`, `features.html`, `interfaces.html`, `changelog.html`).
 - [GitHub Repository](https://github.com/ZeroDot1/LLMWikiNG): Source code, issues, and releases (AGPL-3.0-or-later).
 - [README](https://github.com/ZeroDot1/LLMWikiNG/blob/main/README.md): Full installation, configuration, Docker, and Tailscale documentation.
 - [Sponsor / Donate](https://shorturl.at/ctzKO): Support the development of LLMWikiNG.

@@ -32,7 +32,7 @@ function copyApiKey() {
     const showSuccess = () => {
         if (btn) {
             const originalText = btn.innerText;
-            btn.innerText = "[OK] Kopiert!";
+            btn.innerText = "<svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg> Kopiert!";
             setTimeout(() => { btn.innerText = originalText; }, 2000);
         }
     };

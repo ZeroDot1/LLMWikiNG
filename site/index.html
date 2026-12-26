@@ -292,26 +292,46 @@ docker compose up -d            # Container-Deployment (z. B. UGreen NAS)
     <!-- Quickstart Section -->
     <section id="quickstart" class="py-16 sm:py-20">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="reveal-item bg-card p-6 sm:p-10 rounded-xl border border-neongreen-glow flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div class="space-y-3 max-w-2xl">
-            <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">05 // QUICKSTART</span>
-            <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">Bereit für den lokalen Start?</h2>
-            <p data-i18n="quick.desc" class="text-sm sm:text-base text-white">
-              Klone das Repository, starte den Free-Threaded Python 3.15 Server und öffne die Weboberfläche unter localhost:8080/LLMWikiNG/.
-            </p>
-          </div>
-          <div class="w-full lg:w-auto flex flex-col sm:flex-row gap-3">
-            <code id="clone-cmd" class="px-4 py-2.5 rounded-lg bg-black border border-white/25 font-mono text-xs sm:text-sm text-white select-all">
-              git clone https://github.com/ZeroDot1/LLMWikiNG.git
-            </code>
-            <button id="copy-clone-btn" type="button" data-i18n="quick.copy"
-              class="px-4 py-2.5 rounded-lg border border-turquoise bg-turquoise/15 font-mono text-xs sm:text-sm text-white hover:bg-turquoise/25 transition-colors shrink-0">
-              Kopieren
-            </button>
+        <div class="reveal-item bg-card p-6 sm:p-10 rounded-xl border border-neongreen-glow space-y-6">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-2 max-w-2xl">
+              <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">05 // QUICKSTART</span>
+              <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">In 60 Sekunden selbst testen?</h2>
+              <p data-i18n="quick.desc" class="text-sm sm:text-base text-white">
+                Folge diesen Schritten für den lokalen Start mit Free-Threaded Python 3.15 oder Docker.
+              </p>
+            </div>
             <a href="https://github.com/sponsors/ZeroDot1" target="_blank" rel="noopener noreferrer" data-i18n="quick.sponsor"
               class="px-4 py-2.5 rounded-lg border border-amber bg-amber/15 font-mono text-xs sm:text-sm text-white hover:bg-amber/25 transition-colors shrink-0 text-center">
               Projekt unterstützen
             </a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs sm:text-sm">
+            <div class="bg-black p-4 rounded-lg border border-white/15 space-y-1">
+              <div data-i18n="quick.step1" class="text-white font-bold">1. Klonen &amp; Python 3.15 einrichten</div>
+              <code class="block text-white/95 overflow-x-auto whitespace-pre">git clone https://github.com/ZeroDot1/LLMWikiNG.git&#10;cd LLMWikiNG &amp;&amp; ./bootstrap_free_threaded.sh</code>
+            </div>
+            <div class="bg-black p-4 rounded-lg border border-white/15 space-y-1">
+              <div data-i18n="quick.step2" class="text-white font-bold">2. Wiki initialisieren &amp; Quelle einlesen</div>
+              <code class="block text-white/95 overflow-x-auto whitespace-pre">./wiki.sh init&#10;./wiki.sh ingest README.md</code>
+            </div>
+            <div class="bg-black p-4 rounded-lg border border-white/15 space-y-1">
+              <div data-i18n="quick.step3" class="text-white font-bold">3. Web-Server starten &amp; öffnen</div>
+              <code class="block text-white/95 overflow-x-auto whitespace-pre">./start.sh&#10;# Browser: http://localhost:8080/LLMWikiNG/</code>
+            </div>
+            <div class="bg-black p-4 rounded-lg border border-white/15 space-y-1">
+              <div data-i18n="quick.step4" class="text-white font-bold">4. Alternativ: Docker / NAS</div>
+              <code class="block text-white/95 overflow-x-auto whitespace-pre">docker compose up -d&#10;# Update: ./update.sh</code>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+            <code id="clone-cmd" class="flex-1 px-4 py-2.5 rounded-lg bg-black border border-white/25 font-mono text-xs sm:text-sm text-white select-all overflow-x-auto whitespace-nowrap">git clone https://github.com/ZeroDot1/LLMWikiNG.git &amp;&amp; cd LLMWikiNG &amp;&amp; ./bootstrap_free_threaded.sh &amp;&amp; ./start.sh</code>
+            <button id="copy-clone-btn" type="button" data-i18n="quick.copy"
+              class="px-4 py-2.5 rounded-lg border border-turquoise bg-turquoise/15 font-mono text-xs sm:text-sm text-white hover:bg-turquoise/25 transition-colors shrink-0">
+              Kopieren
+            </button>
           </div>
         </div>
       </div>

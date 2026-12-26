@@ -825,8 +825,8 @@ def save_to_ingestlater(item_type: str, title: str, content: str, wiki: str = "m
             template = (
                 "# Ingest Later\n\n"
                 "> Liste von URLs und Text-Schnipseln, die später ins Wiki eingepflegt werden sollen.\n\n"
-                "## 🔗 Gemerkte URLs\n\n"
-                "## 📝 Gemerkte Texte und Notizen\n\n"
+                "## [LINK] Gemerkte URLs\n\n"
+                "## [NOTE] Gemerkte Texte und Notizen\n\n"
             )
             _atomic_write(file_path, template)
 
@@ -838,24 +838,24 @@ def save_to_ingestlater(item_type: str, title: str, content: str, wiki: str = "m
             inserted = False
             for line in lines:
                 new_lines.append(line)
-                if "## 🔗 Gemerkte URLs" in line and not inserted:
+                if "## [LINK] Gemerkte URLs" in line and not inserted:
                     desc = title if title else content
                     new_lines.append(f"- [ ] [{desc}]({content}) (Hinzugefügt: {timestamp})")
                     inserted = True
             if not inserted:
-                new_lines.append("## 🔗 Gemerkte URLs")
+                new_lines.append("## [LINK] Gemerkte URLs")
                 new_lines.append(f"- [ ] [{title or content}]({content}) (Hinzugefügt: {timestamp})")
 
         elif item_type == "text":
             inserted = False
             for line in lines:
                 new_lines.append(line)
-                if "## 📝 Gemerkte Texte und Notizen" in line and not inserted:
+                if "## [NOTE] Gemerkte Texte und Notizen" in line and not inserted:
                     new_lines.append(f"### {title} (Hinzugefügt: {timestamp})\n")
                     new_lines.append(f"{content}\n")
                     inserted = True
             if not inserted:
-                new_lines.append("## 📝 Gemerkte Texte und Notizen")
+                new_lines.append("## [NOTE] Gemerkte Texte und Notizen")
                 new_lines.append(f"### {title} (Hinzugefügt: {timestamp})\n")
                 new_lines.append(f"{content}\n")
 

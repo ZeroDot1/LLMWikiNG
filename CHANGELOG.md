@@ -8,9 +8,11 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Enriched `okf_matrix_search` with `clean_snippet` (HTML `<mark>`-free) and `total_results`, and added automatic heading/slug title derivation and tag extraction (`extract_tags`) to `okf_matrix_ingest` (`backend/api/routes/mcp.py`).
 - Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.
 
 ### Fixed
+- Capped `okf_matrix_ingest` payload size to 2 MiB to prevent RAM spikes (`backend/api/routes/mcp.py`).
 - Bounded `okf_search` (query <= 1000 chars, limit <= 200), `okf_list_pages` (limit <= 500, offset >= 0), and `okf_audit_logs` (limit 1–100, offset >= 0) in `backend/api/routes/mcp.py`.
 - Clamped `okf_context_pack` (`max_tokens <= 64,000`, `limit <= 64`) and `okf_matrix_search` (`limit <= 200`) in `backend/api/routes/mcp.py`, switched `estimate_context_tokens` to `finditer` (avoiding list allocation), and added German umlaut support in MAGMA intent patterns (`backend/services/magma_retrieval.py`).
 - Bounded `WikiCache` with LRU `max_entries` eviction (`backend/services/cache.py`), capped `rate_limit._failures` to `MAX_TRACKED_IPS` (`backend/services/rate_limit.py`), capped per-page analytics reads to 512 KiB (`backend/services/analytics.py`), streamed SHA-256 hashing (`backend/services/quality.py`), lowered default similarity cache cap to 32 MiB, and tightened `okf._parse_timestamp_string` `lru_cache` to 1024 to prevent RAM growth.

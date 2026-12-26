@@ -63,7 +63,11 @@ if (typeof document !== "undefined") {
     const existing = cache.get(url);
     if (existing && now - existing.at < ttlMs) return existing.promise;
     if (cache.size >= maxEntries) cache.delete(cache.keys().next().value);
-    const promise = fetch(url, { credentials: "same-origin", cache: "no-store" })
+    const promise = fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: AbortSignal.timeout?.(8000),
+    })
       .then(async (response) => {
         if (!response.ok || response.url !== url || !response.headers.get("content-type")?.includes("text/html")) return null;
         const html = await response.text();

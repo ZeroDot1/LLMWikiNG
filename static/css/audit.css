@@ -269,3 +269,12 @@
   .badge-action { border: 1px solid CanvasText; }
   .audit-page-btn:focus-visible { outline-color: Highlight; }
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: 2px;
+}
+
+.audit-table td, .audit-timestamp {
+  font-variant-numeric: tabular-nums;
+}

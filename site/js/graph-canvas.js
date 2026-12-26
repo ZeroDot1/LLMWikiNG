@@ -1,4 +1,4 @@
-/* Async Interactive MAGMA Knowledge Graph Canvas */
+/* 3D Perspective Neural Network Background Canvas (Zero External Dependencies) */
 const ACCENT_COLORS = ["#f59e0b", "#ec4899", "#2dd4bf", "#39ff14"];
 
 export async function initGraphCanvas() {
@@ -7,7 +7,7 @@ export async function initGraphCanvas() {
     canvas = document.createElement("canvas");
     canvas.id = "neural-bg-canvas";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.78;";
+    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.85;";
     document.body.prepend(canvas);
   }
   const ctx = canvas.getContext("2d");
@@ -17,80 +17,91 @@ export async function initGraphCanvas() {
   let width = 0;
   let height = 0;
   let nodes = [];
-  const pointer = { x: -9999, y: -9999 };
+  const fov = 420;
+  const pointer = { x: 0, y: 0, active: false };
 
   function resize() {
     const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width;
-    height = rect.height;
+    width = rect.width || window.innerWidth;
+    height = rect.height || window.innerHeight;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function createNodes() {
-    const count = width < 640 ? 32 : 56;
+    const count = width < 640 ? 38 : 68;
+    const spread = Math.max(width, height) * 0.55;
     nodes = Array.from({ length: count }, (_, i) => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.65,
-      vy: (Math.random() - 0.5) * 0.65,
-      r: 3 + Math.random() * 3,
+      x: (Math.random() - 0.5) * spread,
+      y: (Math.random() - 0.5) * spread,
+      z: (Math.random() - 0.5) * 480,
+      r: 2.8 + Math.random() * 2.8,
       phase: Math.random() * Math.PI * 2,
       color: ACCENT_COLORS[i % ACCENT_COLORS.length]
     }));
   }
 
+  function project(n, angleY, angleX) {
+    const cosY = Math.cos(angleY);
+    const sinY = Math.sin(angleY);
+    const x1 = n.x * cosY - n.z * sinY;
+    const z1 = n.z * cosY + n.x * sinY;
+
+    const cosX = Math.cos(angleX);
+    const sinX = Math.sin(angleX);
+    const y2 = n.y * cosX - z1 * sinX;
+    const z2 = z1 * cosX + n.y * sinX;
+
+    const depth = fov + z2 + 260;
+    if (depth <= 20) return null;
+    const scale = fov / depth;
+    return {
+      sx: width * 0.5 + x1 * scale,
+      sy: height * 0.5 + y2 * scale,
+      scale,
+      z: z2
+    };
+  }
+
   function drawFrame(ts = 0) {
     ctx.clearRect(0, 0, width, height);
-    const maxDist = width < 640 ? 130 : 175;
-    const t = ts * 0.002;
+    const t = ts * 0.001;
+    const angleY = prefersReducedMotion ? 0.2 : t * 0.14 + (pointer.active ? pointer.x * 0.3 : 0);
+    const angleX = prefersReducedMotion ? 0.1 : Math.sin(t * 0.2) * 0.18 + (pointer.active ? pointer.y * 0.2 : 0);
 
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      if (!prefersReducedMotion) {
-        a.x += a.vx;
-        a.y += a.vy;
-        if (a.x < 0 || a.x > width) a.vx *= -1;
-        if (a.y < 0 || a.y > height) a.vy *= -1;
-      }
+    const projected = nodes.map((n) => ({ n, p: project(n, angleY, angleX) })).filter((item) => item.p);
+    projected.sort((a, b) => b.p.z - a.p.z);
 
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j];
-        const dx = a.x - b.x;
-        const dy = a.y - b.y;
+    const maxDist = width < 640 ? 120 : 165;
+    for (let i = 0; i < projected.length; i++) {
+      const a = projected[i];
+      for (let j = i + 1; j < projected.length; j++) {
+        const b = projected[j];
+        const dx = a.p.sx - b.p.sx;
+        const dy = a.p.sy - b.p.sy;
         const dist = Math.hypot(dx, dy);
         if (dist < maxDist) {
-          const alpha = (1 - dist / maxDist) * 0.55;
-          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-          ctx.lineWidth = 1.2;
+          const depthAlpha = Math.min(a.p.scale, b.p.scale);
+          const alpha = (1 - dist / maxDist) * 0.5 * depthAlpha;
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, alpha).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.6, 1.3 * depthAlpha);
           ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
+          ctx.moveTo(a.p.sx, a.p.sy);
+          ctx.lineTo(b.p.sx, b.p.sy);
           ctx.stroke();
         }
       }
 
-      const pdx = a.x - pointer.x;
-      const pdy = a.y - pointer.y;
-      const pDist = Math.hypot(pdx, pdy);
-      if (pDist < 160) {
-        ctx.strokeStyle = a.color;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(pointer.x, pointer.y);
-        ctx.stroke();
-      }
-
-      const pulseR = a.r + Math.sin(t + a.phase) * 1.1;
+      const pulse = 1 + Math.sin(t * 2.2 + a.n.phase) * 0.25;
+      const radius = Math.max(1.2, a.n.r * a.p.scale * pulse);
       ctx.save();
-      ctx.shadowColor = a.color;
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = a.color;
+      ctx.shadowColor = a.n.color;
+      ctx.shadowBlur = 18 * a.p.scale;
+      ctx.fillStyle = a.n.color;
       ctx.beginPath();
-      ctx.arc(a.x, a.y, Math.max(1.5, pulseR), 0, Math.PI * 2);
+      ctx.arc(a.p.sx, a.p.sy, radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -109,14 +120,9 @@ export async function initGraphCanvas() {
     createNodes();
   });
 
-  canvas.addEventListener("mousemove", (e) => {
-    const rect = canvas.getBoundingClientRect();
-    pointer.x = e.clientX - rect.left;
-    pointer.y = e.clientY - rect.top;
-  });
-
-  canvas.addEventListener("mouseleave", () => {
-    pointer.x = -9999;
-    pointer.y = -9999;
+  window.addEventListener("mousemove", (e) => {
+    pointer.x = (e.clientX / window.innerWidth - 0.5) * 2;
+    pointer.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    pointer.active = true;
   });
 }

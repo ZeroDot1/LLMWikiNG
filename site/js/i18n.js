@@ -12,7 +12,7 @@ export async function initI18n() {
   }
 
   try {
-    const response = await fetch("data/i18n.json?v=3.3.1.8-7", { cache: "no-cache" });
+    const response = await fetch("data/i18n.json?v=3.3.1.8-8", { cache: "no-cache" });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     translations = await response.json();
     applyTranslations(currentLang);

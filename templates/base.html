@@ -126,6 +126,9 @@
             <a href="{{ base_path }}/lang/{{ code }}" class="text-xs {% if code == current_lang %}text-primary font-semibold{% else %}text-text-muted hover:text-text{% endif %}">{{ name }}</a>
             {% endfor %}
         </div>
+        <div class="pt-1">
+            <a href="https://zerodot1.github.io/LLMWikiNG/" target="_blank" rel="noopener noreferrer" class="text-xs text-text-muted hover:text-primary hover:underline">{{ _('global.project_website') }} ↗</a>
+        </div>
     </div>
 </aside>
 {% endif %}

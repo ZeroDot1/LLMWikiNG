@@ -73,7 +73,13 @@
     "support.issue_cta": "Issue melden",
     "support.community_title": "Stars, Doku & Feedback",
     "support.community_desc": "Gib dem Repository einen Stern, verbessere Übersetzungen oder Dokumentation und teile LLMWikiNG mit anderen.",
-    "support.community_cta": "GitHub besuchen"
+    "support.community_cta": "GitHub besuchen",
+    "nav.skip": "Zum Inhalt springen",
+    "nav.home": "Start",
+    "nav.support": "Unterstützen",
+    "nav.changelog": "Changelog",
+    "changelog.filter": "Versionen oder Stichwörter filtern...",
+    "changelog.loading": "Lade CHANGELOG.md..."
   },
   "en": {
     "nav.arch": "Architecture",
@@ -149,6 +155,12 @@
     "support.issue_cta": "Report Issue",
     "support.community_title": "Stars, Docs & Feedback",
     "support.community_desc": "Star the repository, improve translations or documentation, and share LLMWikiNG with others.",
-    "support.community_cta": "Visit GitHub"
+    "support.community_cta": "Visit GitHub",
+    "nav.skip": "Skip to content",
+    "nav.home": "Home",
+    "nav.support": "Support",
+    "nav.changelog": "Changelog",
+    "changelog.filter": "Filter versions or keywords...",
+    "changelog.loading": "Loading CHANGELOG.md..."
   }
 }

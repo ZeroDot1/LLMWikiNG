@@ -546,3 +546,14 @@
 .graph-help-content li strong {
   color: var(--color-text);
 }
+
+:focus-visible {
+  outline: 2px solid var(--accent, #2dd4bf);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-controls button, .graph-panel {
+    transition: none !important;
+  }
+}

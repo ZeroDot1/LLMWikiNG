@@ -34,7 +34,7 @@
         {% if issue_count == 0 %}
         <strong class="text-success">{{ _('lint.no_issues') }}</strong> {{ _('lint.no_issues_detail') }}
         {% else %}
-        <strong class="text-warning">[WARN] {{ issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}
+        <strong class="text-warning"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> {{ issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}
         {% endif %}
     </div>
 
@@ -45,7 +45,7 @@
         <ul class="space-y-2">
             {% for orphan in orphans %}
             <li class="rounded-lg border border-error/20 p-2.5 bg-bg-sunken">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline">[DOC] {{ orphan.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ orphan.title }}</a>
                 <span class="text-xs font-mono text-text-muted ml-2">{{ orphan.filename }}</span>
             </li>
             {% endfor %}
@@ -61,7 +61,7 @@
             {% for ref in missing %}
             <li class="rounded-lg border border-border p-3 bg-bg-sunken">
                 <div class="flex justify-between items-center gap-2">
-                    <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline">[LINK] [[{{ ref.title }}]]</a>
+                    <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> [[{{ ref.title }}]]</a>
                     <span class="text-xs bg-warning-subtle text-warning rounded-full px-2 py-0.5">{{ ref.count }} {{ _('lint.missing_refs') }}</span>
                 </div>
                 <div class="text-xs text-text-secondary mt-1">{{ _('lint.missing_referenced_by') }}
@@ -81,7 +81,7 @@
             {% for page in stale %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken">
                 <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-text-secondary flex justify-between w-full no-underline">
-                    <span>[DOC] {{ page.title }}</span>
+                    <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ page.title }}</span>
                     <span class="text-xs font-mono text-text-muted">{{ _('lint.stale_last_modified') }} {{ page.mtime_formatted }}</span>
                 </a>
             </li>
@@ -142,7 +142,7 @@
         <ul class="space-y-2">
             {% for page in no_tags %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">[DOC] {{ page.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ page.title }}</a>
                 <span class="text-xs text-text-muted">{{ _('lint.no_tags_label') }}</span>
             </li>
             {% endfor %}
@@ -157,7 +157,7 @@
         <ul class="space-y-2">
             {% for page in short_pages %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">[DOC] {{ page.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ page.title }}</a>
                 <span class="text-xs bg-warning-subtle text-warning rounded-full px-2 py-0.5">{{ _('lint.word_count', count=page.words) }}</span>
             </li>
             {% endfor %}

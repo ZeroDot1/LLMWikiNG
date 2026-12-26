@@ -2122,19 +2122,20 @@ Willkommen im Wiki **{name}**.
             results = {}
             all_wikis = await run_blocking(list_wikis)
             from services.wiki import run_sync_async
-            # Keep indexing work out of the MCP/ASGI event loop and avoid
-            # launching one full sync worker per wiki at once. The shared
-            # background sync coordinator coalesces duplicate requests.
-            for item in all_wikis:
-                slug_name = item["slug"]
-                try:
-                    result = await run_sync_async(slug_name, force=True)
-                    if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
-                        results[slug_name] = "fehler: " + "; ".join(result.get("messages", []))
-                    else:
-                        results[slug_name] = "ok"
-                except Exception as exc:
-                    results[slug_name] = f"fehler: {exc}"
+            sem = asyncio.Semaphore(min(8, max(2, os.cpu_count() or 4)))
+
+            async def _sync_one(slug_name: str) -> None:
+                async with sem:
+                    try:
+                        result = await run_sync_async(slug_name, force=True)
+                        if isinstance(result, dict) and not (result.get("matrix") and result.get("index")):
+                            results[slug_name] = "fehler: " + "; ".join(result.get("messages", []))
+                        else:
+                            results[slug_name] = "ok"
+                    except Exception as exc:
+                        results[slug_name] = f"fehler: {exc}"
+
+            await asyncio.gather(*(_sync_one(item["slug"]) for item in all_wikis))
 
             lines = ["# Synchronisation aller Wikis\n"]
             for slug_name, status in sorted(results.items()):

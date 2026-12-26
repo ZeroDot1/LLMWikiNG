@@ -1,5 +1,10 @@
-/* 3D Perspective Neural Network Background Canvas (Zero External Dependencies) */
-const ACCENT_COLORS = ["#f59e0b", "#ec4899", "#2dd4bf", "#39ff14"];
+/* Realistic 3D neural fly-through background (Canvas 2D, zero external dependencies) */
+const PALETTE = [
+  [245, 158, 11],  // amber
+  [236, 72, 153],  // pink
+  [45, 212, 191],  // turquoise
+  [57, 255, 20]    // neon green
+];
 
 export async function initGraphCanvas() {
   let canvas = document.getElementById("neural-bg-canvas");
@@ -9,137 +14,206 @@ export async function initGraphCanvas() {
     canvas.setAttribute("aria-hidden", "true");
     document.body.prepend(canvas);
   }
-  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;opacity:0.85;";
+  canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;";
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 
-  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width = 0;
-  let height = 0;
-  let nodes = [];
-  const fov = 420;
-  const pointer = { x: 0, y: 0, active: false };
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const DEPTH = 1400;
+  const FOV = 520;
+  let w = 0;
+  let h = 0;
+  let neurons = [];
+  let signals = [];
+  const cam = { x: 0, y: 0, tx: 0, ty: 0 };
 
   function resize() {
-    const rect = canvas.parentElement.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width || window.innerWidth;
-    height = rect.height || window.innerHeight;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function createNodes() {
-    const count = width < 640 ? 95 : 165;
-    const spreadX = width * 1.45;
-    const spreadY = height * 1.45;
-    nodes = Array.from({ length: count }, (_, i) => ({
-      x: (Math.random() - 0.5) * spreadX,
-      y: (Math.random() - 0.5) * spreadY,
-      z: (Math.random() - 0.5) * 520,
-      r: 4.5 + Math.random() * 5.0,
-      phase: Math.random() * Math.PI * 2,
-      color: ACCENT_COLORS[i % ACCENT_COLORS.length]
-    }));
-  }
-
-  function project(n, angleY, angleX) {
-    const cosY = Math.cos(angleY);
-    const sinY = Math.sin(angleY);
-    const x1 = n.x * cosY - n.z * sinY;
-    const z1 = n.z * cosY + n.x * sinY;
-
-    const cosX = Math.cos(angleX);
-    const sinX = Math.sin(angleX);
-    const y2 = n.y * cosX - z1 * sinX;
-    const z2 = z1 * cosX + n.y * sinX;
-
-    const depth = fov + z2 + 260;
-    if (depth <= 20) return null;
-    const scale = fov / depth;
+  function spawn(z) {
+    const spread = Math.max(w, h) * 1.6;
+    const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     return {
-      sx: width * 0.5 + x1 * scale,
-      sy: height * 0.5 + y2 * scale,
-      scale,
-      z: z2
+      x: (Math.random() - 0.5) * spread,
+      y: (Math.random() - 0.5) * spread,
+      z,
+      r: 5 + Math.random() * 7,
+      c,
+      phase: Math.random() * Math.PI * 2,
+      fire: 0,
+      dendrites: Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => ({
+        a: Math.random() * Math.PI * 2,
+        len: 18 + Math.random() * 34,
+        bend: (Math.random() - 0.5) * 1.2
+      }))
     };
   }
 
-  function drawFrame(ts = 0) {
-    ctx.clearRect(0, 0, width, height);
+  function build() {
+    const count = w < 640 ? 110 : 190;
+    neurons = Array.from({ length: count }, () => spawn(Math.random() * DEPTH));
+    signals = [];
+  }
+
+  function project(n) {
+    const z = n.z;
+    if (z < 1) return null;
+    const s = FOV / z;
+    return { x: w / 2 + (n.x - cam.x) * s, y: h / 2 + (n.y - cam.y) * s, s };
+  }
+
+  function fog(z) {
+    const t = 1 - z / DEPTH;
+    return Math.max(0, Math.min(1, t * t * 1.4));
+  }
+
+  function drawNeuron(n, p, t) {
+    const a = fog(n.z);
+    if (a < 0.02) return;
+    const [r, g, b] = n.c;
+    const pulse = 1 + Math.sin(t * 1.8 + n.phase) * 0.18 + n.fire * 0.8;
+    const rad = Math.max(0.8, n.r * p.s * pulse);
+
+    // Dendrites: organic curved branches
+    ctx.lineCap = "round";
+    ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`;
+    ctx.lineWidth = Math.max(0.5, rad * 0.22);
+    for (const d of n.dendrites) {
+      const len = d.len * p.s * 2.2;
+      const ex = p.x + Math.cos(d.a) * len;
+      const ey = p.y + Math.sin(d.a) * len;
+      const cx = p.x + Math.cos(d.a + d.bend) * len * 0.6;
+      const cy = p.y + Math.sin(d.a + d.bend) * len * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.stroke();
+    }
+
+    // Soft halo (bloom)
+    const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 5);
+    halo.addColorStop(0, `rgba(${r},${g},${b},${(a * (0.35 + n.fire * 0.5)).toFixed(3)})`);
+    halo.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, rad * 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Soma with bright nucleus
+    const core = ctx.createRadialGradient(p.x - rad * 0.3, p.y - rad * 0.3, 0, p.x, p.y, rad);
+    core.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+    core.addColorStop(0.35, `rgba(${r},${g},${b},${a.toFixed(3)})`);
+    core.addColorStop(1, `rgba(${r},${g},${b},${(a * 0.2).toFixed(3)})`);
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function frame(ts = 0) {
     const t = ts * 0.001;
-    const angleY = prefersReducedMotion ? 0.2 : t * 0.14 + (pointer.active ? pointer.x * 0.3 : 0);
-    const angleX = prefersReducedMotion ? 0.1 : Math.sin(t * 0.2) * 0.18 + (pointer.active ? pointer.y * 0.2 : 0);
+    ctx.fillStyle = "rgba(0,0,0,0.92)";
+    ctx.fillRect(0, 0, w, h);
 
-    const projected = nodes.map((n) => {
-      if (!prefersReducedMotion) {
-        n.z -= 1.35;
-        if (n.z < -220) n.z = 480;
-      }
-      return { n, p: project(n, angleY, angleX) };
-    }).filter((item) => item.p);
-    projected.sort((a, b) => b.p.z - a.p.z);
+    // Camera drift: slow cinematic dolly + gentle sway
+    cam.x += (cam.tx + Math.sin(t * 0.13) * 60 - cam.x) * 0.02;
+    cam.y += (cam.ty + Math.cos(t * 0.11) * 40 - cam.y) * 0.02;
+    const speed = reduced ? 0 : 2.2;
 
-    const maxDist = width < 640 ? 120 : 165;
-    for (let i = 0; i < projected.length; i++) {
-      const a = projected[i];
-      for (let j = i + 1; j < projected.length; j++) {
-        const b = projected[j];
-        const dx = a.p.sx - b.p.sx;
-        const dy = a.p.sy - b.p.sy;
-        const dist = Math.hypot(dx, dy);
-        if (dist < maxDist) {
-          const depthAlpha = Math.min(a.p.scale, b.p.scale);
-          const alpha = (1 - dist / maxDist) * 0.5 * depthAlpha;
-          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, alpha).toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.6, 1.3 * depthAlpha);
-          ctx.beginPath();
-          ctx.moveTo(a.p.sx, a.p.sy);
-          ctx.lineTo(b.p.sx, b.p.sy);
-          ctx.stroke();
+    const vis = [];
+    for (const n of neurons) {
+      n.z -= speed;
+      if (n.z < 2) Object.assign(n, spawn(DEPTH), { z: DEPTH });
+      n.fire *= 0.94;
+      const p = project(n);
+      if (p && p.x > -200 && p.x < w + 200 && p.y > -200 && p.y < h + 200) vis.push({ n, p });
+    }
+    vis.sort((a, b) => b.n.z - a.n.z);
 
-          if ((i + j) % 7 === 0) {
-            const pPos = (t * 0.7 + a.n.phase) % 1;
-            const px = a.p.sx + (b.p.sx - a.p.sx) * pPos;
-            const py = a.p.sy + (b.p.sy - a.p.sy) * pPos;
-            ctx.fillStyle = a.n.color;
-            ctx.beginPath();
-            ctx.arc(px, py, Math.max(1, 2.2 * depthAlpha), 0, Math.PI * 2);
-            ctx.fill();
-          }
+    // Axons: curved synaptic links between nearby neurons in 3D
+    const maxD = 260;
+    for (let i = 0; i < vis.length; i++) {
+      const A = vis[i];
+      for (let j = i + 1; j < vis.length; j++) {
+        const B = vis[j];
+        const dz = A.n.z - B.n.z;
+        if (dz > maxD || dz < -maxD) continue;
+        const d = Math.hypot(A.n.x - B.n.x, A.n.y - B.n.y, dz);
+        if (d > maxD) continue;
+        const a = (1 - d / maxD) * Math.min(fog(A.n.z), fog(B.n.z));
+        if (a < 0.03) continue;
+        const mx = (A.p.x + B.p.x) / 2 + (A.p.y - B.p.y) * 0.15;
+        const my = (A.p.y + B.p.y) / 2 + (B.p.x - A.p.x) * 0.15;
+        ctx.strokeStyle = `rgba(200,230,255,${(a * 0.4).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.4, 1.6 * Math.min(A.p.s, B.p.s));
+        ctx.beginPath();
+        ctx.moveTo(A.p.x, A.p.y);
+        ctx.quadraticCurveTo(mx, my, B.p.x, B.p.y);
+        ctx.stroke();
+        if (!reduced && signals.length < 140 && Math.random() < 0.0015) {
+          signals.push({ A: A.n, B: B.n, k: 0, c: A.n.c });
         }
       }
+    }
 
-      const pulse = 1 + Math.sin(t * 2.2 + a.n.phase) * 0.25;
-      const radius = Math.max(1.2, a.n.r * a.p.scale * pulse);
-      ctx.save();
-      ctx.shadowColor = a.n.color;
-      ctx.shadowBlur = 18 * a.p.scale;
-      ctx.fillStyle = a.n.color;
+    for (const { n, p } of vis) drawNeuron(n, p, t);
+
+    // Action potentials travelling along axons
+    signals = signals.filter((s) => {
+      s.k += 0.018;
+      if (s.k >= 1) {
+        s.B.fire = 1;
+        return false;
+      }
+      const pa = project(s.A);
+      const pb = project(s.B);
+      if (!pa || !pb) return false;
+      const x = pa.x + (pb.x - pa.x) * s.k;
+      const y = pa.y + (pb.y - pa.y) * s.k;
+      const a = fog(s.A.z + (s.B.z - s.A.z) * s.k);
+      const [r, g, b] = s.c;
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, 10);
+      gr.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+      gr.addColorStop(0.4, `rgba(${r},${g},${b},${(a * 0.8).toFixed(3)})`);
+      gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = gr;
       ctx.beginPath();
-      ctx.arc(a.p.sx, a.p.sy, radius, 0, Math.PI * 2);
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
-    }
+      return true;
+    });
 
-    if (!prefersReducedMotion) {
-      requestAnimationFrame(drawFrame);
-    }
+    // Vignette for cinematic depth
+    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.55)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, w, h);
+
+    if (!reduced && !document.hidden) requestAnimationFrame(frame);
   }
 
   resize();
-  createNodes();
-  drawFrame();
+  build();
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, w, h);
+  requestAnimationFrame(frame);
 
   window.addEventListener("resize", () => {
     resize();
-    createNodes();
+    build();
   });
-
-  window.addEventListener("mousemove", (e) => {
-    pointer.x = (e.clientX / window.innerWidth - 0.5) * 2;
-    pointer.y = (e.clientY / window.innerHeight - 0.5) * 2;
-    pointer.active = true;
+  window.addEventListener("pointermove", (e) => {
+    cam.tx = (e.clientX / w - 0.5) * 220;
+    cam.ty = (e.clientY / h - 0.5) * 160;
+  }, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !reduced) requestAnimationFrame(frame);
   });
 }

@@ -62,8 +62,8 @@
   <link rel="prefetch" href="changelog.html" as="document" />
 </head>
 <body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-black focus:text-white focus:border focus:border-neongreen focus:rounded">
-    Zum Hauptinhalt springen / Skip to main content
+  <a href="#main-content" data-i18n="nav.skip" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:px-4 focus:py-2 focus:bg-black focus:text-white focus:border focus:border-neongreen focus:rounded">
+    Skip to content
   </a>
   <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
@@ -78,11 +78,12 @@
 
       <!-- Desktop Nav -->
       <nav aria-label="Main navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
-        <a href="index.html" class="text-amber font-semibold">Home</a>
+        <a href="index.html" data-i18n="nav.home" class="text-amber font-semibold">Home</a>
         <a href="features.html" data-i18n="nav.features" class="hover:text-turquoise transition-colors">Features</a>
         <a href="interfaces.html" data-i18n="nav.interfaces" class="hover:text-pink transition-colors">CLI &amp; MCP</a>
         <a href="index.html#quickstart" data-i18n="nav.quickstart" class="hover:text-neongreen transition-colors">Quickstart</a>
-        <a href="changelog.html" class="hover:text-amber transition-colors">Changelog</a>
+        <a href="#support" data-i18n="nav.support" class="hover:text-amber transition-colors">Support</a>
+        <a href="changelog.html" data-i18n="nav.changelog" class="hover:text-amber transition-colors">Changelog</a>
       </nav>
 
       <!-- Actions: Lang Switch + GitHub + Mobile Toggle + Sponsor -->
@@ -110,11 +111,12 @@
 
     <!-- Mobile Drawer -->
     <div id="mobile-menu" class="hidden md:hidden bg-black border-b border-white/15 px-4 py-4 space-y-3">
-      <a href="index.html" class="block text-sm font-medium text-amber py-1">Home</a>
+      <a href="index.html" data-i18n="nav.home" class="block text-sm font-medium text-amber py-1">Home</a>
       <a href="features.html" data-i18n="nav.features" class="block text-sm font-medium text-white py-1">Features</a>
       <a href="interfaces.html" data-i18n="nav.interfaces" class="block text-sm font-medium text-white py-1">CLI &amp; MCP</a>
       <a href="index.html#quickstart" data-i18n="nav.quickstart" class="block text-sm font-medium text-white py-1">Quickstart</a>
-      <a href="changelog.html" class="block text-sm font-medium text-white py-1">Changelog</a>
+      <a href="#support" data-i18n="nav.support" class="block text-sm font-medium text-white py-1">Support</a>
+      <a href="changelog.html" data-i18n="nav.changelog" class="block text-sm font-medium text-white py-1">Changelog</a>
       <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer"
         class="inline-block font-mono text-xs px-3 py-1.5 rounded border border-pink text-white">GitHub Repository</a>
       <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"

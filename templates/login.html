@@ -21,11 +21,11 @@
         <form id="loginForm" action="{{ base_path }}/login" method="post" class="space-y-4">
             <div>
                 <label for="username" class="block font-medium mb-1">{{ _('login.username') }}</label>
-                <input type="text" id="username" name="username" required autofocus class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="{{ _('login.username') }}">
+                <input type="text" id="username" name="username" required aria-required="true" autocomplete="username" autofocus class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="{{ _('login.username') }}">
             </div>
             <div>
                 <label for="password" class="block font-medium mb-1">{{ _('login.password') }}</label>
-                <input type="password" id="password" name="password" required class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="••••••••">
+                <input type="password" id="password" name="password" required aria-required="true" autocomplete="current-password" class="w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" placeholder="••••••••">
             </div>
             <label class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
                 <input type="checkbox" data-toggle-password class="rounded border-border text-primary focus:ring-primary-subtle">

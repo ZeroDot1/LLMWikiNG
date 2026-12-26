@@ -66,7 +66,7 @@
                     {% for b in server_backups %}
                     <tr class="hover:bg-bg-sunken/50 transition-colors">
                         <td class="p-3 font-semibold text-primary truncate max-w-xs" title="{{ b.filename }}">
-                            📦 {{ b.filename }}
+                            [PKG] {{ b.filename }}
                         </td>
                         <td class="p-3 text-text-secondary whitespace-nowrap">
                             {{ b.created_at_fmt }}
@@ -77,14 +77,14 @@
                         <td class="p-3 text-right whitespace-nowrap space-x-1">
                             <!-- Download -->
                             <a href="{{ base_path }}/settings/backup/download/{{ b.filename }}" class="inline-flex items-center rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-sans text-text hover:bg-bg-sunken transition-colors no-underline">
-                                📥 {{ _('settings.backup_action_download') }}
+                                [IN] {{ _('settings.backup_action_download') }}
                             </a>
                             
                             <!-- Restore -->
                             <form action="{{ base_path }}/settings/backup/restore/{{ b.filename }}" method="post" class="inline" onsubmit="return confirm({{ _('settings.restore_server_confirm')|tojson }});">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <button type="submit" class="rounded-lg bg-warning/20 border border-warning/40 text-warning-text hover:bg-warning/30 px-2.5 py-1 text-xs font-sans font-medium transition-colors cursor-pointer">
-                                    🔄 {{ _('settings.backup_action_restore') }}
+                                    [SYNC] {{ _('settings.backup_action_restore') }}
                                 </button>
                             </form>
 
@@ -92,7 +92,7 @@
                             <form action="{{ base_path }}/settings/backup/delete/{{ b.filename }}" method="post" class="inline" onsubmit="return confirm({{ _('settings.delete_backup_confirm')|tojson }});">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                                 <button type="submit" class="rounded-lg bg-error/15 border border-error/30 text-error hover:bg-error/25 px-2.5 py-1 text-xs font-sans font-medium transition-colors cursor-pointer">
-                                    🗑️ {{ _('settings.backup_action_delete') }}
+                                    [DEL] {{ _('settings.backup_action_delete') }}
                                 </button>
                             </form>
                         </td>

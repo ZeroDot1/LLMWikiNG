@@ -1614,7 +1614,7 @@ Willkommen im Wiki **{name}**.
             return "Bitte einen Suchbegriff angeben."
         from core.config import load_app_config
         cfg = await run_blocking(load_app_config)
-        eff_limit = max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60)))
+        eff_limit = min(200, max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60))))
         target_wikis = wiki.strip() if wiki and wiki.strip() and wikis == "main" else wikis
         result = await matrix_search(query.strip(), wiki=target_wikis, num_results=eff_limit)
         return json.dumps(result, ensure_ascii=False, indent=2)

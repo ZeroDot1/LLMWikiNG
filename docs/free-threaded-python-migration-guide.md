@@ -219,3 +219,10 @@ performance.
 - LLMWikiNG audit: `dev/python-315-free-threading-final-audit-2026-12-10`.
 - LLMWikiNG container/startup verification: `dev/startup-update-container-restart-verification-2026-12-10`.
 - Project-specific shared-state review: `dev/free-threaded-application-completeness-audit-2026-12-10`.
+
+## v3.3.2.0 Async & Free-Threading Additions
+
+- `run_bounded_parallel()` (`backend/services/async_utils.py`) uses `anyio.CapacityLimiter` to parallelize CPU/I/O work across worker threads without overloading the ASGI event loop.
+- `api_system_health` (`backend/api/routes/api.py`), `matrix_ingest_bulk`, and `_rebuild_index_async` (`backend/api/routes/matrix.py`) offload and parallelize per-wiki/per-document work across free-threaded workers.
+- `okf_system_status`, `okf_system_sync`, `okf_create_wiki`, and `okf_delete_wiki` (`backend/api/routes/mcp.py`) run as native `async def` coroutines with `asyncio.gather` / `run_blocking`.
+- `tests/test_mcp_api_async.py` verifies `sys._is_gil_enabled() is False`, `run_bounded_parallel()` ordering, and native `async` MCP tool signatures.

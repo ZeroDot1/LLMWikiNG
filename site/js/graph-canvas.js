@@ -1,5 +1,5 @@
 /* Scientific-style 3D neural fly-through (confocal fluorescence look, Canvas 2D, no external deps) */
-import { buildNeuronSprites } from "./neuron-sprites.js?v=3.3.2.0";
+import { buildNeuronSpritesAsync } from "./neuron-sprites.js?v=3.3.2.0-3";
 
 export async function initGraphCanvas() {
   let canvas = document.getElementById("neural-bg-canvas");
@@ -14,7 +14,7 @@ export async function initGraphCanvas() {
   if (!ctx) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const sprites = buildNeuronSprites(64);
+  const sprites = await buildNeuronSpritesAsync(64);
   const DEPTH = 1600;
   const FOV = 560;
   const FOCUS = 520;

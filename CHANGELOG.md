@@ -7,6 +7,15 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.1.8] - 2026-12-26
+
+### Added
+- Bilingual (EN/DE) OLED Darktheme project website (`site/`) deployed to GitHub Pages with interactive MAGMA Knowledge Graph canvas, 64 MCP tools reference, REST API tab, native JS 2025 Markdown changelog viewer, `llms.txt`, `robots.txt`, `sitemap.xml`, JSON-LD, and English Open Graph social preview images.
+- Enforced `PYTHON_GIL=0` in `run.py` for direct free-threaded Python 3.15 execution.
+
+### Changed
+- Scaled `_readiness_workers` `ThreadPoolExecutor` in `backend/services/status.py` with `os.cpu_count()` for better free-threaded concurrency.
+
 ### Fixed
 - Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.
 - Moved the scheduled GitHub traffic archive from an unpinned synchronous Python 3.x inline script to a tested asynchronous script running under free-threaded CPython 3.15.

@@ -2,8 +2,14 @@
 const ACCENT_COLORS = ["#f59e0b", "#ec4899", "#2dd4bf", "#39ff14"];
 
 export async function initGraphCanvas() {
-  const canvas = document.getElementById("graph-canvas");
-  if (!canvas) return;
+  let canvas = document.getElementById("graph-canvas");
+  if (!canvas) {
+    canvas = document.createElement("canvas");
+    canvas.id = "neural-bg-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.45;";
+    document.body.prepend(canvas);
+  }
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
 

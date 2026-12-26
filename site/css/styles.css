@@ -37,23 +37,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Animated OLED engineering grid + subtle ambient neon glow */
-@keyframes grid-drift {
-  0% { background-position: 0 0; }
-  100% { background-position: 40px 40px; }
-}
-
+/* Animated neural aurora background (no grid) */
 @keyframes ambient-glow {
-  0%, 100% { opacity: 0.45; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(1.06); }
+  0%, 100% { opacity: 0.55; transform: scale(1) translate(0, 0); }
+  50% { opacity: 0.95; transform: scale(1.08) translate(12px, -10px); }
 }
 
 .oled-grid-bg {
-  background-image:
-    linear-gradient(to right, rgba(45, 212, 191, 0.11) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(236, 72, 153, 0.09) 1px, transparent 1px);
-  background-size: 40px 40px;
-  animation: grid-drift 12s linear infinite;
+  background-color: #000000;
 }
 
 .oled-grid-bg::before {
@@ -63,10 +54,10 @@ body {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(circle at 18% 22%, rgba(45, 212, 191, 0.12), transparent 45%),
-    radial-gradient(circle at 82% 75%, rgba(236, 72, 153, 0.10), transparent 45%),
-    radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.06), transparent 55%);
-  animation: ambient-glow 10s ease-in-out infinite;
+    radial-gradient(circle at 18% 22%, rgba(45, 212, 191, 0.16), transparent 45%),
+    radial-gradient(circle at 82% 75%, rgba(236, 72, 153, 0.14), transparent 45%),
+    radial-gradient(circle at 50% 50%, rgba(57, 255, 20, 0.08), transparent 55%);
+  animation: ambient-glow 9s ease-in-out infinite;
 }
 
 /* Unified button & touch-target consistency */

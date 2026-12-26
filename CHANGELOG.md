@@ -7,6 +7,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.2.0] - 2026-12-26
+
 ### Added
 - Added `run_bounded_parallel()` (`backend/services/async_utils.py`) using `anyio.CapacityLimiter` for bounded free-threaded fan-out, plus `shutdown_readiness_executors()` (`backend/services/status.py`) and `shutdown_similarity_workers()` (`backend/services/quality.py`) for clean ASGI teardown.
 - Added clickable, shareable version anchor links (`#v3.3.1.9`, `#unreleased`) with automatic hash-scroll to `site/js/changelog.js` (`?v=3.3.1.9-1`).

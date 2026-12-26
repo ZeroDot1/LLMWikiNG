@@ -78,9 +78,19 @@ header button,
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  min-height: 36px;
   line-height: 1;
   box-sizing: border-box;
+}
+
+@media (max-width: 420px) {
+  header .px-3 {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  header .gap-2\.5 {
+    gap: 0.375rem;
+  }
 }
 
 /* Neon accent borders & subtle glows + hover lift */

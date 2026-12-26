@@ -132,7 +132,7 @@
             </h1>
 
             <p data-i18n="hero.subtitle" class="text-base sm:text-lg text-white leading-relaxed">
-              Launch your own multi-wiki knowledge base in 60 seconds: immutable raw sources, fast Matrix FTS5 search, interactive MAGMA graph, and native MCP server for Claude, Cursor &amp; AGY.
+              Self-hosted multi-wiki knowledge base with immutable raw sources, fast Matrix FTS5 search, interactive MAGMA graph, and native MCP server for Claude, Cursor &amp; AGY.
             </p>
 
             <div class="flex flex-wrap gap-3 pt-1">
@@ -249,9 +249,9 @@
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="space-y-2 max-w-2xl">
               <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">05 // QUICKSTART</span>
-              <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">Try it locally in 60 seconds?</h2>
+              <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">Run LLMWikiNG locally or on Docker</h2>
               <p data-i18n="quick.desc" class="text-sm sm:text-base text-white">
-                Clone the repository, start the free-threaded Python 3.15 server, and explore LLMWikiNG locally at localhost:8080/LLMWikiNG/.
+                Follow these steps to set up LLMWikiNG with Free-Threaded Python 3.15 or Docker (e.g. on a UGREEN NAS).
               </p>
             </div>
             <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="quick.sponsor"
@@ -274,8 +274,13 @@
               <code class="block text-white/95 overflow-x-auto whitespace-pre">./start.sh&#10;# Browser: http://localhost:8080/LLMWikiNG/</code>
             </div>
             <div class="bg-black p-4 rounded-lg border border-white/15 space-y-1">
-              <div data-i18n="quick.step4" class="text-white font-bold">4. Alternativ: Docker / NAS</div>
+              <div data-i18n="quick.step4" class="text-white font-bold">4. Docker &amp; UGREEN NAS</div>
               <code class="block text-white/95 overflow-x-auto whitespace-pre">docker compose up -d&#10;# Update: ./update.sh</code>
+              <p class="text-xs text-white/90 pt-1">
+                <span data-i18n="quick.ugreen_note">Ideal for 24/7 hosting on a UGREEN NAS</span>
+                (<a href="https://nas.ugreen.com/" target="_blank" rel="noopener noreferrer" class="text-turquoise underline hover:text-amber">UGREEN Shop</a>).
+                <span data-i18n="quick.ugreen_disclaimer">Independent project — not officially supported by UGREEN.</span>
+              </p>
             </div>
           </div>
 

@@ -1573,8 +1573,8 @@ Willkommen im Wiki **{name}**.
             from core.config import load_app_config
             from services.magma_retrieval import pack_context_for_query
             cfg = await run_blocking(load_app_config)
-            eff_max_tokens = max(100, int(max_tokens if max_tokens is not None else cfg.get("context_pack_max_tokens", 8000)))
-            eff_limit = max(1, int(limit if limit is not None else cfg.get("context_pack_limit", 16)))
+            eff_max_tokens = min(64_000, max(100, int(max_tokens if max_tokens is not None else cfg.get("context_pack_max_tokens", 8000))))
+            eff_limit = min(64, max(1, int(limit if limit is not None else cfg.get("context_pack_limit", 16))))
             packed = await pack_context_for_query(
                 wiki, query, max_tokens=eff_max_tokens, hops=hops, limit=eff_limit,
             )

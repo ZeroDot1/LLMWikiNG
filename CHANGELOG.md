@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Added unified `Support` / `Unterstützen` navigation link (desktop + mobile) and complete `data-i18n` / `data-i18n-placeholder` bindings (`nav.skip`, `nav.home`, `nav.support`, `nav.changelog`, `changelog.filter`, `changelog.loading`) across `site/index.html`, `site/features.html`, `site/interfaces.html`, `site/changelog.html`, `site/js/i18n.js`, and `site/data/i18n.json` (`?v=3.3.2.1-2`), aligned `README` footer links across all 4 pages, and added `tests/test_i18n_parity.py`.
 - Added bilingual (DE/EN) **Support & Contribute** (`#support`) section directly below `#quickstart` in `site/index.html` and `site/data/i18n.json` (`?v=3.3.2.1-1`), covering donations, pull requests, issue reporting, and community/docs contributions.
 
 ## [3.3.2.1] - 2026-12-26

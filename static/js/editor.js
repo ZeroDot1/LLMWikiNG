@@ -9,20 +9,24 @@
   const BASE_PATH = window.BASE_PATH || "";
   let currentMode = "wysiwyg";
   let previewTimer = null;
+  let previewController = null;
 
   function getCsrfFallback() {
     return null;
   }
 
   function postPreview(content, callback) {
+    if (previewController) previewController.abort();
+    previewController = new AbortController();
     fetch(BASE_PATH + "/edit/preview", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: "content=" + encodeURIComponent(content),
+      signal: previewController.signal,
     })
-      .then(function (r) { return r.text(); })
+      .then((r) => r.text())
       .then(callback)
-      .catch(function () {});
+      .catch(() => {});
   }
 
   function htmlToMarkdown(html) {
@@ -217,6 +221,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout?.(15000),
       });
       if (res.status === 409) {
         const data = await res.json();

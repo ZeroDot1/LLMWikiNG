@@ -374,3 +374,13 @@ def suggest_missing_wikilinks(
             if len(suggestions) >= limit:
                 break
     return suggestions
+
+
+def compute_lint_health_score(report: dict) -> int:
+    """Compute a deterministic 0-100 health score from a wiki lint report."""
+    broken = len(report.get("broken_links", []))
+    orphans = len(report.get("orphan_pages", []))
+    no_sources = len(report.get("pages_without_sources", []))
+    incomplete = len(report.get("incomplete_pages", []))
+    penalty = broken * 5 + orphans * 3 + no_sources * 4 + incomplete * 2
+    return max(0, 100 - penalty)

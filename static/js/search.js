@@ -10,21 +10,21 @@
   // Die Standard-Suche wird serverseitig gerendert; dieser Helfer ermöglicht
   // zusätzliche clientseitige Matrix-Suchen (z. B. Live-Nachschlagen).
   window.performMatrixSearch = async function (query, wiki) {
-    var base = window.BASE_PATH || "/LLMWikiNG";
-    var wikis = (wiki && wiki !== "all") ? wiki : "all";
-    var searchTimeEl = document.getElementById("search-time");
+    const base = window.BASE_PATH || "/LLMWikiNG";
+    const wikis = (wiki && wiki !== "all") ? wiki : "all";
+    const searchTimeEl = document.getElementById("search-time");
     try {
-      var url = base + "/api/v1/matrix/search?q=" + encodeURIComponent(query) +
+      const url = base + "/api/v1/matrix/search?q=" + encodeURIComponent(query) +
         "&wikis=" + encodeURIComponent(wikis) + "&limit=30";
-      var res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout?.(12000) });
       if (!res.ok) return null;
-      var data = await res.json();
+      const data = await res.json();
       if (searchTimeEl) {
         searchTimeEl.classList.remove("hidden");
-        var n = (data.results || []).length;
-        var ms = data.search_time_ms || 0;
-        var shards = data.shards_queried || 0;
-        var intent = data.magma_intent ? (" · MAGMA: " + data.magma_intent) : "";
+        const n = (data.results || []).length;
+        const ms = data.search_time_ms || 0;
+        const shards = data.shards_queried || 0;
+        const intent = data.magma_intent ? (" · MAGMA: " + data.magma_intent) : "";
         searchTimeEl.textContent = n + " Ergebnisse in " + ms + "ms (" + shards + " Shards)" + intent;
       }
       return data;
@@ -34,7 +34,7 @@
   };
 
   function appendText(parent, tag, value, className) {
-    var node = document.createElement(tag);
+    const node = document.createElement(tag);
     node.textContent = value;
     if (className) node.className = className;
     parent.appendChild(node);
@@ -42,23 +42,24 @@
   }
 
   async function loadBoundedContext(button) {
-    var section = button.closest("[data-search-context]");
-    var output = section && section.querySelector("[data-context-pack-output]");
+    const section = button.closest("[data-search-context]");
+    const output = section && section.querySelector("[data-context-pack-output]");
     if (!section || !output) return;
     button.disabled = true;
     output.replaceChildren();
     output.classList.remove("hidden");
     appendText(output, "p", section.dataset.loadingLabel, "text-sm text-text-secondary");
     try {
-      var response = await fetch(section.dataset.endpoint, {
+      const response = await fetch(section.dataset.endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "X-CSRF-Token": window.CSRF_TOKEN || ""
         },
-        body: JSON.stringify({ query: section.dataset.query })
+        body: JSON.stringify({ query: section.dataset.query }),
+        signal: AbortSignal.timeout?.(12000)
       });
-      var data = await response.json();
+      const data = await response.json();
       if (!response.ok) throw new Error(data.detail || section.dataset.errorLabel);
       output.replaceChildren();
       appendText(output, "p", section.dataset.budgetLabel + ": " + data.used_tokens + " / " + data.max_tokens,

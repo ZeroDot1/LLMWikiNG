@@ -94,7 +94,7 @@
 
   <main id="main-content" class="pt-24 pb-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
     <div>
-      <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-pink">INTERFACES // 64 MCP TOOLS</span>
+      <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-pink">INTERFACES // 64 MCP TOOLS · 78 REST API ENDPOINTS</span>
       <h1 data-i18n="iface.title" class="mt-3 text-3xl sm:text-4xl font-bold text-white">CLI, MCP &amp; Server Startup</h1>
     </div>
 
@@ -161,16 +161,77 @@ docker compose up -d            # Container deployment (e.g. UGreen NAS)
 ./update.sh                     # Self-update with state backup to /tmp
 ./wiki.sh backup                # Create server backup (.tar.xz)</pre>
 
-        <pre id="tab-api" role="tabpanel" aria-labelledby="tab-btn-api" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Auth: Header "Authorization: Bearer &lt;API_KEY&gt;" (or session cookie)
-GET  /api/health                    # System &amp; readiness status
-GET  /api/wikis                     # All wikis with stats
-GET  /api/search?q=MAGMA&amp;wiki=all   # Matrix FTS5 search (BM25 + tag syntax)
-GET  /api/pages?wiki=main           # List pages in wiki
-POST /api/ingest                    # Async ingest of text, file, or URL
-GET  /api/graph?wiki=main           # 2D MAGMA Knowledge Graph (paginated)
-GET  /wiki/&lt;wiki&gt;/&lt;page&gt;/history    # Page history (up to 30 versions)
+        <pre id="tab-api" role="tabpanel" aria-labelledby="tab-btn-api" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Auth: Header "X-API-Key: &lt;API_KEY&gt;" (+ optional "X-API-Password: &lt;PW&gt;" or session cookie)
+# Base prefix: /LLMWikiNG (configurable via LLMWIKI_BASE_PATH)
 
-curl -H "Authorization: Bearer $KEY" "http://localhost:8080/LLMWikiNG/api/search?q=OKF&amp;wiki=all"</pre>
+## Matrix FTS5 API (/api/v1/matrix) — 9 Endpoints
+GET    /api/v1/matrix/search?q=MAGMA&amp;wikis=all   # Matrix FTS5 search (BM25 + Bloom filter)
+POST   /api/v1/matrix/search                     # Matrix search via JSON body
+POST   /api/v1/matrix/ingest                     # Async single-doc Matrix ingest (202)
+POST   /api/v1/matrix/ingest/bulk                # Async bulk Matrix ingest (202)
+DELETE /api/v1/matrix/document/{wiki_id}/{doc_id}# Remove document from Matrix index
+GET    /api/v1/matrix/stats                      # Indexer, searcher, shard &amp; RAM cache stats
+GET    /api/v1/matrix/health                     # Matrix registry &amp; shard health check
+POST   /api/v1/matrix/rebuild                    # Async full Matrix index rebuild (202)
+POST   /api/v1/matrix/prune                      # Prune orphaned Matrix registry entries
+
+## Wikis, Pages, Tags &amp; Lint (/api/v1) — 12 Endpoints
+GET    /api/v1/wikis                             # List all wikis with metadata
+POST   /api/v1/wikis                             # Create wiki
+PUT    /api/v1/wikis/{wiki}                      # Update wiki metadata
+PATCH  /api/v1/wikis/{wiki}/okf-metadata         # Update bundle OKF metadata
+DELETE /api/v1/wikis/{wiki}                      # Delete wiki
+GET    /api/v1/wikis/{wiki}/pages                # List all pages in wiki
+GET    /api/v1/wikis/{wiki}/page/{slug}          # Read single page (alias)
+GET    /api/v1/wikis/{wiki}/pages/{slug:path}    # Read single page (OKF + Markdown)
+POST   /api/v1/wikis/{wiki}/pages                # Create or update page
+POST   /api/v1/wikis/{wiki}/pages/{slug}/export  # Export page to output_docs/
+GET    /api/v1/wikis/{wiki}/tags                 # List tags &amp; counts
+GET    /api/v1/wikis/{wiki}/lint                 # Run OKF &amp; link integrity lint
+
+## Search, Context-Pack &amp; MAGMA Graph (/api/v1) — 9 Endpoints
+GET    /api/v1/search?q=OKF&amp;wiki=all             # Global search across wikis
+GET    /api/v1/wikis/{wiki}/search?q=OKF         # Wiki-scoped search
+POST   /api/v1/wikis/{wiki}/context-pack         # Token-bounded context pack for LLMs
+GET    /api/v1/wikis/{wiki}/graph                # 2D knowledge graph
+GET    /api/v1/wikis/{wiki}/graph/multi          # Multi-wiki graph
+GET    /api/v1/wikis/{wiki}/graph/tda            # Topological data analysis graph
+GET    /api/v1/wikis/{wiki}/graph/magma          # MAGMA semantic + temporal graph
+GET    /api/v1/wikis/{wiki}/graph/paginated      # Paginated graph for large wikis
+GET    /api/v1/stats | /api/v1/wikis/{wiki}/stats# Global / per-wiki statistics
+
+## Sources, Reviews, Spot-Checks, Raw &amp; Ingest (/api/v1) — 13 Endpoints
+GET    /api/v1/sources/missing                   # Pages without verifiable sources
+GET    /api/v1/sources/reviews                   # List source review flags
+GET    /api/v1/sources/spot-checks/current       # Current weekly claim spot-check
+POST   /api/v1/sources/spot-checks/{item_id}/result
+POST   /api/v1/wikis/{wiki}/pages/{slug:path}/source-reviews
+PATCH  /api/v1/wikis/{wiki}/pages/{slug:path}/source-reviews/{review_id}
+PATCH  /api/v1/wikis/{wiki}/pages/{slug:path}/sources
+POST   /api/v1/wikis/{wiki}/ingest               # Ingest text, file, or URL
+GET    /api/v1/wikis/{wiki}/pending              # List pending ingest items
+POST   /api/v1/wikis/{wiki}/ingest/process       # Process pending ingest queue
+GET    /api/v1/raw | DELETE /api/v1/raw/{file}   # List or delete archived raw files
+POST   /api/v1/raw/delete                        # Delete raw file via JSON body
+GET    /api/v1/export                            # List exported documents
+
+## Users, API Keys &amp; MCP Keys (/api/v1) — 11 Endpoints
+GET/POST/DELETE /api/v1/users | /api/v1/users/{user_id}
+GET/POST/DELETE /api/v1/api-keys | /api/v1/api-keys/{key_id}
+GET    /api/v1/mcp-keys | /api/v1/mcp-keys/tool-groups
+POST   /api/v1/mcp-keys | PUT/DELETE /api/v1/mcp-keys/{key_id}
+
+## System, Cache, Backups, Updates &amp; Tailscale (/api/v1) — 24 Endpoints
+GET    /api/v1/status | /api/v1/system/status | /api/v1/system/health
+POST   /api/v1/system/sync | /api/v1/wikis/{wiki}/sync
+GET    /api/v1/system/audit | /api/v1/maintenance/audit | /api/v1/mcp/stats
+GET    /api/v1/wikis/{wiki}/usage | /api/v1/system/users | /api/v1/system/api-keys
+GET    /api/v1/cache/stats | POST /api/v1/cache/clear
+GET/POST/DELETE /api/v1/system/backups | POST /api/v1/system/backups/{file}/restore
+GET    /api/v1/system/update/check | POST /api/v1/system/update/run | /system/restart
+GET/POST /api/v1/system/tailscale | /status | /setup | /up | /down | /apply | /cert | /reset | /restart | /reveal
+
+curl -H "X-API-Key: $KEY" "http://localhost:8080/LLMWikiNG/api/v1/matrix/search?q=OKF&amp;wikis=all"</pre>
       </div>
     </div>
   </main>

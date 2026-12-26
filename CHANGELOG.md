@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
+- Completed the REST & Matrix API reference in `site/interfaces.html` and `site/llms.txt` to list all 78 `/api/v1/...` and `/api/v1/matrix/...` endpoints with `X-API-Key` authentication.
 - Regenerated all site PNG images (`site/og-en-wide.png`, `site/og-en-square.png`, `site/icon-512.png`, `site/apple-touch-icon.png`) with detailed multi-layer confocal Brainbow neurons (dendrites, spines, synaptic boutons, curved axons, depth-of-field bokeh) and zero version numbers (`?v=3` cache-busted in `site/*.html`).
 - Deleted old version-stamped social preview images and regenerated version-free `site/og-en-wide.png` (`1200x630`) and `site/og-en-square.png` (`1200x1200`) via `scripts/generate_og_images.py` (`?v=2` cache-busted in all `site/*.html` pages).
 - Fixed stale `sessionStorage` cache, missing `hashchange` expansion, and missing "Show all releases" button after clearing `#changelog-search` in `site/js/changelog.js` by switching to Stale-While-Revalidate (`cache: "no-cache"`, `?v=3.3.2.2-2`).

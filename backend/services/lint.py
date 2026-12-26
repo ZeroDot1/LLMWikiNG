@@ -347,3 +347,30 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
     if include_summary:
         result["concept_count"] = concept_count
     return result
+
+
+def suggest_missing_wikilinks(
+    content: str,
+    known_pages: dict[str, str],
+    current_slug: str = "",
+    limit: int = 20,
+) -> list[dict[str, str]]:
+    """Find unlinked mentions of known page titles in Markdown content."""
+    if not content or not known_pages or limit <= 0:
+        return []
+    stripped = re.sub(r"```[\s\S]*?```", " ", content)
+    stripped = re.sub(r"\[\[[^\]]+\]\]", " ", stripped)
+    suggestions: list[dict[str, str]] = []
+    for slug, title in sorted(known_pages.items()):
+        if not slug or slug == current_slug or not title or len(title.strip()) < 4:
+            continue
+        clean_title = title.strip()
+        if re.search(rf"(?<!\w){re.escape(clean_title)}(?!\w)", stripped, re.IGNORECASE):
+            suggestions.append({
+                "slug": slug,
+                "title": clean_title,
+                "suggested_link": f"[[{slug}|{clean_title}]]",
+            })
+            if len(suggestions) >= limit:
+                break
+    return suggestions

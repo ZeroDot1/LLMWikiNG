@@ -15,9 +15,19 @@
 }
 
 html {
+  color-scheme: dark;
   scroll-behavior: smooth;
   background-color: var(--oled-bg);
   color: var(--text-white);
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+section:not(#hero) {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 520px;
 }
 
 body {

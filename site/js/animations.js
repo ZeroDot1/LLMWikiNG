@@ -37,8 +37,12 @@ function setupTabs() {
   buttons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const target = btn.getAttribute("data-tab");
-      buttons.forEach((b) => b.classList.remove("active"));
+      buttons.forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
 
       panels.forEach((panel) => {
         if (panel.id === `tab-${target}`) {

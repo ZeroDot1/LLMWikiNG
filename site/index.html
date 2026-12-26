@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
   <title>LLMWikiNG v3.3.1.7 — Self-Hosted OKF Knowledge Base</title>
   <meta name="description" content="LLMWikiNG: Multi-Wiki Knowledge Base with MAGMA Multi-Graph, Matrix FTS5, OKF v0.3 &amp; MCP." />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -21,7 +23,7 @@
       </a>
 
       <!-- Desktop Nav -->
-      <nav class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
+      <nav aria-label="Hauptnavigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
         <a href="#architecture" data-i18n="nav.arch" class="hover:text-amber transition-colors">Architektur</a>
         <a href="#features" data-i18n="nav.features" class="hover:text-turquoise transition-colors">Funktionen</a>
         <a href="#interfaces" data-i18n="nav.interfaces" class="hover:text-pink transition-colors">CLI &amp; MCP</a>
@@ -177,10 +179,10 @@
         </div>
 
         <div class="reveal-item bg-card rounded-xl border border-white/20 overflow-hidden">
-          <div class="flex flex-wrap border-b border-white/15 bg-black">
-            <button type="button" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
-            <button type="button" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
-            <button type="button" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
+          <div role="tablist" aria-label="Schnittstellen" class="flex flex-wrap border-b border-white/15 bg-black">
+            <button type="button" role="tab" aria-selected="true" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
           </div>
 
           <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white overflow-x-auto">

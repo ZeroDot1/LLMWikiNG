@@ -7,7 +7,10 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.1.9] - 2026-12-26
+
 ### Added
+- Added deterministic `compute_lint_health_score()` (`backend/services/lint.py`) and `is_sync_needed()` (`backend/services/sync.py`) helpers.
 - Added `suggest_missing_wikilinks()` in `backend/services/lint.py` to detect unlinked mentions of known wiki pages and suggest `[[slug|title]]` cross-links.
 - Enriched `okf_matrix_search` with `clean_snippet` (HTML `<mark>`-free) and `total_results`, and added automatic heading/slug title derivation and tag extraction (`extract_tags`) to `okf_matrix_ingest` (`backend/api/routes/mcp.py`).
 - Added `summarize_okf_compliance()` in `backend/services/okf.py` to inspect OKF v0.3 metadata and producer extensions without mutating documents.

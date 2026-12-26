@@ -57,7 +57,7 @@ def estimate_context_tokens(text: str) -> int:
     """
     if not text:
         return 0
-    return max(1, math.ceil(len(_PACK_TOKEN_RE.findall(text)) * 1.35))
+    return max(1, math.ceil(sum(1 for _ in _PACK_TOKEN_RE.finditer(text)) * 1.35))
 
 
 def _query_sections(body: str, query: str, *, max_chars: int) -> list[str]:

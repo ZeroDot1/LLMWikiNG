@@ -338,6 +338,14 @@ async def _collect_process_output(proc: asyncio.subprocess.Process) -> str:
         raise
 
 
+def _clean_matrix_snippet(snippet: str) -> str:
+    """Strip <mark> highlight tags and normalize whitespace for clean AI context."""
+    if not snippet:
+        return ""
+    cleaned = re.sub(r"</?mark>", "", snippet)
+    return " ".join(cleaned.split())
+
+
 def _extract_ingested_page_slug(output: str) -> str | None:
     """Return the created page slug from the CLI's successful ingest report."""
     cleaned = re.sub(r"\x1b\[[0-9;]*m", "", output)
@@ -1620,6 +1628,11 @@ Willkommen im Wiki **{name}**.
         eff_limit = min(200, max(1, int(limit if limit is not None else cfg.get("matrix_search_limit", 60))))
         target_wikis = wiki.strip() if wiki and wiki.strip() and wikis == "main" else wikis
         result = await matrix_search(query.strip(), wiki=target_wikis, num_results=eff_limit)
+        if isinstance(result, dict) and isinstance(result.get("results"), list):
+            for item in result["results"]:
+                if isinstance(item, dict) and "snippet" in item:
+                    item["clean_snippet"] = _clean_matrix_snippet(str(item.get("snippet") or ""))
+            result["total_results"] = len(result["results"])
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     @mcp_server.tool()

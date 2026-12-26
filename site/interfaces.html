@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-black text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
+  <title>CLI, MCP &amp; REST API — LLMWikiNG v3.3.1.8</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/tailwind.css?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/styles.css?v=3.3.1.8" />
+</head>
+<body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
+  <header class="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-md border-b border-white/15">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon" aria-hidden="true"></span>
+        <span class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">LLMWikiNG</span>
+        <span class="hidden sm:inline-block font-mono text-xs px-2 py-0.5 rounded border border-amber text-white">v3.3.1.8</span>
+      </a>
+      <nav aria-label="Main navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
+        <a href="index.html" class="hover:text-amber transition-colors">Home</a>
+        <a href="features.html" data-i18n="nav.features" class="hover:text-turquoise transition-colors">Features</a>
+        <a href="interfaces.html" data-i18n="nav.interfaces" class="text-pink font-semibold">CLI &amp; MCP</a>
+        <a href="changelog.html" class="hover:text-amber transition-colors">Changelog</a>
+      </nav>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="lang-toggle" type="button" aria-label="Switch language"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-turquoise text-white hover:bg-turquoise/15 transition-colors">
+          DE / EN
+        </button>
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-amber bg-amber/15 text-white hover:bg-amber/25 transition-colors shrink-0">
+          Donate
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-24 pb-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+    <div>
+      <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-pink">INTERFACES // 64 MCP TOOLS</span>
+      <h1 data-i18n="iface.title" class="mt-3 text-3xl sm:text-4xl font-bold text-white">CLI, MCP &amp; Server Startup</h1>
+    </div>
+
+    <div class="bg-card rounded-xl border border-white/20 overflow-hidden">
+      <div role="tablist" aria-label="Interfaces" class="flex flex-wrap border-b border-white/15 bg-black">
+        <button id="tab-btn-cli" type="button" role="tab" aria-selected="true" aria-controls="tab-cli" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
+        <button id="tab-btn-server" type="button" role="tab" aria-selected="false" aria-controls="tab-server" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
+        <button id="tab-btn-mcp" type="button" role="tab" aria-selected="false" aria-controls="tab-mcp" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools (64)</button>
+        <button id="tab-btn-docker" type="button" role="tab" aria-selected="false" aria-controls="tab-docker" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
+        <button id="tab-btn-api" type="button" role="tab" aria-selected="false" aria-controls="tab-api" data-tab="api" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">REST API</button>
+      </div>
+      <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white max-h-[32rem] overflow-y-auto overflow-x-auto">
+        <pre id="tab-cli" role="tabpanel" aria-labelledby="tab-btn-cli" tabindex="0" class="tab-panel whitespace-pre leading-relaxed">./wiki.sh init                  # Initialize structure, index.md, log.md &amp; Matrix index
+./wiki.sh ingest &lt;file&gt;         # Archive source &amp; create OKF page
+./wiki.sh search "&lt;term&gt;"       # Token-saving Matrix FTS5 search (JSON)
+./wiki.sh lint                  # Check orphaned pages &amp; missing links
+./wiki.sh sync                  # Sync wiki with Matrix search index
+./wiki.sh export &lt;page&gt;         # Export page to output_docs/
+./wiki.sh list                  # List all current wiki pages
+./wiki.sh status                # Show wiki, raw source &amp; LLM backend stats
+./wiki.sh config                # Show current configuration
+./wiki.sh reindex               # Regenerate index.md (matrix-rebuild for FTS5)
+./wiki.sh reset [--yes]         # Reset wiki, raw sources &amp; index
+./wiki.sh --wiki &lt;slug&gt; &lt;cmd&gt;   # Run command against specific wiki
+./wiki.sh --version | help      # Print version or help</pre>
+
+        <pre id="tab-server" role="tabpanel" aria-labelledby="tab-btn-server" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed">./start.sh                      # FastAPI/Uvicorn on port 8080 (auto-port)
+./start.sh -d                   # Development mode with live reload
+./start.sh --port 9090          # Custom port (-p 9090)
+./start.sh --host 0.0.0.0       # Bind address (-H)
+./start.sh --lang en            # Override start language (-l de|en)
+./start.sh --reset [-y]         # Irreversibly reset server to factory state</pre>
+
+        <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># 1. Wikis &amp; Concepts (11)
+okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_update_bundle_metadata, okf_delete_wiki
+okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page, okf_export_page, okf_list_tags
+
+# 2. Raw Sources &amp; Ingest (8)
+okf_list_raw, okf_read_raw, okf_delete_raw, okf_list_pending, okf_process_pending
+okf_ingest_text, okf_ingest_file, okf_ingest_url
+
+# 3. Matrix Search &amp; MAGMA Graph (5)
+okf_search, okf_context_pack, okf_matrix_search, okf_matrix_ingest, okf_graph
+
+# 4. Source Audit, Lint &amp; Maintenance (12)
+okf_lint, okf_wiki_stats, okf_audit_logs, okf_audit_sources, okf_list_pages_without_sources
+okf_update_page_sources, okf_list_source_reviews, okf_flag_source_review, okf_resolve_source_review
+okf_list_weekly_claim_spot_check, okf_record_weekly_claim_spot_check, okf_maintenance_audit_status
+
+# 5. Users, API Keys &amp; MCP Keys (10)
+okf_list_users, okf_create_user, okf_update_user, okf_delete_user
+okf_list_api_keys, okf_create_api_key, okf_delete_api_key
+okf_list_mcp_keys, okf_create_mcp_key, okf_delete_mcp_key
+
+# 6. System, Cache, Backups, Updates &amp; Tailscale (18)
+okf_system_status, okf_system_sync, okf_cache_stats, okf_cache_clear
+okf_list_backups, okf_create_backup, okf_restore_backup
+okf_check_update, okf_run_update, okf_run_update_stream
+okf_tailscale_status, okf_tailscale_setup, okf_tailscale_save, okf_tailscale_apply, okf_tailscale_cert, okf_tailscale_reset
+okf_discover_tools, okf_call_tool</pre>
+
+        <pre id="tab-docker" role="tabpanel" aria-labelledby="tab-btn-docker" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed">./bootstrap_free_threaded.sh    # Setup Python 3.15 Free-Threaded (PYTHON_GIL=0)
+docker compose up -d            # Container deployment (e.g. UGreen NAS)
+./update.sh                     # Self-update with state backup to /tmp
+./wiki.sh backup                # Create server backup (.tar.xz)</pre>
+
+        <pre id="tab-api" role="tabpanel" aria-labelledby="tab-btn-api" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Auth: Header "Authorization: Bearer &lt;API_KEY&gt;" (or session cookie)
+GET  /api/health                    # System &amp; readiness status
+GET  /api/wikis                     # All wikis with stats
+GET  /api/search?q=MAGMA&amp;wiki=all   # Matrix FTS5 search (BM25 + tag syntax)
+GET  /api/pages?wiki=main           # List pages in wiki
+POST /api/ingest                    # Async ingest of text, file, or URL
+GET  /api/graph?wiki=main           # 2D MAGMA Knowledge Graph (paginated)
+GET  /wiki/&lt;wiki&gt;/&lt;page&gt;/history    # Page history (up to 30 versions)
+
+curl -H "Authorization: Bearer $KEY" "http://localhost:8080/LLMWikiNG/api/search?q=OKF&amp;wiki=all"</pre>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-white/15 py-8 bg-black">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-xs font-mono text-white">
+      <div class="space-y-2">
+        <div class="font-semibold text-white">LLMWikiNG v3.3.1.8 — Copyright (C) 2026 ZeroDot1 (AGPL-3.0-or-later)</div>
+        <div data-i18n="footer.tailwind" class="text-white/90">Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work.</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 shrink-0">
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor" class="hover:text-amber transition-colors">Donate</a>
+        <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer" class="hover:text-pink transition-colors">GitHub</a>
+        <a href="llms.txt" class="hover:text-neongreen transition-colors">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="js/main.js?v=3.3.1.8"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-/* Native JS 2025 Markdown Changelog Parser & Viewer (Zero External CDNs) */
+/* Native JS 2025 Markdown Changelog Parser & Filterable Viewer (Zero External CDNs) */
 export async function initChangelog() {
   const container = document.getElementById("changelog-content");
   if (!container) return;
@@ -7,58 +7,92 @@ export async function initChangelog() {
     const res = await fetch("CHANGELOG.md?v=3.3.1.8", { cache: "no-cache" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const md = await res.text();
-    renderMarkdown(md, container);
+    const sections = parseReleases(md);
+    renderReleases(sections, container);
+
+    const searchInput = document.getElementById("changelog-search");
+    if (searchInput) {
+      searchInput.addEventListener("input", () => {
+        const q = searchInput.value.trim().toLowerCase();
+        const filtered = q
+          ? sections.filter((s) => s.title.toLowerCase().includes(q) || s.raw.toLowerCase().includes(q))
+          : sections;
+        renderReleases(filtered, container);
+      });
+    }
   } catch (err) {
     container.textContent = "Failed to load CHANGELOG.md.";
     console.error("Changelog load error:", err);
   }
 }
 
-function renderMarkdown(md, container) {
-  container.replaceChildren();
+function parseReleases(md) {
   const lines = md.split(/\r?\n/);
-  let currentList = null;
+  const sections = [];
+  let current = null;
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
-    if (!line) {
-      currentList = null;
-      continue;
+    if (line.startsWith("## ")) {
+      if (current) sections.push(current);
+      current = { title: line.slice(3), lines: [], raw: line };
+    } else if (current) {
+      current.lines.push(line);
+      current.raw += `\n${line}`;
     }
+  }
+  if (current) sections.push(current);
+  return sections;
+}
 
-    if (line.startsWith("### ")) {
-      currentList = null;
-      const h4 = document.createElement("h4");
-      h4.className = "font-mono text-sm font-bold text-turquoise mt-4 mb-1";
-      h4.textContent = line.slice(4);
-      container.appendChild(h4);
-    } else if (line.startsWith("## ")) {
-      currentList = null;
-      const h3 = document.createElement("h3");
-      h3.className = "font-mono text-base font-bold text-amber mt-6 mb-2 border-b border-white/15 pb-1";
-      h3.textContent = line.slice(3);
-      container.appendChild(h3);
-    } else if (line.startsWith("# ")) {
-      currentList = null;
-      const h2 = document.createElement("h2");
-      h2.className = "font-mono text-lg font-bold text-white mb-3";
-      h2.textContent = line.slice(2);
-      container.appendChild(h2);
-    } else if (line.startsWith("- ") || line.startsWith("* ")) {
-      if (!currentList) {
-        currentList = document.createElement("ul");
-        currentList.className = "list-disc pl-5 space-y-1 text-xs sm:text-sm text-white/90";
-        container.appendChild(currentList);
+function renderReleases(sections, container) {
+  container.replaceChildren();
+  if (!sections.length) {
+    const empty = document.createElement("p");
+    empty.className = "font-mono text-sm text-white/90 p-6 bg-card rounded-xl border border-white/15";
+    empty.textContent = "No matching release entries found.";
+    container.appendChild(empty);
+    return;
+  }
+
+  for (const sec of sections) {
+    const card = document.createElement("article");
+    card.className = "bg-card p-5 sm:p-6 rounded-xl border border-white/20 space-y-2";
+
+    const h2 = document.createElement("h2");
+    h2.className = "font-mono text-base sm:text-lg font-bold text-amber border-b border-white/15 pb-2";
+    h2.textContent = sec.title;
+    card.appendChild(h2);
+
+    let list = null;
+    for (const line of sec.lines) {
+      if (!line) {
+        list = null;
+        continue;
       }
-      const li = document.createElement("li");
-      li.textContent = line.slice(2).replaceAll("`", "");
-      currentList.appendChild(li);
-    } else {
-      currentList = null;
-      const p = document.createElement("p");
-      p.className = "text-xs sm:text-sm text-white/90 leading-relaxed";
-      p.textContent = line.replaceAll("`", "");
-      container.appendChild(p);
+      if (line.startsWith("### ")) {
+        list = null;
+        const h3 = document.createElement("h3");
+        h3.className = "font-mono text-xs sm:text-sm font-bold text-turquoise pt-2";
+        h3.textContent = line.slice(4);
+        card.appendChild(h3);
+      } else if (line.startsWith("- ") || line.startsWith("* ")) {
+        if (!list) {
+          list = document.createElement("ul");
+          list.className = "list-disc pl-5 space-y-1 text-xs sm:text-sm text-white/90";
+          card.appendChild(list);
+        }
+        const li = document.createElement("li");
+        li.textContent = line.slice(2).replaceAll("`", "");
+        list.appendChild(li);
+      } else {
+        list = null;
+        const p = document.createElement("p");
+        p.className = "text-xs sm:text-sm text-white/90 leading-relaxed";
+        p.textContent = line.replaceAll("`", "");
+        card.appendChild(p);
+      }
     }
+    container.appendChild(card);
   }
 }

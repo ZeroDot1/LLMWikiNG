@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-black text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
+  <title>Features &amp; Security — LLMWikiNG v3.3.1.8</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/tailwind.css?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/styles.css?v=3.3.1.8" />
+</head>
+<body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
+  <header class="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-md border-b border-white/15">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon" aria-hidden="true"></span>
+        <span class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">LLMWikiNG</span>
+        <span class="hidden sm:inline-block font-mono text-xs px-2 py-0.5 rounded border border-amber text-white">v3.3.1.8</span>
+      </a>
+      <nav aria-label="Main navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
+        <a href="index.html" class="hover:text-amber transition-colors">Home</a>
+        <a href="features.html" data-i18n="nav.features" class="text-turquoise font-semibold">Features</a>
+        <a href="interfaces.html" data-i18n="nav.interfaces" class="hover:text-pink transition-colors">CLI &amp; MCP</a>
+        <a href="changelog.html" class="hover:text-amber transition-colors">Changelog</a>
+      </nav>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="lang-toggle" type="button" aria-label="Switch language"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-turquoise text-white hover:bg-turquoise/15 transition-colors">
+          DE / EN
+        </button>
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-amber bg-amber/15 text-white hover:bg-amber/25 transition-colors shrink-0">
+          Donate
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-24 pb-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
+    <section>
+      <div class="mb-10 reveal-item">
+        <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-turquoise">01 // CAPABILITIES</span>
+        <h1 data-i18n="feat.title" class="mt-3 text-3xl sm:text-4xl font-bold text-white">Core Capabilities</h1>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="reveal-item bg-card p-5 rounded-xl border border-turquoise-glow space-y-2">
+          <h2 data-i18n="feat.matrix_title" class="font-bold text-lg text-white">Matrix FTS5 Search</h2>
+          <p data-i18n="feat.matrix_desc" class="text-sm text-white">Async SQLite FTS5 shards (aiosqlite >= 0.21.0) with BM25 ranking, cross-wiki search (wiki=all), tag:name &amp; #name syntax, score boosting, autocomplete, and JSON output.</p>
+        </div>
+        <div class="reveal-item bg-card p-5 rounded-xl border border-pink-glow space-y-2">
+          <h2 data-i18n="feat.graph_title" class="font-bold text-lg text-white">MAGMA Knowledge Graph</h2>
+          <p data-i18n="feat.graph_desc" class="text-sm text-white">Interactive 2D canvas renderer with paginated loading for large wikis, node search, tag filtering, detail panel with direct links, zoom, fullscreen, and wiki switcher.</p>
+        </div>
+        <div class="reveal-item bg-card p-5 rounded-xl border border-amber-glow space-y-2">
+          <h2 data-i18n="feat.editor_title" class="font-bold text-lg text-white">Dual-Mode Editor &amp; Briefings</h2>
+          <p data-i18n="feat.editor_desc" class="text-sm text-white">WYSIWYG formatting and raw Markdown (markdown >= 3.5, PyYAML >= 6.0), pending ingest batch ('Ingest All'), plus weekly SMTP briefings (Gmail, ProtonMail Bridge, Mail.ru).</p>
+        </div>
+        <div class="reveal-item bg-card p-5 rounded-xl border border-neongreen-glow space-y-2">
+          <h2 data-i18n="feat.tailscale_title" class="font-bold text-lg text-white">Tailscale &amp; Funnel</h2>
+          <p data-i18n="feat.tailscale_desc" class="text-sm text-white">One-click container setup, private Tailnet access (tailscale serve), public HTTPS (tailscale funnel), and TLS certs (tailscale cert) for Claude, Grok, Cursor &amp; AGY.</p>
+        </div>
+        <div class="reveal-item bg-card p-5 rounded-xl border border-amber-glow space-y-2">
+          <h2 data-i18n="feat.audit_title" class="font-bold text-lg text-white">SQLite Audit Logging</h2>
+          <p data-i18n="feat.audit_desc" class="text-sm text-white">Per-category toggleable logging (logins, API keys, MCP keys, Tailscale, backups, pages, wikis) with username, IP, timestamp, filtering, and JSON/CSV export.</p>
+        </div>
+        <div class="reveal-item bg-card p-5 rounded-xl border border-pink-glow space-y-2">
+          <h2 data-i18n="feat.pwa_title" class="font-bold text-lg text-white">PWA &amp; Versioning</h2>
+          <p data-i18n="feat.pwa_desc" class="text-sm text-white">Installable Progressive Web App with web manifest, versioned service worker (never caching sensitive API/wiki data), offline screen, and 30 versions/page without Git.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="mb-8 reveal-item">
+        <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-neongreen">02 // STACK &amp; SECURITY</span>
+        <h2 data-i18n="stack.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">Tech Stack, Security &amp; Operations</h2>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="reveal-item bg-card p-6 rounded-xl border border-turquoise-glow space-y-3">
+          <h3 data-i18n="stack.runtime_title" class="text-xl font-bold text-white">Async Python 3.15 Backend</h3>
+          <p data-i18n="stack.runtime_desc" class="text-sm text-white leading-relaxed">Runs on free-threaded Python 3.15 without the GIL bottleneck using FastAPI, Uvicorn, aiosqlite (FTS5 shards), httpx, and an optional watchdog file watcher.</p>
+        </div>
+        <div class="reveal-item bg-card p-6 rounded-xl border border-amber-glow space-y-3">
+          <h3 data-i18n="stack.sec_title" class="text-xl font-bold text-white">Multi-User, Argon2 &amp; MCP Keys</h3>
+          <p data-i18n="stack.sec_desc" class="text-sm text-white leading-relaxed">Role-based user management with Argon2 hashing, per-user MCP keys with granular tool groups, SMTP weekly briefings, and .tar.xz backups.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/15 py-8 bg-black">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-xs font-mono text-white">
+      <div class="space-y-2">
+        <div class="font-semibold text-white">LLMWikiNG v3.3.1.8 — Copyright (C) 2026 ZeroDot1 (AGPL-3.0-or-later)</div>
+        <div data-i18n="footer.tailwind" class="text-white/90">Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work.</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 shrink-0">
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor" class="hover:text-amber transition-colors">Donate</a>
+        <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer" class="hover:text-pink transition-colors">GitHub</a>
+        <a href="llms.txt" class="hover:text-neongreen transition-colors">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+  <script type="module" src="js/main.js?v=3.3.1.8"></script>
+</body>
+</html>

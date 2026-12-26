@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" class="bg-black text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#000000" />
+  <title>Changelog — LLMWikiNG v3.3.1.8</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/tailwind.css?v=3.3.1.8" />
+  <link rel="stylesheet" href="css/styles.css?v=3.3.1.8" />
+</head>
+<body class="bg-black text-white min-h-screen oled-grid-bg selection:bg-pink selection:text-white">
+  <header class="fixed top-0 left-0 right-0 z-50 bg-black/95 backdrop-blur-md border-b border-white/15">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+      <a href="index.html" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-neongreen animate-pulse-neon" aria-hidden="true"></span>
+        <span class="font-mono font-bold text-base sm:text-lg tracking-tight text-white">LLMWikiNG</span>
+        <span class="hidden sm:inline-block font-mono text-xs px-2 py-0.5 rounded border border-amber text-white">v3.3.1.8</span>
+      </a>
+      <nav aria-label="Main navigation" class="hidden md:flex items-center gap-6 text-sm font-medium text-white">
+        <a href="index.html" class="hover:text-amber transition-colors">Home</a>
+        <a href="features.html" data-i18n="nav.features" class="hover:text-turquoise transition-colors">Features</a>
+        <a href="interfaces.html" data-i18n="nav.interfaces" class="hover:text-pink transition-colors">CLI &amp; MCP</a>
+        <a href="changelog.html" class="text-amber font-semibold">Changelog</a>
+      </nav>
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button id="lang-toggle" type="button" aria-label="Switch language"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-turquoise text-white hover:bg-turquoise/15 transition-colors">
+          DE / EN
+        </button>
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor"
+          class="inline-flex items-center justify-center font-mono text-xs leading-none px-3 py-2 rounded-md border border-amber bg-amber/15 text-white hover:bg-amber/25 transition-colors shrink-0">
+          Donate
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-24 pb-16 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-amber">RELEASE HISTORY</span>
+        <h1 data-i18n="changelog.title" class="mt-3 text-3xl sm:text-4xl font-bold text-white">Release History</h1>
+      </div>
+      <input id="changelog-search" type="search" placeholder="Filter versions or keywords..." aria-label="Filter changelog"
+        class="w-full sm:w-72 px-3 py-2 rounded-lg bg-card border border-white/25 font-mono text-xs sm:text-sm text-white" />
+    </div>
+    <div id="changelog-content" class="space-y-4">Loading CHANGELOG.md...</div>
+  </main>
+
+  <footer class="border-t border-white/15 py-8 bg-black">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-xs font-mono text-white">
+      <div class="space-y-2">
+        <div class="font-semibold text-white">LLMWikiNG v3.3.1.8 — Copyright (C) 2026 ZeroDot1 (AGPL-3.0-or-later)</div>
+        <div data-i18n="footer.tailwind" class="text-white/90">Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work.</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-4 shrink-0">
+        <a href="https://shorturl.at/ctzKO" target="_blank" rel="noopener noreferrer" data-i18n="nav.sponsor" class="hover:text-amber transition-colors">Donate</a>
+        <a href="https://github.com/ZeroDot1/LLMWikiNG" target="_blank" rel="noopener noreferrer" class="hover:text-pink transition-colors">GitHub</a>
+        <a href="llms.txt" class="hover:text-neongreen transition-colors">llms.txt</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js?v=3.3.1.8"></script>
+</body>
+</html>

@@ -87,6 +87,15 @@ if (typeof document !== "undefined") {
   });
   document.addEventListener("pointerout", () => { clearTimeout(hoverTimer); });
 
+  const onFocusOrTouch = (event) => {
+    if (navigator.connection?.saveData) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    const url = candidate(link);
+    if (url) prefetch(url);
+  };
+  document.addEventListener("focusin", onFocusOrTouch, { passive: true });
+  document.addEventListener("touchstart", onFocusOrTouch, { passive: true });
+
   function rememberScroll(url) {
     scrollPositions.delete(url);
     scrollPositions.set(url, window.scrollY);

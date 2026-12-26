@@ -34,7 +34,7 @@
         {% if issue_count == 0 %}
         <strong class="text-success">{{ _('lint.no_issues') }}</strong> {{ _('lint.no_issues_detail') }}
         {% else %}
-        <strong class="text-warning">⚠ {{ issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}
+        <strong class="text-warning">[WARN] {{ issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}
         {% endif %}
     </div>
 
@@ -45,7 +45,7 @@
         <ul class="space-y-2">
             {% for orphan in orphans %}
             <li class="rounded-lg border border-error/20 p-2.5 bg-bg-sunken">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline">📄 {{ orphan.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline">[DOC] {{ orphan.title }}</a>
                 <span class="text-xs font-mono text-text-muted ml-2">{{ orphan.filename }}</span>
             </li>
             {% endfor %}
@@ -61,7 +61,7 @@
             {% for ref in missing %}
             <li class="rounded-lg border border-border p-3 bg-bg-sunken">
                 <div class="flex justify-between items-center gap-2">
-                    <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline">🔗 [[{{ ref.title }}]]</a>
+                    <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline">[LINK] [[{{ ref.title }}]]</a>
                     <span class="text-xs bg-warning-subtle text-warning rounded-full px-2 py-0.5">{{ ref.count }} {{ _('lint.missing_refs') }}</span>
                 </div>
                 <div class="text-xs text-text-secondary mt-1">{{ _('lint.missing_referenced_by') }}
@@ -81,7 +81,7 @@
             {% for page in stale %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken">
                 <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-text-secondary flex justify-between w-full no-underline">
-                    <span>📄 {{ page.title }}</span>
+                    <span>[DOC] {{ page.title }}</span>
                     <span class="text-xs font-mono text-text-muted">{{ _('lint.stale_last_modified') }} {{ page.mtime_formatted }}</span>
                 </a>
             </li>
@@ -142,7 +142,7 @@
         <ul class="space-y-2">
             {% for page in no_tags %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">📄 {{ page.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">[DOC] {{ page.title }}</a>
                 <span class="text-xs text-text-muted">{{ _('lint.no_tags_label') }}</span>
             </li>
             {% endfor %}
@@ -157,7 +157,7 @@
         <ul class="space-y-2">
             {% for page in short_pages %}
             <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center">
-                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">📄 {{ page.title }}</a>
+                <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-warning font-medium no-underline">[DOC] {{ page.title }}</a>
                 <span class="text-xs bg-warning-subtle text-warning rounded-full px-2 py-0.5">{{ _('lint.word_count', count=page.words) }}</span>
             </li>
             {% endfor %}
@@ -183,7 +183,7 @@
     </div>
 {% else %}
     <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm">
-        <p class="text-4xl mb-2">🏥</p>
+        <p class="text-4xl mb-2">[HEALTH]</p>
         <p>{{ _('lint.idle_hint') }}</p>
     </div>
 {% endif %}

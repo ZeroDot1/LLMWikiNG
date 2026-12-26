@@ -1071,3 +1071,10 @@ async def _trigger_bg_sync(wiki: str, force: bool = False) -> None:
             _pending_force.add(wiki)
 
     await _run_bg_sync_loop(wiki)
+
+
+def is_sync_needed(source_mtime_ns: int, indexed_mtime_ns: int | None) -> bool:
+    """Return True when a source file has changed or was never indexed."""
+    if indexed_mtime_ns is None:
+        return True
+    return int(source_mtime_ns) > int(indexed_mtime_ns)

@@ -6,7 +6,7 @@ import { initChangelog } from "./changelog.js?v=3.3.1.9-1";
 
 async function bootstrap() {
   const run = Promise.try ? Promise.try.bind(Promise) : (fn) => Promise.resolve().then(fn);
-  await run(() => Promise.all([
+  await run(() => Promise.allSettled([
     initI18n(),
     initGraphCanvas(),
     initAnimations(),

@@ -53,7 +53,7 @@ function showLoaderError(msg) {
   const message = document.createElement("p");
   message.style.color = "#f56c6c";
   message.style.fontSize = "13px";
-  message.textContent = `⚠️ ${String(msg || "Unknown error")}`;
+  message.textContent = `[WARN] ${String(msg || "Unknown error")}`;
   el.replaceChildren(message);
 }
 

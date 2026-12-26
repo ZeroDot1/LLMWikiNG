@@ -4,7 +4,7 @@
 
 {% block content %}
 {% if sync_status %}
-<div class="rounded-lg border p-3 mb-4 text-sm {% if '[OK]' in sync_status %}border-success/40 bg-success-subtle{% else %}border-warning/40 bg-warning-subtle{% endif %}">
+<div class="rounded-lg border p-3 mb-4 text-sm {% if '<svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' in sync_status %}border-success/40 bg-success-subtle{% else %}border-warning/40 bg-warning-subtle{% endif %}">
     <strong>{{ sync_status }}</strong> {{ sync_msg }}
     <a href="{{ base_path }}/wiki/{{ current_wiki }}/log" class="float-right text-sm font-medium text-primary">{{ _('index.log_link') }}</a>
 </div>
@@ -49,7 +49,7 @@
         <a href="{{ base_path }}/ingest?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap">
             [IN] Ingest{% if stats.pending_count %} <span class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs bg-warning-subtle text-warning font-semibold">{{ stats.pending_count }}</span>{% endif %}
         </a>
-        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap">[GRAPH] {{ _('nav.graph') }}</a>
+        <a href="{{ base_path }}/graph?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.6 7.5 15.4 7.5"/><path d="M7.5 8.6 10.5 15.4"/><path d="M16.5 8.6 13.5 15.4"/></svg> {{ _('nav.graph') }}</a>
         <a href="{{ base_path }}/status?wiki={{ current_wiki }}" class="rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium text-text hover:border-primary no-underline whitespace-nowrap"> {{ _('nav.status') }}</a>
     </div>
 </div>
@@ -62,7 +62,7 @@
         <option value="{{ w.slug }}" {% if w.slug == current_wiki %}selected{% endif %}>[WIKI] {{ w.name }}</option>
         {% endfor %}
     </select>
-    <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover whitespace-nowrap">[SEARCH] {{ _('nav.search') }}</button>
+    <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover whitespace-nowrap"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> {{ _('nav.search') }}</button>
 </form>
 
 {% if dashboard_last_checked is none %}
@@ -305,7 +305,7 @@
                     </div>
                     <div class="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-xs text-text-secondary">
                         <div class="flex gap-3">
-                            <span title="Seiten">[DOC] {{ ws.stats.page_count }}</span>
+                            <span title="Seiten"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg> {{ ws.stats.page_count }}</span>
                             <span title="Wörter">[NOTE] {{ ws.stats.word_count }}</span>
                             <span title="Rohquellen"> {{ ws.stats.raw_count }}</span>
                         </div>
@@ -361,7 +361,7 @@
                 <div class="absolute -left-[1.6rem] top-1 h-2.5 w-2.5 rounded-full bg-accent border-2 border-surface"></div>
                 <div class="text-xs text-text-muted font-mono flex items-center space-x-2">
                     <span>{{ log.timestamp }}</span>
-                    {% if log.username %}<span class="text-text-secondary">[USER] {{ log.username }}</span>{% endif %}
+                    {% if log.username %}<span class="text-text-secondary"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> {{ log.username }}</span>{% endif %}
                 </div>
                 <div class="text-sm font-semibold text-text mt-0.5">
                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-border text-text uppercase tracking-wider mr-1">{{ log.action }}</span>

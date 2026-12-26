@@ -18,8 +18,8 @@
         const hasMonth = !!monthSelect.value;
 
         const msg = hasMonth
-          ? `⚠ Alle Audit-Logs VOR ${monthName} ${year} unwiderruflich loeschen?\n\nDiese Aktion kann nicht rueckgaengig gemacht werden.`
-          : `⚠ Alle Audit-Logs vor dem Jahr ${year} unwiderruflich loeschen?\n\nDiese Aktion kann nicht rueckgaengig gemacht werden.`;
+          ? `[WARN] Alle Audit-Logs VOR ${monthName} ${year} unwiderruflich loeschen?\n\nDiese Aktion kann nicht rueckgaengig gemacht werden.`
+          : `[WARN] Alle Audit-Logs vor dem Jahr ${year} unwiderruflich loeschen?\n\nDiese Aktion kann nicht rueckgaengig gemacht werden.`;
 
         if (!confirm(msg)) {
           e.preventDefault();

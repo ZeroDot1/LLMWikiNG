@@ -52,4 +52,9 @@ function applyTranslations(lang) {
   if (toggleBtn) {
     toggleBtn.textContent = lang === "de" ? "EN / DE" : "DE / EN";
   }
+
+  const srStatus = document.getElementById("sr-status");
+  if (srStatus) {
+    srStatus.textContent = lang === "de" ? "Sprache auf Deutsch gewechselt." : "Language switched to English.";
+  }
 }

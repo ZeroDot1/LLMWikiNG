@@ -295,6 +295,7 @@
             <button id="tab-btn-server" type="button" role="tab" aria-selected="false" aria-controls="tab-server" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
             <button id="tab-btn-mcp" type="button" role="tab" aria-selected="false" aria-controls="tab-mcp" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
             <button id="tab-btn-docker" type="button" role="tab" aria-selected="false" aria-controls="tab-docker" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
+            <button id="tab-btn-api" type="button" role="tab" aria-selected="false" aria-controls="tab-api" data-tab="api" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">REST API</button>
           </div>
 
           <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white max-h-[32rem] overflow-y-auto overflow-x-auto">
@@ -351,6 +352,18 @@ okf_discover_tools, okf_call_tool</pre>
 docker compose up -d            # Container-Deployment (z. B. UGreen NAS)
 ./update.sh                     # Self-Update inkl. State-Backup nach /tmp
 ./wiki.sh backup                # Server-Backup (.tar.xz) erstellen</pre>
+
+            <pre id="tab-api" role="tabpanel" aria-labelledby="tab-btn-api" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Auth: Header "Authorization: Bearer &lt;API_KEY&gt;" (oder Session-Cookie)
+GET  /api/health                    # System- &amp; Readiness-Status
+GET  /api/wikis                     # Alle Wikis inkl. Statistiken
+GET  /api/search?q=MAGMA&amp;wiki=all   # Matrix FTS5 Suche (BM25 + Tag-Syntax)
+GET  /api/pages?wiki=main           # Seitenliste eines Wikis
+POST /api/ingest                    # Text, Datei oder URL asynchron einlesen
+GET  /api/graph?wiki=main           # 2D MAGMA Knowledge Graph (paginiert)
+GET  /wiki/&lt;wiki&gt;/&lt;page&gt;/history    # Seitenhistorie (bis zu 30 Versionen)
+
+# Beispiel:
+curl -H "Authorization: Bearer $KEY" "http://localhost:8080/LLMWikiNG/api/search?q=OKF&amp;wiki=all"</pre>
           </div>
         </div>
       </div>
@@ -432,7 +445,7 @@ docker compose up -d            # Container-Deployment (z. B. UGreen NAS)
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="mb-8 reveal-item">
           <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-amber">06 // CHANGELOG</span>
-          <h2 class="mt-3 text-2xl sm:text-4xl font-bold text-white">Release History</h2>
+          <h2 data-i18n="changelog.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">Release History</h2>
         </div>
         <div id="changelog-content" class="reveal-item bg-card p-6 rounded-xl border border-white/20 max-h-[32rem] overflow-y-auto space-y-2">
           Loading CHANGELOG.md...

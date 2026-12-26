@@ -56,7 +56,8 @@
     "quick.step2": "2. Wiki initialisieren & Quelle einlesen",
     "quick.step3": "3. Web-Server starten & öffnen",
     "quick.step4": "4. Alternativ: Docker / NAS",
-    "footer.tailwind": "Erstellt mit ❤️ und Tailwind CSS — vielen Dank an das Tailwind-Team für die großartige Arbeit."
+    "footer.tailwind": "Erstellt mit ❤️ und Tailwind CSS — vielen Dank an das Tailwind-Team für die großartige Arbeit.",
+    "changelog.title": "Versionshistorie (Changelog)"
   },
   "en": {
     "nav.arch": "Architecture",
@@ -115,6 +116,7 @@
     "quick.step2": "2. Initialize Wiki & Ingest Source",
     "quick.step3": "3. Start Web Server & Open",
     "quick.step4": "4. Alternative: Docker / NAS",
-    "footer.tailwind": "Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work."
+    "footer.tailwind": "Built with ❤️ using Tailwind CSS — thanks to the Tailwind team for their great work.",
+    "changelog.title": "Release History"
   }
 }

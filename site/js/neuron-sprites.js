@@ -1,0 +1,138 @@
+/* Pre-rendered neuron sprites in a confocal / Brainbow fluorescence-microscopy style.
+   Drawing detailed neurons once to offscreen canvases keeps the per-frame cost low. */
+
+const FLUOR = [
+  [255, 176, 64],   // amber (YFP-like)
+  [255, 90, 170],   // magenta (tdTomato-like)
+  [70, 225, 205],   // cyan/teal (CFP-like)
+  [120, 255, 90]    // green (GFP-like)
+];
+
+const SIZE = 256;
+const BLUR_LEVELS = [0, 2.5, 6];
+
+function rnd(a, b) {
+  return a + Math.random() * (b - a);
+}
+
+function branch(ctx, x, y, angle, len, width, depth, color) {
+  if (depth <= 0 || len < 3) return;
+  const [r, g, b] = color;
+  const bend = rnd(-0.35, 0.35);
+  const ex = x + Math.cos(angle) * len;
+  const ey = y + Math.sin(angle) * len;
+  const cx = x + Math.cos(angle + bend) * len * 0.55;
+  const cy = y + Math.sin(angle + bend) * len * 0.55;
+
+  ctx.strokeStyle = `rgba(${r},${g},${b},${0.35 + depth * 0.1})`;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(cx, cy, ex, ey);
+  ctx.stroke();
+
+  // Dendritic spines: tiny protrusions along distal branches
+  if (depth <= 2) {
+    ctx.fillStyle = `rgba(${r},${g},${b},0.55)`;
+    const spines = Math.floor(len / 6);
+    for (let i = 0; i < spines; i++) {
+      const t = Math.random();
+      const sx = x + (ex - x) * t + rnd(-2.2, 2.2);
+      const sy = y + (ey - y) * t + rnd(-2.2, 2.2);
+      ctx.beginPath();
+      ctx.arc(sx, sy, rnd(0.5, 1.1), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const kids = depth > 2 ? 2 : Math.random() < 0.7 ? 2 : 1;
+  for (let k = 0; k < kids; k++) {
+    branch(ctx, ex, ey, angle + rnd(-0.6, 0.6), len * rnd(0.62, 0.8), Math.max(0.4, width * 0.68), depth - 1, color);
+  }
+}
+
+function drawNeuron(ctx, color, type) {
+  const cx = SIZE / 2;
+  const cy = SIZE / 2;
+  const [r, g, b] = color;
+  ctx.lineCap = "round";
+
+  if (type === "pyramidal") {
+    // Apical dendrite (long, one direction) + basal dendrites
+    const up = -Math.PI / 2 + rnd(-0.25, 0.25);
+    branch(ctx, cx, cy, up, rnd(40, 55), 3.2, 5, color);
+    for (let i = 0; i < 4; i++) {
+      branch(ctx, cx, cy, Math.PI / 2 + rnd(-1.3, 1.3), rnd(18, 28), 2.2, 4, color);
+    }
+  } else {
+    // Stellate / multipolar: radial dendrites
+    const n = 5 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < n; i++) {
+      branch(ctx, cx, cy, (i / n) * Math.PI * 2 + rnd(-0.3, 0.3), rnd(22, 34), 2.4, 4, color);
+    }
+  }
+
+  // Soma glow
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 34);
+  halo.addColorStop(0, `rgba(${r},${g},${b},0.55)`);
+  halo.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soma body (pyramidal = teardrop, stellate = round)
+  ctx.fillStyle = `rgba(${r},${g},${b},0.95)`;
+  ctx.beginPath();
+  if (type === "pyramidal") {
+    ctx.moveTo(cx, cy - 13);
+    ctx.quadraticCurveTo(cx + 11, cy + 2, cx + 7, cy + 8);
+    ctx.quadraticCurveTo(cx, cy + 12, cx - 7, cy + 8);
+    ctx.quadraticCurveTo(cx - 11, cy + 2, cx, cy - 13);
+  } else {
+    ctx.ellipse(cx, cy, 9, 8, rnd(0, Math.PI), 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Nucleus (darker, as seen under fluorescence) with bright nucleolus
+  ctx.fillStyle = `rgba(${Math.floor(r * 0.35)},${Math.floor(g * 0.35)},${Math.floor(b * 0.35)},0.85)`;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 1, 4.2, 3.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy, 1.1, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function makeCanvas() {
+  const c = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(SIZE, SIZE) : document.createElement("canvas");
+  c.width = SIZE;
+  c.height = SIZE;
+  return c;
+}
+
+/** Returns sprite variants; each variant holds [sharp, softBlur, strongBlur] canvases for depth of field. */
+export function buildNeuronSprites(count = 14) {
+  const sprites = [];
+  for (let i = 0; i < count; i++) {
+    const color = FLUOR[i % FLUOR.length];
+    const type = i % 3 === 0 ? "stellate" : "pyramidal";
+    const base = makeCanvas();
+    drawNeuron(base.getContext("2d"), color, type);
+
+    const levels = BLUR_LEVELS.map((px) => {
+      if (px === 0) return base;
+      const c = makeCanvas();
+      const cctx = c.getContext("2d");
+      if ("filter" in cctx) {
+        cctx.filter = `blur(${px}px)`;
+        cctx.drawImage(base, 0, 0);
+        return c;
+      }
+      return base;
+    });
+    sprites.push({ levels, color, size: SIZE });
+  }
+  return sprites;
+}

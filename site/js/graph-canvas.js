@@ -1,10 +1,5 @@
-/* Realistic 3D neural fly-through background (Canvas 2D, zero external dependencies) */
-const PALETTE = [
-  [245, 158, 11],  // amber
-  [236, 72, 153],  // pink
-  [45, 212, 191],  // turquoise
-  [57, 255, 20]    // neon green
-];
+/* Scientific-style 3D neural fly-through (confocal fluorescence look, Canvas 2D, no external deps) */
+import { buildNeuronSprites } from "./neuron-sprites.js?v=3.3.1.8-17";
 
 export async function initGraphCanvas() {
   let canvas = document.getElementById("neural-bg-canvas");
@@ -19,11 +14,14 @@ export async function initGraphCanvas() {
   if (!ctx) return;
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const DEPTH = 1400;
-  const FOV = 520;
+  const sprites = buildNeuronSprites(14);
+  const DEPTH = 1600;
+  const FOV = 560;
+  const FOCUS = 520;
   let w = 0;
   let h = 0;
   let neurons = [];
+  let dust = [];
   let signals = [];
   const cam = { x: 0, y: 0, tx: 0, ty: 0 };
 
@@ -37,107 +35,119 @@ export async function initGraphCanvas() {
   }
 
   function spawn(z) {
-    const spread = Math.max(w, h) * 1.6;
-    const c = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    const spread = Math.max(w, h) * 1.7;
     return {
       x: (Math.random() - 0.5) * spread,
       y: (Math.random() - 0.5) * spread,
       z,
-      r: 5 + Math.random() * 7,
-      c,
-      phase: Math.random() * Math.PI * 2,
-      fire: 0,
-      dendrites: Array.from({ length: 3 + Math.floor(Math.random() * 4) }, () => ({
-        a: Math.random() * Math.PI * 2,
-        len: 18 + Math.random() * 34,
-        bend: (Math.random() - 0.5) * 1.2
-      }))
+      scale: 0.55 + Math.random() * 0.7,
+      rot: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.0008,
+      sprite: sprites[Math.floor(Math.random() * sprites.length)],
+      fire: 0
     };
   }
 
   function build() {
-    const count = w < 640 ? 110 : 190;
+    const count = w < 640 ? 70 : 130;
     neurons = Array.from({ length: count }, () => spawn(Math.random() * DEPTH));
+    dust = Array.from({ length: w < 640 ? 90 : 180 }, () => ({
+      x: (Math.random() - 0.5) * w * 2,
+      y: (Math.random() - 0.5) * h * 2,
+      z: Math.random() * DEPTH
+    }));
     signals = [];
   }
 
-  function project(n) {
-    const z = n.z;
-    if (z < 1) return null;
-    const s = FOV / z;
+  const project = (n) => {
+    if (n.z < 1) return null;
+    const s = FOV / n.z;
     return { x: w / 2 + (n.x - cam.x) * s, y: h / 2 + (n.y - cam.y) * s, s };
-  }
+  };
 
-  function fog(z) {
+  // Depth attenuation like light scattering in tissue
+  const fog = (z) => {
     const t = 1 - z / DEPTH;
-    return Math.max(0, Math.min(1, t * t * 1.4));
-  }
+    return Math.max(0, Math.min(1, t * t * 1.5));
+  };
 
-  function drawNeuron(n, p, t) {
-    const a = fog(n.z);
-    if (a < 0.02) return;
-    const [r, g, b] = n.c;
-    const pulse = 1 + Math.sin(t * 1.8 + n.phase) * 0.18 + n.fire * 0.8;
-    const rad = Math.max(0.8, n.r * p.s * pulse);
+  // Depth of field: pick blur level by distance from the focal plane
+  const blurLevel = (z) => {
+    const d = Math.abs(z - FOCUS);
+    return d < 220 ? 0 : d < 520 ? 1 : 2;
+  };
 
-    // Dendrites: organic curved branches
-    ctx.lineCap = "round";
-    ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`;
-    ctx.lineWidth = Math.max(0.5, rad * 0.22);
-    for (const d of n.dendrites) {
-      const len = d.len * p.s * 2.2;
-      const ex = p.x + Math.cos(d.a) * len;
-      const ey = p.y + Math.sin(d.a) * len;
-      const cx = p.x + Math.cos(d.a + d.bend) * len * 0.6;
-      const cy = p.y + Math.sin(d.a + d.bend) * len * 0.6;
+  function drawAxon(A, B, a) {
+    const mx = (A.p.x + B.p.x) / 2 + (A.p.y - B.p.y) * 0.18;
+    const my = (A.p.y + B.p.y) / 2 + (B.p.x - A.p.x) * 0.18;
+    const lw = Math.max(0.35, 1.4 * Math.min(A.p.s, B.p.s));
+    const [r, g, b] = A.n.sprite.color;
+
+    // Faint axon membrane
+    ctx.strokeStyle = `rgba(${r},${g},${b},${(a * 0.22).toFixed(3)})`;
+    ctx.lineWidth = lw;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.moveTo(A.p.x, A.p.y);
+    ctx.quadraticCurveTo(mx, my, B.p.x, B.p.y);
+    ctx.stroke();
+
+    // Myelin sheath segments with gaps (nodes of Ranvier)
+    if (lw > 0.7) {
+      ctx.strokeStyle = `rgba(235,240,255,${(a * 0.18).toFixed(3)})`;
+      ctx.lineWidth = lw * 2.2;
+      ctx.setLineDash([lw * 9, lw * 2.5]);
       ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
-      ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.moveTo(A.p.x, A.p.y);
+      ctx.quadraticCurveTo(mx, my, B.p.x, B.p.y);
       ctx.stroke();
+      ctx.setLineDash([]);
     }
-
-    // Soft halo (bloom)
-    const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad * 5);
-    halo.addColorStop(0, `rgba(${r},${g},${b},${(a * (0.35 + n.fire * 0.5)).toFixed(3)})`);
-    halo.addColorStop(1, `rgba(${r},${g},${b},0)`);
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, rad * 5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Soma with bright nucleus
-    const core = ctx.createRadialGradient(p.x - rad * 0.3, p.y - rad * 0.3, 0, p.x, p.y, rad);
-    core.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
-    core.addColorStop(0.35, `rgba(${r},${g},${b},${a.toFixed(3)})`);
-    core.addColorStop(1, `rgba(${r},${g},${b},${(a * 0.2).toFixed(3)})`);
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-    ctx.fill();
+    return { mx, my };
   }
 
   function frame(ts = 0) {
     const t = ts * 0.001;
-    ctx.fillStyle = "rgba(0,0,0,0.92)";
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "rgba(1,2,6,0.9)";
     ctx.fillRect(0, 0, w, h);
 
-    // Camera drift: slow cinematic dolly + gentle sway
-    cam.x += (cam.tx + Math.sin(t * 0.13) * 60 - cam.x) * 0.02;
-    cam.y += (cam.ty + Math.cos(t * 0.11) * 40 - cam.y) * 0.02;
-    const speed = reduced ? 0 : 2.2;
+    cam.x += (cam.tx + Math.sin(t * 0.11) * 70 - cam.x) * 0.02;
+    cam.y += (cam.ty + Math.cos(t * 0.09) * 45 - cam.y) * 0.02;
+    const speed = reduced ? 0 : 1.8;
+
+    // Extracellular particles (out-of-focus specks)
+    ctx.fillStyle = "rgba(180,200,255,0.25)";
+    for (const d of dust) {
+      d.z -= speed * 1.3;
+      if (d.z < 2) d.z = DEPTH;
+      const s = FOV / d.z;
+      const x = w / 2 + (d.x - cam.x) * s;
+      const y = h / 2 + (d.y - cam.y) * s;
+      const a = fog(d.z) * 0.6;
+      if (a < 0.02) continue;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.4, 1.6 * s), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
 
     const vis = [];
     for (const n of neurons) {
       n.z -= speed;
-      if (n.z < 2) Object.assign(n, spawn(DEPTH), { z: DEPTH });
-      n.fire *= 0.94;
+      n.rot += n.spin;
+      n.fire *= 0.95;
+      if (n.z < 2) Object.assign(n, spawn(DEPTH));
       const p = project(n);
-      if (p && p.x > -200 && p.x < w + 200 && p.y > -200 && p.y < h + 200) vis.push({ n, p });
+      if (p && p.x > -300 && p.x < w + 300 && p.y > -300 && p.y < h + 300) vis.push({ n, p });
     }
     vis.sort((a, b) => b.n.z - a.n.z);
 
-    // Axons: curved synaptic links between nearby neurons in 3D
-    const maxD = 260;
+    // Fluorescence is additive light
+    ctx.globalCompositeOperation = "lighter";
+
+    const maxD = 280;
     for (let i = 0; i < vis.length; i++) {
       const A = vis[i];
       for (let j = i + 1; j < vis.length; j++) {
@@ -147,26 +157,31 @@ export async function initGraphCanvas() {
         const d = Math.hypot(A.n.x - B.n.x, A.n.y - B.n.y, dz);
         if (d > maxD) continue;
         const a = (1 - d / maxD) * Math.min(fog(A.n.z), fog(B.n.z));
-        if (a < 0.03) continue;
-        const mx = (A.p.x + B.p.x) / 2 + (A.p.y - B.p.y) * 0.15;
-        const my = (A.p.y + B.p.y) / 2 + (B.p.x - A.p.x) * 0.15;
-        ctx.strokeStyle = `rgba(200,230,255,${(a * 0.4).toFixed(3)})`;
-        ctx.lineWidth = Math.max(0.4, 1.6 * Math.min(A.p.s, B.p.s));
-        ctx.beginPath();
-        ctx.moveTo(A.p.x, A.p.y);
-        ctx.quadraticCurveTo(mx, my, B.p.x, B.p.y);
-        ctx.stroke();
-        if (!reduced && signals.length < 140 && Math.random() < 0.0015) {
-          signals.push({ A: A.n, B: B.n, k: 0, c: A.n.c });
+        if (a < 0.04) continue;
+        drawAxon(A, B, a);
+        if (!reduced && signals.length < 120 && Math.random() < 0.0012) {
+          signals.push({ A: A.n, B: B.n, k: 0 });
         }
       }
     }
 
-    for (const { n, p } of vis) drawNeuron(n, p, t);
+    for (const { n, p } of vis) {
+      const a = fog(n.z);
+      if (a < 0.02) continue;
+      const img = n.sprite.levels[blurLevel(n.z)];
+      const size = n.sprite.size * p.s * n.scale * 0.9 * (1 + n.fire * 0.15);
+      ctx.globalAlpha = Math.min(1, a * (0.85 + n.fire * 0.6));
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(n.rot);
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
 
-    // Action potentials travelling along axons
+    // Action potentials: calcium-imaging-like flashes travelling along axons
     signals = signals.filter((s) => {
-      s.k += 0.018;
+      s.k += 0.016;
       if (s.k >= 1) {
         s.B.fire = 1;
         return false;
@@ -177,22 +192,24 @@ export async function initGraphCanvas() {
       const x = pa.x + (pb.x - pa.x) * s.k;
       const y = pa.y + (pb.y - pa.y) * s.k;
       const a = fog(s.A.z + (s.B.z - s.A.z) * s.k);
-      const [r, g, b] = s.c;
-      const gr = ctx.createRadialGradient(x, y, 0, x, y, 10);
+      const [r, g, b] = s.A.sprite.color;
+      const rad = Math.max(3, 9 * Math.min(pa.s, pb.s) * 2);
+      const gr = ctx.createRadialGradient(x, y, 0, x, y, rad);
       gr.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
-      gr.addColorStop(0.4, `rgba(${r},${g},${b},${(a * 0.8).toFixed(3)})`);
+      gr.addColorStop(0.35, `rgba(${r},${g},${b},${(a * 0.75).toFixed(3)})`);
       gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
       ctx.fillStyle = gr;
       ctx.beginPath();
-      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fill();
       return true;
     });
 
-    // Vignette for cinematic depth
-    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
+    // Lens vignette
+    ctx.globalCompositeOperation = "source-over";
+    const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.78);
     vg.addColorStop(0, "rgba(0,0,0,0)");
-    vg.addColorStop(1, "rgba(0,0,0,0.55)");
+    vg.addColorStop(1, "rgba(0,0,0,0.6)");
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, w, h);
 

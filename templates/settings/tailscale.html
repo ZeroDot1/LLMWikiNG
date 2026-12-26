@@ -25,7 +25,7 @@
         <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4 border-b border-border pb-2 flex items-center justify-between">
             <span>{{ _('settings.tailscale_status_card_title') }}</span>
             <button type="button" onclick="refreshTailscaleStatus()" class="text-xs text-primary hover:underline font-normal flex items-center gap-1 cursor-pointer transition-transform hover:scale-105">
-                <span>🔄</span> {{ _('settings.tailscale_btn_refresh_status') }}
+                <span>[SYNC]</span> {{ _('settings.tailscale_btn_refresh_status') }}
             </button>
         </h3>
         
@@ -50,7 +50,7 @@
                 <div class="flex items-center justify-between">
                     <span id="ts-live-cert" class="font-semibold text-text">--</span>
                     <button type="button" id="ts-live-cert-btn" onclick="handleTailscaleCert()" class="text-xs text-primary hover:underline font-normal flex items-center gap-1 cursor-pointer">
-                        <span>📜</span> Abrufen
+                        <span></span> Abrufen
                     </button>
                 </div>
             </div>
@@ -60,7 +60,7 @@
         <div id="ts-funnel-url-card" class="mt-4 p-3 rounded-lg bg-primary/10 border border-primary/20 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <span class="text-xs font-semibold text-primary block">🌐 Öffentliche Tailscale Funnel URL (Nur HTTPS!):</span>
+                    <span class="text-xs font-semibold text-primary block">[WEB] Öffentliche Tailscale Funnel URL (Nur HTTPS!):</span>
                     <a id="ts-funnel-url-link" href="#" aria-label="{{ _('settings.tailscale_funnel_url_label') }}" target="_blank" rel="noopener noreferrer" class="font-mono text-sm font-bold text-primary hover:underline break-all"></a>
                 </div>
                 <button type="button" onclick="copyTsFunnelUrl()" class="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shrink-0 cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-sm">
@@ -68,7 +68,7 @@
                 </button>
             </div>
             <p class="text-[11px] text-text-secondary mt-2 border-t border-primary/20 pt-1.5">
-                💡 <strong>{{ _('settings.tailscale_notice_https_title') }}:</strong> {{ _('settings.tailscale_notice_https_text') }}
+                [TIP] <strong>{{ _('settings.tailscale_notice_https_title') }}:</strong> {{ _('settings.tailscale_notice_https_text') }}
             </p>
         </div>
     </div>
@@ -97,7 +97,7 @@
                     <label for="ts-auth-key" class="block text-xs font-medium text-text mb-1 flex items-center justify-between">
                         <span>{{ _('settings.tailscale_field_auth_key') }}</span>
                         <button type="button" id="ts-reveal-key-btn" onclick="openTsRevealModal()" class="text-primary hover:underline text-[11px] font-normal cursor-pointer hidden">
-                            🔑 {{ _('settings.tailscale_reveal_key') }}
+                             {{ _('settings.tailscale_reveal_key') }}
                         </button>
                     </label>
                     <input type="password" id="ts-auth-key" name="auth_key"
@@ -175,32 +175,32 @@
             <div class="flex flex-wrap items-center gap-3 pt-4 border-t border-border">
                 <button type="submit" id="ts-setup-btn"
                         class="rounded-lg bg-primary hover:bg-primary-hover text-white px-4 py-2 text-xs font-semibold shadow-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-95 flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed">
-                    <span>🚀</span> {{ _('settings.tailscale_btn_setup_all') }}
+                    <span>[START]</span> {{ _('settings.tailscale_btn_setup_all') }}
                 </button>
 
                 <button type="button" id="ts-save-btn" onclick="handleTailscaleSaveOnly()"
                         class="rounded-lg border border-border bg-surface hover:bg-bg-sunken text-text px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    💾 {{ _('settings.tailscale_btn_save_only') }}
+                    [SAVE] {{ _('settings.tailscale_btn_save_only') }}
                 </button>
 
                 <button type="button" id="ts-cert-btn" onclick="handleTailscaleCert()"
                         class="rounded-lg border border-border bg-surface hover:bg-primary/10 text-primary px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed">
-                    📜 {{ _('settings.tailscale_btn_fetch_cert') }}
+                     {{ _('settings.tailscale_btn_fetch_cert') }}
                 </button>
 
                 <button type="button" id="ts-stop-btn" onclick="handleTailscaleDown()"
                         class="rounded-lg border border-border bg-surface hover:bg-error/10 text-error px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    🛑 {{ _('settings.tailscale_btn_stop') }}
+                     {{ _('settings.tailscale_btn_stop') }}
                 </button>
 
                 <button type="button" id="ts-reset-btn" onclick="handleTailscaleReset()"
                         class="rounded-lg border border-border bg-surface hover:bg-bg-sunken text-text-secondary px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    ↩️ {{ _('settings.tailscale_btn_reset') }}
+                    ↩ {{ _('settings.tailscale_btn_reset') }}
                 </button>
 
                 <button type="button" id="ts-restart-btn" onclick="handleTailscaleRestart()"
                         class="rounded-lg border border-border bg-surface hover:bg-warning/10 text-warning px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    🔄 {{ _('settings.tailscale_btn_restart') }}
+                    [SYNC] {{ _('settings.tailscale_btn_restart') }}
                 </button>
             </div>
         </form>
@@ -211,7 +211,7 @@
     <!-- External Agent / MCP Integration Guide Card -->
     <div class="rounded-xl border border-border bg-surface p-6 shadow-sm space-y-3">
         <h3 class="text-sm font-semibold text-text uppercase tracking-wider border-b border-border pb-2 flex items-center gap-2">
-            <span>🤖</span> {{ _('settings.tailscale_agent_guide_title') }}
+            <span></span> {{ _('settings.tailscale_agent_guide_title') }}
         </h3>
         <p class="text-xs text-text-secondary">
             {{ _('settings.tailscale_agent_guide_subtitle') }}
@@ -247,7 +247,7 @@
     <!-- Security Warning Box -->
     <div class="rounded-xl border border-warning/30 bg-warning/5 p-4 text-xs text-text space-y-1">
         <div class="font-bold text-warning flex items-center gap-1.5">
-            <span>⚠️</span> {{ _('settings.tailscale_warning_title') }}
+            <span>[WARN]</span> {{ _('settings.tailscale_warning_title') }}
         </div>
         <p class="text-text-secondary leading-relaxed">
             {{ _('settings.tailscale_warning_text') }}

@@ -46,7 +46,22 @@ body {
   background-size: 40px 40px;
 }
 
-/* Neon accent borders & subtle glows */
+/* Neon accent borders & subtle glows + hover lift */
+.border-amber-glow,
+.border-pink-glow,
+.border-turquoise-glow,
+.border-neongreen-glow {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s ease,
+              box-shadow 0.25s ease;
+}
+.border-amber-glow:hover,
+.border-pink-glow:hover,
+.border-turquoise-glow:hover,
+.border-neongreen-glow:hover {
+  transform: translateY(-4px);
+}
+
 .border-amber-glow {
   border-color: rgba(245, 158, 11, 0.55);
   box-shadow: 0 0 18px rgba(245, 158, 11, 0.12);
@@ -110,6 +125,28 @@ body {
 .reveal-item.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Staggered cascade for grid cards */
+.reveal-item:nth-child(2) { transition-delay: 60ms; }
+.reveal-item:nth-child(3) { transition-delay: 120ms; }
+.reveal-item:nth-child(4) { transition-delay: 180ms; }
+.reveal-item:nth-child(5) { transition-delay: 240ms; }
+.reveal-item:nth-child(6) { transition-delay: 300ms; }
+
+@keyframes tab-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-panel:not(.hidden) {
+  animation: tab-fade-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Active tab indicator */

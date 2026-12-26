@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """LLMWikiNG – central in-memory cache with explicit invalidation and TTL."""
 
+from collections import OrderedDict
 import threading
 import time
 from pathlib import Path
@@ -16,16 +17,18 @@ class WikiCache:
     safety net for direct filesystem edits and separate processes.
     """
 
-    def __init__(self, max_age_seconds: int = 300) -> None:
+    def __init__(self, max_age_seconds: int = 300, max_entries: int = 2048) -> None:
         """Erstellt einen neuen Cache.
 
         Args:
             max_age_seconds: Maximum age of an entry as a direct-edit fallback.
+            max_entries: Maximum number of cached entries before LRU eviction.
         """
-        self._store: dict[str, dict[str, Any]] = {}  # key -> {value, ts}
+        self._store: OrderedDict[str, dict[str, Any]] = OrderedDict()
         self._lock = threading.RLock()
         self._compute_locks = tuple(threading.Lock() for _ in range(257))
         self._max_age = max_age_seconds
+        self._max_entries = max(1, max_entries)
 
     @staticmethod
     def _dir_mtime_ns(directory: Path | None) -> int | None:
@@ -55,6 +58,7 @@ class WikiCache:
             if time.monotonic() - entry["ts"] > self._max_age:
                 del self._store[key]
                 return None
+            self._store.move_to_end(key)
             return entry["value"]
 
     def set(self, key: str, value: Any, directory: Path | None) -> None:
@@ -66,6 +70,9 @@ class WikiCache:
                 "directory": directory,
                 "mtime_ns": self._dir_mtime_ns(directory),
             }
+            self._store.move_to_end(key)
+            while len(self._store) > self._max_entries:
+                self._store.popitem(last=False)
 
     def get_or_compute(self, key: str, directory: Path | None, factory):
         """Coalesce concurrent cache misses for expensive per-wiki builders.

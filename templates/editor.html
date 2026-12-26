@@ -7,7 +7,7 @@
 <p class="text-text-secondary mb-6">{{ _('editor.intro_text') }}</p>
 
 {% if error_msg %}
-<div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm text-error"><strong>[WARN]</strong> {{ error_msg }}</div>
+<div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm text-error"><strong><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></strong> {{ error_msg }}</div>
 {% endif %}
 
 <form id="editor-form" action="{{ base_path }}/edit/save" method="POST" class="space-y-4">
@@ -32,7 +32,7 @@
         <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="execCmd('insertUnorderedList')" title="{{ _('editor.wysiwyg_list') }}">• List</button>
         <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="execCmd('formatBlock', '<blockquote>')" title="Quote">" Quote</button>
         <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="execCmd('insertHorizontalRule')" title="Line">― HR</button>
-        <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="insertLink()" title="Link">[LINK] Link</button>
+        <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="insertLink()" title="Link"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Link</button>
         <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="insertImage()" title="Image"> Image</button>
         <span class="border-l border-border mx-1"></span>
         <button type="button" class="toolbar-btn rounded border border-border bg-surface px-2 py-1" onclick="execCmd('formatBlock', '<h1>')" title="H1">H1</button>

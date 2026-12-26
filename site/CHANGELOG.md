@@ -10,11 +10,16 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [3.3.1.8] - 2026-12-26
 
 ### Added
-- Bilingual (EN/DE) OLED Darktheme project website (`site/`) deployed to GitHub Pages with interactive MAGMA Knowledge Graph canvas, 64 MCP tools reference, REST API tab, native JS 2025 Markdown changelog viewer, `llms.txt`, `robots.txt`, `sitemap.xml`, JSON-LD, and English Open Graph social preview images.
+- Bilingual (EN/DE) OLED Darktheme multi-page project website (`site/index.html`, `site/features.html`, `site/interfaces.html`, `site/changelog.html`) deployed to GitHub Pages with interactive MAGMA Knowledge Graph canvas, 64 MCP tools reference, REST API tab, filterable native JS 2025 Markdown changelog viewer, `llms.txt`, `robots.txt`, `sitemap.xml`, JSON-LD, and English Open Graph social preview images.
+- 16 standalone `256x256` SVG icon files under `site/assets/icons/` and `static/icons/`.
 - Enforced `PYTHON_GIL=0` in `run.py` for direct free-threaded Python 3.15 execution.
 
 ### Changed
 - Scaled `_readiness_workers` `ThreadPoolExecutor` in `backend/services/status.py` with `os.cpu_count()` for better free-threaded concurrency.
+- Removed all Unicode emojis across 70+ project files (`site/`, `templates/`, `backend/`, `lang/`, `scripts/`, `tools/`, `README.md`, `CHANGELOG.md`) and replaced UI icons with accessible SVGs.
+
+### Fixed
+- Updated `_extract_ingested_page_slug` in `backend/api/routes/mcp.py` to match `[OK] Wiki-Seite:` CLI output.
 
 ### Fixed
 - Changed the dashboard's “Show all” link for recently updated pages to a bounded, cursor-paginated listing with each page's short description. The prior link opened the full all-wikis graph view, which rebuilt graph data, reread page bodies for tags, and rendered every page in one response.

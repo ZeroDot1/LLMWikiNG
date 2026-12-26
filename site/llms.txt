@@ -1,0 +1,19 @@
+# LLMWikiNG (OKF Edition v3.3.1.7)
+> Self-hosted Multi-Wiki Knowledge Base for teams and AI agents. Stores Markdown concepts in Open Knowledge Format (OKF v0.3), archives immutable raw sources, and provides Matrix FTS5 full-text search, a 2D MAGMA Knowledge Graph, Web UI, REST API, and a native MCP server (30+ tools).
+
+## Core Links
+- [Project Website](https://zerodot1.github.io/LLMWikiNG/): Bilingual (DE/EN) overview, architecture, CLI, MCP tools, and quickstart.
+- [GitHub Repository](https://github.com/ZeroDot1/LLMWikiNG): Source code, issues, and releases (AGPL-3.0-or-later).
+- [README](https://github.com/ZeroDot1/LLMWikiNG/blob/main/README.md): Full installation, configuration, Docker, and Tailscale documentation.
+- [Sponsor / Donate](https://shorturl.at/ctzKO): Support the development of LLMWikiNG.
+
+## Architecture (3 Layers)
+1. **Raw Sources (`raw/<wiki>/`)**: Immutable original files (PDFs via pypdf, web pages via httpx, notes, `ingestlater.md`).
+2. **OKF Markdown Wikis (`wikis/<slug>/`)**: Interlinked concepts with YAML frontmatter, `index.md`, `log.md`, `data/tags.json`, and up to 30 date-based versions per page.
+3. **CLI, Web UI, REST & MCP**: `wiki.sh` CLI, FastAPI/Uvicorn on Python 3.15 Free-Threaded (`PYTHON_GIL=0`), REST API (`/api/search`, `/api/ingest`, `/api/pages`), and MCP (`mcp >= 1.12.0`).
+
+## MCP Tools (30+)
+- Wikis: `okf_list_wikis`, `okf_create_wiki`, `okf_update_wiki`, `okf_update_bundle_metadata`, `okf_delete_wiki`
+- Pages: `okf_list_pages`, `okf_read_concept`, `okf_write_concept`, `okf_delete_page`, `okf_export_page`
+- Ingest & Search: `okf_list_pending`, `okf_process_pending`, `okf_ingest_text`, `okf_ingest_file`, `okf_ingest_url`, `okf_search`, `okf_context_pack`, `okf_matrix_search`, `okf_matrix_ingest`
+- Audit & Graph: `okf_list_pages_without_sources`, `okf_audit_sources`, `okf_update_page_sources`, `okf_list_source_reviews`, `okf_flag_source_review`, `okf_resolve_source_review`, `okf_list_weekly_claim_spot_check`, `okf_record_weekly_claim_spot_check`, `okf_maintenance_audit_status`, `okf_wiki_stats`, `okf_graph`

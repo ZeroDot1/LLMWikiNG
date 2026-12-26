@@ -43,7 +43,7 @@ def get_api_key_from_local():
                     return raw
         return None
     except Exception as e:
-        print(f"  ⚠ Entschlüsselung der API-Keys fehlgeschlagen: {e}")
+        print(f"  [WARN] Entschlüsselung der API-Keys fehlgeschlagen: {e}")
         return None
 
 async def main():
@@ -56,13 +56,13 @@ async def main():
     try:
         mcp_key = await asyncio.to_thread(load_mcp_key)
     except (OSError, json.JSONDecodeError) as exc:
-        print(f"❌ Konnte config.json nicht lesen: {exc}")
+        print(f"[ERR] Konnte config.json nicht lesen: {exc}")
         sys.exit(1)
     if not mcp_key:
-        print("❌ Kein MCP-Key in config.json gefunden (llmwiking_mcp_key)")
+        print("[ERR] Kein MCP-Key in config.json gefunden (llmwiking_mcp_key)")
         sys.exit(1)
 
-    print(f"🌐 Verbinde zu Remote MCP-Server: {SSE_URL}")
+    print(f"[WEB] Verbinde zu Remote MCP-Server: {SSE_URL}")
 
     # MCP-Key und API-Key aus Kommandozeilen-Argumenten
     api_key = None
@@ -70,16 +70,16 @@ async def main():
     if len(sys.argv) >= 3:
         mcp_key = sys.argv[1]
         api_key = sys.argv[2]
-        print("🔑 Zugangsdaten aus Argumenten übernommen.")
+        print(" Zugangsdaten aus Argumenten übernommen.")
     elif len(sys.argv) == 2:
         api_key = sys.argv[1]
-        print("🔑 API-Key aus Argument übernommen.")
+        print(" API-Key aus Argument übernommen.")
     else:
         api_key = await asyncio.to_thread(get_api_key_from_local)
         if api_key:
-            print("🔑 Lokal gespeicherten API-Key übernommen.")
+            print(" Lokal gespeicherten API-Key übernommen.")
         else:
-            print("❌ Kein API-Key gefunden.")
+            print("[ERR] Kein API-Key gefunden.")
             print("")
             print("Nutze: python3 update_remote_mcp.py [<MCP-Key>] <API-Key>")
             print("")
@@ -90,7 +90,7 @@ async def main():
         from mcp.client.session import ClientSession
         from mcp.client.sse import sse_client
     except ImportError as e:
-        print(f"❌ MCP-Client-Bibliothek nicht verfügbar: {e}")
+        print(f"[ERR] MCP-Client-Bibliothek nicht verfügbar: {e}")
         print("   Bitte installieren: pip install mcp")
         sys.exit(1)
 
@@ -99,7 +99,7 @@ async def main():
         "X-API-Key": api_key,
     }
 
-    print("\n🔄 Baue SSE-Verbindung auf...")
+    print("\n[SYNC] Baue SSE-Verbindung auf...")
     try:
         async with sse_client(
             url=SSE_URL,
@@ -108,10 +108,10 @@ async def main():
         ) as (read, write):
             async with ClientSession(read, write) as session:
                 await session.initialize()
-                print("✅ Verbindung hergestellt & Session initialisiert!")
+                print("[OK] Verbindung hergestellt & Session initialisiert!")
                 
                 # Zuerst das Update prüfen (okf_check_update)
-                print("\n🔍 Prüfe Update-Status...")
+                print("\n[SEARCH] Prüfe Update-Status...")
                 try:
                     check_result = await session.call_tool("okf_check_update", arguments={})
                     for content_item in check_result.content:
@@ -120,13 +120,13 @@ async def main():
                         else:
                             print(str(content_item))
                 except Exception as e:
-                    print(f"  ⚠ check_update fehlgeschlagen: {e}")
+                    print(f"  [WARN] check_update fehlgeschlagen: {e}")
                 
                 # Update ausführen
-                print("\n🚀 Führe Update aus (okf_run_update)...")
+                print("\n[START] Führe Update aus (okf_run_update)...")
                 try:
                     result = await session.call_tool("okf_run_update", arguments={})
-                    print("\n📋 Update-Ergebnis:")
+                    print("\n[LIST] Update-Ergebnis:")
                     print("=" * 60)
                     for content_item in result.content:
                         if hasattr(content_item, 'text'):
@@ -134,14 +134,14 @@ async def main():
                         else:
                             print(str(content_item))
                     print("=" * 60)
-                    print("\n✅ Update erfolgreich ausgeführt!")
+                    print("\n[OK] Update erfolgreich ausgeführt!")
                 except Exception as e:
-                    print(f"\n❌ Update fehlgeschlagen: {e}")
+                    print(f"\n[ERR] Update fehlgeschlagen: {e}")
                     import traceback
                     traceback.print_exc()
                     
     except Exception as e:
-        print(f"\n❌ Verbindung fehlgeschlagen: {e}")
+        print(f"\n[ERR] Verbindung fehlgeschlagen: {e}")
         print("\nMögliche Ursachen:")
         print("  - Falscher MCP-Key oder API-Key")
         print("  - Remote-Server nicht erreichbar")

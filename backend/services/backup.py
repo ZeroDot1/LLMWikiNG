@@ -4,12 +4,14 @@
 import os
 import shutil
 import tarfile
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
 from core.config import PROJECT_ROOT
 
 BACKUP_DIR = PROJECT_ROOT / "backups"
+_BACKUP_LOCK = threading.Lock()
 
 def get_backup_dir() -> Path:
     """Gibt das dedizierte Server-Backup-Verzeichnis zurück und erstellt es bei Bedarf."""
@@ -32,23 +34,24 @@ def create_backup_xz(output_path: Path | None = None) -> Path:
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = output_path.with_name(f".{output_path.name}.tmp")
-    try:
-        # Preset 1 is substantially faster than tarfile's default preset 6,
-        # especially for SQLite shards which have little additional compressibility.
-        with tarfile.open(temp_path, "w:xz", preset=1) as tar:
-            for d in dirs_to_backup:
-                dir_path = PROJECT_ROOT / d
-                if dir_path.exists():
-                    tar.add(dir_path, arcname=d)
+    with _BACKUP_LOCK:
+        try:
+            # Preset 1 is substantially faster than tarfile's default preset 6,
+            # especially for SQLite shards which have little additional compressibility.
+            with tarfile.open(temp_path, "w:xz", preset=1) as tar:
+                for d in dirs_to_backup:
+                    dir_path = PROJECT_ROOT / d
+                    if dir_path.exists():
+                        tar.add(dir_path, arcname=d)
 
-            for f in files_to_backup:
-                file_path = PROJECT_ROOT / f
-                if file_path.exists():
-                    tar.add(file_path, arcname=f)
-        os.replace(temp_path, output_path)
-    except Exception:
-        temp_path.unlink(missing_ok=True)
-        raise
+                for f in files_to_backup:
+                    file_path = PROJECT_ROOT / f
+                    if file_path.exists():
+                        tar.add(file_path, arcname=f)
+            os.replace(temp_path, output_path)
+        except Exception:
+            temp_path.unlink(missing_ok=True)
+            raise
 
     return output_path
 
@@ -122,11 +125,12 @@ def delete_server_backup(filename: str) -> bool:
     if not safe_filename.endswith(".tar.xz"):
         return False
 
-    for folder in [get_backup_dir(), PROJECT_ROOT / "data"]:
-        target = folder / safe_filename
-        if target.exists() and target.is_file():
-            target.unlink()
-            return True
+    with _BACKUP_LOCK:
+        for folder in [get_backup_dir(), PROJECT_ROOT / "data"]:
+            target = folder / safe_filename
+            if target.exists() and target.is_file():
+                target.unlink()
+                return True
     return False
 
 def get_backup_filepath(filename: str) -> Path | None:

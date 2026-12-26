@@ -185,6 +185,7 @@ show_help() {
     echo -e "${BLUE}╔══════════════════════════════════════════════════════╗${NC}"
     echo -e "${BLUE}║      LLMWikiNG CLI – v${VERSION}                     ║${NC}"
     echo -e "${BLUE}║      Karpathy-Pattern mit Matrix                      ║${NC}"
+    echo -e "${BLUE}║      https://zerodot1.github.io/LLMWikiNG/            ║${NC}"
     echo -e "${BLUE}╚══════════════════════════════════════════════════════╝${NC}"
     echo ""
     echo -e "${CYAN}Verwendung:${NC} $0 [befehl] [parameter]"

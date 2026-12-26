@@ -8,6 +8,7 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Modernized JavaScript modules (`site/js/` and `static/js/`) to ES2026 async patterns: added `AbortSignal.timeout` to `i18n.js`, `changelog.js`, `search.js`, `editor.js`, and `wiki-prefetch.js`, added `AbortController` preview cancellation in `editor.js`, replaced legacy `var` with `const` in `search.js`, added non-blocking `buildNeuronSpritesAsync()` with `scheduler.yield()` in `neuron-sprites.js` + `graph-canvas.js`, bumped cache-busting to `?v=3.3.2.0-3`, and added `tests/test_js_syntax_es2026.py`.
 - Upgraded developer system sans & monospace font stacks (`ui-sans-serif`, `ui-monospace`, `JetBrains Mono`, `Fira Code`, `Cascadia Code`, `SF Mono`, `Menlo`, `Consolas`) across `site/css/` (`tailwind.css`, `styles.css`), `static/css/` (`audit.css`, `wikis.css`, `tailscale.css`, `ai.css`), and `backend/api/routes/pages.py`, enforced `font-src 'self';` in all `site/*.html` CSP headers (`?v=3.3.2.0-2`), and added `tests/test_no_external_fonts.py` to guarantee zero external font CDNs.
 
 ### Fixed

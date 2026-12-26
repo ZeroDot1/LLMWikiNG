@@ -10,10 +10,12 @@ Each version is a full-page snapshot with a UTC timestamp filename.
 from datetime import datetime, UTC
 from pathlib import Path
 import re
+import threading
 
 from core.config import wiki_path
 
 MAX_VERSIONS = 30
+_HISTORY_LOCK = threading.Lock()
 
 
 def history_dir(wiki: str, slug: str) -> Path:
@@ -33,13 +35,15 @@ def history_dir(wiki: str, slug: str) -> Path:
 
 
 def save_version(wiki: str, slug: str, content: str) -> Path:
-    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    target = history_dir(wiki, slug) / f"{ts}.md"
-    target.write_text(content, encoding="utf-8")
-    versions = sorted(history_dir(wiki, slug).glob("*.md"), reverse=True)
-    for old in versions[MAX_VERSIONS:]:
-        old.unlink(missing_ok=True)
-    return target
+    with _HISTORY_LOCK:
+        ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        d = history_dir(wiki, slug)
+        target = d / f"{ts}.md"
+        target.write_text(content, encoding="utf-8")
+        versions = sorted(d.glob("*.md"), reverse=True)
+        for old in versions[MAX_VERSIONS:]:
+            old.unlink(missing_ok=True)
+        return target
 
 
 def list_versions(wiki: str, slug: str) -> list[dict]:

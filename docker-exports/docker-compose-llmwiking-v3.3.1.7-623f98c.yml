@@ -1,0 +1,52 @@
+name: llmwiking
+
+services:
+  llmwiking:
+    image: llmwiking:3.3.1.7-py315
+    restart: unless-stopped
+    ports:
+      - "8082:8080"
+    environment:
+      PORT: "8080"
+      HOST: "0.0.0.0"
+      APP_PORT: "8080"
+      PYTHONUNBUFFERED: "1"
+      PYTHONUTF8: "1"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/tailscale/serve.json
+      TS_AUTHKEY: "${TS_AUTHKEY:-}"
+      TS_EXTRA_ARGS: "${TS_EXTRA_ARGS:-}"
+      MATRIX_DATA_ROOT: /app/data/matrix
+      MATRIX_SHARDS: "256"
+      MATRIX_MAX_CONCURRENT_READS: "128"
+      SQLITE_JOURNAL_MODE: WAL
+      SQLITE_SYNCHRONOUS: NORMAL
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - /volume1/docker/llmwiking-llmwiking-1/app_data:/app/data
+      - /volume1/docker/llmwiking-llmwiking-1/app_wikis:/app/wikis
+      - /volume1/docker/llmwiking-llmwiking-1/app_raw:/app/raw
+      - /volume1/docker/llmwiking-llmwiking-1/app_output_docs:/app/output_docs
+      - /volume1/docker/llmwiking-llmwiking-1/config_tailscale:/config/tailscale
+      - /volume1/docker/llmwiking-llmwiking-1/var_lib_tailscale:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    # Refuse to start against an accidentally created empty/wrong bind mount.
+    # The known NAS installation must have the main bundle and registry.
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - >-
+        /opt/llmwiking-venv/bin/python -c 'import json,pathlib,sys; root=pathlib.Path("/app/wikis"); registry=pathlib.Path("/app/data/wikis.json"); index=root/"main"/"index.md"; pages=[p for p in (root/"main").glob("*.md") if p.name not in {"index.md","log.md"}]; wikis=json.loads(registry.read_text(encoding="utf-8")) if registry.is_file() else []; valid=isinstance(wikis,list) and len(wikis)>1 and all(isinstance(w,dict) and (root/str(w.get("slug",""))).is_dir() for w in wikis); print(f"Mount check: {len(wikis) if isinstance(wikis,list) else 0} registered wikis, {len(pages)} main pages",flush=True); sys.exit(0 if index.is_file() and pages and valid else "Refusing startup: expected existing LLMWikiNG bind mounts are missing or empty; check /volume1/docker/llmwiking-llmwiking-1/app_wikis and app_data")' && exec /app/docker/entrypoint.sh /opt/llmwiking-venv/bin/python run.py --port 8080 --host 0.0.0.0
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

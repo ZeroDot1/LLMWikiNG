@@ -1,0 +1,432 @@
+{
+  "Id": "920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94",
+  "Created": "2026-12-10T22:35:52.09487486Z",
+  "Path": "/app/docker/entrypoint.sh",
+  "Args": [
+    "/opt/llmwiking-venv/bin/python",
+    "run.py",
+    "--port",
+    "8080",
+    "--host",
+    "0.0.0.0"
+  ],
+  "State": {
+    "Status": "exited",
+    "Running": false,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 0,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-12-10T22:35:54.650959829Z",
+    "FinishedAt": "2026-12-10T22:46:27.810561353Z",
+    "Health": {
+      "Status": "unhealthy",
+      "FailingStreak": 0,
+      "Log": [
+        {
+          "Start": "2026-12-10T23:44:06.747637587+01:00",
+          "End": "2026-12-10T23:44:06.838606217+01:00",
+          "ExitCode": 0,
+          "Output": ""
+        },
+        {
+          "Start": "2026-12-10T23:44:36.839937723+01:00",
+          "End": "2026-12-10T23:44:36.938167115+01:00",
+          "ExitCode": 0,
+          "Output": ""
+        },
+        {
+          "Start": "2026-12-10T23:45:06.939495165+01:00",
+          "End": "2026-12-10T23:45:07.028946794+01:00",
+          "ExitCode": 0,
+          "Output": ""
+        },
+        {
+          "Start": "2026-12-10T23:45:37.029847642+01:00",
+          "End": "2026-12-10T23:45:37.111049579+01:00",
+          "ExitCode": 0,
+          "Output": ""
+        },
+        {
+          "Start": "2026-12-10T23:46:07.11251688+01:00",
+          "End": "2026-12-10T23:46:07.202387637+01:00",
+          "ExitCode": 0,
+          "Output": ""
+        }
+      ]
+    }
+  },
+  "Image": "sha256:6a37704c18fa48556e70af5d898f45d309fefcc42774f204b148b4631dde5e5b",
+  "ResolvConfPath": "/volume1/@docker/containers/920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94/resolv.conf",
+  "HostnamePath": "/volume1/@docker/containers/920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94/hostname",
+  "HostsPath": "/volume1/@docker/containers/920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94/hosts",
+  "LogPath": "/volume1/@docker/containers/920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94/920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94-json.log",
+  "Name": "/llmwiking-1-fixed",
+  "RestartCount": 0,
+  "Driver": "overlay2",
+  "Platform": "linux",
+  "MountLabel": "",
+  "ProcessLabel": "",
+  "AppArmorProfile": "docker-default",
+  "ExecIDs": null,
+  "HostConfig": {
+    "Binds": null,
+    "ContainerIDFile": "",
+    "LogConfig": {
+      "Type": "json-file",
+      "Config": {}
+    },
+    "NetworkMode": "bridge",
+    "PortBindings": {
+      "8080/tcp": [
+        {
+          "HostIp": "",
+          "HostPort": "44419"
+        }
+      ]
+    },
+    "RestartPolicy": {
+      "Name": "always",
+      "MaximumRetryCount": 0
+    },
+    "AutoRemove": false,
+    "VolumeDriver": "",
+    "VolumesFrom": null,
+    "ConsoleSize": [
+      0,
+      0
+    ],
+    "CapAdd": [
+      "CAP_AUDIT_CONTROL",
+      "CAP_AUDIT_WRITE",
+      "CAP_CHOWN",
+      "CAP_DAC_OVERRIDE",
+      "CAP_FOWNER",
+      "CAP_FSETID",
+      "CAP_KILL",
+      "CAP_MKNOD",
+      "CAP_NET_BIND_SERVICE",
+      "CAP_NET_RAW",
+      "CAP_SETFCAP",
+      "CAP_SETGID",
+      "CAP_SETPCAP",
+      "CAP_SETUID",
+      "CAP_SYS_CHROOT"
+    ],
+    "CapDrop": [
+      "CAP_BLOCK_SUSPEND",
+      "CAP_DAC_READ_SEARCH",
+      "CAP_IPC_LOCK",
+      "CAP_IPC_OWNER",
+      "CAP_LEASE",
+      "CAP_LINUX_IMMUTABLE",
+      "CAP_MAC_ADMIN",
+      "CAP_MAC_OVERRIDE",
+      "CAP_NET_ADMIN",
+      "CAP_NET_BROADCAST",
+      "CAP_SYSLOG",
+      "CAP_SYS_ADMIN",
+      "CAP_SYS_BOOT",
+      "CAP_SYS_MODULE",
+      "CAP_SYS_NICE",
+      "CAP_SYS_PACCT",
+      "CAP_SYS_PTRACE",
+      "CAP_SYS_RAWIO",
+      "CAP_SYS_RESOURCE",
+      "CAP_SYS_TIME",
+      "CAP_SYS_TTY_CONFIG",
+      "CAP_WAKE_ALARM"
+    ],
+    "CgroupnsMode": "private",
+    "Dns": null,
+    "DnsOptions": null,
+    "DnsSearch": null,
+    "ExtraHosts": null,
+    "GroupAdd": null,
+    "IpcMode": "private",
+    "Cgroup": "",
+    "Links": null,
+    "OomScoreAdj": 1000,
+    "PidMode": "",
+    "Privileged": false,
+    "PublishAllPorts": false,
+    "ReadonlyRootfs": false,
+    "SecurityOpt": [
+      "no-new-privileges"
+    ],
+    "UTSMode": "",
+    "UsernsMode": "",
+    "ShmSize": 67108864,
+    "Runtime": "runc",
+    "Isolation": "",
+    "CpuShares": 0,
+    "Memory": 0,
+    "NanoCpus": 0,
+    "CgroupParent": "",
+    "BlkioWeight": 0,
+    "BlkioWeightDevice": null,
+    "BlkioDeviceReadBps": null,
+    "BlkioDeviceWriteBps": null,
+    "BlkioDeviceReadIOps": null,
+    "BlkioDeviceWriteIOps": null,
+    "CpuPeriod": 0,
+    "CpuQuota": 0,
+    "CpuRealtimePeriod": 0,
+    "CpuRealtimeRuntime": 0,
+    "CpusetCpus": "",
+    "CpusetMems": "",
+    "Devices": null,
+    "DeviceCgroupRules": null,
+    "DeviceRequests": null,
+    "MemoryReservation": 0,
+    "MemorySwap": 0,
+    "MemorySwappiness": null,
+    "OomKillDisable": null,
+    "PidsLimit": null,
+    "Ulimits": null,
+    "CpuCount": 0,
+    "CpuPercent": 0,
+    "IOMaximumIOps": 0,
+    "IOMaximumBandwidth": 0,
+    "Mounts": [
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/app_raw",
+        "Target": "/app/raw",
+        "Consistency": "default"
+      },
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/app_wikis",
+        "Target": "/app/wikis",
+        "Consistency": "default"
+      },
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/config_tailscale",
+        "Target": "/config/tailscale",
+        "Consistency": "default"
+      },
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/var_lib_tailscale",
+        "Target": "/var/lib/tailscale",
+        "Consistency": "default"
+      },
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/app_data",
+        "Target": "/app/data",
+        "Consistency": "default"
+      },
+      {
+        "Type": "bind",
+        "Source": "/volume1/docker/llmwiking-llmwiking-1/app_output_docs",
+        "Target": "/app/output_docs",
+        "Consistency": "default"
+      }
+    ],
+    "MaskedPaths": [
+      "/proc/acpi",
+      "/proc/asound",
+      "/proc/interrupts",
+      "/proc/kcore",
+      "/proc/keys",
+      "/proc/latency_stats",
+      "/proc/sched_debug",
+      "/proc/scsi",
+      "/proc/timer_list",
+      "/proc/timer_stats",
+      "/sys/devices/virtual/powercap",
+      "/sys/firmware",
+      "/sys/devices/system/cpu/cpu0/thermal_throttle",
+      "/sys/devices/system/cpu/cpu1/thermal_throttle",
+      "/sys/devices/system/cpu/cpu2/thermal_throttle",
+      "/sys/devices/system/cpu/cpu3/thermal_throttle",
+      "/sys/devices/system/cpu/cpu4/thermal_throttle",
+      "/sys/devices/system/cpu/cpu5/thermal_throttle",
+      "/sys/devices/system/cpu/cpu6/thermal_throttle",
+      "/sys/devices/system/cpu/cpu7/thermal_throttle",
+      "/sys/devices/system/cpu/cpu8/thermal_throttle",
+      "/sys/devices/system/cpu/cpu9/thermal_throttle",
+      "/sys/devices/system/cpu/cpu10/thermal_throttle",
+      "/sys/devices/system/cpu/cpu11/thermal_throttle"
+    ],
+    "ReadonlyPaths": [
+      "/proc/bus",
+      "/proc/fs",
+      "/proc/irq",
+      "/proc/sys",
+      "/proc/sysrq-trigger"
+    ]
+  },
+  "GraphDriver": {
+    "Data": {
+      "ID": "920a2d8b84cb4f23b4bfa067870e0f7ce7b266c2a9c014b33fa003335b59eb94",
+      "LowerDir": "/volume1/@docker/overlay2/be4b44cafd88e6201089d1ced8981c3007fbe0f5386d5123c1b19aec83eeb775-init/diff:/volume1/@docker/overlay2/6e64bf07b2f26b6be3a9706fa6795c8deea903d9aecd97dada35d5c5a3769ad0/diff:/volume1/@docker/overlay2/e55513f2a6faf6bea3e3fce53897c7c2222fe09d3e9289172b4aba7214129437/diff:/volume1/@docker/overlay2/a08413355b353128ffa16ff1e4d5d173dc9097605fe1ca6cf2b3ceb74cf70353/diff:/volume1/@docker/overlay2/71629710f7c24c095c3812a8d1d0bf5a0ab32a919193cea2590220312a1f1958/diff:/volume1/@docker/overlay2/0fb33ed231b7aa04bed5413abdbc59fb7e40ffc8eee633788438c3144cbb6029/diff:/volume1/@docker/overlay2/214b56619aa2af4654832054152b88bd6ab217a862eecb54a91d50a96e42cef7/diff:/volume1/@docker/overlay2/3f8789fc24012d59e86759c97bbcaebfd7909904b42bdbba96cae5519acc5629/diff:/volume1/@docker/overlay2/c96986e88d1224fc083dcbca22e0668b9fe68e5443e3cc0ec796d9a149e8d725/diff:/volume1/@docker/overlay2/7411416b7db86f422a91ac43f70024dbeaedb136e8f2883df098c48e6912926b/diff:/volume1/@docker/overlay2/c256e79f7600497f9ff6b44e4d12968dcb1572170fe83e5effffb2ba7ca81205/diff",
+      "MergedDir": "/volume1/@docker/overlay2/be4b44cafd88e6201089d1ced8981c3007fbe0f5386d5123c1b19aec83eeb775/merged",
+      "UpperDir": "/volume1/@docker/overlay2/be4b44cafd88e6201089d1ced8981c3007fbe0f5386d5123c1b19aec83eeb775/diff",
+      "WorkDir": "/volume1/@docker/overlay2/be4b44cafd88e6201089d1ced8981c3007fbe0f5386d5123c1b19aec83eeb775/work"
+    },
+    "Name": "overlay2"
+  },
+  "Mounts": [
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/app_raw",
+      "Destination": "/app/raw",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    },
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/app_wikis",
+      "Destination": "/app/wikis",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    },
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/config_tailscale",
+      "Destination": "/config/tailscale",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    },
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/var_lib_tailscale",
+      "Destination": "/var/lib/tailscale",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    },
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/app_data",
+      "Destination": "/app/data",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    },
+    {
+      "Type": "bind",
+      "Source": "/volume1/docker/llmwiking-llmwiking-1/app_output_docs",
+      "Destination": "/app/output_docs",
+      "Mode": "",
+      "RW": true,
+      "Propagation": "rprivate"
+    }
+  ],
+  "Config": {
+    "Hostname": "920a2d8b84cb",
+    "Domainname": "",
+    "User": "",
+    "AttachStdin": false,
+    "AttachStdout": false,
+    "AttachStderr": false,
+    "ExposedPorts": {
+      "8080/tcp": {}
+    },
+    "Tty": true,
+    "OpenStdin": false,
+    "StdinOnce": true,
+    "Env": [
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+      "UV_PYTHON_INSTALL_DIR=/opt/uv-python",
+      "PYTHONUNBUFFERED=1",
+      "PYTHONDONTWRITEBYTECODE=1",
+      "PYTHONUTF8=1",
+      "PORT=8080",
+      "HOST=0.0.0.0",
+      "TS_STATE_DIR=/var/lib/tailscale",
+      "TS_SERVE_CONFIG=/config/tailscale/serve.json",
+      "LLMWIKI_PYTHON=/opt/llmwiking-venv/bin/python",
+      "LLMWIKI_REQUIRE_FREE_THREADING=1",
+      "PUID=1000",
+      "UID=1000",
+      "USER_ID=1000",
+      "PGID=10",
+      "GID=10",
+      "GROUP_ID=10"
+    ],
+    "Cmd": [
+      "/opt/llmwiking-venv/bin/python",
+      "run.py",
+      "--port",
+      "8080",
+      "--host",
+      "0.0.0.0"
+    ],
+    "Healthcheck": {
+      "Test": [
+        "CMD-SHELL",
+        "curl -fsS http://localhost:8080/LLMWikiNG/login >/dev/null || exit 1"
+      ],
+      "Interval": 30000000000,
+      "Timeout": 10000000000,
+      "StartPeriod": 10000000000,
+      "Retries": 3
+    },
+    "Image": "llmwiking:3.3.1.7-py315",
+    "Volumes": {
+      "/app/data": {},
+      "/app/output_docs": {},
+      "/app/raw": {},
+      "/app/wikis": {},
+      "/config/tailscale": {},
+      "/var/lib/tailscale": {}
+    },
+    "WorkingDir": "/app",
+    "Entrypoint": [
+      "/app/docker/entrypoint.sh"
+    ],
+    "OnBuild": null,
+    "Labels": {}
+  },
+  "NetworkSettings": {
+    "Bridge": "",
+    "SandboxID": "",
+    "SandboxKey": "",
+    "Ports": {},
+    "HairpinMode": false,
+    "LinkLocalIPv6Address": "",
+    "LinkLocalIPv6PrefixLen": 0,
+    "SecondaryIPAddresses": null,
+    "SecondaryIPv6Addresses": null,
+    "EndpointID": "",
+    "Gateway": "",
+    "GlobalIPv6Address": "",
+    "GlobalIPv6PrefixLen": 0,
+    "IPAddress": "",
+    "IPPrefixLen": 0,
+    "IPv6Gateway": "",
+    "MacAddress": "",
+    "Networks": {
+      "bridge": {
+        "IPAMConfig": {},
+        "Links": null,
+        "Aliases": null,
+        "MacAddress": "",
+        "DriverOpts": null,
+        "GwPriority": 0,
+        "NetworkID": "22a7ddd1a22a32cbf188796957f3bd5963f2fb00d0be8f4153e5c2ccbdc44f83",
+        "EndpointID": "",
+        "Gateway": "",
+        "IPAddress": "",
+        "IPPrefixLen": 0,
+        "IPv6Gateway": "",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "DNSNames": null
+      }
+    }
+  },
+  "imageName": "llmwiking",
+  "imageVersion": "3.3.1.7-py315"
+}

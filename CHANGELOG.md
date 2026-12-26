@@ -8,7 +8,8 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Fixed
-- Added `pythonpath = ["."]` to `[tool.pytest.ini_options]` in `pyproject.toml` so `pytest` resolves `scripts.*` imports without requiring manual `PYTHONPATH=.`.
+- Replaced `overflow-x: hidden` with `overflow-x: clip` and tightened mobile header button sizing (`?v=3.3.1.8-5`) so the fixed top bar stays pinned and fits small screens without horizontal scrolling.
+- Added `pythonpath = .` to `pytest.ini` (and `pyproject.toml`) so `pytest` resolves `scripts.*` imports without requiring manual `PYTHONPATH=.`.
 
 ### Changed
 - Added animated neon-tinted OLED grid and ambient radial glow background across all website pages (`?v=3.3.1.8-3`).

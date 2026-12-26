@@ -859,7 +859,7 @@ def main() -> None:
         lang = cfg.get("language") or "de"
     available = get_available_languages()
     if lang not in available:
-        print(f"  ⚠ Sprache '{lang}' nicht in lang/ gefunden, Fallback auf Deutsch.")
+        print(f"  [WARN] Sprache '{lang}' nicht in lang/ gefunden, Fallback auf Deutsch.")
         lang = "de"
     set_default_lang(lang)
 

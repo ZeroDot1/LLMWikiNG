@@ -317,43 +317,33 @@
 ./start.sh --lang en            # Startsprache überschreiben (-l de|en)
 ./start.sh --reset [-y]         # Server unwiderruflich auf Werkseinstellungen</pre>
 
-            <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># Wikis &amp; Metadaten
-okf_list_wikis                      # Alle verfügbaren Wikis auflisten
-okf_create_wiki                     # Neues Wiki mit Bundle-Metadaten anlegen
-okf_update_wiki                     # Wiki-Einstellungen aktualisieren
-okf_update_bundle_metadata          # OKF-Bundle-Metadaten pflegen
-okf_delete_wiki                     # Wiki-Bereich entfernen
+            <pre id="tab-mcp" role="tabpanel" aria-labelledby="tab-btn-mcp" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed"># 1. Wikis &amp; Concepts (11)
+okf_list_wikis, okf_create_wiki, okf_update_wiki, okf_update_bundle_metadata, okf_delete_wiki
+okf_list_pages, okf_read_concept, okf_write_concept, okf_delete_page, okf_export_page, okf_list_tags
 
-# Konzepte &amp; Seiten
-okf_list_pages                      # Alle Seiten eines Wikis auflisten
-okf_read_concept                    # OKF-Konzept inkl. Frontmatter lesen
-okf_write_concept                   # Konzept schreiben &amp; Index synchronisieren
-okf_delete_page                     # Seite löschen
-okf_export_page                     # Seite als Dokument exportieren
+# 2. Raw Sources &amp; Ingest (8)
+okf_list_raw, okf_read_raw, okf_delete_raw, okf_list_pending, okf_process_pending
+okf_ingest_text, okf_ingest_file, okf_ingest_url
 
-# Ingest &amp; Matrix-Suche
-okf_list_pending                    # Unverarbeitete Dateien in raw/ auflisten
-okf_process_pending                 # Ausstehende Rohquellen asynchron einlesen
-okf_ingest_text                     # Rohtext direkt als Quelle erfassen
-okf_ingest_file                     # Lokale Datei archivieren &amp; zusammenfassen
-okf_ingest_url                      # Öffentliche Webseite abrufen &amp; archivieren
-okf_search                          # Standardsuche im Wiki ausführen
-okf_context_pack                    # Kompaktes Kontext-Paket für Agenten bauen
-okf_matrix_search                   # FTS5-Volltextsuche über Matrix-Shards
-okf_matrix_ingest                   # Rohquellen asynchron in Matrix einspeisen
+# 3. Matrix Search &amp; MAGMA Graph (5)
+okf_search, okf_context_pack, okf_matrix_search, okf_matrix_ingest, okf_graph
 
-# Quellen-Audit, Graph &amp; Wartung
-okf_list_pages_without_sources      # Seiten ohne Quellenangabe finden
-okf_audit_sources                   # Quellenabdeckung &amp; Provenienz prüfen
-okf_update_page_sources             # Quellenabschnitt einer Seite aktualisieren
-okf_list_source_reviews             # Offene Quellen-Reviews auflisten
-okf_flag_source_review              # Seite zur Quellenprüfung markieren
-okf_resolve_source_review           # Quellenprüfung als erledigt markieren
-okf_list_weekly_claim_spot_check    # Wöchentliche Stichproben abrufen
-okf_record_weekly_claim_spot_check  # Stichproben-Ergebnis dokumentieren
-okf_maintenance_audit_status        # Wartungs- &amp; Audit-Status abfragen
-okf_wiki_stats                      # Statistiken zu Seiten &amp; Speicher abrufen
-okf_graph                           # MAGMA-Knowledge-Graph-Daten abrufen</pre>
+# 4. Source Audit, Lint &amp; Maintenance (12)
+okf_lint, okf_wiki_stats, okf_audit_logs, okf_audit_sources, okf_list_pages_without_sources
+okf_update_page_sources, okf_list_source_reviews, okf_flag_source_review, okf_resolve_source_review
+okf_list_weekly_claim_spot_check, okf_record_weekly_claim_spot_check, okf_maintenance_audit_status
+
+# 5. Users, API Keys &amp; MCP Keys (10)
+okf_list_users, okf_create_user, okf_update_user, okf_delete_user
+okf_list_api_keys, okf_create_api_key, okf_delete_api_key
+okf_list_mcp_keys, okf_create_mcp_key, okf_delete_mcp_key
+
+# 6. System, Cache, Backups, Updates &amp; Tailscale (18)
+okf_system_status, okf_system_sync, okf_cache_stats, okf_cache_clear
+okf_list_backups, okf_create_backup, okf_restore_backup
+okf_check_update, okf_run_update, okf_run_update_stream
+okf_tailscale_status, okf_tailscale_setup, okf_tailscale_save, okf_tailscale_apply, okf_tailscale_cert, okf_tailscale_reset
+okf_discover_tools, okf_call_tool</pre>
 
             <pre id="tab-docker" role="tabpanel" aria-labelledby="tab-btn-docker" tabindex="0" class="tab-panel hidden whitespace-pre leading-relaxed">./bootstrap_free_threaded.sh    # Python 3.15 Free-Threaded (PYTHON_GIL=0) einrichten
 docker compose up -d            # Container-Deployment (z. B. UGreen NAS)

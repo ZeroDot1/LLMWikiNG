@@ -445,7 +445,7 @@ def _mcp_tool_with_permissions(tool_func):
         tool_name = tool_func.__name__
         allowed = _current_allowed_tools.get()
         if allowed and tool_name not in allowed:
-            return f"❌ Tool '{tool_name}' ist für diesen MCP-Key nicht freigeschaltet. " \
+            return f"[ERR] Tool '{tool_name}' ist für diesen MCP-Key nicht freigeschaltet. " \
                    f"Erlaubte Tools: {', '.join(allowed)}"
         return await tool_func(*args, **kwargs) if asyncio.iscoroutinefunction(tool_func) else tool_func(*args, **kwargs)
     
@@ -462,7 +462,7 @@ def okf_write_concept(slug: str, content: str, wiki: str = "main") -> str:
     # ── Berechtigungsprüfung ──
     allowed = _current_allowed_tools.get()
     if allowed and "okf_write_concept" not in allowed:
-        return "❌ Keine Berechtigung für dieses Tool."
+        return "[ERR] Keine Berechtigung für dieses Tool."
     
     # ... restlicher Code ...
 ```
@@ -565,7 +565,7 @@ def get_mcp_sse_app():
     {% if new_mcp_key %}
     <div class="rounded-xl border border-success/40 bg-success-subtle p-5 shadow-sm mb-6 max-w-2xl">
         <p class="mb-2 font-semibold text-success flex items-center gap-1.5">
-            <span>✓</span> {{ _('mcpkeys.raw_key_heading') }}
+            <span>[OK]</span> {{ _('mcpkeys.raw_key_heading') }}
         </p>
         <div class="flex flex-wrap gap-2 items-center">
             <code id="newMcpKey" class="rounded-lg bg-bg-sunken px-3 py-2 text-xs font-mono break-all border border-border select-all">{{ new_mcp_key }}</code>
@@ -666,7 +666,7 @@ def get_mcp_sse_app():
                         </td>
                         <td class="py-3.5 px-2 text-right">
                             <form action="{{ base_path }}/mcp-keys/{{ key.id }}/delete" method="post" class="inline" onsubmit="return confirm('{{ _('mcpkeys.delete_confirm') }}?');">
-                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors">🗑️ {{ _('apikeys.delete') }}</button>
+                                <button type="submit" class="text-error hover:text-error/80 text-xs font-bold transition-colors">[DEL] {{ _('apikeys.delete') }}</button>
                             </form>
                         </td>
                     </tr>

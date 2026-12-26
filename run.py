@@ -8,8 +8,11 @@ Stellt sicher, dass das backend/-Paket auf dem Python-Pfad steht und startet
 die FastAPI-Anwendung (uvicorn).
 """
 
+import os
 import sys
 from pathlib import Path
+
+os.environ.setdefault("PYTHON_GIL", "0")
 
 BACKEND_DIR = str(Path(__file__).resolve().parent / "backend")
 if BACKEND_DIR not in sys.path:

@@ -28,7 +28,10 @@ async def export_html(wiki: str, slug: str) -> Path:
         page=page_data,
     )
 
-    out = EXPORT_DIR / wiki / f"{slug}.html"
+    export_root = EXPORT_DIR.resolve()
+    out = (export_root / wiki / f"{slug}.html").resolve()
+    if not out.is_relative_to(export_root):
+        raise ValueError("Export path leaves EXPORT_DIR")
     await run_blocking(out.parent.mkdir, parents=True, exist_ok=True)
     await run_blocking(out.write_text, html, encoding="utf-8")
     return out

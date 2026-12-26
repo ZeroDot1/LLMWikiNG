@@ -584,6 +584,8 @@ Willkommen im Wiki **{name}**.
         Returns:
             Eine geordnete Liste aller Seiten mit Titel, Typ und Slug.
         """
+        limit = min(500, max(1, int(limit)))
+        offset = max(0, int(offset))
         slug = slugify_wiki(wiki)
         root = wiki_path(slug, create=False)
         if not root.exists():

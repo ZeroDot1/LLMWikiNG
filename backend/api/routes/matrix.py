@@ -10,7 +10,7 @@ sequentiellen Queue-Worker des ``MatrixIndexer``.
 
 import asyncio
 
-from services.async_utils import run_blocking
+from services.async_utils import run_blocking, run_bounded_parallel
 import logging
 import sqlite3
 from contextlib import closing
@@ -321,7 +321,7 @@ async def matrix_ingest_bulk(
     if not payloads:
         raise HTTPException(status_code=400, detail="Leere Bulk-Anfrage")
     try:
-        contents = await run_blocking(lambda: [_content_with_sources(payload) for payload in payloads])
+        contents = await run_bounded_parallel(_content_with_sources, payloads)
     except HTTPException as exc:
         raise HTTPException(
             status_code=400,

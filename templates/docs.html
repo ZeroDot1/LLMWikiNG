@@ -6,13 +6,13 @@
 <div class="wiki-content space-y-10">
 
   <header class="border-b border-border pb-6">
-    <h1 class="text-3xl md:text-4xl font-bold">📚 Documentation – LLMWikiNG</h1>
+    <h1 class="text-3xl md:text-4xl font-bold">[WIKI] Documentation – LLMWikiNG</h1>
     <p class="mt-2 text-text-secondary">Version {{ app_version }} ·
       Complete manual for setup, multi-wiki, authentication, and API.</p>
   </header>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🚀 Getting Started</h2>
+    <h2 class="text-2xl font-semibold mb-3">[START] Getting Started</h2>
     <ol class="list-decimal list-inside space-y-2 text-text-secondary">
       <li>Install dependencies: <code>pip install -r requirements.txt</code></li>
       <li>Start the server: <code>./start.sh</code> (or <code>python3 run.py --port 8080</code>)</li>
@@ -23,7 +23,7 @@
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🗂️ Multiple Wikis (Sub-wikis)</h2>
+    <h2 class="text-2xl font-semibold mb-3"> Multiple Wikis (Sub-wikis)</h2>
     <p class="text-text-secondary">Each wiki resides under <code>wikis/&lt;name&gt;/</code> and has its own display name. Use the WebUI to create new wikis:</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><code>/LLMWikiNG/wikis/new</code> – Form to create a new wiki.</li>
@@ -36,7 +36,7 @@
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🔐 Authentication &amp; User Management</h2>
+    <h2 class="text-2xl font-semibold mb-3">[AUTH] Authentication &amp; User Management</h2>
     <ul class="list-disc list-inside space-y-1 text-text-secondary">
       <li>Secure login with username and password (Argon2 hashes, signed session cookies).</li>
       <li>Registration via <code>/register</code> (auto-disables after the first user is created).</li>
@@ -47,7 +47,7 @@
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">⚙️ Settings Panels</h2>
+    <h2 class="text-2xl font-semibold mb-3">[CFG] Settings Panels</h2>
     <p class="text-text-secondary">The central settings page <code>/LLMWikiNG/settings</code> is divided into tabs:</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><strong>Language</strong> – Choose UI language (DE/EN, stored in your user profile).</li>
@@ -67,21 +67,21 @@
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🦈 Tailscale &amp; Funnel Integration (Remote Agent Access)</h2>
-    <p class="text-text-secondary">LLMWikiNG includes an integrated same-container Tailscale feature (under <em>Settings ➜ Tailscale</em>). This allows you to serve your instance within a private Tailnet network or expose it via <strong>Tailscale Funnel</strong> to the public internet for remote AI agents (e.g., Claude, Grok, Cursor, AGY) — without port forwarding, NGINX, or CGNAT issues.</p>
+    <h2 class="text-2xl font-semibold mb-3"> Tailscale &amp; Funnel Integration (Remote Agent Access)</h2>
+    <p class="text-text-secondary">LLMWikiNG includes an integrated same-container Tailscale feature (under <em>Settings -> Tailscale</em>). This allows you to serve your instance within a private Tailnet network or expose it via <strong>Tailscale Funnel</strong> to the public internet for remote AI agents (e.g., Claude, Grok, Cursor, AGY) — without port forwarding, NGINX, or CGNAT issues.</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><strong>One-Click Setup:</strong> Enter an Auth key, set a hostname (e.g. <code>zerodot1sllmwiking</code>), check "Funnel (public internet access)", and click <em>"Setup Everything"</em>.</li>
       <li><strong>Tailnet Serve (Private):</strong> Proxies HTTPS traffic from your private Tailnet to the internal application port (8080).</li>
       <li><strong>Tailscale Funnel (Public):</strong> Makes the wiki accessible worldwide under <code>https://&lt;hostname&gt;.&lt;tailnet&gt;.ts.net</code>. Authentication remains enforced via API Keys / MCP Keys.</li>
-      <li><strong>HTTPS Certificates:</strong> Automated or manual SSL/TLS certificate fetching via <code>tailscale cert &lt;dns_name&gt;</code> with a dedicated UI button under <em>Settings ➜ Tailscale</em>.</li>
+      <li><strong>HTTPS Certificates:</strong> Automated or manual SSL/TLS certificate fetching via <code>tailscale cert &lt;dns_name&gt;</code> with a dedicated UI button under <em>Settings -> Tailscale</em>.</li>
       <li><strong>Security &amp; Key Encryption:</strong> Auth keys are encrypted with the system secret and saved in <code>data/tailscale.json</code> (chmod 0o600). Revealing the key requires admin password verification.</li>
       <li><strong>Container Requirements:</strong> Docker Compose requires <code>cap_add: [NET_ADMIN, NET_RAW]</code>, device <code>/dev/net/tun</code>, and volume mounts for <code>ts-data</code> and <code>ts-config</code>.</li>
     </ul>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">💾 Server Backups</h2>
-    <p class="text-text-secondary">LLMWikiNG includes a full backup management system under <em>Settings ➜ Backups</em> (Admin only). Backups are created as compressed <code>.tar.xz</code> archives and stored in the <code>data/</code> directory.</p>
+    <h2 class="text-2xl font-semibold mb-3">[SAVE] Server Backups</h2>
+    <p class="text-text-secondary">LLMWikiNG includes a full backup management system under <em>Settings -> Backups</em> (Admin only). Backups are created as compressed <code>.tar.xz</code> archives and stored in the <code>data/</code> directory.</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><strong>Create:</strong> Click "Create Backup" to generate a full backup of all wikis, raw sources, export documents, databases, and configuration.</li>
       <li><strong>List:</strong> All available backups are shown in a table with filename, date, and size.</li>
@@ -93,16 +93,16 @@
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🌐 API (JSON, Key-protected)</h2>
+    <h2 class="text-2xl font-semibold mb-3">[WEB] API (JSON, Key-protected)</h2>
     <p class="text-text-secondary">All actions are available under <code>/LLMWikiNG/api/v1</code> via the <code>X-API-Key</code> header or session cookie (automatic fallback for the web browser).</p>
 
     <!-- Skill Download -->
     <div class="my-4 bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
       <div>
-        <h3 class="font-semibold text-yellow-500">⚙️ Antigravity AI-Skill Remote Control</h3>
+        <h3 class="font-semibold text-yellow-500">[CFG] Antigravity AI-Skill Remote Control</h3>
         <p class="text-xs text-text-secondary">Download the official AI remote control skill (SKILL.md) for your Antigravity Agent to control this wiki.</p>
       </div>
-      <a href="{{ base_path }}/skills/SKILL.md" download class="rounded-lg bg-yellow-500 hover:bg-yellow-600 text-black font-semibold px-4 py-2 text-sm whitespace-nowrap shadow-sm">📥 Download Skill</a>
+      <a href="{{ base_path }}/skills/SKILL.md" download class="rounded-lg bg-yellow-500 hover:bg-yellow-600 text-black font-semibold px-4 py-2 text-sm whitespace-nowrap shadow-sm">[IN] Download Skill</a>
     </div>
 
     <div class="overflow-x-auto mt-2">
@@ -158,7 +158,7 @@
     </div>
 
     <div class="mt-6 space-y-4">
-      <h3 class="text-xl font-semibold">📋 cURL examples (Terminal remote control)</h3>
+      <h3 class="text-xl font-semibold">[LIST] cURL examples (Terminal remote control)</h3>
       <p class="text-sm text-text-secondary">Export variables to quickly test these queries:</p>
       <pre class="bg-bg-sunken p-3 rounded-lg text-xs"><code>export API_KEY="llmw_your_key"
 export SERVER_URL="http://localhost:8082/LLMWikiNG"
@@ -241,11 +241,11 @@ curl -X POST -H "X-API-Key: $API_KEY" "$SERVER_URL/api/v1/system/update/run"</co
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🤖 Model Context Protocol (MCP)</h2>
+    <h2 class="text-2xl font-semibold mb-3"> Model Context Protocol (MCP)</h2>
       <p class="text-text-secondary">LLMWikiNG provides a native <strong>Model Context Protocol (MCP)</strong> server over HTTP-SSE. AI assistants can access, read, write, and search wiki concepts using Open Knowledge Format (OKF v0.3); existing unversioned and v0.2 bundles remain supported.</p>
     
     <div class="mt-4 space-y-4">
-      <h3 class="text-xl font-semibold">🔌 Endpoint Configuration</h3>
+      <h3 class="text-xl font-semibold"> Endpoint Configuration</h3>
       <p class="text-text-secondary text-sm">Configure the MCP server using environment variables before launching LLMWikiNG:</p>
       <pre class="bg-bg-sunken p-3 rounded-lg text-xs"><code># Enable MCP (Default: true)
 ENABLE_MCP_SERVER=true
@@ -259,12 +259,12 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
         <li><strong>Message Channel:</strong> <code>http://localhost:8080/LLMWikiNG/mcp/messages</code></li>
       </ul>
 
-      <h3 class="text-xl font-semibold mt-4">💻 Client Setup Examples</h3>
+      <h3 class="text-xl font-semibold mt-4">[CLI] Client Setup Examples</h3>
       
       <div class="space-y-3 text-sm">
         <div>
           <strong>1. Cursor IDE</strong>
-          <p class="text-text-secondary text-xs mt-1">Go to <em>Settings ➜ Features ➜ MCP</em>, click "+ Add New MCP Server":</p>
+          <p class="text-text-secondary text-xs mt-1">Go to <em>Settings -> Features -> MCP</em>, click "+ Add New MCP Server":</p>
           <ul class="list-disc list-inside text-xs text-text-secondary mt-1">
             <li><strong>Name:</strong> <code>LLMWikiNG-OKF</code></li>
             <li><strong>Type:</strong> <code>SSE</code></li>
@@ -311,23 +311,23 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
       </div>
 
       <div class="mt-4 rounded-lg bg-yellow-500/10 border border-yellow-500/30 p-4 text-xs text-text-secondary leading-relaxed">
-        <strong>🛡️ Security Recommendation:</strong><br>
-        It is highly recommended to create a dedicated, low-privilege user account and a specific API key for each AI agent/client (via the web UI under <em>Settings ➜ Users / Keys</em>) instead of reusing your main administrator credentials or a global shared key. Additionally, you can create per-user MCP keys with fine-grained tool permissions under <em>Settings ➜ Keys ➜ MCP Keys</em>. Each MCP key is bound to a specific user and can be restricted to a subset of tools (e.g., read-only access). This ensures clean audit logs and limits the potential impact of any single agent.
+        <strong>[SEC] Security Recommendation:</strong><br>
+        It is highly recommended to create a dedicated, low-privilege user account and a specific API key for each AI agent/client (via the web UI under <em>Settings -> Users / Keys</em>) instead of reusing your main administrator credentials or a global shared key. Additionally, you can create per-user MCP keys with fine-grained tool permissions under <em>Settings -> Keys -> MCP Keys</em>. Each MCP key is bound to a specific user and can be restricted to a subset of tools (e.g., read-only access). This ensures clean audit logs and limits the potential impact of any single agent.
       </div>
 
       <div class="mt-4 rounded-lg bg-error/10 border border-error/30 p-4 text-xs text-text-secondary leading-relaxed">
-        <strong class="text-error">⚠️ Troubleshooting: "Decryption failed" for API &amp; MCP Keys:</strong><br>
+        <strong class="text-error">[WARN] Troubleshooting: "Decryption failed" for API &amp; MCP Keys:</strong><br>
         <p class="mt-1">If you see the message <em>"Decryption failed. The cryptographic system secret differs..."</em> when displaying/decrypting a key, this key was created before a change of the system secret (<code>secret_key</code> in <code>config.json</code>).</p>
         <strong class="block mt-2 font-bold text-text">Solution:</strong>
         <ol class="list-decimal list-inside space-y-1 mt-1">
-          <li>Go to <strong>Settings ➜ API Keys &amp; MCP Keys</strong>.</li>
-          <li>Click the red button <strong>"🗑️ Delete All API Keys"</strong> or <strong>"🗑️ Delete All MCP Keys"</strong> in the respective section and confirm with your admin password.</li>
+          <li>Go to <strong>Settings -> API Keys &amp; MCP Keys</strong>.</li>
+          <li>Click the red button <strong>"[DEL] Delete All API Keys"</strong> or <strong>"[DEL] Delete All MCP Keys"</strong> in the respective section and confirm with your admin password.</li>
           <li>Create new keys. These will be encrypted with the current system secret in <code>config.json</code> and remain permanently decryptable.</li>
         </ol>
       </div>
 
 
-      <h3 class="text-xl font-semibold mt-6">⚡ MCP Prompts & Remote Slash Commands (38 Commands)</h3>
+      <h3 class="text-xl font-semibold mt-6">[FAST] MCP Prompts & Remote Slash Commands (38 Commands)</h3>
       <p class="text-text-secondary text-sm">Once connected to LLMWikiNG via MCP, typing <code>/</code> in supporting clients (AGY, OpenCode, Cursor, Claude Code) opens the slash command menu:</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-xs">
         <div class="bg-bg-sunken p-2.5 rounded border border-border">
@@ -363,10 +363,10 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
           <span class="text-text-secondary block mt-0.5">Synchronize Matrix index</span>
         </div>
       </div>
-      <p class="text-xs text-text-muted mt-2">The <strong>MCP Tool Explorer</strong> under <em>Settings ➜ MCP</em> in the WebUI provides a categorized accordion view of all 47 tools with their descriptions, parameters, and ready-to-use prompts. The <strong>Interactive Client Configurator</strong> in the same panel lets you select a user and their keys to generate a ready-made config snippet for AGY, OpenCode, or Hermes with one click.</p>
+      <p class="text-xs text-text-muted mt-2">The <strong>MCP Tool Explorer</strong> under <em>Settings -> MCP</em> in the WebUI provides a categorized accordion view of all 47 tools with their descriptions, parameters, and ready-to-use prompts. The <strong>Interactive Client Configurator</strong> in the same panel lets you select a user and their keys to generate a ready-made config snippet for AGY, OpenCode, or Hermes with one click.</p>
 
       <div class="mt-3">
-        <strong>💬 Copy-Paste AI Configuration Prompt:</strong><br>
+        <strong> Copy-Paste AI Configuration Prompt:</strong><br>
         <p class="text-xs text-text-secondary mt-1">Copy and paste this prompt directly to your AI assistant (e.g., Cursor Chat, Claude Code, OpenCode, or agy) to instruct it to configure itself:</p>
         <pre class="bg-bg-sunken p-3 rounded-lg text-xs mt-1"><code>Please configure yourself to connect to the LLMWikiNG MCP server. The server uses SSE (Server-Sent Events) at URL: http://localhost:8080/LLMWikiNG/mcp/sse. You must include the headers 'X-MCP-Key' set to '&lt;YOUR_MCP_SERVER_KEY&gt;' and 'X-API-Key' set to '&lt;YOUR_AGENT_API_KEY&gt;'. In OpenCode, add it under the 'mcp' section in your config file. In Antigravity (agy), add it under the 'mcpServers' object in your ~/.gemini/config/mcp_config.json file.</code></pre>
       </div>
@@ -374,20 +374,20 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🔑 Cryptographic Secret (LLMWIKI_SECRET)</h2>
+    <h2 class="text-2xl font-semibold mb-3"> Cryptographic Secret (LLMWIKI_SECRET)</h2>
     <p class="text-text-secondary">The system uses a central key to sign browser session cookies and encrypt API keys. It is read from the <code>LLMWIKI_SECRET</code> environment variable or dynamically generated and persisted inside <code>config.json</code> (under the key <code>"secret_key"</code>) upon the first launch.</p>
     <div class="rounded-lg bg-yellow-500/10 border border-yellow-500/30 p-4 my-3 text-xs text-text-secondary leading-relaxed">
-      <strong>⚠️ Warning regarding Secret Rotation:</strong><br>
+      <strong>[WARN] Warning regarding Secret Rotation:</strong><br>
       Rotating the secret key will immediately invalidate all active web sessions (forcing a re-login) and make previously encrypted API keys un-decryptable. After changing the secret, old API keys must be deleted and recreated inside the admin interface.
     </div>
     <ul class="list-disc list-inside space-y-1 text-text-secondary">
-      <li><strong>Manage in WebUI:</strong> Log in as Admin ➜ Settings ➜ Backup &amp; Restore ➜ enter password to <strong>Reveal</strong> or <strong>Regenerate</strong>.</li>
+      <li><strong>Manage in WebUI:</strong> Log in as Admin -> Settings -> Backup &amp; Restore -> enter password to <strong>Reveal</strong> or <strong>Regenerate</strong>.</li>
       <li><strong>Restore on updates:</strong> If you migrate an old setup, copy the existing secret key from your legacy configuration and insert it as the <code>"secret_key"</code> value inside your <code>config.json</code>.</li>
     </ul>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🌗 UI Appearance (Theme)</h2>
+    <h2 class="text-2xl font-semibold mb-3"> UI Appearance (Theme)</h2>
     <p class="text-text-secondary">The appearance theme (Light, Dark, or OLED Black) is selected in Settings and saved to the signed-in user's profile. Users without a personal setting inherit the configured instance default. OLED Black uses true-black surfaces; actual power savings depend on the display panel.</p>
     <ul class="list-disc list-inside space-y-1 mt-2 text-text-secondary">
       <li><code>/LLMWikiNG/settings?tab=theme</code> – Update theme via the settings tab.</li>
@@ -397,15 +397,15 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🐋 Docker &amp; UGreen NAS</h2>
+    <h2 class="text-2xl font-semibold mb-3"> Docker &amp; UGreen NAS</h2>
     <p class="text-text-secondary">The Docker configuration is explicitly optimized for <strong>UGreen NAS (UGOS)</strong> to guarantee out-of-the-box compatibility. The file structure is automatically set up under <code>volume1/docker/llmwiking/</code>.</p>
     <h3 class="text-lg font-semibold mt-3 mb-1">UGreen NAS (UGOS) Setup:</h3>
     <p class="text-text-secondary">When importing the image into the UGreen Container Manager, the following volumes are pre-defined:</p>
     <ul class="list-disc list-inside space-y-1 text-text-secondary">
-      <li><code>/app/data</code> ➜ <code>/volume1/docker/llmwiking/data</code> (User &amp; API-Key DBs)</li>
-      <li><code>/app/wikis</code> ➜ <code>/volume1/docker/llmwiking/wikis</code> (Wiki directories)</li>
-      <li><code>/app/raw</code> ➜ <code>/volume1/docker/llmwiking/raw</code> (Raw sources)</li>
-      <li><code>/app/output_docs</code> ➜ <code>/volume1/docker/llmwiking/output_docs</code> (Document exports)</li>
+      <li><code>/app/data</code> -> <code>/volume1/docker/llmwiking/data</code> (User &amp; API-Key DBs)</li>
+      <li><code>/app/wikis</code> -> <code>/volume1/docker/llmwiking/wikis</code> (Wiki directories)</li>
+      <li><code>/app/raw</code> -> <code>/volume1/docker/llmwiking/raw</code> (Raw sources)</li>
+      <li><code>/app/output_docs</code> -> <code>/volume1/docker/llmwiking/output_docs</code> (Document exports)</li>
     </ul>
     <h3 class="text-lg font-semibold mt-3 mb-1">Local Deployment &amp; Development:</h3>
     <p class="text-text-secondary">To run the Docker setup locally or on another host without file-over-directory mount conflicts (specifically with <code>config.json</code>), use the <code>DOCKER_VOLUME_BASE</code> environment variable:</p>
@@ -420,14 +420,14 @@ LLMWIKING_MCP_KEY="your_secure_mcp_key_2026"</code></pre>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">🎨 Frontend (Tailwind CSS v4)</h2>
+    <h2 class="text-2xl font-semibold mb-3"> Frontend (Tailwind CSS v4)</h2>
     <p class="text-text-secondary">The styling is built via a CSS-First compiler pipeline (using <code>@theme</code> directives with oklch values, Dark mode media-controls, and responsive parameters):</p>
     <pre class="mt-2"><code>cd frontend &amp;&amp; npm install &amp;&amp; npm run build</code></pre>
     <p class="mt-2 text-text-secondary"><code>base.html</code> links to compiled <code>static/css/tailwind-build.css</code>. All active JavaScript logic is written as pure ES modules under <code>static/js/</code>.</p>
   </section>
 
   <section>
-    <h2 class="text-2xl font-semibold mb-3">⌨️ Essential Routes</h2>
+    <h2 class="text-2xl font-semibold mb-3">⌨ Essential Routes</h2>
     <ul class="list-disc list-inside space-y-1 text-text-secondary">
       <li><code>/</code> – Dashboard</li>
       <li><code>/login</code>, <code>/logout</code>, <code>/users</code>, <code>/api-keys</code></li>

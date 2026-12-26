@@ -37,7 +37,8 @@ _SIMILARITY_WORKERS = ThreadPoolExecutor(
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes(), usedforsecurity=False).hexdigest()
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def _frontmatter(content: str) -> tuple[dict, str] | None:

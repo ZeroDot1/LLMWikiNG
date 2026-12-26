@@ -57,7 +57,7 @@ function renderReleases(sections, container) {
 
   for (const sec of sections) {
     const card = document.createElement("article");
-    card.className = "bg-card p-5 sm:p-6 rounded-xl border border-white/20 space-y-2";
+    card.className = "reveal-item is-visible bg-card p-5 sm:p-6 rounded-xl border border-turquoise-glow space-y-2";
 
     const h2 = document.createElement("h2");
     h2.className = "font-mono text-base sm:text-lg font-bold text-amber border-b border-white/15 pb-2";

@@ -76,10 +76,14 @@ export async function initGraphCanvas() {
         ctx.stroke();
       }
 
+      ctx.save();
+      ctx.shadowColor = a.color;
+      ctx.shadowBlur = 12;
       ctx.fillStyle = a.color;
       ctx.beginPath();
       ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     if (!prefersReducedMotion) {

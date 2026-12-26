@@ -26,8 +26,7 @@ h1, h2, h3 {
 }
 
 section:not(#hero) {
-  content-visibility: auto;
-  contain-intrinsic-size: 1px 520px;
+  position: relative;
 }
 
 body {
@@ -38,12 +37,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle engineering grid background */
+/* Subtle engineering grid background with gentle drift */
+@keyframes grid-drift {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 40px; }
+}
+
 .oled-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 40px 40px;
+  animation: grid-drift 14s linear infinite;
 }
 
 /* Neon accent borders & subtle glows + hover lift */
@@ -117,14 +122,14 @@ body {
 /* Scroll reveal animations */
 .reveal-item {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translateY(32px) scale(0.97);
+  transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.65s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reveal-item.is-visible {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
 }
 
 /* Staggered cascade for grid cards */

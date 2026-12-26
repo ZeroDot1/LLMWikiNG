@@ -31,13 +31,14 @@ export async function initGraphCanvas() {
   }
 
   function createNodes() {
-    const count = width < 640 ? 38 : 68;
-    const spread = Math.max(width, height) * 0.55;
+    const count = width < 640 ? 55 : 95;
+    const spreadX = width * 1.45;
+    const spreadY = height * 1.45;
     nodes = Array.from({ length: count }, (_, i) => ({
-      x: (Math.random() - 0.5) * spread,
-      y: (Math.random() - 0.5) * spread,
-      z: (Math.random() - 0.5) * 480,
-      r: 2.8 + Math.random() * 2.8,
+      x: (Math.random() - 0.5) * spreadX,
+      y: (Math.random() - 0.5) * spreadY,
+      z: (Math.random() - 0.5) * 520,
+      r: 2.5 + Math.random() * 3.2,
       phase: Math.random() * Math.PI * 2,
       color: ACCENT_COLORS[i % ACCENT_COLORS.length]
     }));
@@ -97,6 +98,16 @@ export async function initGraphCanvas() {
           ctx.moveTo(a.p.sx, a.p.sy);
           ctx.lineTo(b.p.sx, b.p.sy);
           ctx.stroke();
+
+          if ((i + j) % 7 === 0) {
+            const pPos = (t * 0.7 + a.n.phase) % 1;
+            const px = a.p.sx + (b.p.sx - a.p.sx) * pPos;
+            const py = a.p.sy + (b.p.sy - a.p.sy) * pPos;
+            ctx.fillStyle = a.n.color;
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(1, 2.2 * depthAlpha), 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
       }
 

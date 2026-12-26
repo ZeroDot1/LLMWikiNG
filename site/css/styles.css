@@ -60,6 +60,11 @@ body {
   animation: ambient-glow 9s ease-in-out infinite;
 }
 
+main, footer {
+  position: relative;
+  z-index: 1;
+}
+
 /* Unified button & touch-target consistency */
 header a,
 header button,

@@ -12,10 +12,10 @@
 {% if health_run_check %}
 <div class="rounded-lg border p-3.5 mt-4 text-sm flex items-center gap-2 {% if health_issue_count == 0 %}border-success/30 bg-success-subtle{% else %}border-warning/30 bg-warning-subtle{% endif %}">
     {% if health_issue_count == 0 %}
-    <span class="text-success font-bold">✓</span>
+    <span class="text-success font-bold">[OK]</span>
     <span><strong class="text-success">{{ _('lint.no_issues') }}</strong> {{ _('lint.no_issues_detail') }}</span>
     {% else %}
-    <span class="text-warning font-bold">⚠</span>
+    <span class="text-warning font-bold">[WARN]</span>
     <span><strong class="text-warning">{{ health_issue_count }} {{ _('lint.issues_found') }}</strong> {{ _('lint.issues_detail') }}</span>
     {% endif %}
 </div>
@@ -27,13 +27,13 @@
     <ul class="space-y-2">
         {% for orphan in health_orphans %}
         <li class="rounded-lg border border-border p-2.5 bg-bg-sunken flex justify-between items-center text-sm">
-            <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline hover:underline">📄 {{ orphan.title }}</a>
+            <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ orphan.slug }}" class="text-error font-medium no-underline hover:underline">[DOC] {{ orphan.title }}</a>
             <code class="text-xs font-mono text-text-muted bg-surface px-2 py-0.5 rounded border border-border">{{ orphan.filename }}</code>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">✓ {{ _('lint.orphans_empty') }}</p>
+    <p class="text-sm text-success font-medium">[OK] {{ _('lint.orphans_empty') }}</p>
     {% endif %}
 </div>
 
@@ -45,7 +45,7 @@
         {% for ref in health_missing %}
         <li class="rounded-lg border border-border p-3 bg-bg-sunken">
             <div class="flex justify-between items-center gap-2">
-                <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline hover:underline">🔗 [[{{ ref.title }}]]</a>
+                <a href="{{ base_path }}/ingest?title={{ ref.title }}" class="text-warning font-semibold no-underline hover:underline">[LINK] [[{{ ref.title }}]]</a>
                 <span class="text-[10px] font-bold bg-warning-subtle text-warning border border-warning/20 rounded-full px-2.5 py-0.5 uppercase tracking-wide">{{ ref.count }} {{ _('lint.missing_refs') }}</span>
             </div>
             <div class="text-xs text-text-secondary mt-2">
@@ -58,7 +58,7 @@
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">✓ {{ _('lint.missing_empty') }}</p>
+    <p class="text-sm text-success font-medium">[OK] {{ _('lint.missing_empty') }}</p>
     {% endif %}
 </div>
 
@@ -70,14 +70,14 @@
         {% for page in health_stale %}
         <li class="rounded-lg border border-border p-2.5 bg-bg-sunken text-sm">
             <a href="{{ base_path }}/wiki/{{ current_wiki }}/{{ page.slug }}" class="text-text-secondary flex justify-between w-full no-underline hover:text-text">
-                <span>📄 {{ page.title }}</span>
+                <span>[DOC] {{ page.title }}</span>
                 <span class="text-xs font-mono text-text-muted">{{ _('lint.stale_last_modified') }} {{ page.mtime_formatted }}</span>
             </a>
         </li>
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">✓ {{ _('lint.stale_empty') }}</p>
+    <p class="text-sm text-success font-medium">[OK] {{ _('lint.stale_empty') }}</p>
     {% endif %}
 </div>
 
@@ -94,12 +94,12 @@
         {% endfor %}
     </ul>
     {% else %}
-    <p class="text-sm text-success font-medium">✓ {{ _('lint.raw_refs_empty') }}</p>
+    <p class="text-sm text-success font-medium">[OK] {{ _('lint.raw_refs_empty') }}</p>
     {% endif %}
 </div>
 {% else %}
 <div class="text-center rounded-xl border border-border bg-surface p-10 shadow-sm mt-4">
-    <p class="text-4xl mb-2">🏥</p>
+    <p class="text-4xl mb-2">[HEALTH]</p>
     <p class="text-sm text-text-secondary">{{ _('settings.health_idle_hint') }}</p>
 </div>
 {% endif %}

@@ -183,6 +183,7 @@
             <button type="button" role="tab" aria-selected="true" data-tab="cli" class="tab-btn active px-4 py-3 font-mono text-xs sm:text-sm text-white">wiki.sh CLI</button>
             <button type="button" role="tab" aria-selected="false" data-tab="server" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">start.sh Server</button>
             <button type="button" role="tab" aria-selected="false" data-tab="mcp" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">MCP Tools</button>
+            <button type="button" role="tab" aria-selected="false" data-tab="docker" class="tab-btn px-4 py-3 font-mono text-xs sm:text-sm text-white">Docker &amp; Update</button>
           </div>
 
           <div class="p-5 sm:p-6 font-mono text-xs sm:text-sm text-white overflow-x-auto">
@@ -201,6 +202,35 @@ okf_matrix_search               # Volltextsuche über Matrix FTS5 Index
 okf_read_concept                # OKF-Konzept inkl. Frontmatter lesen
 okf_write_concept               # Konzept schreiben &amp; Index synchronisieren
 okf_matrix_ingest               # Rohquellen asynchron verarbeiten</pre>
+
+            <pre id="tab-docker" class="tab-panel hidden whitespace-pre-wrap leading-relaxed">./bootstrap_free_threaded.sh    # Python 3.15 Free-Threaded (PYTHON_GIL=0) einrichten
+docker compose up -d            # Container-Deployment (z. B. UGreen NAS)
+./update.sh                     # Self-Update inkl. State-Backup nach /tmp
+./wiki.sh backup                # Server-Backup (.tar.xz) erstellen</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tech Stack & Security Section -->
+    <section id="stack" class="py-16 sm:py-20 border-b border-white/15">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="mb-10 reveal-item">
+          <span class="font-mono text-xs uppercase tracking-widest text-white px-2.5 py-1 rounded border border-neongreen">04 // STACK &amp; SECURITY</span>
+          <h2 data-i18n="stack.title" class="mt-3 text-2xl sm:text-4xl font-bold text-white">Tech-Stack, Sicherheit &amp; Betrieb</h2>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="reveal-item bg-card p-6 rounded-xl border border-turquoise-glow space-y-3">
+            <h3 data-i18n="stack.runtime_title" class="text-xl font-bold text-white">Asynchrones Python-3.15-Backend</h3>
+            <p data-i18n="stack.runtime_desc" class="text-sm text-white leading-relaxed">
+              Läuft auf Free-Threaded Python 3.15 ohne GIL-Flaschenhals mit FastAPI, Uvicorn, aiosqlite (FTS5-Shards), httpx und optionalem Watchdog-File-Watcher.
+            </p>
+          </div>
+          <div class="reveal-item bg-card p-6 rounded-xl border border-amber-glow space-y-3">
+            <h3 data-i18n="stack.sec_title" class="text-xl font-bold text-white">Multi-User, Argon2 &amp; MCP-Keys</h3>
+            <p data-i18n="stack.sec_desc" class="text-sm text-white leading-relaxed">
+              Rollenbasierte Benutzerverwaltung mit Argon2-Hashing, Per-User-MCP-Keys mit granularen Tool-Gruppen, SMTP-Wochenberichte und .tar.xz-Backups.
+            </p>
           </div>
         </div>
       </div>
@@ -211,7 +241,7 @@ okf_matrix_ingest               # Rohquellen asynchron verarbeiten</pre>
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="reveal-item bg-card p-6 sm:p-10 rounded-xl border border-neongreen-glow flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div class="space-y-3 max-w-2xl">
-            <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">04 // QUICKSTART</span>
+            <span class="font-mono text-xs px-2.5 py-1 rounded border border-neongreen text-white">05 // QUICKSTART</span>
             <h2 data-i18n="quick.title" class="text-2xl sm:text-3xl font-bold text-white">Bereit für den lokalen Start?</h2>
             <p data-i18n="quick.desc" class="text-sm sm:text-base text-white">
               Klone das Repository, starte den Free-Threaded Python 3.15 Server und öffne die Weboberfläche unter localhost:8080/LLMWikiNG/.

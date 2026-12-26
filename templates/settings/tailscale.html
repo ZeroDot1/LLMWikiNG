@@ -25,7 +25,7 @@
         <h3 class="text-sm font-semibold text-text uppercase tracking-wider mb-4 border-b border-border pb-2 flex items-center justify-between">
             <span>{{ _('settings.tailscale_status_card_title') }}</span>
             <button type="button" onclick="refreshTailscaleStatus()" class="text-xs text-primary hover:underline font-normal flex items-center gap-1 cursor-pointer transition-transform hover:scale-105">
-                <span>[SYNC]</span> {{ _('settings.tailscale_btn_refresh_status') }}
+                <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span> {{ _('settings.tailscale_btn_refresh_status') }}
             </button>
         </h3>
         
@@ -60,7 +60,7 @@
         <div id="ts-funnel-url-card" class="mt-4 p-3 rounded-lg bg-primary/10 border border-primary/20 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <span class="text-xs font-semibold text-primary block">[WEB] Öffentliche Tailscale Funnel URL (Nur HTTPS!):</span>
+                    <span class="text-xs font-semibold text-primary block"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg> Öffentliche Tailscale Funnel URL (Nur HTTPS!):</span>
                     <a id="ts-funnel-url-link" href="#" aria-label="{{ _('settings.tailscale_funnel_url_label') }}" target="_blank" rel="noopener noreferrer" class="font-mono text-sm font-bold text-primary hover:underline break-all"></a>
                 </div>
                 <button type="button" onclick="copyTsFunnelUrl()" class="px-3 py-1.5 rounded-md bg-primary hover:bg-primary-hover text-white text-xs font-medium shrink-0 cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-sm">
@@ -200,7 +200,7 @@
 
                 <button type="button" id="ts-restart-btn" onclick="handleTailscaleRestart()"
                         class="rounded-lg border border-border bg-surface hover:bg-warning/10 text-warning px-3 py-2 text-xs font-medium transition-all cursor-pointer hover:scale-[1.02] active:scale-95 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed">
-                    [SYNC] {{ _('settings.tailscale_btn_restart') }}
+                    <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg> {{ _('settings.tailscale_btn_restart') }}
                 </button>
             </div>
         </form>
@@ -247,7 +247,7 @@
     <!-- Security Warning Box -->
     <div class="rounded-xl border border-warning/30 bg-warning/5 p-4 text-xs text-text space-y-1">
         <div class="font-bold text-warning flex items-center gap-1.5">
-            <span>[WARN]</span> {{ _('settings.tailscale_warning_title') }}
+            <span><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span> {{ _('settings.tailscale_warning_title') }}
         </div>
         <p class="text-text-secondary leading-relaxed">
             {{ _('settings.tailscale_warning_text') }}

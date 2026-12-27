@@ -57,9 +57,9 @@
 <form action="{{ base_path }}/search" method="get" class="rounded-xl border border-border bg-surface p-3 shadow-sm mb-6 flex flex-col sm:flex-row gap-2">
     <input type="search" name="q" placeholder="{{ _('search.placeholder') }}" aria-label="{{ _('search.placeholder') }}" class="flex-1 rounded-lg border border-border bg-bg-sunken px-3 py-2 text-sm text-text focus:outline-none focus:border-primary" required>
     <select name="wiki" aria-label="Wiki" class="rounded-lg border border-border bg-bg-sunken px-3 py-2 text-sm text-text">
-        <option value="all">[ALL] {{ _('search.all_wikis') }}</option>
+        <option value="all">{{ _('search.all_wikis') }}</option>
         {% for w in wikis %}
-        <option value="{{ w.slug }}" {% if w.slug == current_wiki %}selected{% endif %}>[WIKI] {{ w.name }}</option>
+        <option value="{{ w.slug }}" {% if w.slug == current_wiki %}selected{% endif %}>{{ w.name }}</option>
         {% endfor %}
     </select>
     <button type="submit" class="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover whitespace-nowrap"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> {{ _('nav.search') }}</button>
@@ -286,7 +286,7 @@
             <div class="flex items-center justify-between mb-3 border-b border-border pb-2 gap-2">
                 <h2 class="text-xl font-semibold">{{ _('index.wiki_overview_heading') }}</h2>
                 <div class="flex items-center gap-2">
-                    <a href="{{ base_path }}/wiki/all/" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text hover:border-primary whitespace-nowrap">[ALL] {{ _('search.all_wikis') }}</a>
+                    <a href="{{ base_path }}/wiki/all/" class="rounded-lg border border-border bg-bg-sunken px-3 py-1.5 text-sm text-text hover:border-primary whitespace-nowrap"><img src="{{ base_path }}/static/icons/globe.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ _('search.all_wikis') }}</a>
                     <a href="{{ base_path }}/wikis/new" class="rounded-lg bg-primary px-3 py-1.5 text-sm text-white hover:bg-primary-hover whitespace-nowrap">+ {{ _('index.new_wiki') }}</a>
                 </div>
             </div>
@@ -296,7 +296,7 @@
                 <div class="rounded-lg border border-border bg-bg-sunken p-4 hover:border-primary transition-colors flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <a href="{{ base_path }}/wiki/{{ ws.slug }}/index" class="font-semibold text-primary text-lg no-underline hover:underline">[WIKI] {{ ws.name }}</a>
+                            <a href="{{ base_path }}/wiki/{{ ws.slug }}/index" class="font-semibold text-primary text-lg no-underline hover:underline"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ ws.name }}</a>
                             <span class="text-xs text-text-muted whitespace-nowrap">{{ ws.stats.page_count }} {{ _('index.pages_short') }}</span>
                         </div>
                         {% if ws.description %}

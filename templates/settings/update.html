@@ -1,6 +1,6 @@
 <!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-4">
-    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary">{{ _('update.card_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('update.card_heading') }}</h2>
     <p class="text-sm text-text-secondary">{{ _('update.intro') }}</p>
     
     <div class="overflow-hidden rounded-lg border border-border bg-bg-sunken my-4">
@@ -70,7 +70,7 @@
 </div>
 
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm mb-4">
-    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary">{{ _('update.run_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('update.run_heading') }}</h2>
     <div class="mb-4 p-3.5 rounded-lg border border-warning/40 bg-warning-subtle/40 text-xs text-text space-y-1">
         <p class="font-semibold text-warning flex items-center gap-1.5">
             {{ _('update.docker_rebuild_warning') }}
@@ -98,7 +98,7 @@
 
 {% if update_log %}
 <div class="rounded-xl border border-border bg-bg-sunken p-5 shadow-sm mb-4">
-    <h2 class="text-lg font-semibold mb-3 text-primary">{{ _('update.log_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-3 text-primary"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('update.log_heading') }}</h2>
     <pre class="whitespace-pre-wrap text-xs bg-surface border border-border p-3 rounded font-mono text-text max-h-60 overflow-y-auto">{{ update_log }}</pre>
     {% if update_show_countdown %}
     <div class="mt-3 p-3 bg-success-subtle rounded-lg text-xs border border-success/20 flex flex-col gap-1">
@@ -132,7 +132,7 @@
 {% endif %}
 
 <div class="rounded-xl border border-border bg-surface p-5 shadow-sm">
-    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-text-muted">{{ _('update.terminal_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-text-muted"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('update.terminal_heading') }}</h2>
     <p class="text-sm text-text-secondary mb-3">{{ _('update.terminal_desc') }}</p>
     <pre class="bg-bg-sunken p-3.5 rounded-lg font-mono text-xs text-text border border-border">./update.sh          # Update ausführen
 ./update.sh --check  # Nur prüfen

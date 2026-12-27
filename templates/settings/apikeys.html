@@ -12,7 +12,7 @@
 {% endif %}
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-lg mb-6">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('apikeys.create_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('apikeys.create_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('apikeys.create_hint') }}</p>
     
     <form action="{{ base_path }}/api-keys" method="post" class="space-y-4">
@@ -50,7 +50,7 @@
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
     <div class="flex flex-wrap items-center justify-between border-b border-border pb-2 mb-3 gap-2">
-        <h2 class="text-lg font-semibold text-primary">{{ _('apikeys.title') }}</h2>
+        <h2 class="text-lg font-semibold text-primary"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('apikeys.title') }}</h2>
         {% if keys %}
         <button type="button" onclick="openDeleteAllKeysModal('api')" class="rounded-lg bg-error/15 hover:bg-error/25 border border-error/30 text-error px-3 py-1 text-xs font-bold transition-colors">
             <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> Alle API-Keys löschen
@@ -141,7 +141,7 @@
 {% endif %}
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-2xl mb-6">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('mcpkeys.create_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('mcpkeys.create_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('mcpkeys.create_hint') }}</p>
 
     <form action="{{ base_path }}/mcp-keys" method="post" class="space-y-4">
@@ -187,7 +187,7 @@
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
     <div class="flex flex-wrap items-center justify-between border-b border-border pb-2 mb-3 gap-2">
-        <h2 class="text-lg font-semibold text-primary">{{ _('mcpkeys.title') }}</h2>
+        <h2 class="text-lg font-semibold text-primary"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('mcpkeys.title') }}</h2>
         {% if mcp_keys %}
         <button type="button" onclick="openDeleteAllKeysModal('mcp')" class="rounded-lg bg-error/15 hover:bg-error/25 border border-error/30 text-error px-3 py-1 text-xs font-bold transition-colors">
             <svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg> Alle MCP-Schlüssel löschen
@@ -373,7 +373,7 @@ function closeMcpKeyEditModal() {
 
 <!-- System Secret Management Card -->
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mt-6 max-w-2xl">
-    <h2 class="text-lg font-semibold mb-1 text-error">{{ _('apikeys.system_secret_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-error"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('apikeys.system_secret_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('apikeys.system_secret_desc') }}</p>
 
     <div class="space-y-4">

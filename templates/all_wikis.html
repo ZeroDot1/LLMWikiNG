@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
-        <h1 class="text-2xl font-bold mb-1">[ALL] {{ _('search.all_wikis') }} &amp; {{ _('all_wikis.heading_suffix') }}</h1>
+        <h1 class="text-2xl font-bold mb-1"><img src="{{ base_path }}/static/icons/globe.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ _('search.all_wikis') }} &amp; {{ _('all_wikis.heading_suffix') }}</h1>
         <p class="text-text-secondary text-sm">{{ _('all_wikis.subtitle') }}</p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -131,7 +131,7 @@
         {% for ws in wiki_stats %}
         <a href="{{ base_path }}/wiki/{{ ws.slug }}/" class="no-underline rounded-lg border border-border bg-bg-sunken p-4 hover:border-primary transition-colors">
             <div class="flex items-center justify-between">
-                <span class="font-semibold text-primary">[WIKI] {{ ws.name }}</span>
+                <span class="font-semibold text-primary"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ ws.name }}</span>
                 <span class="text-xs text-text-muted">{{ ws.stats.page_count }} {{ _('index.pages_short') }}</span>
             </div>
             {% if ws.description %}<p class="text-xs text-text-secondary mt-1 line-clamp-2">{{ ws.description }}</p>{% endif %}

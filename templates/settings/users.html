@@ -13,7 +13,7 @@
 {% endif %}
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6 max-w-2xl">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('settings.security_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/users.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('settings.security_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('users.registration_section_hint') }}</p>
 
     <form action="{{ base_path }}/settings?tab=users" method="post" class="space-y-3">
@@ -30,7 +30,7 @@
 </div>
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm mb-6 max-w-2xl">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('users.create_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/users.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('users.create_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('users.create_hint') }}</p>
     
     <form action="{{ base_path }}/users" method="post" class="space-y-4">
@@ -59,7 +59,7 @@
 </div>
 
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm">
-    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary">{{ _('users.title') }}</h2>
+    <h2 class="text-lg font-semibold mb-3 border-b border-border pb-2 text-primary"><img src="{{ base_path }}/static/icons/users.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('users.title') }}</h2>
     {% if users %}
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">

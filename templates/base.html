@@ -70,7 +70,7 @@
     <div class="px-4 py-3 border-b border-border">
         <label for="wiki-switcher" class="block text-xs font-medium text-text-muted mb-1">{{ _('sidebar.nav_title') }}</label>
         <select id="wiki-switcher" data-wiki-switcher class="w-full rounded-lg border border-border bg-bg-sunken px-2 py-1.5 text-sm text-text focus:border-border-focus focus:ring-2 focus:ring-primary-subtle">
-            <option value="all" {% if current_wiki in ('all', '__all__') %}selected{% endif %}>[ALL] {{ _('search.all_wikis') }}</option>
+            <option value="all" {% if current_wiki in ('all', '__all__') %}selected{% endif %}>{{ _('search.all_wikis') }}</option>
             {% for w in wikis %}
             <option value="{{ w.slug }}" {% if w.slug == current_wiki or w.name == current_wiki %}selected{% endif %}>{{ w.name }}</option>
             {% endfor %}

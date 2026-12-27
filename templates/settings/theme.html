@@ -1,6 +1,6 @@
 <!-- LLMWikiNG – Copyright (C) 2026 ZeroDot1 | AGPL-3.0-or-later | SPDX-License-Identifier: AGPL-3.0-or-later -->
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-2xl">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('settings.theme_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('settings.theme_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('settings.theme_subtitle') }}</p>
     <p class="mb-4 text-sm">
         <strong>{{ _('settings.theme_current') }}</strong> 
@@ -27,7 +27,7 @@
 
 {% if is_admin %}
 <div class="rounded-xl border border-border bg-surface p-6 shadow-sm max-w-2xl mt-6">
-    <h2 class="text-lg font-semibold mb-1 text-primary">{{ _('settings.syntax_heading') }}</h2>
+    <h2 class="text-lg font-semibold mb-1 text-primary"><img src="{{ base_path }}/static/icons/settings.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-5 h-5 mr-2 align-text-bottom shrink-0">{{ _('settings.syntax_heading') }}</h2>
     <p class="text-text-secondary text-sm mb-4">{{ _('settings.syntax_subtitle') }}</p>
     <form action="{{ base_path }}/settings/syntax-highlighting/set" method="post" class="space-y-4">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

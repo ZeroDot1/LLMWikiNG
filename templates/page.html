@@ -5,9 +5,9 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-border/60 text-xs text-text-muted">
     <nav class="flex flex-wrap items-center gap-1.5" aria-label="{{ _('page.breadcrumb') }}">
-        <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors">[ALL] {{ _('search.all_wikis') }}</a>
+        <a href="{{ base_path }}/wiki/all/" class="hover:text-primary transition-colors"><img src="{{ base_path }}/static/icons/globe.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ _('search.all_wikis') }}</a>
         <span>/</span>
-        <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors">[WIKI] {{ current_wiki }}</a>
+        <a href="{{ base_path }}/wiki/{{ current_wiki }}/" class="font-mono hover:text-primary transition-colors"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-4 h-4 mr-1.5 align-text-bottom shrink-0">{{ current_wiki }}</a>
         <span>/</span>
         <span class="font-mono text-text">{{ raw_page_name }}</span>
     </nav>

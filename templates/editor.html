@@ -3,7 +3,7 @@
 {% block title %}{{ _('editor.page_title') }}{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-1">{{ _('editor.heading') }}</h1>
+<h1 class="text-2xl font-bold mb-1"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('editor.heading') }}</h1>
 <p class="text-text-secondary mb-6">{{ _('editor.intro_text') }}</p>
 
 {% if error_msg %}

@@ -6,7 +6,7 @@
     <div class="w-full max-w-md rounded-2xl border border-border bg-surface p-8 shadow-lg">
         <div class="text-center mb-6">
             <div class="text-4xl mb-2"><svg class="inline-block w-4 h-4 align-text-bottom" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
-            <h1 class="text-2xl font-bold">{{ _('login.title') }}</h1>
+            <h1 class="text-2xl font-bold"><img src="{{ base_path }}/static/icons/lock.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('login.title') }}</h1>
             <p class="text-text-secondary text-sm">{{ app_name }}{% if app_edition %} {{ app_edition }}{% endif %} · v{{ app_version }}</p>
         </div>
 

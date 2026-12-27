@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="wiki-content">
-    <h1>{{ _('about.heading') }}</h1>
+    <h1><img src="{{ base_path }}/static/icons/globe.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('about.heading') }}</h1>
     <p><strong>LLMWikiNG (OKF Edition)</strong> is a local, privacy-friendly wiki platform developed by <strong>ZeroDot1</strong>. It reads and writes the standardized <strong>Open Knowledge Format (OKF) v0.3</strong> and is inspired by Andrej Karpathy's LLM-Wiki-Pattern. The wiki is maintained by people and AI agents, and can be read, searched, and managed in the browser.</p>
     
     <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 my-6 text-sm text-text-secondary">

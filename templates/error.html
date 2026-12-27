@@ -10,7 +10,7 @@
     {% if content %}
         {{ content|safe }}
     {% else %}
-        <h1 class="text-2xl font-bold text-text mb-2">{{ _('error.500_heading') }}</h1>
+        <h1 class="text-2xl font-bold text-text mb-2"><img src="{{ base_path }}/static/icons/error.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('error.500_heading') }}</h1>
         <p class="text-text-secondary text-sm mb-6">{{ _('error.500_detail') }}</p>
     {% endif %}
     <div class="mt-6">

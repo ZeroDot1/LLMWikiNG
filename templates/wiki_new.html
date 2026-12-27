@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="max-w-lg mx-auto">
-    <h1 class="text-2xl font-bold mb-2">{{ _('wiki_new.title') }}</h1>
+    <h1 class="text-2xl font-bold mb-2"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('wiki_new.title') }}</h1>
 
     {% if error %}
     <div class="rounded-lg border border-warning/40 bg-warning-subtle p-3 mb-4 text-sm"><strong>{{ _('wiki_new.error') }}</strong> {{ error }}</div>

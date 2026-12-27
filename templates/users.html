@@ -3,7 +3,7 @@
 {% block title %}{{ _('users.title') }}{% endblock %}
 
 {% block content %}
-<h1 class="text-2xl font-bold mb-2">{{ _('users.title') }}</h1>
+<h1 class="text-2xl font-bold mb-2"><img src="{{ base_path }}/static/icons/users.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('users.title') }}</h1>
 
 {% set users_error = request.query_params.get('error') %}
 {% set users_success = request.query_params.get('success') %}

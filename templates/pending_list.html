@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex items-center justify-between mb-2">
-    <h1 class="text-2xl font-bold">{{ _('pending_list.heading') }}</h1>
+    <h1 class="text-2xl font-bold"><img src="{{ base_path }}/static/icons/alert.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('pending_list.heading') }}</h1>
     {% if files %}<a href="{{ base_path }}/pending/ingest-all?wiki=all" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover" onclick="showLoading(this)">{{ _('pending_list.ingest_all') }}</a>{% endif %}
 </div>
 <p class="text-text-secondary mb-6">{{ _('pending_list.subtitle') }}</p>

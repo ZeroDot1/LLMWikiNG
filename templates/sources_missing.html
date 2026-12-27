@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('sources.title') }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-bold mb-2">{{ _('sources.heading') }}</h1>
+<h1 class="text-2xl font-bold mb-2"><img src="{{ base_path }}/static/icons/alert.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('sources.heading') }}</h1>
 <p class="text-text-secondary mb-5">{{ _('sources.intro') }}</p>
 {% if success_msg %}<div class="rounded-lg border border-border bg-surface p-3 mb-4">{{ success_msg }}</div>{% endif %}
 <form method="get" class="mb-5 flex flex-wrap items-end gap-3">

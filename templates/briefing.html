@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex flex-wrap justify-between items-end gap-3 mb-4">
-    <h1 class="text-2xl font-bold">{{ _('briefing.heading') }}</h1>
+    <h1 class="text-2xl font-bold"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('briefing.heading') }}</h1>
     <form action="{{ base_path }}/briefings" method="get" class="flex gap-2 items-center">
         <label for="week" class="text-sm text-text-secondary">{{ _('briefing.week_label') }}</label>
         <input type="text" name="week" id="week" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm w-32 focus:border-border-focus focus:ring-2 focus:ring-primary-subtle" value="{{ week }}" placeholder="{{ _('briefing.week_placeholder') }}">

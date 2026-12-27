@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex items-center justify-between mb-2">
-    <h1 class="text-2xl font-bold">{{ _('raw_list.heading') }}</h1>
+    <h1 class="text-2xl font-bold"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('raw_list.heading') }}</h1>
     <a href="{{ base_path }}/ingest" class="rounded-lg bg-primary px-4 py-2 text-white hover:bg-primary-hover">{{ _('raw_list.add_source') }}</a>
 </div>
 <p class="text-text-secondary mb-6">{{ _('raw_list.subtitle') }}</p>

@@ -5,7 +5,7 @@
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
     <div>
-        <h1 class="text-2xl font-bold mb-1">{{ _('index.recent_all_title') }}</h1>
+        <h1 class="text-2xl font-bold mb-1"><img src="{{ base_path }}/static/icons/doc.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('index.recent_all_title') }}</h1>
         <p class="text-sm text-text-secondary">{{ _('index.recent_all_count', count=total) }}</p>
     </div>
     <a href="{{ base_path }}/" class="text-sm text-primary hover:underline">← {{ _('index.recent_all_back') }}</a>

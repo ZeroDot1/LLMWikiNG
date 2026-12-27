@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _('source_spot_check.title') }}{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-bold mb-2">{{ _('source_spot_check.heading') }}</h1>
+<h1 class="text-2xl font-bold mb-2"><img src="{{ base_path }}/static/icons/check.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('source_spot_check.heading') }}</h1>
 <p class="text-text-secondary mb-4">{{ _('source_spot_check.intro') }}</p>
 <div role="alert" class="rounded-lg border border-warning/40 bg-warning-subtle p-4 mb-5 text-sm">
   <strong>{{ _('source_spot_check.warning_title') }}</strong>

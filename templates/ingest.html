@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-    <h1 class="text-2xl font-bold">{{ _('ingest.heading') }}</h1>
+    <h1 class="text-2xl font-bold"><img src="{{ base_path }}/static/icons/link.svg?v={{ asset_revision }}" alt="" aria-hidden="true" class="inline-block w-6 h-6 mr-2 align-text-bottom shrink-0">{{ _('ingest.heading') }}</h1>
     <a href="{{ base_path }}/wiki/{{ current_wiki }}/ingestlater" class="rounded-lg border border-border bg-surface px-3 py-1.5 text-sm hover:bg-bg-sunken">{{ _('ingest.show_ingestlater') }}</a>
 </div>
 <p class="text-text-secondary mb-6">{{ _('ingest.subtitle') }}</p>

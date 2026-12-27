@@ -328,7 +328,7 @@ def run_lint(wiki: str = "main", *, include_summary: bool = False) -> dict:
         orphans, pages, root=root
     )
 
-    connectivity = get_wiki_connectivity(wiki)
+    connectivity = get_wiki_connectivity(wiki, record_delta=True)
     result = {
         "orphans": orphans,
         "missing": missing_pages,
@@ -444,11 +444,12 @@ def compute_graph_connectivity(
     }
 
 
-def get_wiki_connectivity(wiki: str = "main") -> dict:
+def get_wiki_connectivity(wiki: str = "main", *, record_delta: bool = False) -> dict:
     """Scan concept pages and wikilinks in a wiki and return connectivity metrics."""
-    from core.config import WIKIS_ROOT, slugify_wiki
-    from core.paths import is_safe_bundle_file
+    import json
     import re
+    from core.config import DATA_DIR, WIKIS_ROOT, slugify_wiki
+    from core.paths import is_safe_bundle_file
     system_stems = {"index", "log"}
 
     slug = slugify_wiki(wiki)
@@ -474,4 +475,21 @@ def get_wiki_connectivity(wiki: str = "main") -> dict:
             raw_links.append((page_slug, target.strip()))
 
     edges = [(u, v) for u, v in raw_links if v in slugs]
-    return compute_graph_connectivity(slugs, edges)
+    metrics = compute_graph_connectivity(slugs, edges)
+    if record_delta:
+        snap_path = DATA_DIR / f".lint_connectivity_{slug}.json"
+        prev = None
+        try:
+            if snap_path.is_file():
+                prev = json.loads(snap_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev = None
+        if isinstance(prev, dict) and "giant_component_pct" in prev:
+            metrics["giant_component_delta_pp"] = round(metrics["giant_component_pct"] - float(prev["giant_component_pct"]), 1)
+            metrics["orphan_delta_pp"] = round(metrics["orphan_pct"] - float(prev["orphan_pct"]), 1)
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            snap_path.write_text(json.dumps(metrics), encoding="utf-8")
+        except OSError:
+            pass
+    return metrics

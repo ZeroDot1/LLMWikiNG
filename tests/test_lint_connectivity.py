@@ -37,3 +37,23 @@ def test_run_lint_includes_connectivity_metrics(wiki_with_pages):
     conn = get_wiki_connectivity("main")
     assert report["components_count"] == conn["components_count"]
     assert report["giant_component_size"] == conn["giant_component_size"]
+
+
+def test_run_lint_tracks_connectivity_delta_and_rest_stats(client, sample_api_keys, wiki_with_pages):
+    from services.lint import run_lint
+
+    first = run_lint("main")
+    assert "giant_component_delta_pp" not in first["connectivity"]
+    second = run_lint("main")
+    assert second["connectivity"]["giant_component_delta_pp"] == 0.0
+    assert second["connectivity"]["orphan_delta_pp"] == 0.0
+
+    resp = client.get(
+        "/LLMWikiNG/api/v1/wikis/main/stats",
+        headers={"X-API-Key": sample_api_keys[1]["raw_key"]},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "giant_component_pct" in data
+    assert "orphan_pct" in data
+    assert "components_count" in data

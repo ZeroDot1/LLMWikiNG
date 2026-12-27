@@ -171,7 +171,8 @@
                 {% for group_id, group in mcp_tool_groups.items() %}
                 <label class="flex items-center gap-2 text-sm text-text-secondary cursor-pointer select-none rounded-lg border border-border px-3 py-2 hover:bg-bg-sunken/30 transition-colors">
                     <input type="checkbox" name="allowed_tools" value="{{ group_id }}" class="rounded border-border text-primary focus:ring-primary-subtle mcp-tool-group-check">
-                    <span>{{ _('mcpkeys.group_' + group_id) }}</span>
+                    <span>{{ _('mcpkeys.group_' + group_id) if group_id != 'minimal_core' else group.label_en }}</span>
+                    {% if group.recommended_default %}<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-primary-subtle text-primary">Recommended</span>{% endif %}
                     <span class="text-[10px] text-text-muted ml-auto">{{ group.tools | length }} Tools</span>
                 </label>
                 {% endfor %}

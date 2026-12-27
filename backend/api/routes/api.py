@@ -802,7 +802,7 @@ async def api_list_mcp_keys(admin: dict = Depends(require_api_admin)):
 async def api_list_mcp_tool_groups():
     """Listet alle verfügbaren MCP-Tool-Gruppen auf."""
     from core.config import MCP_TOOL_GROUPS
-    return {"tool_groups": MCP_TOOL_GROUPS}
+    return {"tool_groups": MCP_TOOL_GROUPS, "default_preset": "minimal_core"}
 
 
 @router.post("/mcp-keys")

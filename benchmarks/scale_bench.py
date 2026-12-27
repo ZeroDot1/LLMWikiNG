@@ -1,7 +1,7 @@
 # LLMWikiNG – Copyright (C) 2026 ZeroDot1
 # Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-or-later).
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Reproducible async & free-threaded scale benchmark for Matrix FTS5 and Graph (Issue #6)."""
+"""Reproducible async & free-threaded scale benchmark for Matrix FTS5, WikiCache, and Graph (Issue #6)."""
 
 from __future__ import annotations
 
@@ -35,6 +35,7 @@ def _peak_rss_mb() -> float:
 
 
 def _build_synthetic_doc(idx: int, total: int, rng: random.Random) -> dict:
+    wiki_id = "bench_a" if idx % 2 == 0 else "bench_b"
     slug = f"concept-{idx:05d}"
     links = [f"[[concept-{rng.randrange(total):05d}]]" for _ in range(3)]
     topics = ["matrix", "okf", "magma", "async", "freethreading", "fts5"]
@@ -44,11 +45,12 @@ def _build_synthetic_doc(idx: int, total: int, rng: random.Random) -> dict:
         f"# Concept {idx}\n\n"
         f"Synthetic OKF v0.3 benchmark note covering {tag} indexing and {' '.join(links)}.\n"
     )
-    return {"doc_id": slug, "title": f"Concept {idx}", "content": body, "tags": [tag, "benchmark"], "links": links}
+    return {"wiki_id": wiki_id, "doc_id": slug, "title": f"Concept {idx}", "content": body, "tags": [tag, "benchmark"], "links": links}
 
 
 async def _benchmark_size(size: int, *, queries: int, concurrency: int, seed: int) -> dict:
-    from services.async_utils import run_blocking, run_bounded_parallel
+    from services.async_utils import run_bounded_parallel
+    from services.cache import WikiCache
     from services.lint import compute_graph_connectivity
     from services.matrix_indexer import MatrixIndexer
     from services.matrix_searcher import MatrixSearcher
@@ -64,7 +66,7 @@ async def _benchmark_size(size: int, *, queries: int, concurrency: int, seed: in
         try:
             for d in docs:
                 await indexer.index_document_async(
-                    wiki_id="bench",
+                    wiki_id=d["wiki_id"],
                     doc_id=d["doc_id"],
                     title=d["title"],
                     content=d["content"],
@@ -78,38 +80,59 @@ async def _benchmark_size(size: int, *, queries: int, concurrency: int, seed: in
         searcher = MatrixSearcher(data_root=data_root)
         terms = ["matrix", "okf", "magma", "async", "freethreading", "fts5"]
 
-        async def _one_query(q_idx: int) -> float:
-            q = terms[q_idx % len(terms)]
-            qs = time.perf_counter()
-            await searcher.search(["bench"], q, limit=20)
-            return (time.perf_counter() - qs) * 1000.0
+        async def _run_queries(wiki_ids: list[str]) -> tuple[list[float], list[float]]:
+            async def _one(q_idx: int) -> float:
+                q = terms[q_idx % len(terms)]
+                qs = time.perf_counter()
+                await searcher.search(wiki_ids, q, limit=20)
+                return (time.perf_counter() - qs) * 1000.0
 
-        seq_lat = [await _one_query(i) for i in range(queries)]
-        sem = asyncio.Semaphore(max(1, concurrency))
+            seq = [await _one(i) for i in range(queries)]
+            sem = asyncio.Semaphore(max(1, concurrency))
 
-        async def _conc_query(q_idx: int) -> float:
-            async with sem:
-                return await _one_query(q_idx)
+            async def _conc(q_idx: int) -> float:
+                async with sem:
+                    return await _one(q_idx)
 
-        conc_lat = list(await asyncio.gather(*(_conc_query(i) for i in range(queries))))
+            conc = list(await asyncio.gather(*(_conc(i) for i in range(queries))))
+            return seq, conc
 
+        seq_single, conc_single = await _run_queries(["bench_a"])
+        seq_all, conc_all = await _run_queries(["bench_a", "bench_b"])
+
+        # Exercise bounded LRU WikiCache
+        cache = WikiCache(max_entries=256)
+        for d in docs[: min(len(docs), 300)]:
+            cache.set(f"{d['wiki_id']}:{d['doc_id']}", d["content"], None)
+        for d in docs[: min(len(docs), 150)]:
+            cache.get(f"{d['wiki_id']}:{d['doc_id']}", None)
+        cache_stats = cache.stats()
+
+        # Graph connectivity + paginated slice + node search
         slugs = {d["doc_id"] for d in docs}
         edges = [(d["doc_id"], link.strip("[]")) for d in docs for link in d["links"]]
         gt0 = time.perf_counter()
         conn = compute_graph_connectivity(slugs, edges)
-        graph_ms = round((time.perf_counter() - gt0) * 1000.0, 2)
-        paginated_payload = json.dumps({"nodes": list(slugs)[:100], "connectivity": conn}).encode("utf-8")
+        paginated_payload = json.dumps({"nodes": sorted(slugs)[:100], "connectivity": conn}).encode("utf-8")
+        graph_page_ms = round((time.perf_counter() - gt0) * 1000.0, 2)
+
+        st0 = time.perf_counter()
+        _ = [s for s in slugs if "0001" in s]
+        graph_search_ms = round((time.perf_counter() - st0) * 1000.0, 2)
 
         return {
             "pages": size,
             "index_sec": round(index_sec, 3),
             "docs_per_sec": round(size / index_sec, 1),
-            "seq_p50_ms": _percentile(seq_lat, 50),
-            "seq_p95_ms": _percentile(seq_lat, 95),
-            "conc_p50_ms": _percentile(conc_lat, 50),
-            "conc_p95_ms": _percentile(conc_lat, 95),
-            "conc_p99_ms": _percentile(conc_lat, 99),
-            "graph_conn_ms": graph_ms,
+            "single_seq_p50_ms": _percentile(seq_single, 50),
+            "single_conc_p50_ms": _percentile(conc_single, 50),
+            "single_conc_p95_ms": _percentile(conc_single, 95),
+            "all_conc_p50_ms": _percentile(conc_all, 50),
+            "all_conc_p95_ms": _percentile(conc_all, 95),
+            "all_conc_p99_ms": _percentile(conc_all, 99),
+            "cache_entries": cache_stats.get("entries", 0),
+            "graph_page_ms": graph_page_ms,
+            "graph_search_ms": graph_search_ms,
             "graph_page_bytes": len(paginated_payload),
             "peak_rss_mb": _peak_rss_mb(),
         }
@@ -135,15 +158,15 @@ async def run_scale_benchmark(*, sizes: list[int], queries: int, concurrency: in
 def format_markdown_report(report: dict) -> str:
     lines = [
         f"### LLMWikiNG Scale Benchmark (`{report['scope']}`, Python {report['python_version']}, GIL={report['gil_enabled']})\n",
-        "| Pages | Index (s) | Docs/s | Seq p50/p95 (ms) | Conc p50/p95/p99 (ms) | Graph (ms) | Peak RSS (MB) |",
+        "| Pages | Index (s) | Docs/s | Single Conc p50/p95 (ms) | All-Wiki Conc p50/p95/p99 (ms) | Graph/Search (ms) | Peak RSS (MB) |",
         "| ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for r in report["results"]:
         lines.append(
             f"| {r['pages']} | {r['index_sec']} | {r['docs_per_sec']} | "
-            f"{r['seq_p50_ms']}/{r['seq_p95_ms']} | "
-            f"{r['conc_p50_ms']}/{r['conc_p95_ms']}/{r['conc_p99_ms']} | "
-            f"{r['graph_conn_ms']} | {r['peak_rss_mb']} |"
+            f"{r['single_conc_p50_ms']}/{r['single_conc_p95_ms']} | "
+            f"{r['all_conc_p50_ms']}/{r['all_conc_p95_ms']}/{r['all_conc_p99_ms']} | "
+            f"{r['graph_page_ms']}/{r['graph_search_ms']} | {r['peak_rss_mb']} |"
         )
     return "\n".join(lines)
 

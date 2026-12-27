@@ -17,6 +17,9 @@ async def test_scale_benchmark_smoke_under_no_gil():
     row = report["results"][0]
     assert row["pages"] == 40
     assert row["docs_per_sec"] > 0
+    assert row["all_conc_p50_ms"] >= 0
+    assert row["cache_entries"] > 0
+    assert row["graph_search_ms"] >= 0
     assert row["peak_rss_mb"] > 0
     md = format_markdown_report(report)
     assert "| 40 |" in md

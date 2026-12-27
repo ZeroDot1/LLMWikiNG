@@ -86,6 +86,22 @@ def _connect() -> sqlite3.Connection:
             ON claim_spot_items(batch_id, wiki, slug);
                 """
             )
+        existing_cols = {
+            row["name"] for row in connection.execute("PRAGMA table_info(claim_spot_items)").fetchall()
+        }
+        migrations = {
+            "verdict": "TEXT NOT NULL DEFAULT ''",
+            "confidence": "REAL",
+            "quote": "TEXT NOT NULL DEFAULT ''",
+            "quote_grounded": "INTEGER",
+            "claim_date": "TEXT NOT NULL DEFAULT ''",
+            "date_status": "TEXT NOT NULL DEFAULT ''",
+            "needs_review": "INTEGER NOT NULL DEFAULT 0",
+            "review_reasons_json": "TEXT NOT NULL DEFAULT '[]'",
+        }
+        for col_name, col_def in migrations.items():
+            if col_name not in existing_cols:
+                connection.execute(f"ALTER TABLE claim_spot_items ADD COLUMN {col_name} {col_def}")
     except BaseException:
         connection.close()
         raise
@@ -417,10 +433,10 @@ def record_weekly_claim_result(
         sources = json.loads(item["sources_json"])
         verification = None
         if verdict:
-            from core.config import RAW_ROOT, slugify_wiki
+            from core.config import RAW_DIR, slugify_wiki
             from services.claim_verification import evaluate_claim_spot_check
 
-            wiki_raw = RAW_ROOT / slugify_wiki(item["wiki"])
+            wiki_raw = RAW_DIR / slugify_wiki(item["wiki"])
             raw_paths = [
                 wiki_raw / Path(str(src.get("resource") or "")).name
                 for src in sources
@@ -458,10 +474,21 @@ def record_weekly_claim_result(
             new_review_id = str(finding["id"])
         connection.execute(
             "UPDATE claim_spot_items SET outcome=?,claim_locator=?,notes=?,existing_review_id=?,"
-            "new_review_id=?,reviewed_by=?,reviewed_at=? WHERE item_id=?",
+            "new_review_id=?,reviewed_by=?,reviewed_at=?,"
+            "verdict=?,confidence=?,quote=?,quote_grounded=?,claim_date=?,date_status=?,needs_review=?,review_reasons_json=? "
+            "WHERE item_id=?",
             (
                 outcome, claim_locator, notes, existing_review_id if outcome == "mismatch_already_flagged" else "",
-                new_review_id, reviewed_by, _now(), item_id,
+                new_review_id, reviewed_by, _now(),
+                verification["verdict"] if verification else "",
+                verification["confidence"] if verification else None,
+                quote[:2000] if quote else "",
+                (1 if verification["quote_grounded"] else 0) if verification and verification["quote_grounded"] is not None else None,
+                str(claim_date or "")[:64],
+                verification["date_check"]["status"] if verification and verification["date_check"] else "",
+                1 if (verification and verification["needs_review"]) else 0,
+                json.dumps(verification["review_reasons"]) if verification else "[]",
+                item_id,
             ),
         )
         connection.commit()

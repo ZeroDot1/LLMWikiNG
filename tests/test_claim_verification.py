@@ -68,3 +68,46 @@ async def test_evaluate_claim_spot_check_async_concurrent(tmp_path: Path):
     )
     assert r1["quote_grounded"] is True
     assert r2["needs_review"] is True
+
+
+def test_spot_check_persists_verification_fields_via_rest_api(client, sample_api_keys, tmp_project):
+    from services.source_spot_checks import _connect, get_weekly_claim_sample
+
+    # Insert a minimal weekly batch & item to test REST API + SQLite persistence
+    conn = _connect()
+    try:
+        conn.execute(
+            "INSERT OR IGNORE INTO claim_spot_batches(batch_id,week,state,seed,eligible_count,created_at,updated_at) "
+            "VALUES('b1','2026-W52','ready','42',1,'2026-12-26T00:00:00Z','2026-12-26T00:00:00Z')"
+        )
+        conn.execute(
+            "INSERT OR IGNORE INTO claim_spot_items(item_id,batch_id,wiki,slug,title,sources_json,existing_reviews_json) "
+            "VALUES('item-1','b1','main','page-a','Page A','[{\"id\":\"s1\",\"resource\":\"raw/main/a.txt\"}]','[]')"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    headers = {"X-API-Key": sample_api_keys[1]["raw_key"]}
+    resp = client.post(
+        "/LLMWikiNG/api/v1/sources/spot-checks/item-1/result",
+        headers=headers,
+        json={
+            "outcome": "supported",
+            "claim_locator": "Section 1",
+            "verdict": "unclear",
+            "confidence": 0.72,
+            "claim_date": "2099-01-01",
+        },
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["verification"]["needs_review"] is True
+    assert "unclear_verdict" in data["verification"]["review_reasons"]
+    assert "date_future" in data["verification"]["review_reasons"]
+
+    sample = get_weekly_claim_sample("2026-W52")
+    persisted = next(i for i in sample["items"] if i["item_id"] == "item-1")
+    assert persisted["verdict"] == "unclear"
+    assert persisted["needs_review"] == 1
+    assert persisted["date_status"] == "future"

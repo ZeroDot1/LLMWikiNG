@@ -239,6 +239,10 @@ async def api_record_source_spot_check(
             reason=body.get("reason", ""),
             source_ids=body.get("source_ids"),
             reviewed_by=f"api:{user.get('username', 'unknown')}",
+            verdict=body.get("verdict", ""),
+            confidence=body.get("confidence"),
+            quote=body.get("quote", ""),
+            claim_date=body.get("claim_date"),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

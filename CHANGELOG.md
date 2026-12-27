@@ -10,6 +10,9 @@ LLMWikiNG follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 - Upgraded Issues #4–#7 to full-stack quality: `default_preset="minimal_core"` in `/api/v1/mcp-keys/tool-groups` + `Recommended` badge in `templates/settings/apikeys.html` (#4); SQLite persistence + REST API `/api/v1/sources/spot-checks/{item_id}/result` support for claim verification fields (#5); multi-wiki (`wiki=all`), `WikiCache`, and paginated graph search in `benchmarks/scale_bench.py` (#6); and connectivity delta tracking (`giant_component_delta_pp`, `orphan_delta_pp`) + `/api/v1/wikis/{wiki}/stats` exposure (#7).
 
+### Fixed
+- Restored external `static/icons/*.svg` icons across all 20 sidebar navigation items in `templates/base.html` (replacing inline SVGs and adding missing icons) and verified 0 Unicode emojis across `templates/`, `static/`, `backend/`, `site/`, `lang/`, `wiki.sh`, and `start.sh`.
+
 ## [3.3.2.3] - 2026-12-26
 
 *Special thanks to [@AsvetJasari](https://github.com/AsvetJasari) for proposing and shaping Issues #4, #5, #6, and #7!*
